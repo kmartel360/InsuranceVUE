@@ -401,10 +401,10 @@ def test_commercial_operations_reject_invalid_rows_and_answers(changes):
 
 
 def test_commercial_core_uses_assigned_broker_and_preserves_information_through_lifecycle(
-    app, db, make_user, admin_headers, auth_headers,
+    compat_asgi_client, db, make_user, admin_headers, auth_headers,
 ):
     account, line, agreement, payload = _setup(db, make_user)
-    client = app.test_client()
+    client = compat_asgi_client
     base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     options = client.get(
         base.rsplit("/", 1)[0] + "/quote-options",
@@ -579,10 +579,10 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
 
 
 def test_commercial_override_cannot_convert_existing_quotes_or_target_auto(
-    app, db, make_user, admin_headers,
+    compat_asgi_client, db, make_user, admin_headers,
 ):
     account, line, agreement, payload = _setup(db, make_user)
-    client = app.test_client()
+    client = compat_asgi_client
     base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     line.coverage_type = "auto"
     line.business_segment = "personal"
@@ -605,14 +605,14 @@ def test_commercial_override_cannot_convert_existing_quotes_or_target_auto(
 
 
 def test_commercial_and_existing_builder_form_quotes_remain_separate_on_the_same_line(
-    app, db, make_user, admin_headers,
+    compat_asgi_client, db, make_user, admin_headers,
 ):
     from tests.test_coverage_builder_rewrite_forms import (
         _create_form, _placement, _publish_component, _publish_form, _publish_page,
     )
 
     account, line, _, payload = _setup(db, make_user)
-    client = app.test_client()
+    client = compat_asgi_client
     component = _publish_component(client, admin_headers, "Existing commercial details")
     page = _publish_page(client, admin_headers, [component], name="Existing commercial page")
     form = _create_form(client, admin_headers, [_placement(page, "details")])

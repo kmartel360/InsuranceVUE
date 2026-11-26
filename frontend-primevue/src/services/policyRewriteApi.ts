@@ -1,4 +1,5 @@
 import { api } from "@/services/api";
+import type { components } from "@/api/generated/schema";
 import {
   COVERAGE_META,
   defaultCoverages,
@@ -17,22 +18,13 @@ import type { SourceContext } from "@/modules/coverage-builder-rewrite/services/
 import type { PreviewPage } from "@/modules/coverage-builder-rewrite/services/formDefinition";
 import type { PageAnswers } from "@/modules/coverage-builder-rewrite/services/pageDefinition";
 
-export interface PolicyRewriteAgreementOption {
-  id: number;
-  insurance_company_id: number;
-  insurance_company_name: string | null;
-  line_of_business_id: number;
-  line_of_business_name: string | null;
-  label: string | null;
-  commission_rate: number;
-  eligible: boolean;
-  eligibility_error: string | null;
-}
+export type PolicyRewriteAgreementOption =
+  components["schemas"]["RewriteQuoteOptionAgreementResponse"];
 
 export interface PolicyRewriteQuoteOptions {
   start_date: string;
   agreements: PolicyRewriteAgreementOption[];
-  lines_of_business: Array<{ id: number; name: string }>;
+  lines_of_business: components["schemas"]["RewriteQuoteOptionLineResponse"][];
   broker_information?: RewriteBrokerInformation;
 }
 
@@ -2216,7 +2208,7 @@ export const policyRewriteApi = {
 
   async listQuotes(
     customerCode: string,
-    coverageType?: "auto" | "home" | "template" | "form",
+    coverageType?: "auto" | "home" | "template" | "form" | "commercial",
   ): Promise<PolicyRewriteLineQuote[]> {
     const path = `/accounts/${customerCode}/policy-rewrite/quotes`;
     const response = coverageType

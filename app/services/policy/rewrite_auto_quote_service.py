@@ -423,7 +423,8 @@ def financial_summary(transactions, *, opening_premium_unrecorded=False):
 
 def financial_basis_identity(basis):
     identity = deepcopy(basis)
-    identity["company"].pop("rate", None)
+    for field in ("id", "rate", "effective_date", "label"):
+        identity["company"].pop(field, None)
     for tier in ("brokerage", "branch", "agent"):
         identity[tier].pop("percentage", None)
     return identity

@@ -26,10 +26,10 @@ def test_policy_contracts_do_not_expose_or_accept_billing_type(schema):
 
 
 def test_billing_removal_preserves_ledger_and_review_snapshots(
-    app, db, make_user, admin_headers,
+    compat_asgi_client, db, make_user, admin_headers,
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
-    response = app.test_client().post(
+    response = compat_asgi_client.post(
         f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
         json=_quote_payload(member, company, lob, agreement),
         headers=admin_headers,

@@ -1,4 +1,14 @@
-"""API for quotes stored in the isolated policy-rewrite workflow."""
+"""DEPRECATED(modernization): Legacy Flask Policy Rewrite Quotes, Options, Intake & Auto endpoints.
+
+Replaced by FastAPI `app/routers/policy_rewrite.py` + `app/schemas/policy_rewrite.py` +
+`app/services/policy/rewrite_quote_api_service.py` (Track B, Slice B2).
+
+All `@api_bp.route` decorators have been removed so importing the shared helper functions
+(`_error`, `_account_for_user`, `_quote_for_account`, `_serialize_quote`, `_serialize_transaction`)
+from Slice B3 blueprints (`policy_rewrite_changes`, `policy_rewrite_cancellations`,
+`policy_rewrite_corrections`, `policy_rewrite_renewals`) will not re-register legacy Flask routes.
+Scheduled for removal once Slice B3 completes.
+"""
 
 import logging
 from copy import deepcopy
@@ -64,7 +74,6 @@ def _error(message, status, *, label="Policy rewrite request failed", details=No
     return jsonify(payload), status
 
 
-@api_bp.route("/policy-rewrite/prospects/import-quote", methods=["POST"])
 def import_policy_rewrite_prospect_quote():
     from .policy_rewrite_intake_schemas import RewriteProspectQuoteIntakeSchema
     from app.services.policy.rewrite_prospect_intake import import_prospect_quote
@@ -101,7 +110,6 @@ def import_policy_rewrite_prospect_quote():
     }}), 201
 
 
-@api_bp.route("/policy-rewrite/auto/coverage-catalogue", methods=["GET"])
 def policy_rewrite_auto_coverage_catalogue():
     if get_current_user() is None:
         return _error("Authentication required.", 401, label="Unauthorized")
@@ -120,7 +128,6 @@ def policy_rewrite_auto_coverage_catalogue():
     })
 
 
-@api_bp.route("/policy-rewrite/auto/parse-quote", methods=["POST"])
 def parse_policy_rewrite_auto_quote():
     if get_current_user() is None:
         return _error("Authentication required.", 401, label="Unauthorized")
@@ -141,7 +148,6 @@ def parse_policy_rewrite_auto_quote():
     return jsonify({"success": True, "data": result})
 
 
-@api_bp.route("/policy-rewrite/auto/members/<int:member_id>/driver-history", methods=["GET"])
 def policy_rewrite_auto_driver_history(member_id):
     user = get_current_user()
     if user is None:
@@ -311,10 +317,6 @@ def _contract_snapshot(quote):
     return contract_snapshot(quote)
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/quote-options",
-    methods=["GET"],
-)
 def get_policy_rewrite_quote_options(customer_code):
     account, _user = _account_for_user(customer_code)
     if not account:
@@ -334,7 +336,6 @@ def get_policy_rewrite_quote_options(customer_code):
     return _quote_options_response(account, coverage_type, start_date)
 
 
-@api_bp.route("/policy-rewrite/prospects/quote-options", methods=["GET"])
 def get_policy_rewrite_prospect_quote_options():
     from .policy_rewrite_intake_schemas import RewriteProspectQuoteOptionsSchema
     from app.services.account_service import assign_creation_ownership
@@ -470,10 +471,6 @@ def _serialize_policy_form_for_account(account, form_id, form_version):
     }
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/lines/<int:line_id>/coverage-form",
-    methods=["GET"],
-)
 def get_policy_rewrite_line_form(customer_code, line_id):
     account, _user = _account_for_user(customer_code)
     if not account:
@@ -499,10 +496,6 @@ def get_policy_rewrite_line_form(customer_code, line_id):
     return jsonify({"success": True, "data": data})
 
 
-@api_bp.route(
-    "/policy-rewrite/quotes/<int:quote_id>/coverage-form",
-    methods=["GET"],
-)
 def get_policy_rewrite_quote_form(quote_id):
     user = get_current_user()
     if user is None:
@@ -542,10 +535,6 @@ def get_policy_rewrite_quote_form(quote_id):
     return jsonify({"success": True, "data": data})
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/assets",
-    methods=["PUT"],
-)
 def correct_policy_rewrite_assets(customer_code, quote_id):
     account, user = _account_for_user(customer_code)
     if not account:
@@ -657,10 +646,6 @@ def correct_policy_rewrite_assets(customer_code, quote_id):
         return _error("The policy assets could not be corrected. No changes were saved.", 500)
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/quotes",
-    methods=["GET"],
-)
 def list_policy_rewrite_auto_quotes(customer_code):
     account, _user = _account_for_user(customer_code)
     if not account:
@@ -706,10 +691,6 @@ def list_policy_rewrite_auto_quotes(customer_code):
     })
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/quotes",
-    methods=["POST"],
-)
 def create_policy_rewrite_auto_quote(customer_code):
     account, user = _account_for_user(customer_code)
     if not account:
@@ -748,10 +729,6 @@ def create_policy_rewrite_auto_quote(customer_code):
     return jsonify({"success": True, "data": _serialize_quote(quote)}), 201
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>",
-    methods=["GET"],
-)
 def get_policy_rewrite_auto_quote(customer_code, quote_id):
     account, user = _account_for_user(customer_code)
     if not account:
@@ -766,10 +743,6 @@ def get_policy_rewrite_auto_quote(customer_code, quote_id):
     return jsonify({"success": True, "data": _serialize_quote(quote, transaction, transactions)})
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/withdraw",
-    methods=["POST"],
-)
 def withdraw_policy_rewrite_auto_quote(customer_code, quote_id):
     account, user = _account_for_user(customer_code)
     if not account:
@@ -816,10 +789,6 @@ def withdraw_policy_rewrite_auto_quote(customer_code, quote_id):
         return _error("The quote could not be withdrawn. No changes were saved.", 500)
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/revisions",
-    methods=["GET"],
-)
 def get_policy_rewrite_auto_revisions(customer_code, quote_id):
     from app.services.policy import rewrite_cancellation_service as cancellations
 
@@ -867,10 +836,6 @@ def get_policy_rewrite_auto_revisions(customer_code, quote_id):
     })
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>",
-    methods=["PUT"],
-)
 def update_policy_rewrite_auto_quote(customer_code, quote_id):
     account, user = _account_for_user(customer_code)
     if not account:
@@ -940,10 +905,6 @@ def update_policy_rewrite_auto_quote(customer_code, quote_id):
     return jsonify({"success": True, "data": _serialize_quote(quote)})
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/review",
-    methods=["POST"],
-)
 def review_policy_rewrite_auto_quote(customer_code, quote_id):
     account, user = _account_for_user(customer_code)
     if not account:
@@ -1021,10 +982,6 @@ def review_policy_rewrite_auto_quote(customer_code, quote_id):
     })
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/issue",
-    methods=["POST"],
-)
 def issue_policy_rewrite_auto_quote(customer_code, quote_id):
     account, user = _account_for_user(customer_code)
     if not account:
@@ -1137,10 +1094,6 @@ def issue_policy_rewrite_auto_quote(customer_code, quote_id):
     })
 
 
-@api_bp.route(
-    "/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/finalize-financials",
-    methods=["POST"],
-)
 def finalize_policy_rewrite_financials(customer_code, quote_id):
     account, user = _account_for_user(customer_code)
     if not account:

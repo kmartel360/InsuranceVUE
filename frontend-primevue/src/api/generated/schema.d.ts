@@ -162,6 +162,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/policy-rewrite/lines/{line_id}/coverage-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Line Coverage Form Route */
+        get: operations["get_line_coverage_form_route_api_accounts__customer_code__policy_rewrite_lines__line_id__coverage_form_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quote-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Account Quote Options Route */
+        get: operations["get_account_quote_options_route_api_accounts__customer_code__policy_rewrite_quote_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Account Quotes Route */
+        get: operations["list_account_quotes_route_api_accounts__customer_code__policy_rewrite_quotes_get"];
+        put?: never;
+        /** Create Account Quote Route */
+        post: operations["create_account_quote_route_api_accounts__customer_code__policy_rewrite_quotes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Account Quote Route */
+        get: operations["get_account_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__get"];
+        /** Update Account Quote Route */
+        put: operations["update_account_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Correct Quote Assets Route */
+        put: operations["correct_quote_assets_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__assets_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-quote-proposal": {
         parameters: {
             query?: never;
@@ -265,6 +352,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/finalize-financials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finalize Quote Financials Route */
+        post: operations["finalize_quote_financials_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__finalize_financials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/home-quote-proposal": {
         parameters: {
             query?: never;
@@ -299,6 +403,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue Quote Route */
+        post: operations["issue_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__issue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/liability-slips": {
         parameters: {
             query?: never;
@@ -316,6 +437,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Quote Route */
+        post: operations["review_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Quote Revisions Route */
+        get: operations["get_quote_revisions_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__revisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/revisions/{revision_id}/documents": {
         parameters: {
             query?: never;
@@ -327,6 +482,23 @@ export interface paths {
         put?: never;
         /** Generate Revision Document Route */
         post: operations["generate_revision_document_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__revisions__revision_id__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw Quote Route */
+        post: operations["withdraw_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__withdraw_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1647,6 +1819,57 @@ export interface paths {
         patch: operations["set_rewrite_transaction_reconciled_api_policy_rewrite_analytics_earnings_transactions__ledger___transaction_id__reconcile_patch"];
         trace?: never;
     };
+    "/api/policy-rewrite/auto/coverage-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auto Coverage Catalogue Route */
+        get: operations["auto_coverage_catalogue_route_api_policy_rewrite_auto_coverage_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/auto/members/{member_id}/driver-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auto Driver History Route */
+        get: operations["auto_driver_history_route_api_policy_rewrite_auto_members__member_id__driver_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/auto/parse-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Parse Auto Quote Route */
+        post: operations["parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-rewrite/document-field-catalogue": {
         parameters: {
             query?: never;
@@ -1717,6 +1940,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/policy-rewrite/home/coverage-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home Coverage Catalogue Route */
+        get: operations["home_coverage_catalogue_route_api_policy_rewrite_home_coverage_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/home/parse-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Parse Home Quote Route */
+        post: operations["parse_home_quote_route_api_policy_rewrite_home_parse_quote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-rewrite/lines/{line_id}/template": {
         parameters: {
             query?: never;
@@ -1726,6 +1983,57 @@ export interface paths {
         };
         /** Get Line Template Route */
         get: operations["get_line_template_route_api_policy_rewrite_lines__line_id__template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/prospects/import-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Policy Rewrite Prospect Quote Route */
+        post: operations["import_policy_rewrite_prospect_quote_route_api_policy_rewrite_prospects_import_quote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/prospects/quote-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Prospect Quote Options Route */
+        get: operations["get_prospect_quote_options_route_api_policy_rewrite_prospects_quote_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/quotes/{quote_id}/coverage-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Quote Coverage Form Route */
+        get: operations["get_quote_coverage_form_route_api_policy_rewrite_quotes__quote_id__coverage_form_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3142,6 +3450,16 @@ export interface components {
             roles: components["schemas"]["AuthRoleResponse"][];
             /** Username */
             username: string | null;
+        };
+        /** Body_parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post */
+        Body_parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post: {
+            /** File */
+            file?: string | null;
+        };
+        /** Body_parse_home_quote_route_api_policy_rewrite_home_parse_quote_post */
+        Body_parse_home_quote_route_api_policy_rewrite_home_parse_quote_post: {
+            /** File */
+            file?: string | null;
         };
         /** Body_upload_document_template_route_api_policy_rewrite_document_templates_post */
         Body_upload_document_template_route_api_policy_rewrite_document_templates_post: {
@@ -5091,6 +5409,112 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** PolicyRewriteAssetCorrectionRequest */
+        PolicyRewriteAssetCorrectionRequest: {
+            /** Contract Data */
+            contract_data: {
+                [key: string]: unknown;
+            };
+            /** Version */
+            version: number;
+        };
+        /** PolicyRewriteFinancialFinalizeRequest */
+        PolicyRewriteFinancialFinalizeRequest: {
+            /** Statement Month */
+            statement_month: string;
+            /** Version */
+            version: number;
+        };
+        /** PolicyRewriteFinancialInput */
+        PolicyRewriteFinancialInput: {
+            /** Statement Month */
+            statement_month: string;
+        };
+        /** PolicyRewriteQuoteCreateRequest */
+        PolicyRewriteQuoteCreateRequest: {
+            /** Commission Agreement Id */
+            commission_agreement_id: number;
+            /** Contract Data */
+            contract_data: {
+                [key: string]: unknown;
+            };
+            /** Contract Type */
+            contract_type?: "commercial" | null;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /** Insurance Company Id */
+            insurance_company_id: number;
+            /** Line Of Business Id */
+            line_of_business_id: number;
+            /** Named Insured Ids */
+            named_insured_ids: number[];
+            /** Notes */
+            notes?: string | null;
+            policy_information?: components["schemas"]["RewritePolicyInformationInput"] | null;
+            /** Policy Number */
+            policy_number?: string | null;
+            /** Premium */
+            premium?: (number | string) | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Statement Month */
+            statement_month?: string | null;
+        };
+        /** PolicyRewriteQuoteIssueRequest */
+        PolicyRewriteQuoteIssueRequest: {
+            financials?: components["schemas"]["PolicyRewriteFinancialInput"] | null;
+            /** Version */
+            version: number;
+        };
+        /** PolicyRewriteQuoteUpdateRequest */
+        PolicyRewriteQuoteUpdateRequest: {
+            /** Commission Agreement Id */
+            commission_agreement_id: number;
+            /** Contract Data */
+            contract_data: {
+                [key: string]: unknown;
+            };
+            /** Contract Type */
+            contract_type?: "commercial" | null;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /** Insurance Company Id */
+            insurance_company_id: number;
+            /** Line Of Business Id */
+            line_of_business_id: number;
+            /** Named Insured Ids */
+            named_insured_ids: number[];
+            /** Notes */
+            notes?: string | null;
+            policy_information?: components["schemas"]["RewritePolicyInformationInput"] | null;
+            /** Policy Number */
+            policy_number?: string | null;
+            /** Premium */
+            premium?: (number | string) | null;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Statement Month */
+            statement_month?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** PolicyRewriteQuoteVersionCommand */
+        PolicyRewriteQuoteVersionCommand: {
+            /** Version */
+            version: number;
+        };
         /** ProspectConvertRequest */
         ProspectConvertRequest: {
             /** Version */
@@ -6013,6 +6437,22 @@ export interface components {
              */
             success: boolean;
         };
+        /** RewriteDriverHistoryEnvelope */
+        RewriteDriverHistoryEnvelope: {
+            /** Candidates */
+            candidates?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** RewriteEarningsAdjustmentLine */
         RewriteEarningsAdjustmentLine: {
             /** Amount */
@@ -6160,6 +6600,33 @@ export interface components {
             /** Transaction Type */
             transaction_type: string;
         };
+        /** RewriteEnvelope */
+        RewriteEnvelope: {
+            /** Data */
+            data: unknown;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewriteFinalizeFinancialsData */
+        RewriteFinalizeFinancialsData: {
+            /** Quote Id */
+            quote_id: number;
+            transaction: components["schemas"]["RewriteTransactionResponse"] | null;
+            /** Version */
+            version: number;
+        };
+        /** RewriteFinalizeFinancialsEnvelope */
+        RewriteFinalizeFinancialsEnvelope: {
+            data: components["schemas"]["RewriteFinalizeFinancialsData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** RewriteGeneratedDocumentEnvelope */
         RewriteGeneratedDocumentEnvelope: {
             /** Data */
@@ -6260,6 +6727,39 @@ export interface components {
              */
             success: true;
         };
+        /** RewritePolicyInformationInput */
+        RewritePolicyInformationInput: {
+            /** Mailing Address1 */
+            mailing_address1?: string | null;
+            /** Mailing Address2 */
+            mailing_address2?: string | null;
+            /** Mailing City */
+            mailing_city?: string | null;
+            /** Mailing Postal Code */
+            mailing_postal_code?: string | null;
+            /** Mailing Province */
+            mailing_province?: string | null;
+            /**
+             * Mailing Same As Account
+             * @default true
+             */
+            mailing_same_as_account: boolean;
+            /** Risk Address1 */
+            risk_address1?: string | null;
+            /** Risk Address2 */
+            risk_address2?: string | null;
+            /** Risk City */
+            risk_city?: string | null;
+            /** Risk Postal Code */
+            risk_postal_code?: string | null;
+            /** Risk Province */
+            risk_province?: string | null;
+            /**
+             * Risk Same As Mailing
+             * @default true
+             */
+            risk_same_as_mailing: boolean;
+        };
         /** RewriteQuoteDocumentFieldsData */
         RewriteQuoteDocumentFieldsData: {
             /** Assets */
@@ -6316,6 +6816,56 @@ export interface components {
              */
             success: boolean;
         };
+        /** RewriteQuoteOptionAgreementResponse */
+        RewriteQuoteOptionAgreementResponse: {
+            /** Commission Rate */
+            commission_rate: number;
+            /** Eligibility Error */
+            eligibility_error: string | null;
+            /** Eligible */
+            eligible: boolean;
+            /** Id */
+            id: number;
+            /** Insurance Company Id */
+            insurance_company_id: number;
+            /** Insurance Company Name */
+            insurance_company_name: string | null;
+            /** Label */
+            label: string | null;
+            /** Line Of Business Id */
+            line_of_business_id: number;
+            /** Line Of Business Name */
+            line_of_business_name: string | null;
+        };
+        /** RewriteQuoteOptionLineResponse */
+        RewriteQuoteOptionLineResponse: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** RewriteQuoteOptionsData */
+        RewriteQuoteOptionsData: {
+            /** Agreements */
+            agreements: components["schemas"]["RewriteQuoteOptionAgreementResponse"][];
+            /** Broker Information */
+            broker_information?: {
+                [key: string]: unknown;
+            } | null;
+            /** Lines Of Business */
+            lines_of_business: components["schemas"]["RewriteQuoteOptionLineResponse"][];
+            /** Start Date */
+            start_date: string;
+        };
+        /** RewriteQuoteOptionsEnvelope */
+        RewriteQuoteOptionsEnvelope: {
+            data: components["schemas"]["RewriteQuoteOptionsData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** RewriteReconcileSchema */
         RewriteReconcileSchema: {
             /** Reconciled */
@@ -6347,6 +6897,26 @@ export interface components {
             /** Reconciled By */
             reconciled_by: string | null;
         };
+        /** RewriteReviewResultData */
+        RewriteReviewResultData: {
+            /** Quote Id */
+            quote_id: number;
+            /** Quote Version */
+            quote_version: number;
+            /** Reviewed At */
+            reviewed_at: string;
+            /** Revision Id */
+            revision_id: number;
+        };
+        /** RewriteReviewResultEnvelope */
+        RewriteReviewResultEnvelope: {
+            data: components["schemas"]["RewriteReviewResultData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** RewriteTemplateVersionData */
         RewriteTemplateVersionData: {
             /** Id */
@@ -6364,6 +6934,33 @@ export interface components {
              * @default true
              */
             success: boolean;
+        };
+        /** RewriteTransactionResponse */
+        RewriteTransactionResponse: {
+            /** Agent Amount */
+            agent_amount: number | null;
+            /** Branch Amount */
+            branch_amount: number | null;
+            /** Brokerage Amount */
+            brokerage_amount: number | null;
+            /** Effective Date */
+            effective_date: string;
+            /** Gross Commission */
+            gross_commission: number | null;
+            /** Id */
+            id: number;
+            /** Insurer Rate */
+            insurer_rate: unknown;
+            /** Premium */
+            premium: number | null;
+            /** Reconciled */
+            reconciled: boolean;
+            /** Statement Month */
+            statement_month: string | null;
+            /** Status */
+            status: string;
+            /** Transaction Type */
+            transaction_type: string;
         };
         /** RoleEnvelope */
         RoleEnvelope: {
@@ -7763,6 +8360,244 @@ export interface operations {
             };
         };
     };
+    get_line_coverage_form_route_api_accounts__customer_code__policy_rewrite_lines__line_id__coverage_form_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_account_quote_options_route_api_accounts__customer_code__policy_rewrite_quote_options_get: {
+        parameters: {
+            query?: {
+                coverage_type?: string;
+                start_date?: string;
+            };
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteQuoteOptionsEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_account_quotes_route_api_accounts__customer_code__policy_rewrite_quotes_get: {
+        parameters: {
+            query?: {
+                coverage_type?: string | null;
+            };
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_account_quote_route_api_accounts__customer_code__policy_rewrite_quotes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRewriteQuoteCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_account_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_account_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRewriteQuoteUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_quote_assets_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__assets_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRewriteAssetCorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     download_auto_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_quote_proposal_get: {
         parameters: {
             query?: {
@@ -8016,6 +8851,42 @@ export interface operations {
             };
         };
     };
+    finalize_quote_financials_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__finalize_financials_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRewriteFinancialFinalizeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteFinalizeFinancialsEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     download_home_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__home_quote_proposal_get: {
         parameters: {
             query?: {
@@ -8091,6 +8962,42 @@ export interface operations {
             };
         };
     };
+    issue_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__issue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRewriteQuoteIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     generate_quote_liability_slips_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__liability_slips_post: {
         parameters: {
             query?: never;
@@ -8114,6 +9021,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRewriteQuoteVersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteReviewResultEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quote_revisions_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__revisions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
                 };
             };
             /** @description Validation Error */
@@ -8151,6 +9126,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRewriteQuoteVersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
                 };
             };
             /** @description Validation Error */
@@ -11557,6 +12568,104 @@ export interface operations {
             };
         };
     };
+    auto_coverage_catalogue_route_api_policy_rewrite_auto_coverage_catalogue_get: {
+        parameters: {
+            query: {
+                effective_date: string;
+                ownership?: "owned" | "leased" | "financed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auto_driver_history_route_api_policy_rewrite_auto_members__member_id__driver_history_get: {
+        parameters: {
+            query?: {
+                exclude_id?: number | null;
+            };
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteDriverHistoryEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     document_field_catalogue_route_api_policy_rewrite_document_field_catalogue_get: {
         parameters: {
             query?: {
@@ -11758,6 +12867,70 @@ export interface operations {
             };
         };
     };
+    home_coverage_catalogue_route_api_policy_rewrite_home_coverage_catalogue_get: {
+        parameters: {
+            query?: {
+                policy_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_home_quote_route_api_policy_rewrite_home_parse_quote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_parse_home_quote_route_api_policy_rewrite_home_parse_quote_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_line_template_route_api_policy_rewrite_lines__line_id__template_get: {
         parameters: {
             query?: {
@@ -11778,6 +12951,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewriteLineTemplateEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_policy_rewrite_prospect_quote_route_api_policy_rewrite_prospects_import_quote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_prospect_quote_options_route_api_policy_rewrite_prospects_quote_options_get: {
+        parameters: {
+            query: {
+                coverage_type: "auto" | "home";
+                start_date: string;
+                existing_customer_code?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteQuoteOptionsEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quote_coverage_form_route_api_policy_rewrite_quotes__quote_id__coverage_form_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
                 };
             };
             /** @description Validation Error */

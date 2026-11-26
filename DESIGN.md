@@ -101,6 +101,8 @@ This system explicitly rejects interfaces that are playful or flashy, that feel 
 - Familiar form controls and table patterns tuned for business throughput
 - Accent color used sparingly so actions stay legible and trustworthy
 
+**Implementation:** Built in `frontend-primevue/` on **PrimeVue 4** (custom `AppTheme` extending Aura in `src/plugins/theme.ts`) and **Tailwind CSS v4** (`src/assets/main.css`, `--app-sidebar-width: 260px`, `--app-header-height: 64px`). Dark mode uses the `.app-dark` class selector, letting PrimeVue's `--p-surface-*` tokens flip automatically across light and dark surfaces.
+
 ## 2. Colors
 
 The palette is restrained and workmanlike: soft neutrals for content, navy for structure, and slate for action, with amber reserved for admin or caution states.

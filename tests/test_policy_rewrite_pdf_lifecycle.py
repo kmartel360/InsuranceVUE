@@ -22,7 +22,7 @@ from tests.test_account_reset import enable, preview, reset
 from tests.test_policy_rewrite_auto_quotes import _rewrite_auto_setup
 
 
-ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 MONEY = ("gross_commission", "brokerage_amount", "branch_amount", "agent_amount")
 CASES = [
     {
@@ -58,7 +58,7 @@ CASES = [
 @pytest.fixture(scope="module", params=CASES, ids=lambda case: case["file"])
 def pdf_quote(request):
     case = request.param
-    path = ROOT / case["file"]
+    path = FIXTURES / case["file"]
     assert path.is_file(), f"Required local acceptance PDF is missing: {case['file']}"
     return case, parse_auto_quote_preview(str(path))
 
@@ -141,10 +141,10 @@ def anonymized_contract(parsed, members):
 
 
 @pytest.fixture
-def issued_policy(app, db, make_user, admin_headers, pdf_quote, clock):
+def issued_policy(compat_asgi_client, db, make_user, admin_headers, pdf_quote, clock):
     case, _ = pdf_quote
-    client = app.test_client()
-    with (ROOT / case["file"]).open("rb") as source:
+    client = compat_asgi_client
+    with (FIXTURES / case["file"]).open("rb") as source:
         parsed = data(client.post("/api/policy-rewrite/auto/parse-quote", headers=admin_headers,
                                   data={"file": (source, "quote.pdf")}))
     assert models.PolicyRewriteQuote.query.count() == 0
@@ -256,9 +256,9 @@ def evidence():
     }
 
 
-def test_real_pdf_source_facts_and_parse_endpoint(pdf_quote, client, admin_headers):
+def test_real_pdf_source_facts_and_parse_endpoint(pdf_quote, compat_asgi_client, admin_headers):
     case, parsed = pdf_quote
-    with pdfplumber.open(ROOT / case["file"]) as pdf:
+    with pdfplumber.open(FIXTURES / case["file"]) as pdf:
         pages = [page.extract_text() or "" for page in pdf.pages]
     text = "\n".join(pages)
     assert f'Total Premium ${case["premium"]:,.2f}' in text
@@ -287,8 +287,8 @@ def test_real_pdf_source_facts_and_parse_endpoint(pdf_quote, client, admin_heade
             assert rows["opcf_23a"]["is_waived"] is False
     assert sum(row["vehicle_premium"] for row in parsed["vehicles"]) == parsed["premium"]
     assert tuple(len(parsed["drivers"][0][key]) for key in ("claims", "convictions", "lapses", "suspensions")) == case["history"]
-    with (ROOT / case["file"]).open("rb") as source:
-        uploaded = data(client.post("/api/policy-rewrite/auto/parse-quote", headers=admin_headers,
+    with (FIXTURES / case["file"]).open("rb") as source:
+        uploaded = data(compat_asgi_client.post("/api/policy-rewrite/auto/parse-quote", headers=admin_headers,
                                     data={"file": (source, "quote.pdf")}))
     assert uploaded["premium"] == case["premium"]
     assert len(uploaded["vehicles"]) == len(case["vehicles"])
@@ -470,7 +470,7 @@ def test_pdf_reset_and_repeat_same_policy_identity(issued_policy, admin_headers,
     account = make_account(db, customer_code=code, policy_rewrite_enabled=True, **context)
     members = [make_member(db, account, first_name="Synthetic", last_name=f"Driver {index + 1}")
                for index in range(len(pdf_quote[1]["drivers"]))]
-    with (ROOT / pdf_quote[0]["file"]).open("rb") as source:
+    with (FIXTURES / pdf_quote[0]["file"]).open("rb") as source:
         reparsed = data(client.post("/api/policy-rewrite/auto/parse-quote", headers=admin_headers,
                                     data={"file": (source, "quote.pdf")}))
     payload = {
@@ -489,18 +489,18 @@ def test_pdf_reset_and_repeat_same_policy_identity(issued_policy, admin_headers,
     assert models.PolicyRewriteQuote.query.count() == 1
 
 
-@pytest.mark.parametrize("filename", ["tenants.pdf", "docs/Blake Petel - test.pdf"])
-def test_non_auto_or_image_only_pdf_is_rejected_without_business_writes(client, admin_headers, filename):
-    with (ROOT / filename).open("rb") as source:
-        response = client.post("/api/policy-rewrite/auto/parse-quote", headers=admin_headers,
+@pytest.mark.parametrize("filename", ["tenants.pdf", "Blake Petel - test.pdf"])
+def test_non_auto_or_image_only_pdf_is_rejected_without_business_writes(compat_asgi_client, admin_headers, filename):
+    with (FIXTURES / filename).open("rb") as source:
+        response = compat_asgi_client.post("/api/policy-rewrite/auto/parse-quote", headers=admin_headers,
                                data={"file": (source, "quote.pdf")})
     assert response.status_code == 400
     assert response.json["success"] is False
     assert models.PolicyRewriteQuote.query.count() == models.PolicyRewriteTransaction.query.count() == 0
 
 
-def test_unreadable_pdf_is_rejected_without_business_writes(client, admin_headers):
-    response = client.post("/api/policy-rewrite/auto/parse-quote", headers=admin_headers,
+def test_unreadable_pdf_is_rejected_without_business_writes(compat_asgi_client, admin_headers):
+    response = compat_asgi_client.post("/api/policy-rewrite/auto/parse-quote", headers=admin_headers,
                            data={"file": (io.BytesIO(b"not a PDF"), "quote.pdf")})
     assert response.status_code == 400
     assert models.PolicyRewriteQuote.query.count() == 0

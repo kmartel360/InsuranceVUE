@@ -78,7 +78,7 @@ catalog, and records the proven captured revision. The checker applies subsequen
 migrations and cleans up its database afterward.
 
 **Current result:** restore from `drop_client_quotes_001`, upgrade to the current
-`dr14_domain_constraints_001` head, and ORM comparison pass with zero drift
+Alembic head (`seed_iam_roles_001`), and ORM comparison pass with zero drift
 operations. The checker remains strict and never auto-applies comparison
 suggestions. The Flask-Session-owned table is explicitly outside application-
 owned comparison when not mapped. See the baseline notes for the scope and
@@ -95,7 +95,8 @@ fails at `add_category_type_field` because the original initial schema is missin
 See [migration status and test guarantees](../tests/README.md).
 
 These commands explicitly read `TEST_DATABASE_URL`. Do not assume the production
-application factory or a generic `flask db upgrade` uses that variable.
+application factory or a generic `FLASK_APP=app:create_app flask db upgrade` uses
+that variable.
 
 ## Reset or remove
 

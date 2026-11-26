@@ -171,6 +171,7 @@ def test_renewal_starts_all_application_remarks_blank_without_erasing_predecesso
     data(client.put(path + "/assets", headers=admin_headers, json={
         "version": version(client, path, admin_headers), "contract_data": correction,
     }))
+    db.session.expire_all()
     corrected_source = deepcopy(issued_snapshot(quote, active_tip(quote)))
     renewal = prepare(client, path, admin_headers, opening, agreement, f"{clock}T12:00")
     assert "application_remarks" not in renewal["contract_data"]

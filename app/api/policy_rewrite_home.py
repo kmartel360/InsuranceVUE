@@ -1,4 +1,7 @@
-"""Read-only Home quote preview and coverage catalogue for policy rewrite."""
+"""DEPRECATED(modernization): Superseded by FastAPI router ``app/routers/policy_rewrite.py`` (Track B Slice B2).
+
+Unregistered from ``app/api/__init__.py``; kept temporarily for reference until final Flask removal.
+"""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory

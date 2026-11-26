@@ -96,11 +96,30 @@ def client(app, db):
     return app.test_client()
 
 
+def get_asgi_app(flask_app):
+    cached = getattr(flask_app, "_cached_asgi_app", None)
+    if cached is None:
+        from app.asgi import create_asgi_app
+
+        cached = create_asgi_app(flask_app)
+        flask_app._cached_asgi_app = cached
+    return cached
+
+
+def compat_client_for(flask_app):
+    """Build a Flask-compatible ASGI TestClient from a Flask ``app`` fixture.
+
+    Useful inside shared helper functions (e.g. ``_financial_policy(app, ...)``)
+    that are called by dozens of tests without changing their signature.
+    """
+    from fastapi.testclient import TestClient
+
+    return _FlaskCompatAsgiClient(TestClient(get_asgi_app(flask_app)))
+
+
 @pytest.fixture(scope="session")
 def asgi_app(app):
-    from app.asgi import create_asgi_app
-
-    return create_asgi_app(app)
+    return get_asgi_app(app)
 
 
 @pytest.fixture
@@ -192,6 +211,9 @@ class _FlaskCompatAsgiClient:
             **kwargs,
         )
         return _FlaskCompatResponse(resp)
+
+    def request(self, method, path, **kwargs):
+        return self._request(method, path, **kwargs)
 
     def get(self, path, **kwargs):
         return self._request("GET", path, **kwargs)

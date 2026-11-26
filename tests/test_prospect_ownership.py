@@ -708,7 +708,7 @@ def test_local_echelon_pdf_creates_prospect_member_and_six_month_quote(
 ):
     from app.services.auto_policy.quote_preview import parse_auto_quote_preview
 
-    path = Path(__file__).resolve().parents[1] / "Arianna.pdf"
+    path = Path(__file__).resolve().parent / "fixtures" / "Arianna.pdf"
     if not path.exists():
         pytest.skip("Optional user-provided local PDF is not distributed with the tests.")
     quote = parse_auto_quote_preview(str(path))

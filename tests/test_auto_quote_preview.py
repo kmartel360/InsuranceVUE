@@ -369,7 +369,7 @@ def test_malformed_pdf_has_a_readable_validation_error(tmp_path):
 
 @pytest.mark.parametrize("filename", ["deborah_parsons_auto_quote.pdf", "dummy_quote_test.pdf"])
 def test_local_user_sample_regression_without_committing_private_documents(filename):
-    path = Path(__file__).resolve().parents[1] / filename
+    path = Path(__file__).resolve().parent / "fixtures" / filename
     if not path.exists():
         pytest.skip("Optional user-provided local PDF is not distributed with the tests.")
     preview = quote_preview.parse_auto_quote_preview(str(path))

@@ -30,8 +30,9 @@ def enable(db):
 
 def preview(asgi_client, code, headers):
     response = asgi_client.get(f"/api/accounts/{code}/test-reset", headers=headers)
-    assert response.status_code == 200, response.json()
-    return response.json()["data"]["preview"]
+    payload = response.json() if callable(response.json) else response.json
+    assert response.status_code == 200, payload
+    return payload["data"]["preview"]
 
 
 def reset(asgi_client, code, headers, loaded):

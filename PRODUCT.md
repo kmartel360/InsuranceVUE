@@ -6,11 +6,11 @@ product
 
 ## Users
 
-Insurance brokers and brokerage staff use this app during active client and policy work. Their day-to-day context is operational: selling policies, processing changes, managing renewals, tracking activities, and keeping client records accurate without breaking workflow momentum.
+Insurance brokers and brokerage staff use this app during active client and policy work. Their day-to-day context is operational: managing accounts and household/business members, intake and quoting across Auto, Home, and Commercial lines, processing policy changes and renewals, tracking activities, generating client documents, and monitoring commissions without breaking workflow momentum.
 
 ## Product Purpose
 
-InsureManager is an insurance operations workspace for managing clients, policies, activities, documents, commissions, and administrative configuration in one system. Its purpose is to help brokers move policy sales and policy-change work forward quickly, accurately, and with enough visibility that the app supports the workflow instead of slowing it down.
+InsureManager is an insurance brokerage operations workspace for managing accounts, members, prospects, policies (quoting, binding, changes, renewals, and cancellations), activities, documents and templates, commissions and earnings, broker budgets/expenses, and administrative configuration in one system. Its purpose is to help brokers move policy sales and servicing work forward quickly, accurately, and with enough visibility that the app supports the workflow instead of slowing it down.
 
 ## Brand Personality
 

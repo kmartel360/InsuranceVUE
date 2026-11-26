@@ -269,7 +269,7 @@ def test_certificate_office_mappings_use_saved_assignment_and_freeze_new_snapsho
     db.session.flush()
     backend.quote.brokerage_id, backend.quote.branch_id = unrelated.id, unrelated_branch.id
 
-    metadata = json.loads((Path(__file__).resolve().parents[1] / "Certificate_of_Liability_template.json").read_text())
+    metadata = json.loads((Path(__file__).resolve().parent / "fixtures" / "Certificate_of_Liability_template.json").read_text())
     targets = ("brokerage_name", "brokerage_address1", "brokerage_city_province", "brokerage_postal_code")
     mappings = {key: metadata["field_mappings"][key] for key in targets}
     catalogue = backend.client.get(
@@ -413,6 +413,7 @@ def test_auto_remarks_print_saved_corrections_and_exact_revisions_without_writes
         models.Document, models.PolicyRewriteTransaction, models.PolicyRewriteLifecycleTransaction,
         models.PolicyRewriteRevision, models.PolicyRewriteChange,
     )] == counts
+    db.session.refresh(backend.quote)
     assert backend.quote.version == current_version
     assert backend.revision.contract_snapshot == original
 
@@ -485,7 +486,7 @@ def test_auto_remarks_preserves_original_question_and_signature_positions():
     reader = PdfReader(render_auto_remarks({
         "policy": {}, "company": {}, "contract": auto._document_context(contract),
     }))
-    original = PdfReader(Path(__file__).resolve().parents[1] / "autoremarks.pdf")
+    original = PdfReader(Path(__file__).resolve().parent / "fixtures" / "autoremarks.pdf")
 
     def positioned_text(page, remove_choices=False):
         parts = set()

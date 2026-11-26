@@ -2794,6 +2794,42 @@
         "title": "AuthUserResponse",
         "type": "object"
       },
+      "Body_parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          }
+        },
+        "title": "Body_parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post",
+        "type": "object"
+      },
+      "Body_parse_home_quote_route_api_policy_rewrite_home_parse_quote_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          }
+        },
+        "title": "Body_parse_home_quote_route_api_policy_rewrite_home_parse_quote_post",
+        "type": "object"
+      },
       "Body_upload_document_template_route_api_policy_rewrite_document_templates_post": {
         "properties": {
           "file": {
@@ -9542,6 +9578,375 @@
         "title": "PhoneEntry",
         "type": "object"
       },
+      "PolicyRewriteAssetCorrectionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "contract_data": {
+            "additionalProperties": true,
+            "title": "Contract Data",
+            "type": "object"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "contract_data"
+        ],
+        "title": "PolicyRewriteAssetCorrectionRequest",
+        "type": "object"
+      },
+      "PolicyRewriteFinancialFinalizeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "statement_month": {
+            "maxLength": 7,
+            "minLength": 7,
+            "title": "Statement Month",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "statement_month",
+          "version"
+        ],
+        "title": "PolicyRewriteFinancialFinalizeRequest",
+        "type": "object"
+      },
+      "PolicyRewriteFinancialInput": {
+        "additionalProperties": false,
+        "properties": {
+          "statement_month": {
+            "maxLength": 7,
+            "minLength": 7,
+            "title": "Statement Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement_month"
+        ],
+        "title": "PolicyRewriteFinancialInput",
+        "type": "object"
+      },
+      "PolicyRewriteQuoteCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "commission_agreement_id": {
+            "minimum": 1.0,
+            "title": "Commission Agreement Id",
+            "type": "integer"
+          },
+          "contract_data": {
+            "additionalProperties": true,
+            "title": "Contract Data",
+            "type": "object"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "const": "commercial",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "expiry_date": {
+            "format": "date",
+            "title": "Expiry Date",
+            "type": "string"
+          },
+          "insurance_company_id": {
+            "minimum": 1.0,
+            "title": "Insurance Company Id",
+            "type": "integer"
+          },
+          "line_of_business_id": {
+            "minimum": 1.0,
+            "title": "Line Of Business Id",
+            "type": "integer"
+          },
+          "named_insured_ids": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Named Insured Ids",
+            "type": "array"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "policy_information": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RewritePolicyInformationInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          },
+          "premium": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "ge": "0"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premium"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "statement_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Month"
+          }
+        },
+        "required": [
+          "insurance_company_id",
+          "line_of_business_id",
+          "commission_agreement_id",
+          "start_date",
+          "expiry_date",
+          "named_insured_ids",
+          "contract_data"
+        ],
+        "title": "PolicyRewriteQuoteCreateRequest",
+        "type": "object"
+      },
+      "PolicyRewriteQuoteIssueRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "financials": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyRewriteFinancialInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "PolicyRewriteQuoteIssueRequest",
+        "type": "object"
+      },
+      "PolicyRewriteQuoteUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "commission_agreement_id": {
+            "minimum": 1.0,
+            "title": "Commission Agreement Id",
+            "type": "integer"
+          },
+          "contract_data": {
+            "additionalProperties": true,
+            "title": "Contract Data",
+            "type": "object"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "const": "commercial",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "expiry_date": {
+            "format": "date",
+            "title": "Expiry Date",
+            "type": "string"
+          },
+          "insurance_company_id": {
+            "minimum": 1.0,
+            "title": "Insurance Company Id",
+            "type": "integer"
+          },
+          "line_of_business_id": {
+            "minimum": 1.0,
+            "title": "Line Of Business Id",
+            "type": "integer"
+          },
+          "named_insured_ids": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Named Insured Ids",
+            "type": "array"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "policy_information": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RewritePolicyInformationInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          },
+          "premium": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "ge": "0"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premium"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "statement_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Month"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "insurance_company_id",
+          "line_of_business_id",
+          "commission_agreement_id",
+          "start_date",
+          "expiry_date",
+          "named_insured_ids",
+          "contract_data",
+          "version"
+        ],
+        "title": "PolicyRewriteQuoteUpdateRequest",
+        "type": "object"
+      },
+      "PolicyRewriteQuoteVersionCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "PolicyRewriteQuoteVersionCommand",
+        "type": "object"
+      },
       "ProspectConvertRequest": {
         "additionalProperties": false,
         "properties": {
@@ -12803,6 +13208,47 @@
         "title": "RewriteDocumentTemplatesListEnvelope",
         "type": "object"
       },
+      "RewriteDriverHistoryEnvelope": {
+        "properties": {
+          "candidates": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidates"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteDriverHistoryEnvelope",
+        "type": "object"
+      },
       "RewriteEarningsAdjustmentLine": {
         "properties": {
           "amount": {
@@ -13237,6 +13683,69 @@
         "title": "RewriteEarningsTransaction",
         "type": "object"
       },
+      "RewriteEnvelope": {
+        "properties": {
+          "data": {
+            "title": "Data"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteEnvelope",
+        "type": "object"
+      },
+      "RewriteFinalizeFinancialsData": {
+        "properties": {
+          "quote_id": {
+            "title": "Quote Id",
+            "type": "integer"
+          },
+          "transaction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RewriteTransactionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quote_id",
+          "version",
+          "transaction"
+        ],
+        "title": "RewriteFinalizeFinancialsData",
+        "type": "object"
+      },
+      "RewriteFinalizeFinancialsEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteFinalizeFinancialsData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteFinalizeFinancialsEnvelope",
+        "type": "object"
+      },
       "RewriteGeneratedDocumentEnvelope": {
         "properties": {
           "data": {
@@ -13536,6 +14045,143 @@
         "title": "RewritePolicyCountsEnvelope",
         "type": "object"
       },
+      "RewritePolicyInformationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "mailing_address1": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailing Address1"
+          },
+          "mailing_address2": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailing Address2"
+          },
+          "mailing_city": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailing City"
+          },
+          "mailing_postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailing Postal Code"
+          },
+          "mailing_province": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailing Province"
+          },
+          "mailing_same_as_account": {
+            "default": true,
+            "title": "Mailing Same As Account",
+            "type": "boolean"
+          },
+          "risk_address1": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Address1"
+          },
+          "risk_address2": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Address2"
+          },
+          "risk_city": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk City"
+          },
+          "risk_postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Postal Code"
+          },
+          "risk_province": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Province"
+          },
+          "risk_same_as_mailing": {
+            "default": true,
+            "title": "Risk Same As Mailing",
+            "type": "boolean"
+          }
+        },
+        "title": "RewritePolicyInformationInput",
+        "type": "object"
+      },
       "RewriteQuoteDocumentFieldsData": {
         "properties": {
           "assets": {
@@ -13675,6 +14321,163 @@
         "title": "RewriteQuoteEmailDraftEnvelope",
         "type": "object"
       },
+      "RewriteQuoteOptionAgreementResponse": {
+        "properties": {
+          "commission_rate": {
+            "title": "Commission Rate",
+            "type": "number"
+          },
+          "eligibility_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligibility Error"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "insurance_company_id": {
+            "title": "Insurance Company Id",
+            "type": "integer"
+          },
+          "insurance_company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Company Name"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "line_of_business_id": {
+            "title": "Line Of Business Id",
+            "type": "integer"
+          },
+          "line_of_business_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Name"
+          }
+        },
+        "required": [
+          "id",
+          "insurance_company_id",
+          "insurance_company_name",
+          "line_of_business_id",
+          "line_of_business_name",
+          "label",
+          "commission_rate",
+          "eligible",
+          "eligibility_error"
+        ],
+        "title": "RewriteQuoteOptionAgreementResponse",
+        "type": "object"
+      },
+      "RewriteQuoteOptionLineResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "RewriteQuoteOptionLineResponse",
+        "type": "object"
+      },
+      "RewriteQuoteOptionsData": {
+        "properties": {
+          "agreements": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteQuoteOptionAgreementResponse"
+            },
+            "title": "Agreements",
+            "type": "array"
+          },
+          "broker_information": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broker Information"
+          },
+          "lines_of_business": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteQuoteOptionLineResponse"
+            },
+            "title": "Lines Of Business",
+            "type": "array"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_date",
+          "agreements",
+          "lines_of_business"
+        ],
+        "title": "RewriteQuoteOptionsData",
+        "type": "object"
+      },
+      "RewriteQuoteOptionsEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteQuoteOptionsData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteQuoteOptionsEnvelope",
+        "type": "object"
+      },
       "RewriteReconcileSchema": {
         "additionalProperties": false,
         "properties": {
@@ -13758,6 +14561,51 @@
         "title": "RewriteReconciliationResult",
         "type": "object"
       },
+      "RewriteReviewResultData": {
+        "properties": {
+          "quote_id": {
+            "title": "Quote Id",
+            "type": "integer"
+          },
+          "quote_version": {
+            "title": "Quote Version",
+            "type": "integer"
+          },
+          "reviewed_at": {
+            "title": "Reviewed At",
+            "type": "string"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quote_id",
+          "quote_version",
+          "revision_id",
+          "reviewed_at"
+        ],
+        "title": "RewriteReviewResultData",
+        "type": "object"
+      },
+      "RewriteReviewResultEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteReviewResultData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteReviewResultEnvelope",
+        "type": "object"
+      },
       "RewriteTemplateVersionData": {
         "properties": {
           "id": {
@@ -13792,6 +14640,115 @@
           "data"
         ],
         "title": "RewriteTemplateVersionEnvelope",
+        "type": "object"
+      },
+      "RewriteTransactionResponse": {
+        "properties": {
+          "agent_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Amount"
+          },
+          "branch_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Amount"
+          },
+          "brokerage_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brokerage Amount"
+          },
+          "effective_date": {
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "gross_commission": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Commission"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "insurer_rate": {
+            "title": "Insurer Rate"
+          },
+          "premium": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premium"
+          },
+          "reconciled": {
+            "title": "Reconciled",
+            "type": "boolean"
+          },
+          "statement_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Month"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "transaction_type": {
+            "title": "Transaction Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "transaction_type",
+          "effective_date",
+          "premium",
+          "statement_month",
+          "status",
+          "insurer_rate",
+          "reconciled",
+          "gross_commission",
+          "brokerage_amount",
+          "branch_amount",
+          "agent_amount"
+        ],
+        "title": "RewriteTransactionResponse",
         "type": "object"
       },
       "RoleEnvelope": {
@@ -17502,6 +18459,400 @@
         ]
       }
     },
+    "/api/accounts/{customer_code}/policy-rewrite/lines/{line_id}/coverage-form": {
+      "get": {
+        "operationId": "get_line_coverage_form_route_api_accounts__customer_code__policy_rewrite_lines__line_id__coverage_form_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Line Coverage Form Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quote-options": {
+      "get": {
+        "operationId": "get_account_quote_options_route_api_accounts__customer_code__policy_rewrite_quote_options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "coverage_type",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Coverage Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Start Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteQuoteOptionsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Account Quote Options Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes": {
+      "get": {
+        "operationId": "list_account_quotes_route_api_accounts__customer_code__policy_rewrite_quotes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "coverage_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Coverage Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Account Quotes Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      },
+      "post": {
+        "operationId": "create_account_quote_route_api_accounts__customer_code__policy_rewrite_quotes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteQuoteCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Account Quote Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}": {
+      "get": {
+        "operationId": "get_account_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Account Quote Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      },
+      "put": {
+        "operationId": "update_account_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteQuoteUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Account Quote Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/assets": {
+      "put": {
+        "operationId": "correct_quote_assets_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__assets_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteAssetCorrectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Correct Quote Assets Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-quote-proposal": {
       "get": {
         "operationId": "download_auto_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_quote_proposal_get",
@@ -18092,6 +19443,67 @@
         ]
       }
     },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/finalize-financials": {
+      "post": {
+        "operationId": "finalize_quote_financials_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__finalize_financials_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteFinancialFinalizeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteFinalizeFinancialsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finalize Quote Financials Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/home-quote-proposal": {
       "get": {
         "operationId": "download_home_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__home_quote_proposal_get",
@@ -18313,6 +19725,67 @@
         ]
       }
     },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/issue": {
+      "post": {
+        "operationId": "issue_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__issue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteQuoteIssueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Issue Quote Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/liability-slips": {
       "post": {
         "operationId": "generate_quote_liability_slips_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__liability_slips_post",
@@ -18371,6 +19844,118 @@
         "summary": "Generate Quote Liability Slips Route",
         "tags": [
           "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/review": {
+      "post": {
+        "operationId": "review_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteQuoteVersionCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteReviewResultEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Quote Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/revisions": {
+      "get": {
+        "operationId": "get_quote_revisions_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__revisions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Quote Revisions Route",
+        "tags": [
+          "Policy Rewrite"
         ]
       }
     },
@@ -18441,6 +20026,67 @@
         "summary": "Generate Revision Document Route",
         "tags": [
           "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/withdraw": {
+      "post": {
+        "operationId": "withdraw_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteQuoteVersionCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Quote Route",
+        "tags": [
+          "Policy Rewrite"
         ]
       }
     },
@@ -23476,6 +25122,162 @@
         ]
       }
     },
+    "/api/policy-rewrite/auto/coverage-catalogue": {
+      "get": {
+        "operationId": "auto_coverage_catalogue_route_api_policy_rewrite_auto_coverage_catalogue_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "effective_date",
+            "required": true,
+            "schema": {
+              "title": "Effective Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ownership",
+            "required": false,
+            "schema": {
+              "default": "owned",
+              "enum": [
+                "owned",
+                "leased",
+                "financed"
+              ],
+              "title": "Ownership",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Auto Coverage Catalogue Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/policy-rewrite/auto/members/{member_id}/driver-history": {
+      "get": {
+        "operationId": "auto_driver_history_route_api_policy_rewrite_auto_members__member_id__driver_history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "title": "Member Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteDriverHistoryEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Auto Driver History Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/policy-rewrite/auto/parse-quote": {
+      "post": {
+        "operationId": "parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Parse Auto Quote Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
     "/api/policy-rewrite/document-field-catalogue": {
       "get": {
         "operationId": "document_field_catalogue_route_api_policy_rewrite_document_field_catalogue_get",
@@ -23911,6 +25713,95 @@
         ]
       }
     },
+    "/api/policy-rewrite/home/coverage-catalogue": {
+      "get": {
+        "operationId": "home_coverage_catalogue_route_api_policy_rewrite_home_coverage_catalogue_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "policy_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Policy Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Home Coverage Catalogue Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/policy-rewrite/home/parse-quote": {
+      "post": {
+        "operationId": "parse_home_quote_route_api_policy_rewrite_home_parse_quote_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_home_quote_route_api_policy_rewrite_home_parse_quote_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Parse Home Quote Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
     "/api/policy-rewrite/lines/{line_id}/template": {
       "get": {
         "operationId": "get_line_template_route_api_policy_rewrite_lines__line_id__template_get",
@@ -23960,6 +25851,163 @@
         "summary": "Get Line Template Route",
         "tags": [
           "Policy Rewrite Templates"
+        ]
+      }
+    },
+    "/api/policy-rewrite/prospects/import-quote": {
+      "post": {
+        "operationId": "import_policy_rewrite_prospect_quote_route_api_policy_rewrite_prospects_import_quote_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Policy Rewrite Prospect Quote Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/policy-rewrite/prospects/quote-options": {
+      "get": {
+        "operationId": "get_prospect_quote_options_route_api_policy_rewrite_prospects_quote_options_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "coverage_type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "auto",
+                "home"
+              ],
+              "title": "Coverage Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "existing_customer_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Existing Customer Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteQuoteOptionsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect Quote Options Route",
+        "tags": [
+          "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/policy-rewrite/quotes/{quote_id}/coverage-form": {
+      "get": {
+        "operationId": "get_quote_coverage_form_route_api_policy_rewrite_quotes__quote_id__coverage_form_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Quote Coverage Form Route",
+        "tags": [
+          "Policy Rewrite"
         ]
       }
     },

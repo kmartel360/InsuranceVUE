@@ -1,5 +1,0 @@
- id | auto_policy_id | effective_date |                           change_types                            | change_document_id | linked_policy_event_id |         created_at         
-----+----------------+----------------+-------------------------------------------------------------------+--------------------+------------------------+----------------------------
- 20 |            313 | 2026-10-30     | ["driver_add", "vehicle_add", "vehicle_change", "vehicle_remove"] |                425 |                        | 2026-10-15 15:12:18.553839
-(1 row)
-

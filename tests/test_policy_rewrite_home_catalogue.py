@@ -4,8 +4,8 @@ from pathlib import Path
 import models
 
 
-def test_home_rewrite_catalogue_is_authenticated_and_type_specific(app, admin_headers):
-    client = app.test_client()
+def test_home_rewrite_catalogue_is_authenticated_and_type_specific(compat_asgi_client, admin_headers):
+    client = compat_asgi_client
     assert client.get("/api/policy-rewrite/home/coverage-catalogue").status_code == 401
 
     response = client.get(
@@ -38,9 +38,9 @@ def test_home_rewrite_catalogue_is_authenticated_and_type_specific(app, admin_he
 
 
 def test_home_rewrite_parse_route_is_read_only_and_removes_temporary_pdf(
-    app, db, admin_headers, monkeypatch,
+    compat_asgi_client, db, admin_headers, monkeypatch,
 ):
-    from app.api import policy_rewrite_home
+    from app.services.policy.rewrite_home import quote_preview
 
     captured = []
     preview = {"schema_version": 1, "policy_type": "tenant", "coverages": []}
@@ -50,12 +50,12 @@ def test_home_rewrite_parse_route_is_read_only_and_removes_temporary_pdf(
         assert Path(path).read_bytes() == b"fixture pdf"
         return preview
 
-    monkeypatch.setattr(policy_rewrite_home, "parse_home_quote_preview", parse)
+    monkeypatch.setattr(quote_preview, "parse_home_quote_preview", parse)
     before = tuple(model.query.count() for model in (
         models.PolicyRewriteQuote, models.PolicyTerm, models.HomePolicy,
     ))
 
-    response = app.test_client().post(
+    response = compat_asgi_client.post(
         "/api/policy-rewrite/home/parse-quote",
         data={"file": (io.BytesIO(b"fixture pdf"), "home.pdf")},
         headers=admin_headers,
@@ -70,11 +70,11 @@ def test_home_rewrite_parse_route_is_read_only_and_removes_temporary_pdf(
 
 
 def test_home_rewrite_parse_route_rejects_non_pdf_and_returns_parser_errors(
-    app, admin_headers, monkeypatch,
+    compat_asgi_client, admin_headers, monkeypatch,
 ):
-    from app.api import policy_rewrite_home
+    from app.services.policy.rewrite_home import quote_preview
 
-    client = app.test_client()
+    client = compat_asgi_client
     invalid_type = client.post(
         "/api/policy-rewrite/home/parse-quote",
         data={"file": (io.BytesIO(b"data"), "home.png")},
@@ -83,7 +83,7 @@ def test_home_rewrite_parse_route_rejects_non_pdf_and_returns_parser_errors(
     assert invalid_type.status_code == 400
 
     monkeypatch.setattr(
-        policy_rewrite_home,
+        quote_preview,
         "parse_home_quote_preview",
         lambda _path: (_ for _ in ()).throw(ValueError("No readable Home PDF.")),
     )

@@ -154,7 +154,7 @@ def test_template_endpoints_expose_live_and_frozen_structures(asgi_client, db, m
     assert asgi_client.get("/api/policy-rewrite/template-versions/999", headers=admin_headers).status_code == 404
 
 
-def test_template_quote_options_include_assigned_templates_only(app, db, make_user, admin_headers):
+def test_template_quote_options_include_assigned_templates_only(compat_asgi_client, db, make_user, admin_headers):
     _account, _member, company, assigned_line, _agreement, _fixture = _template_line_setup(db, make_user)
     assigned_line.coverage_type = "home"
     unassigned_line = models.LineOfBusiness(
@@ -173,7 +173,7 @@ def test_template_quote_options_include_assigned_templates_only(app, db, make_us
     ))
     db.session.commit()
 
-    response = app.test_client().get(
+    response = compat_asgi_client.get(
         f"/api/accounts/{_account.customer_code}/policy-rewrite/quote-options",
         query_string={"coverage_type": "template", "start_date": "2026-12-01"},
         headers=admin_headers,
@@ -185,7 +185,7 @@ def test_template_quote_options_include_assigned_templates_only(app, db, make_us
     assert {row["line_of_business_id"] for row in response.json["data"]["agreements"]} == {
         assigned_line.id,
     }
-    home_response = app.test_client().get(
+    home_response = compat_asgi_client.get(
         f"/api/accounts/{_account.customer_code}/policy-rewrite/quote-options",
         query_string={"coverage_type": "home", "start_date": "2026-12-01"},
         headers=admin_headers,
@@ -195,7 +195,7 @@ def test_template_quote_options_include_assigned_templates_only(app, db, make_us
 
 
 def test_template_quote_lifecycle_freezes_structure_and_renews_on_current_template(
-    app, db, make_user, admin_headers,
+    compat_asgi_client, db, make_user, admin_headers,
 ):
     account, member, company, line, agreement, fixture = _template_line_setup(db, make_user)
     line.coverage_type = "auto"
@@ -208,7 +208,7 @@ def test_template_quote_lifecycle_freezes_structure_and_renews_on_current_templa
     payload["contract_data"] = template_contract(
         business_info={"legal_name": "Acme Ltd", "has_pool": "Yes"},
     )
-    client = app.test_client()
+    client = compat_asgi_client
     base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
 
     created = client.post(base, json=payload, headers=admin_headers)

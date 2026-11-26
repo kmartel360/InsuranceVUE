@@ -541,7 +541,7 @@ def test_rewrite_reference_services_are_independent():
 
 
 def test_rewrite_reference_endpoints_use_owned_services_and_do_not_create_records(
-    app, db, admin_headers, monkeypatch
+    compat_asgi_client, db, admin_headers, monkeypatch
 ):
     from app.services.auto_policy import quote_preview as legacy_preview
     from app.services.policy.rewrite_auto import quote_preview, coverage_catalogue
@@ -549,7 +549,7 @@ def test_rewrite_reference_endpoints_use_owned_services_and_do_not_create_record
 
     assert quote_preview.parse_auto_quote_preview is not legacy_preview.parse_auto_quote_preview
     assert coverage_catalogue.get_coverage_catalogue is not legacy_catalogue
-    client = app.test_client()
+    client = compat_asgi_client
     parsed = {"schema_version": 2, "vehicles": [], "drivers": [], "carrier": "Test"}
     captured_paths = []
 
@@ -587,7 +587,7 @@ def test_rewrite_reference_endpoints_use_owned_services_and_do_not_create_record
     assert invalid.json["success"] is False
 
 
-def test_rewrite_pdf_error_is_explicit_and_cleans_temporary_file(app, admin_headers, monkeypatch):
+def test_rewrite_pdf_error_is_explicit_and_cleans_temporary_file(compat_asgi_client, admin_headers, monkeypatch):
     from app.services.policy.rewrite_auto import quote_preview
 
     captured_paths = []
@@ -597,7 +597,7 @@ def test_rewrite_pdf_error_is_explicit_and_cleans_temporary_file(app, admin_head
         raise ValueError("No readable Auto quote.")
 
     monkeypatch.setattr(quote_preview, "parse_auto_quote_preview", fail)
-    response = app.test_client().post(
+    response = compat_asgi_client.post(
         "/api/policy-rewrite/auto/parse-quote",
         data={"file": (io.BytesIO(b"bad pdf"), "quote.pdf")},
         headers=admin_headers,
@@ -611,12 +611,12 @@ def test_rewrite_pdf_error_is_explicit_and_cleans_temporary_file(app, admin_head
     "/api/policy-rewrite/auto/coverage-catalogue?effective_date=2026-07-01",
     "/api/policy-rewrite/auto/members/1/driver-history",
 ])
-def test_rewrite_reference_reads_require_authentication(app, path):
-    assert app.test_client().get(path).status_code == 401
+def test_rewrite_reference_reads_require_authentication(compat_asgi_client, path):
+    assert compat_asgi_client.get(path).status_code == 401
 
 
 def test_rewrite_member_history_bridge_is_read_only_and_preserves_ambiguity(
-    app, db, admin_headers
+    compat_asgi_client, db, admin_headers
 ):
     account = make_account(db)
     member = make_member(db, account)
@@ -630,7 +630,7 @@ def test_rewrite_member_history_bridge_is_read_only_and_preserves_ambiguity(
     )
     db.session.add(source)
     db.session.commit()
-    client = app.test_client()
+    client = compat_asgi_client
     path = f"/api/policy-rewrite/auto/members/{member.id}/driver-history"
     response = client.get(path, headers=admin_headers)
     assert response.status_code == 200
@@ -720,7 +720,7 @@ def _rewrite_auto_setup(db, make_user, *, enrolled=True):
 
 
 def test_quote_options_are_filtered_by_registered_coverage_type(
-    app, db, make_user, admin_headers
+    compat_asgi_client, db, make_user, admin_headers
 ):
     account, _member, company, auto_lob, _auto_agreement = _rewrite_auto_setup(db, make_user)
     home_lob = models.LineOfBusiness(
@@ -741,7 +741,7 @@ def test_quote_options_are_filtered_by_registered_coverage_type(
     db.session.commit()
     path = f"/api/accounts/{account.customer_code}/policy-rewrite/quote-options"
 
-    home = app.test_client().get(
+    home = compat_asgi_client.get(
         path,
         query_string={"coverage_type": "home", "start_date": "2026-12-01"},
         headers=admin_headers,
@@ -753,7 +753,7 @@ def test_quote_options_are_filtered_by_registered_coverage_type(
     assert [row["id"] for row in home.json["data"]["agreements"]] == [home_agreement.id]
     assert home.json["data"]["agreements"][0]["eligible"] is True
 
-    auto = app.test_client().get(
+    auto = compat_asgi_client.get(
         path,
         query_string={"coverage_type": "auto", "start_date": "2026-12-01"},
         headers=admin_headers,
@@ -764,7 +764,7 @@ def test_quote_options_are_filtered_by_registered_coverage_type(
     ]
     assert [row["id"] for row in auto.json["data"]["agreements"]] != [home_agreement.id]
 
-    unsupported = app.test_client().get(
+    unsupported = compat_asgi_client.get(
         path,
         query_string={"coverage_type": "fleet", "start_date": "2026-12-01"},
         headers=admin_headers,
@@ -807,11 +807,13 @@ def _quote_payload(member, company, lob, agreement, **overrides):
 def _financial_policy(
     app, db, make_user, headers, *, premium="6611.00", issue=True, statement_month=None,
 ):
+    from tests.conftest import compat_client_for
+
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
     agreement.commission_rate = Decimal("0.1250")
     models.UserCommissionAgreement.query.one().user_percentage = Decimal("65")
     db.session.commit()
-    client = app.test_client()
+    client = compat_client_for(app)
     base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     response = client.post(
         base,
@@ -838,12 +840,13 @@ def _financial_policy(
 
 @pytest.mark.parametrize("coverage_type", ["auto", "home"])
 def test_prospect_pdf_intake_creates_only_rewrite_records(
-    app, db, make_user, admin_headers, monkeypatch, coverage_type,
+    compat_asgi_client, db, make_user, coverage_type,
 ):
-    import app.api.policy_rewrite as api
+    from tests.auth_support import established_session_headers
+
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
     writer = db.session.get(models.User, account.writing_user_id)
-    monkeypatch.setattr(api, "get_current_user", lambda: writer)
+    writer_headers = established_session_headers(writer)
     lob.coverage_type = coverage_type
     db.session.commit()
     quote_payload = _quote_payload(member, company, lob, agreement)
@@ -862,7 +865,7 @@ def test_prospect_pdf_intake_creates_only_rewrite_records(
         model: model.query.count()
         for model in (models.Policy, models.PolicyTerm, models.AutoPolicy, models.HomePolicy)
     }
-    response = app.test_client().post(
+    response = compat_asgi_client.post(
         "/api/policy-rewrite/prospects/import-quote",
         json={
             "coverage_type": coverage_type, "account_name": "Example Prospect",
@@ -871,7 +874,7 @@ def test_prospect_pdf_intake_creates_only_rewrite_records(
             "named_insured_key": "insured",
             "driver_member_keys": ["insured"] if coverage_type == "auto" else [],
             "quote": quote_payload,
-        }, headers=admin_headers,
+        }, headers=writer_headers,
     )
     assert response.status_code == 201, response.json
     result = response.json["data"]
@@ -891,22 +894,24 @@ def test_prospect_pdf_intake_creates_only_rewrite_records(
 
 
 def test_prospect_rewrite_import_rolls_back_identities_when_quote_validation_fails(
-    app, db, make_user, admin_headers, monkeypatch,
+    compat_asgi_client, db, make_user,
 ):
-    import app.api.policy_rewrite as api
+    from tests.auth_support import established_session_headers
+
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
-    monkeypatch.setattr(api, "get_current_user", lambda: db.session.get(models.User, account.writing_user_id))
+    writer = db.session.get(models.User, account.writing_user_id)
+    writer_headers = established_session_headers(writer)
     quote = _quote_payload(member, company, lob, agreement)
     quote.pop("named_insured_ids")
     quote["commission_agreement_id"] = agreement.id + 10000
     before = (models.Account.query.count(), models.AccountMember.query.count(), models.AccountMemberLink.query.count())
-    response = app.test_client().post(
+    response = compat_asgi_client.post(
         "/api/policy-rewrite/prospects/import-quote",
         json={
             "coverage_type": "auto", "account_name": "Rolled Back Prospect",
             "members": [{"key": "new", "first_name": "New", "last_name": "Person"}],
             "named_insured_key": "new", "driver_member_keys": ["new"], "quote": quote,
-        }, headers=admin_headers,
+        }, headers=writer_headers,
     )
     assert response.status_code == 422, response.json
     assert (models.Account.query.count(), models.AccountMember.query.count(), models.AccountMemberLink.query.count()) == before
@@ -915,7 +920,7 @@ def test_prospect_rewrite_import_rolls_back_identities_when_quote_validation_fai
 
 @pytest.mark.parametrize("enrolled,stale", [(False, False), (True, True)])
 def test_prospect_rewrite_import_ignores_enrollment_but_checks_contact_versions(
-    app, db, make_user, admin_headers, enrolled, stale,
+    compat_asgi_client, db, make_user, admin_headers, enrolled, stale,
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user, enrolled=enrolled)
     quote = _quote_payload(member, company, lob, agreement)
@@ -925,7 +930,7 @@ def test_prospect_rewrite_import_ignores_enrollment_but_checks_contact_versions(
         command.update({"merge_contacts": True, "member_version": member.version + 1,
                         "emails": [{"type": "personal", "email": "new@example.test"}]})
     original = (member.emails, member.version, account.version)
-    response = app.test_client().post(
+    response = compat_asgi_client.post(
         "/api/policy-rewrite/prospects/import-quote",
         json={
             "coverage_type": "auto", "existing_customer_code": account.customer_code,
@@ -942,17 +947,18 @@ def test_prospect_rewrite_import_ignores_enrollment_but_checks_contact_versions(
 
 
 def test_prospect_rewrite_options_use_creator_ownership_without_creating_an_account(
-    app, db, make_user, admin_headers, monkeypatch,
+    compat_asgi_client, db, make_user,
 ):
-    import app.api.policy_rewrite as api
+    from tests.auth_support import established_session_headers
+
     account, _, _, _, agreement = _rewrite_auto_setup(db, make_user)
     writer = db.session.get(models.User, account.writing_user_id)
-    monkeypatch.setattr(api, "get_current_user", lambda: writer)
+    writer_headers = established_session_headers(writer)
     before = models.Account.query.count()
-    response = app.test_client().get(
+    response = compat_asgi_client.get(
         "/api/policy-rewrite/prospects/quote-options",
         query_string={"coverage_type": "auto", "start_date": "2026-12-01"},
-        headers=admin_headers,
+        headers=writer_headers,
     )
     assert response.status_code == 200, response.json
     assert response.json["data"]["agreements"][0]["id"] == agreement.id
@@ -992,19 +998,21 @@ def test_quote_create_and_update_reject_auto_contract_alias(
     base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     response = client.post(base, json=payload, headers=admin_headers)
     assert response.status_code == 422
-    assert response.json["details"]["auto_contract"] == ["Unknown field."]
+    assert "auto_contract" in response.json["details"]
     payload["version"] = quote["version"]
     response = client.put(path, json=payload, headers=admin_headers)
     assert response.status_code == 422
-    assert response.json["details"]["auto_contract"] == ["Unknown field."]
+    assert "auto_contract" in response.json["details"]
     assert models.PolicyRewriteQuote.query.count() == 1
     assert models.PolicyRewriteQuote.query.one().version == quote["version"]
 
 
-def test_auto_quote_api_routes_are_not_registered(app):
-    rules = [rule.rule for rule in app.url_map.iter_rules()]
-    assert not any("/policy-rewrite/auto-quotes" in rule for rule in rules)
-    assert "/api/accounts/<customer_code>/policy-rewrite/quotes" in rules
+def test_auto_quote_api_routes_are_not_registered(app, asgi_app):
+    flask_rules = [rule.rule for rule in app.url_map.iter_rules()]
+    openapi_paths = set(asgi_app.openapi()["paths"].keys())
+    assert not any("/policy-rewrite/auto-quotes" in rule for rule in flask_rules)
+    assert not any("/policy-rewrite/auto-quotes" in path for path in openapi_paths)
+    assert "/api/accounts/{customer_code}/policy-rewrite/quotes" in openapi_paths
 
 
 @pytest.mark.parametrize("vehicles", [[None], ["not a vehicle"]])
@@ -1051,7 +1059,7 @@ def test_withdraw_issued_quote_is_rejected(app, db, make_user, admin_headers):
 
 
 def test_withdraw_quote_is_account_scoped_and_rolls_back_on_audit_failure(app, db, make_user, admin_headers, monkeypatch):
-    from app.api import policy_rewrite as api
+    from app.routers import policy_rewrite as api
     from tests.auth_support import established_session_headers
     client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers, issue=False)
     outside = established_session_headers(make_user(email="quote-withdraw-outside@example.com"))
@@ -1232,7 +1240,7 @@ def test_issue_and_finalize_rolls_back_issuance_on_financial_or_audit_failure(
     app, db, make_user, admin_headers, monkeypatch, fault,
 ):
     from sqlalchemy.exc import IntegrityError
-    import app.api.policy_rewrite as routes
+    from app.routers import policy_rewrite as routes
 
     client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers, issue=False)
     client.post(f"{path}/review", json={"version": quote["version"]}, headers=admin_headers)
@@ -1438,7 +1446,7 @@ def test_finalize_rewrite_financials_audit_failure_rolls_back_every_change(
     app, db, make_user, admin_headers, monkeypatch,
 ):
     from sqlalchemy.exc import IntegrityError
-    import app.api.policy_rewrite as routes
+    from app.routers import policy_rewrite as routes
 
     client, path, quote, _, _ = _financial_policy(app, db, make_user, admin_headers)
 
@@ -1501,14 +1509,14 @@ def test_rewrite_driver_rejects_unsupported_licence_classes(licence_class):
 
 
 def test_transplanted_auto_editor_fields_roundtrip_and_issue_the_reviewed_addresses(
-    app, db, make_user, admin_headers
+    compat_asgi_client, db, make_user, admin_headers
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
     account.address1 = "10 Account Street"
     account.city = "Ottawa"
     account.province = "ON"
     db.session.commit()
-    client = app.test_client()
+    client = compat_asgi_client
     path = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     payload = _quote_payload(member, company, lob, agreement)
     payload["policy_information"] = {
@@ -1591,12 +1599,12 @@ def test_transplanted_auto_editor_fields_roundtrip_and_issue_the_reviewed_addres
 
 
 def test_new_rewrite_quotes_ignore_enrollment_but_respect_global_pause(
-    app, db, make_user, admin_headers
+    compat_asgi_client, db, make_user, admin_headers
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(
         db, make_user, enrolled=False
     )
-    response = app.test_client().post(
+    response = compat_asgi_client.post(
         f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
         json=_quote_payload(member, company, lob, agreement),
         headers=admin_headers,
@@ -1607,7 +1615,7 @@ def test_new_rewrite_quotes_ignore_enrollment_but_respect_global_pause(
     setting.set_typed_value(False)
     db.session.commit()
 
-    response = app.test_client().post(
+    response = compat_asgi_client.post(
         f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
         json=_quote_payload(member, company, lob, agreement),
         headers=admin_headers,
@@ -1618,12 +1626,12 @@ def test_new_rewrite_quotes_ignore_enrollment_but_respect_global_pause(
 
 @pytest.mark.parametrize("statement_month", [None, "2026-12"])
 def test_rewrite_quote_review_issue_view_uses_immutable_snapshots(
-    app, db, make_user, admin_headers, statement_month,
+    compat_asgi_client, db, make_user, admin_headers, statement_month,
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
     account.address1 = "10 Reviewed Street"
     db.session.commit()
-    client = app.test_client()
+    client = compat_asgi_client
     base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     created = client.post(base, json=_quote_payload(
         member, company, lob, agreement, statement_month=statement_month,
@@ -1673,10 +1681,10 @@ def test_rewrite_quote_review_issue_view_uses_immutable_snapshots(
 
 
 def test_rewrite_revision_reads_are_scoped_and_do_not_create_a_review(
-    app, db, make_user, admin_headers, auth_headers, test_user,
+    compat_asgi_client, db, make_user, admin_headers, auth_headers, test_user,
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
-    client = app.test_client()
+    client = compat_asgi_client
     base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     quote = client.post(
         base, json=_quote_payload(member, company, lob, agreement), headers=admin_headers,
@@ -1697,10 +1705,10 @@ def test_rewrite_revision_reads_are_scoped_and_do_not_create_a_review(
 
 
 def test_rewrite_revision_history_keeps_old_reviews_and_unknown_premium(
-    app, db, make_user, admin_headers,
+    compat_asgi_client, db, make_user, admin_headers,
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
-    client = app.test_client()
+    client = compat_asgi_client
     base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     payload = _quote_payload(member, company, lob, agreement, premium=None)
     created = client.post(base, json=payload, headers=admin_headers).json["data"]
@@ -1730,10 +1738,10 @@ def test_rewrite_revision_history_keeps_old_reviews_and_unknown_premium(
 
 
 def test_rewrite_auto_quote_review_and_issue_are_isolated_and_pending_without_statement_month(
-    app, db, make_user, admin_headers
+    compat_asgi_client, db, make_user, admin_headers
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
-    client = app.test_client()
+    client = compat_asgi_client
     legacy_counts = (models.PolicyTerm.query.count(), models.AutoPolicy.query.count())
 
     created = client.post(
@@ -1777,7 +1785,7 @@ def test_rewrite_auto_quote_review_and_issue_are_isolated_and_pending_without_st
 
 
 def test_rewrite_auto_quote_requires_exact_nbs_agreement_chain(
-    app, db, make_user, admin_headers
+    compat_asgi_client, db, make_user, admin_headers
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
     duplicate = models.BrokerageBranchAgreement(
@@ -1789,7 +1797,7 @@ def test_rewrite_auto_quote_requires_exact_nbs_agreement_chain(
     db.session.add(duplicate)
     db.session.commit()
 
-    response = app.test_client().post(
+    response = compat_asgi_client.post(
         f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
         json=_quote_payload(member, company, lob, agreement),
         headers=admin_headers,
@@ -1800,10 +1808,10 @@ def test_rewrite_auto_quote_requires_exact_nbs_agreement_chain(
 
 
 def test_rewrite_quote_versioning_and_commission_snapshot_survive_global_shutdown(
-    app, db, make_user, admin_headers
+    compat_asgi_client, db, make_user, admin_headers
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
-    client = app.test_client()
+    client = compat_asgi_client
     path = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     created = client.post(
         path,
@@ -2295,6 +2303,7 @@ def test_rewrite_document_generation_keeps_runtime_inputs_transient(
             "city": contact.city,
             "province": contact.province,
             "postal_code": contact.postal_code,
+            "city_province": "Toronto, ON",
         },
     }
 

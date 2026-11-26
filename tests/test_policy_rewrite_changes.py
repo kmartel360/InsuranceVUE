@@ -116,6 +116,7 @@ def test_pending_opening_correction_finalizes_without_rewriting_contract(app, db
         "version": response.json["data"]["version"], "statement_month": "2026-10",
     })
     assert response.status_code == 200, response.json
+    db.session.expire_all()
     tx = models.PolicyRewriteTransaction.query.one()
     assert (tx.premium, tx.gross_commission, tx.brokerage_amount, tx.branch_amount, tx.agent_amount) == (
         Decimal("1000.01"), Decimal("150.00"), Decimal("15.00"), Decimal("37.50"), Decimal("97.50"),

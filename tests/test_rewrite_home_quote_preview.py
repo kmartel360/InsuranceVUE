@@ -8,7 +8,7 @@ from app.services.policy.rewrite_home import quote_preview
 
 
 def test_homeowner_sample_extracts_risk_carrier_premium_and_coverages():
-    path = Path(__file__).resolve().parents[1] / "testhomequote.pdf"
+    path = Path(__file__).resolve().parent / "fixtures" / "testhomequote.pdf"
     if not path.exists():
         pytest.skip("Optional user-provided Home PDF is not distributed with the tests.")
 
@@ -113,7 +113,7 @@ def test_image_only_page_uses_ocr_and_reports_its_method(monkeypatch):
 def test_scanned_home_samples_use_ocr_when_tesseract_is_available(filename, policy_type, premium):
     if not shutil.which("tesseract"):
         pytest.skip("Tesseract is not installed in this test environment.")
-    path = Path(__file__).resolve().parents[1] / filename
+    path = Path(__file__).resolve().parent / "fixtures" / filename
     if not path.exists():
         pytest.skip("Optional user-provided scanned PDF is not distributed with the tests.")
 

@@ -36,7 +36,7 @@ def first_location(contract_data):
 
 
 def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_writes(
-    app, db, make_user, admin_headers,
+    compat_asgi_client, db, make_user, admin_headers,
 ):
     account, member, company, line, agreement = _rewrite_auto_setup(db, make_user)
     line.name = "Rewrite Home"
@@ -52,7 +52,7 @@ def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_wri
     payload["start_date"] = start_date.isoformat()
     payload["expiry_date"] = expiry_date.isoformat()
     payload["contract_data"] = home_contract()
-    client = app.test_client()
+    client = compat_asgi_client
     base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
     response = client.post(
         base,

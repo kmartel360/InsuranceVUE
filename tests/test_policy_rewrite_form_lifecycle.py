@@ -64,13 +64,13 @@ def _location_component_payload():
 
 
 def test_form_quote_freezes_location_values_and_admin_correction_preserves_financials(
-    app, db, make_user, admin_headers, auth_headers, monkeypatch,
+    compat_asgi_client, db, make_user, admin_headers, auth_headers, monkeypatch,
 ):
     account, member, company, line, agreement = _rewrite_auto_setup(db, make_user)
     line.name = "Rewrite Commercial Property"
     line.coverage_type = None
 
-    client = app.test_client()
+    client = compat_asgi_client
     component = _publish_component(
         client,
         admin_headers,

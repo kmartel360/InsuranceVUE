@@ -12,6 +12,7 @@ from .iam import router as iam_router
 from .members import router as members_router
 from .oauth import router as oauth_router
 from .organizations import router as organizations_router
+from .policy_rewrite import router as policy_rewrite_router
 from .policy_rewrite_analytics import router as policy_rewrite_analytics_router
 from .policy_rewrite_documents import router as policy_rewrite_documents_router
 from .policy_rewrite_template import router as policy_rewrite_template_router
@@ -33,6 +34,7 @@ __all__ = [
     "organizations_router",
     "policy_rewrite_analytics_router",
     "policy_rewrite_documents_router",
+    "policy_rewrite_router",
     "policy_rewrite_template_router",
     "policy_rewrite_work_queue_router",
     "prospects_router",
@@ -53,6 +55,7 @@ def all_routers() -> list[APIRouter]:
         iam_router,
         members_router,
         organizations_router,
+        policy_rewrite_router,
         policy_rewrite_analytics_router,
         policy_rewrite_documents_router,
         policy_rewrite_template_router,

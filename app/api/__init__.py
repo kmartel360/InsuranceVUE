@@ -9,14 +9,13 @@ register_error_handlers(api_bp)
 # Import all API modules to register routes
 # Note: user, user_management, users_extended, insurance_company, line_of_business,
 # short_rate, system_settings, search, additional_interests, referral, activities,
-# prospects, account, and test_account_reset are now served natively by FastAPI (app/routers/*)
-from . import policy, policy_rewrite, policy_event, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document
+# prospects, account, test_account_reset, policy_rewrite, and policy_rewrite_home
+# are now served natively by FastAPI (app/routers/*)
+from . import policy, policy_event, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document
 from .policy_rewrite_changes import bp as policy_rewrite_changes_bp
 api_bp.register_blueprint(policy_rewrite_changes_bp)
-from .policy_rewrite_home import bp as policy_rewrite_home_bp
-api_bp.register_blueprint(policy_rewrite_home_bp)
-# policy_rewrite_template, policy_rewrite_documents, policy_rewrite_analytics, and
-# policy_rewrite_work_queue are now served natively by FastAPI (app/routers/*)
+# policy_rewrite_home, policy_rewrite_template, policy_rewrite_documents,
+# policy_rewrite_analytics, and policy_rewrite_work_queue are now served natively by FastAPI (app/routers/*)
 from .policy_rewrite_cancellations import bp as policy_rewrite_cancellations_bp
 api_bp.register_blueprint(policy_rewrite_cancellations_bp)
 from .policy_rewrite_corrections import bp as policy_rewrite_corrections_bp

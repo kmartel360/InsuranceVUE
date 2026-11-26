@@ -318,7 +318,7 @@ def test_legacy_import_blocks_unpublished_form_without_saving(db, test_user):
 
 @pytest.mark.parametrize("coverage_type", ["home", "auto", "commercial"])
 def test_imported_assets_can_be_corrected_without_financial_changes(
-    app, db, test_user, admin_headers, coverage_type,
+    compat_asgi_client, db, test_user, admin_headers, coverage_type,
 ):
     _account, chain, term = _issued_legacy_root_renewal(db, test_user)
     line = db.session.get(models.LineOfBusiness, term.line_of_business_id)
@@ -359,7 +359,7 @@ def test_imported_assets_can_be_corrected_without_financial_changes(
         }], "drivers": []}
     )
     version = quote.version
-    response = app.test_client().put(
+    response = compat_asgi_client.put(
         f"/api/accounts/{quote.client_customer_code}/policy-rewrite/quotes/{quote.id}/assets",
         headers=admin_headers,
         json={"version": version, "contract_data": correction},
@@ -375,7 +375,7 @@ def test_imported_assets_can_be_corrected_without_financial_changes(
     assert issued_snapshot(quote, active_tip(quote))["contract_data"] == response.json["data"]["quote"]["contract_data"]
     for identifier, snapshot in original_revisions.items():
         assert db.session.get(models.PolicyRewriteRevision, identifier).contract_snapshot == snapshot
-    stale = app.test_client().put(
+    stale = compat_asgi_client.put(
         f"/api/accounts/{quote.client_customer_code}/policy-rewrite/quotes/{quote.id}/assets",
         headers=admin_headers,
         json={"version": version, "contract_data": correction},
@@ -384,7 +384,7 @@ def test_imported_assets_can_be_corrected_without_financial_changes(
 
 
 def test_convert_imported_commercial_replaces_assets_without_changing_policy_history(
-    app, db, test_user, admin_headers,
+    compat_asgi_client, db, test_user, admin_headers,
 ):
     account, chain, term = _issued_legacy_root_renewal(db, test_user)
     line = db.session.get(models.LineOfBusiness, term.line_of_business_id)
@@ -456,16 +456,16 @@ def test_convert_imported_commercial_replaces_assets_without_changing_policy_his
             }
     assert models.AuditLog.query.filter_by(operator="Conversion Operator").count() == 1
     path = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes/{quote.id}"
-    assert app.test_client().get(path, headers=admin_headers).json["data"]["contract_type"] == "commercial"
+    assert compat_asgi_client.get(path, headers=admin_headers).json["data"]["contract_type"] == "commercial"
     corrected = deepcopy(quote.contract_data)
     corrected["operations"]["description"] = "Manually recorded after conversion"
-    response = app.test_client().put(
+    response = compat_asgi_client.put(
         path + "/assets", headers=admin_headers,
         json={"version": quote.version, "contract_data": corrected},
     )
     assert response.status_code == 200, response.json
     assert response.json["data"]["quote"]["assets_unrecorded"] is False
-    current = app.test_client().get(path + "/changes", headers=admin_headers).json["data"]["latest_contract"]
+    current = compat_asgi_client.get(path + "/changes", headers=admin_headers).json["data"]["latest_contract"]
     assert current["contract_data"]["operations"]["description"] == "Manually recorded after conversion"
     assert [db.session.execute(query).mappings().all() for query in queries] == before_financials
     repeat = convert_imported_commercial(line_id=line.id, operator="Conversion Operator", commit=True)
