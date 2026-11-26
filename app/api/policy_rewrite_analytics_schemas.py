@@ -32,6 +32,14 @@ class RewriteDashboardStatsQuerySchema(StrictModel):
     def split_months(cls, value: Any) -> Any:
         if isinstance(value, str):
             return [month.strip() for month in value.split(",") if month.strip()]
+        if isinstance(value, list):
+            expanded: list[Any] = []
+            for item in value:
+                if isinstance(item, str):
+                    expanded.extend(month.strip() for month in item.split(",") if month.strip())
+                else:
+                    expanded.append(item)
+            return expanded
         return value
 
 

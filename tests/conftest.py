@@ -96,6 +96,21 @@ def client(app, db):
     return app.test_client()
 
 
+@pytest.fixture(scope="session")
+def asgi_app(app):
+    from app.asgi import create_asgi_app
+
+    return create_asgi_app(app)
+
+
+@pytest.fixture
+def asgi_client(asgi_app, db):
+    from fastapi.testclient import TestClient
+
+    with TestClient(asgi_app) as test_client:
+        yield test_client
+
+
 @pytest.fixture
 def make_user(db):
     def _make(email="user@example.com", password="TestPass123!", is_admin=False, **kwargs):

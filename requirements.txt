@@ -1,5 +1,8 @@
-# Core Flask
+# Core Flask & FastAPI (Phase 2 ASGI Strangler)
 Flask==3.1.3
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+a2wsgi==1.10.10
 Flask-SQLAlchemy==3.1.1
 flask-marshmallow==1.5.0
 marshmallow==4.3.1
@@ -57,3 +60,4 @@ gunicorn==26.2.0
 
 # Testing
 pytest==9.1.1
+httpx==0.28.1

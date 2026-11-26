@@ -23,8 +23,7 @@ from .policy_rewrite_corrections import bp as policy_rewrite_corrections_bp
 api_bp.register_blueprint(policy_rewrite_corrections_bp)
 from .policy_rewrite_renewals import bp as policy_rewrite_renewals_bp
 api_bp.register_blueprint(policy_rewrite_renewals_bp)
-from .policy_rewrite_analytics import bp as policy_rewrite_analytics_bp
-api_bp.register_blueprint(policy_rewrite_analytics_bp)
+# policy_rewrite_analytics is now served natively by FastAPI (app/routers/policy_rewrite_analytics.py)
 from .policy_rewrite_work_queue import bp as policy_rewrite_work_queue_bp
 api_bp.register_blueprint(policy_rewrite_work_queue_bp)
 from .coverage_builder_rewrite import bp as coverage_builder_rewrite_bp

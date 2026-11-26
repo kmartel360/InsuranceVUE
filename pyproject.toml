@@ -20,6 +20,9 @@ venv = ".venv"
 typeCheckingMode = "standard"
 # Ratchet upward: add each newly modernized package/module here as Phase 1–3 progresses.
 include = [
+    "app/asgi.py",
+    "app/fastapi_deps.py",
+    "app/routers",
     "app/validation",
     "app/utils/core/optimistic_locking.py",
     "app/api/policy_rewrite_analytics_schemas.py",

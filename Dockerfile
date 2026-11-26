@@ -43,5 +43,5 @@ EXPOSE 5000
 # Set entrypoint to handle PUID/PGID/UMASK
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 
-# Use gunicorn for production
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "4", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "run:app"]
+# Use gunicorn with Uvicorn ASGI workers (FastAPI front door + mounted Flask fallback)
+CMD ["gunicorn", "-k", "uvicorn.workers.UvicornWorker", "--bind", "0.0.0.0:5000", "--workers", "4", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "app.asgi:app"]
