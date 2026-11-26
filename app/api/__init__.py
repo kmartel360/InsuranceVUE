@@ -12,24 +12,10 @@ register_error_handlers(api_bp)
 # prospects, account, test_account_reset, policy_rewrite, and policy_rewrite_home
 # are now served natively by FastAPI (app/routers/*)
 from . import policy, policy_event, budget, debt, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document
-from .policy_rewrite_changes import bp as policy_rewrite_changes_bp
-api_bp.register_blueprint(policy_rewrite_changes_bp)
-# policy_rewrite_home, policy_rewrite_template, policy_rewrite_documents,
-# policy_rewrite_analytics, and policy_rewrite_work_queue are now served natively by FastAPI (app/routers/*)
-from .policy_rewrite_cancellations import bp as policy_rewrite_cancellations_bp
-api_bp.register_blueprint(policy_rewrite_cancellations_bp)
-from .policy_rewrite_corrections import bp as policy_rewrite_corrections_bp
-api_bp.register_blueprint(policy_rewrite_corrections_bp)
-from .policy_rewrite_renewals import bp as policy_rewrite_renewals_bp
-api_bp.register_blueprint(policy_rewrite_renewals_bp)
-from .coverage_builder_rewrite import bp as coverage_builder_rewrite_bp
-from .coverage_builder_rewrite import pages_bp as coverage_builder_rewrite_pages_bp
-from .coverage_builder_rewrite import forms_bp as coverage_builder_rewrite_forms_bp
-from .coverage_builder_rewrite import source_bp as coverage_builder_rewrite_source_bp
-api_bp.register_blueprint(coverage_builder_rewrite_bp)
-api_bp.register_blueprint(coverage_builder_rewrite_pages_bp)
-api_bp.register_blueprint(coverage_builder_rewrite_forms_bp)
-api_bp.register_blueprint(coverage_builder_rewrite_source_bp)
+# policy_rewrite, policy_rewrite_home, policy_rewrite_template, policy_rewrite_documents,
+# policy_rewrite_analytics, policy_rewrite_work_queue, policy_rewrite_changes,
+# policy_rewrite_cancellations, policy_rewrite_corrections, policy_rewrite_renewals,
+# and coverage_builder_rewrite are now served natively by FastAPI (app/routers/*)
 
 # Import and register legacy commission/statement blueprints (locked & deprecated)
 # organizations_bp is now served natively by FastAPI (app/routers/organizations.py)

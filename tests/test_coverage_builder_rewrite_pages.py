@@ -1,7 +1,14 @@
 import copy
 import uuid
 
+import pytest
+
 import models
+
+
+@pytest.fixture
+def client(compat_asgi_client):
+    return compat_asgi_client
 
 
 PAGES = "/api/coverage-builder-rewrite/pages"
@@ -147,7 +154,7 @@ def test_page_routes_require_admin(client, auth_headers):
     ):
         response = getattr(client, method)(path, headers=auth_headers)
         assert response.status_code == 403, (method, path)
-        assert response.get_json()["error"] == "Admin access required"
+        assert response.get_json()["error"] == "Forbidden"
 
 
 def test_page_draft_create_list_and_read_are_isolated(client, admin_headers, db):

@@ -7,6 +7,7 @@ from .activities import router as activities_router
 from .auth import router as auth_router
 from .catalog import router as catalog_router
 from .commissions import router as commissions_router
+from .coverage_builder_rewrite import router as coverage_builder_rewrite_router
 from .crm import router as crm_router
 from .iam import router as iam_router
 from .members import router as members_router
@@ -14,7 +15,11 @@ from .oauth import router as oauth_router
 from .organizations import router as organizations_router
 from .policy_rewrite import router as policy_rewrite_router
 from .policy_rewrite_analytics import router as policy_rewrite_analytics_router
+from .policy_rewrite_cancellations import router as policy_rewrite_cancellations_router
+from .policy_rewrite_changes import router as policy_rewrite_changes_router
+from .policy_rewrite_corrections import router as policy_rewrite_corrections_router
 from .policy_rewrite_documents import router as policy_rewrite_documents_router
+from .policy_rewrite_renewals import router as policy_rewrite_renewals_router
 from .policy_rewrite_template import router as policy_rewrite_template_router
 from .policy_rewrite_work_queue import router as policy_rewrite_work_queue_router
 from .prospects import router as prospects_router
@@ -27,13 +32,18 @@ __all__ = [
     "auth_router",
     "catalog_router",
     "commissions_router",
+    "coverage_builder_rewrite_router",
     "crm_router",
     "iam_router",
     "members_router",
     "oauth_router",
     "organizations_router",
     "policy_rewrite_analytics_router",
+    "policy_rewrite_cancellations_router",
+    "policy_rewrite_changes_router",
+    "policy_rewrite_corrections_router",
     "policy_rewrite_documents_router",
+    "policy_rewrite_renewals_router",
     "policy_rewrite_router",
     "policy_rewrite_template_router",
     "policy_rewrite_work_queue_router",
@@ -51,13 +61,18 @@ def all_routers() -> list[APIRouter]:
         activities_router,
         catalog_router,
         commissions_router,
+        coverage_builder_rewrite_router,
         crm_router,
         iam_router,
         members_router,
         organizations_router,
         policy_rewrite_router,
         policy_rewrite_analytics_router,
+        policy_rewrite_cancellations_router,
+        policy_rewrite_changes_router,
+        policy_rewrite_corrections_router,
         policy_rewrite_documents_router,
+        policy_rewrite_renewals_router,
         policy_rewrite_template_router,
         policy_rewrite_work_queue_router,
         prospects_router,

@@ -203,7 +203,7 @@ def test_one_step_renewal_issues_current_contract_without_a_persisted_draft(issu
 
 
 def test_one_step_renewal_rolls_back_creation_and_issue_on_audit_failure(issued_policy, renewal_agreements, admin_headers, clock, monkeypatch):
-    from app.api import policy_rewrite_renewals as api
+    from app.routers import policy_rewrite_renewals as api
     client, path, opening, _, _ = issued_policy
     agreement, _ = renewal_agreements
     start = datetime.fromisoformat(opening["expiry_date"]).date()
@@ -453,7 +453,7 @@ def test_renewal_change_and_cancellation_use_renewal_basis_not_old_nbs(
 def test_renewal_creation_audit_failure_rolls_back_parent_version_and_child(
     issued_policy, renewal_agreements, admin_headers, clock, monkeypatch,
 ):
-    from app.api import policy_rewrite_renewals as api
+    from app.routers import policy_rewrite_renewals as api
 
     client, path, opening, _, _ = issued_policy
     early, _ = renewal_agreements

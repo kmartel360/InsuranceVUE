@@ -40,12 +40,12 @@
             @click="router.push('/insurance-companies')"
           />
           <div
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-900/10 text-sm font-bold text-navy-900"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-surface-200 bg-surface-50 text-sm font-bold text-surface-700"
           >
             {{ companyInitials(company.name) }}
           </div>
           <div class="min-w-0">
-            <h2 class="m-0 truncate text-xl font-bold tracking-tight text-surface-900">
+            <h2 class="m-0 truncate text-xl font-semibold tracking-tight text-surface-900">
               {{ company.name }}
             </h2>
             <p class="m-0 mt-0.5 text-xs text-surface-500">
@@ -115,7 +115,7 @@
             <button
               v-if="fullAddress"
               type="button"
-              class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-navy-700 hover:underline"
+              class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
               @click="copyText(fullAddress, 'Mailing address')"
             >
               Copy

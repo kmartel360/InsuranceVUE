@@ -65,7 +65,7 @@ def pdf_quote(request):
 
 @pytest.fixture
 def clock(pdf_quote, monkeypatch):
-    from app.api import policy_rewrite_changes
+    from app.routers import policy_rewrite_changes
     from app.services.policy import rewrite_change_service
 
     start = date.fromisoformat(pdf_quote[0]["effective"])
@@ -421,7 +421,7 @@ def test_pdf_sequential_current_future_stale_and_latest_first(issued_policy, adm
 
 
 def test_pdf_future_change_applies_at_toronto_effective_minute(issued_policy, admin_headers, clock, monkeypatch):
-    from app.api import policy_rewrite_changes
+    from app.routers import policy_rewrite_changes
 
     client, path, _, _, _ = issued_policy
     effective = f"{clock + timedelta(days=60)}T00:01"

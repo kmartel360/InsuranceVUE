@@ -797,9 +797,9 @@ function statusDotClass(value: string): string {
     case "pending":
       return "bg-amber-500";
     case "contacted":
-      return "bg-sky-500";
+      return "bg-navy-400";
     case "quoted":
-      return "bg-indigo-500";
+      return "bg-navy-700";
     case "renewed":
       return "bg-emerald-500";
     case "lost":

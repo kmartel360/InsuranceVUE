@@ -5672,6 +5672,188 @@
         "title": "CopilotCampaignCopyResponse",
         "type": "object"
       },
+      "CoverageBuilderEnvelope": {
+        "properties": {
+          "data": {
+            "title": "Data"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "CoverageBuilderEnvelope",
+        "type": "object"
+      },
+      "CoverageBuilderPublishReadinessData": {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageBuilderPublishReadinessIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready",
+          "issues"
+        ],
+        "title": "CoverageBuilderPublishReadinessData",
+        "type": "object"
+      },
+      "CoverageBuilderPublishReadinessEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CoverageBuilderPublishReadinessData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "CoverageBuilderPublishReadinessEnvelope",
+        "type": "object"
+      },
+      "CoverageBuilderPublishReadinessIssue": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "target_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Label"
+          }
+        },
+        "required": [
+          "path",
+          "message",
+          "target_id",
+          "target_label"
+        ],
+        "title": "CoverageBuilderPublishReadinessIssue",
+        "type": "object"
+      },
+      "CoverageBuilderPublishRequest": {
+        "additionalProperties": false,
+        "description": "Optimistic-lock version payload for publishing or checking publish readiness.",
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "CoverageBuilderPublishRequest",
+        "type": "object"
+      },
+      "CoverageBuilderSummaryListEnvelope": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageBuilderSummaryResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "CoverageBuilderSummaryListEnvelope",
+        "type": "object"
+      },
+      "CoverageBuilderSummaryResponse": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "has_unpublished_changes": {
+            "title": "Has Unpublished Changes",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "published_version": {
+            "title": "Published Version",
+            "type": "integer"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "version",
+          "published_version",
+          "has_unpublished_changes",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "CoverageBuilderSummaryResponse",
+        "type": "object"
+      },
       "CreateRoleRequest": {
         "properties": {
           "description": {
@@ -9578,6 +9760,53 @@
         "title": "PhoneEntry",
         "type": "object"
       },
+      "PolicyRewriteAdjustmentRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "financials": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyRewriteFinancialInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "premium": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "ge": "-9999999999.99",
+            "le": "9999999999.99",
+            "title": "Premium"
+          },
+          "reason": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "financials",
+          "premium",
+          "reason"
+        ],
+        "title": "PolicyRewriteAdjustmentRequest",
+        "type": "object"
+      },
       "PolicyRewriteAssetCorrectionRequest": {
         "additionalProperties": false,
         "properties": {
@@ -9597,6 +9826,350 @@
           "contract_data"
         ],
         "title": "PolicyRewriteAssetCorrectionRequest",
+        "type": "object"
+      },
+      "PolicyRewriteCancellationCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "affected_change_ids": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "title": "Affected Change Ids",
+            "type": "array"
+          },
+          "bound_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bound At"
+          },
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "financials": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyRewriteFinancialInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "premium": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "ge": "-9999999999.99",
+                "le": "9999999999.99"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premium"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "effective_at",
+          "affected_change_ids",
+          "premium",
+          "financials"
+        ],
+        "title": "PolicyRewriteCancellationCreateRequest",
+        "type": "object"
+      },
+      "PolicyRewriteCancellationPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "effective_at"
+        ],
+        "title": "PolicyRewriteCancellationPreviewRequest",
+        "type": "object"
+      },
+      "PolicyRewriteChangeCommandRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "PolicyRewriteChangeCommandRequest",
+        "type": "object"
+      },
+      "PolicyRewriteChangeFinalizeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "premium": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "ge": "-9999999999.99",
+            "le": "9999999999.99",
+            "title": "Premium"
+          },
+          "statement_month": {
+            "maxLength": 7,
+            "minLength": 7,
+            "title": "Statement Month",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "statement_month",
+          "premium"
+        ],
+        "title": "PolicyRewriteChangeFinalizeRequest",
+        "type": "object"
+      },
+      "PolicyRewriteChangeIssueRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "bound_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bound At"
+          },
+          "financials": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyRewriteFinancialInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generate_change_letter": {
+            "default": true,
+            "title": "Generate Change Letter",
+            "type": "boolean"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "financials"
+        ],
+        "title": "PolicyRewriteChangeIssueRequest",
+        "type": "object"
+      },
+      "PolicyRewriteChangeReverseRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "financials": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyRewriteFinancialInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "financials"
+        ],
+        "title": "PolicyRewriteChangeReverseRequest",
+        "type": "object"
+      },
+      "PolicyRewriteChangeStartRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "effective_at"
+        ],
+        "title": "PolicyRewriteChangeStartRequest",
+        "type": "object"
+      },
+      "PolicyRewriteChangeUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "contract_data": {
+            "additionalProperties": true,
+            "title": "Contract Data",
+            "type": "object"
+          },
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "named_insured_ids": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Named Insured Ids",
+            "type": "array"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "policy_information": {
+            "$ref": "#/components/schemas/RewritePolicyInformationInput"
+          },
+          "premium": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "ge": "-9999999999.99",
+                "le": "9999999999.99"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premium"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "effective_at",
+          "named_insured_ids",
+          "contract_data",
+          "policy_information",
+          "premium"
+        ],
+        "title": "PolicyRewriteChangeUpdateRequest",
+        "type": "object"
+      },
+      "PolicyRewriteDraftRenewalSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minimum": 1.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "PolicyRewriteDraftRenewalSelection",
         "type": "object"
       },
       "PolicyRewriteFinancialFinalizeRequest": {
@@ -9635,6 +10208,44 @@
           "statement_month"
         ],
         "title": "PolicyRewriteFinancialInput",
+        "type": "object"
+      },
+      "PolicyRewritePolicyNumberEditRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "draft_renewals": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyRewriteDraftRenewalSelection"
+            },
+            "maxItems": 100,
+            "title": "Draft Renewals",
+            "type": "array"
+          },
+          "policy_number": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Policy Number",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason",
+          "policy_number",
+          "draft_renewals"
+        ],
+        "title": "PolicyRewritePolicyNumberEditRequest",
         "type": "object"
       },
       "PolicyRewriteQuoteCreateRequest": {
@@ -9945,6 +10556,299 @@
           "version"
         ],
         "title": "PolicyRewriteQuoteVersionCommand",
+        "type": "object"
+      },
+      "PolicyRewriteRenewalCancellationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "affected_change_ids": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "title": "Affected Change Ids",
+            "type": "array"
+          },
+          "bound_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bound At"
+          },
+          "financials": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyRewriteFinancialInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "financials",
+          "affected_change_ids"
+        ],
+        "title": "PolicyRewriteRenewalCancellationRequest",
+        "type": "object"
+      },
+      "PolicyRewriteRenewalCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "commission_agreement_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Agreement Id"
+          },
+          "expiry_date": {
+            "format": "date",
+            "title": "Expiry Date",
+            "type": "string"
+          },
+          "insurer_issued_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurer Issued At"
+          },
+          "premium": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "ge": "0",
+            "title": "Premium"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "expiry_date",
+          "premium"
+        ],
+        "title": "PolicyRewriteRenewalCreateRequest",
+        "type": "object"
+      },
+      "PolicyRewriteRenewalIssueRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "commission_agreement_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Agreement Id"
+          },
+          "expiry_date": {
+            "format": "date",
+            "title": "Expiry Date",
+            "type": "string"
+          },
+          "financials": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyRewriteFinancialInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "insurer_issued_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurer Issued At"
+          },
+          "premium": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "ge": "0",
+            "title": "Premium"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "expiry_date",
+          "premium",
+          "financials"
+        ],
+        "title": "PolicyRewriteRenewalIssueRequest",
+        "type": "object"
+      },
+      "PolicyRewriteRestorationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "rescind",
+              "reinstate"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "financials": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyRewriteFinancialInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "financials",
+          "action"
+        ],
+        "title": "PolicyRewriteRestorationRequest",
+        "type": "object"
+      },
+      "PolicyRewriteTransactionEditRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "clear_reconciliation": {
+            "title": "Clear Reconciliation",
+            "type": "boolean"
+          },
+          "commission_agreement_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Agreement Id"
+          },
+          "premium": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "ge": "-9999999999.99",
+                "le": "9999999999.99"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premium"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "statement_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Month"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason",
+          "premium",
+          "statement_month",
+          "clear_reconciliation"
+        ],
+        "title": "PolicyRewriteTransactionEditRequest",
         "type": "object"
       },
       "ProspectConvertRequest": {
@@ -13700,6 +14604,47 @@
         "title": "RewriteEnvelope",
         "type": "object"
       },
+      "RewriteFinalizeChangeData": {
+        "properties": {
+          "transaction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RewriteTransactionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "transaction"
+        ],
+        "title": "RewriteFinalizeChangeData",
+        "type": "object"
+      },
+      "RewriteFinalizeChangeEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteFinalizeChangeData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteFinalizeChangeEnvelope",
+        "type": "object"
+      },
       "RewriteFinalizeFinancialsData": {
         "properties": {
           "quote_id": {
@@ -14559,6 +15504,66 @@
           "reconciled_by"
         ],
         "title": "RewriteReconciliationResult",
+        "type": "object"
+      },
+      "RewriteRenewalPipelineStatusData": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "renewal_status": {
+            "title": "Renewal Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "renewal_status"
+        ],
+        "title": "RewriteRenewalPipelineStatusData",
+        "type": "object"
+      },
+      "RewriteRenewalPipelineStatusEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteRenewalPipelineStatusData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteRenewalPipelineStatusEnvelope",
+        "type": "object"
+      },
+      "RewriteRenewalPipelineStatusSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "renewal_status": {
+            "title": "Renewal Status",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "renewal_status"
+        ],
+        "title": "RewriteRenewalPipelineStatusSchema",
         "type": "object"
       },
       "RewriteReviewResultData": {
@@ -19168,6 +20173,317 @@
         ]
       }
     },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/cancellations": {
+      "get": {
+        "operationId": "list_cancellations_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__cancellations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Cancellations Route",
+        "tags": [
+          "policy-rewrite-cancellations"
+        ]
+      },
+      "post": {
+        "operationId": "create_cancellation_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__cancellations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteCancellationCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Cancellation Route",
+        "tags": [
+          "policy-rewrite-cancellations"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/cancellations/preview": {
+      "post": {
+        "operationId": "preview_cancellation_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__cancellations_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteCancellationPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Cancellation Route",
+        "tags": [
+          "policy-rewrite-cancellations"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/cancellations/transactions/{transaction_id}/adjust": {
+      "post": {
+        "operationId": "adjust_cancellation_transaction_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__cancellations_transactions__transaction_id__adjust_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteAdjustmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Adjust Cancellation Transaction Route",
+        "tags": [
+          "policy-rewrite-cancellations"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/cancellations/transactions/{transaction_id}/finalize": {
+      "post": {
+        "operationId": "finalize_cancellation_transaction_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__cancellations_transactions__transaction_id__finalize_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteChangeFinalizeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finalize Cancellation Transaction Route",
+        "tags": [
+          "policy-rewrite-cancellations"
+        ]
+      }
+    },
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/cancellations/{cancellation_id}/documents": {
       "post": {
         "operationId": "generate_cancellation_document_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__cancellations__cancellation_id__documents_post",
@@ -19235,6 +20551,657 @@
         "summary": "Generate Cancellation Document Route",
         "tags": [
           "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/cancellations/{cancellation_id}/restore": {
+      "post": {
+        "operationId": "restore_cancellation_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__cancellations__cancellation_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cancellation_id",
+            "required": true,
+            "schema": {
+              "title": "Cancellation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteRestorationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Cancellation Route",
+        "tags": [
+          "policy-rewrite-cancellations"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes": {
+      "get": {
+        "operationId": "list_changes_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Changes Route",
+        "tags": [
+          "policy-rewrite-changes"
+        ]
+      },
+      "post": {
+        "operationId": "start_change_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteChangeStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Change Route",
+        "tags": [
+          "policy-rewrite-changes"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes/transactions/{transaction_id}/finalize": {
+      "post": {
+        "operationId": "finalize_change_financials_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes_transactions__transaction_id__finalize_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteChangeFinalizeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteFinalizeChangeEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finalize Change Financials Route",
+        "tags": [
+          "policy-rewrite-changes"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes/{change_id}": {
+      "put": {
+        "operationId": "update_change_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes__change_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "title": "Change Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteChangeUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Change Route",
+        "tags": [
+          "policy-rewrite-changes"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes/{change_id}/issue": {
+      "post": {
+        "operationId": "issue_change_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes__change_id__issue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "title": "Change Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteChangeIssueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Issue Change Route",
+        "tags": [
+          "policy-rewrite-changes"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes/{change_id}/reverse": {
+      "post": {
+        "operationId": "reverse_change_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes__change_id__reverse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "title": "Change Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteChangeReverseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reverse Change Route",
+        "tags": [
+          "policy-rewrite-changes"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes/{change_id}/review": {
+      "post": {
+        "operationId": "review_change_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes__change_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "title": "Change Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteChangeCommandRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Change Route",
+        "tags": [
+          "policy-rewrite-changes"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes/{change_id}/withdraw": {
+      "post": {
+        "operationId": "withdraw_change_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes__change_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "title": "Change Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteChangeCommandRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Change Route",
+        "tags": [
+          "policy-rewrite-changes"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/corrections": {
+      "get": {
+        "operationId": "get_correction_context_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__corrections_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Correction Context Route",
+        "tags": [
+          "policy-rewrite-corrections"
         ]
       }
     },
@@ -19847,6 +21814,427 @@
         ]
       }
     },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/policy-number": {
+      "patch": {
+        "operationId": "edit_policy_number_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__policy_number_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewritePolicyNumberEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Policy Number Route",
+        "tags": [
+          "policy-rewrite-corrections"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/renewal-cancellation": {
+      "post": {
+        "operationId": "create_renewal_cancellation_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__renewal_cancellation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteRenewalCancellationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Renewal Cancellation Route",
+        "tags": [
+          "policy-rewrite-cancellations"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/renewal-cancellation/preview": {
+      "post": {
+        "operationId": "preview_renewal_cancellation_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__renewal_cancellation_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteChangeCommandRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Renewal Cancellation Route",
+        "tags": [
+          "policy-rewrite-cancellations"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/renewals": {
+      "get": {
+        "operationId": "list_renewals_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__renewals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Renewals Route",
+        "tags": [
+          "policy-rewrite-renewals"
+        ]
+      },
+      "post": {
+        "operationId": "create_renewal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__renewals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteRenewalCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Renewal Route",
+        "tags": [
+          "policy-rewrite-renewals"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/renewals/issue": {
+      "post": {
+        "operationId": "issue_renewal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__renewals_issue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteRenewalIssueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Issue Renewal Route",
+        "tags": [
+          "policy-rewrite-renewals"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/renewals/options": {
+      "get": {
+        "operationId": "get_renewal_options_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__renewals_options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "insurer_issued_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Insurer Issued At"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Renewal Options Route",
+        "tags": [
+          "policy-rewrite-renewals"
+        ]
+      }
+    },
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/review": {
       "post": {
         "operationId": "review_quote_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__review_post",
@@ -20026,6 +22414,85 @@
         "summary": "Generate Revision Document Route",
         "tags": [
           "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/transactions/{ledger}/{transaction_id}": {
+      "patch": {
+        "operationId": "edit_transaction_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__transactions__ledger___transaction_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ledger",
+            "required": true,
+            "schema": {
+              "title": "Ledger",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteTransactionEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Transaction Route",
+        "tags": [
+          "policy-rewrite-corrections"
         ]
       }
     },
@@ -21817,6 +24284,877 @@
         "summary": "Copilot Github Status",
         "tags": [
           "OAuth & Integrations"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/components": {
+      "get": {
+        "operationId": "list_components_route_api_coverage_builder_rewrite_components_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderSummaryListEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Components Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      },
+      "post": {
+        "operationId": "create_component_route_api_coverage_builder_rewrite_components_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Component Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/components/{component_id}": {
+      "get": {
+        "operationId": "get_component_route_api_coverage_builder_rewrite_components__component_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Component Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      },
+      "put": {
+        "operationId": "save_component_route_api_coverage_builder_rewrite_components__component_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Component Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/components/{component_id}/publish": {
+      "post": {
+        "operationId": "publish_component_route_api_coverage_builder_rewrite_components__component_id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverageBuilderPublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Component Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/components/{component_id}/publish-readiness": {
+      "post": {
+        "operationId": "publish_component_readiness_route_api_coverage_builder_rewrite_components__component_id__publish_readiness_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverageBuilderPublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderPublishReadinessEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Component Readiness Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/components/{component_id}/versions/{number}": {
+      "get": {
+        "operationId": "get_published_component_version_route_api_coverage_builder_rewrite_components__component_id__versions__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Published Component Version Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/forms": {
+      "get": {
+        "operationId": "list_forms_route_api_coverage_builder_rewrite_forms_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Forms Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      },
+      "post": {
+        "operationId": "create_form_route_api_coverage_builder_rewrite_forms_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Form Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/forms/{form_id}": {
+      "get": {
+        "operationId": "get_form_route_api_coverage_builder_rewrite_forms__form_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "form_id",
+            "required": true,
+            "schema": {
+              "title": "Form Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Form Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      },
+      "put": {
+        "operationId": "save_form_route_api_coverage_builder_rewrite_forms__form_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "form_id",
+            "required": true,
+            "schema": {
+              "title": "Form Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Form Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/forms/{form_id}/publish": {
+      "post": {
+        "operationId": "publish_form_route_api_coverage_builder_rewrite_forms__form_id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "form_id",
+            "required": true,
+            "schema": {
+              "title": "Form Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverageBuilderPublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Form Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/forms/{form_id}/versions/{number}": {
+      "get": {
+        "operationId": "get_published_form_version_route_api_coverage_builder_rewrite_forms__form_id__versions__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "form_id",
+            "required": true,
+            "schema": {
+              "title": "Form Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Published Form Version Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/pages": {
+      "get": {
+        "operationId": "list_pages_route_api_coverage_builder_rewrite_pages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Pages Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      },
+      "post": {
+        "operationId": "create_page_route_api_coverage_builder_rewrite_pages_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Page Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/pages/{page_id}": {
+      "get": {
+        "operationId": "get_page_route_api_coverage_builder_rewrite_pages__page_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Page Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      },
+      "put": {
+        "operationId": "save_page_route_api_coverage_builder_rewrite_pages__page_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Page Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/pages/{page_id}/publish": {
+      "post": {
+        "operationId": "publish_page_route_api_coverage_builder_rewrite_pages__page_id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverageBuilderPublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Page Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/pages/{page_id}/versions/{number}": {
+      "get": {
+        "operationId": "get_published_page_version_route_api_coverage_builder_rewrite_pages__page_id__versions__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Published Page Version Route",
+        "tags": [
+          "coverage-builder-rewrite"
+        ]
+      }
+    },
+    "/api/coverage-builder-rewrite/source-context/{customer_code}": {
+      "get": {
+        "operationId": "get_source_context_route_api_coverage_builder_rewrite_source_context__customer_code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageBuilderEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Source Context Route",
+        "tags": [
+          "coverage-builder-rewrite"
         ]
       }
     },
@@ -26008,6 +29346,123 @@
         "summary": "Get Quote Coverage Form Route",
         "tags": [
           "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/policy-rewrite/renewals": {
+      "get": {
+        "operationId": "list_pipeline_renewals_route_api_policy_rewrite_renewals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          },
+          {
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Window"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Pipeline Renewals Route",
+        "tags": [
+          "policy-rewrite-renewals"
+        ]
+      }
+    },
+    "/api/policy-rewrite/renewals/{quote_id}/status": {
+      "patch": {
+        "operationId": "update_pipeline_status_route_api_policy_rewrite_renewals__quote_id__status_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteRenewalPipelineStatusSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteRenewalPipelineStatusEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Pipeline Status Route",
+        "tags": [
+          "policy-rewrite-renewals"
         ]
       }
     },

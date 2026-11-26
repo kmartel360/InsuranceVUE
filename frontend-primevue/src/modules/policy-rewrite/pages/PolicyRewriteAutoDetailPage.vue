@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, onActivated, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
+import Menu from "primevue/menu";
+import type { MenuItem } from "primevue/menuitem";
 import Message from "primevue/message";
 import InputText from "primevue/inputtext";
 import Skeleton from "primevue/skeleton";
@@ -23,7 +25,7 @@ import {
 } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
 import { useAuthStore } from "@/stores/auth";
-import { formatDate } from "@/utils/formatters";
+import { formatCurrency, formatDate } from "@/utils/formatters";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
 import ApplicationRemarks from "../components/RewriteAutoApplicationRemarks.vue";
@@ -79,6 +81,9 @@ const financialError = ref("");
 const financialSuccess = ref("");
 const financialConflict = ref(false);
 const financialSection = ref<HTMLElement | null>(null);
+const renewRef = ref<InstanceType<typeof RewritePolicyRenewButton>>();
+const servicingRef = ref<InstanceType<typeof RewritePolicyServicing>>();
+const moreMenuRef = ref();
 const activeTab = ref("policy-information");
 const documentsRefresh = ref(0);
 const expandedDrivers = ref<Record<string, boolean>>({});
@@ -89,6 +94,90 @@ watch(selectedId, () => {
 });
 const revision = computed(() => detail.value?.revisions.find((row) => row.id === selectedId.value));
 const snapshot = computed(() => revision.value?.contract_snapshot);
+
+function canPolicy(permissionKey: string): boolean {
+  const ownerId = snapshot.value?.commission_basis?.agent?.id ?? null;
+  if (typeof auth.canManageOwned === "function") {
+    return auth.canManageOwned(permissionKey, ownerId);
+  }
+  return typeof auth.hasPermission === "function" ? auth.hasPermission(permissionKey) : true;
+}
+
+const moreMenuItems = computed<MenuItem[]>(() => {
+  if (!detail.value || detail.value.status !== "issued") return [];
+  const groups: MenuItem[] = [];
+
+  const lifecycleItems: MenuItem[] = [];
+  if (renewRef.value?.issuedRenewal) {
+    lifecycleItems.push({
+      label: "View Renewal",
+      icon: "pi pi-arrow-right",
+      command: () => renewRef.value?.openIssuedRenewal(),
+    });
+  } else if (renewRef.value?.canWrite !== false && renewRef.value?.eligible !== false) {
+    lifecycleItems.push({
+      label: "Renew Policy",
+      icon: "pi pi-refresh",
+      command: () => void renewRef.value?.openRenew(),
+    });
+  }
+  lifecycleItems.push({
+    label: "Cancel / Manage Lifecycle",
+    icon: "pi pi-sliders-h",
+    command: () => {
+      void router.push({
+        name: "policy-rewrite-auto-changes",
+        params: { customerCode: props.customerCode, quoteId: props.quoteId },
+      });
+    },
+  });
+  groups.push({ label: "Policy Lifecycle", items: lifecycleItems });
+
+  const servicingItems: MenuItem[] = [];
+  if (canPolicy("policies.edit_policy_number")) {
+    servicingItems.push({
+      label: "Edit Policy Number",
+      icon: "pi pi-hashtag",
+      command: () => servicingRef.value?.open("number"),
+    });
+  }
+  if (canPolicy("policies.edit_transactions")) {
+    servicingItems.push({
+      label: "Edit Transactions",
+      icon: "pi pi-file-edit",
+      command: () => servicingRef.value?.open("transaction"),
+    });
+  }
+  if (servicingItems.length > 0) {
+    groups.push({ separator: true }, { label: "Corrections & Servicing", items: servicingItems });
+  }
+
+  if (auth.isAdmin && snapshot.value) {
+    groups.push(
+      { separator: true },
+      {
+        label: "Admin Maintenance",
+        items: [
+          {
+            label: "Edit Assets",
+            icon: "pi pi-pencil",
+            command: () => {
+              void router.push({
+                name: "policy-rewrite-auto-assets",
+                params: { customerCode: props.customerCode, quoteId: props.quoteId },
+              });
+            },
+          },
+        ],
+      },
+    );
+  }
+  return groups;
+});
+
+function toggleMoreMenu(event: Event) {
+  moreMenuRef.value?.toggle(event);
+}
 const documentContext = computed<RewriteDocumentContext | null>(() => {
   const saved = snapshot.value ?? detail.value?.revisions[0]?.contract_snapshot;
   return saved ? { contractType: "auto", lineOfBusinessId: saved.line_of_business_id } : null;
@@ -330,109 +419,215 @@ onActivated(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div class="flex min-w-0 items-start gap-3">
-        <Button
-          icon="pi pi-arrow-left"
-          :aria-label="
-            detail?.status === 'issued' ? 'Back to account policies' : 'Back to account quotes'
-          "
-          text
-          rounded
-          severity="secondary"
-          @click="back"
-        />
-        <div class="min-w-0">
-          <h2 class="text-2xl font-bold text-surface-900 m-0 break-words">
-            {{ detail?.policy_number ?? snapshot?.policy_number ?? "Auto contract" }}
-          </h2>
-          <p class="text-sm text-surface-500 m-0 mt-0.5">
-            Policy rewrite · Saved contract snapshots · Account {{ customerCode }}
-          </p>
+  <div class="space-y-4">
+    <!-- Clean Policy Header Card (3 controls replacing 10 buttons + inline metadata strip) -->
+    <header class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex min-w-0 items-start gap-2.5">
+          <Button
+            icon="pi pi-arrow-left"
+            :aria-label="
+              detail?.status === 'issued' ? 'Back to account policies' : 'Back to account quotes'
+            "
+            text
+            rounded
+            severity="secondary"
+            size="small"
+            class="mt-0.5 shrink-0"
+            @click="back"
+          />
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="m-0 break-words text-xl font-semibold tracking-tight text-surface-900">
+                {{ detail?.policy_number ?? snapshot?.policy_number ?? "Auto contract" }}
+              </h2>
+              <Tag
+                v-if="detail"
+                :value="
+                  detail.status === 'issued'
+                    ? 'Issued'
+                    : detail.status === 'withdrawn'
+                      ? 'Withdrawn'
+                      : 'Quote'
+                "
+                :severity="
+                  detail.status === 'issued'
+                    ? 'success'
+                    : detail.status === 'withdrawn'
+                      ? 'secondary'
+                      : 'info'
+                "
+              />
+              <button
+                v-if="detail?.status === 'issued' && detail.transaction?.status === 'pending'"
+                type="button"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
+                aria-label="Finance pending — open Financials tab"
+                @click="viewFinancials"
+              >
+                <span class="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                Finance pending &rarr;
+              </button>
+            </div>
+            <p class="m-0 mt-1 text-xs text-surface-500">
+              {{ snapshot?.commission_basis?.line_of_business?.name ?? "Personal Auto" }}
+              <template v-if="snapshot?.commission_basis?.company?.name">
+                &middot; {{ snapshot.commission_basis.company.name }}
+              </template>
+              &middot; Account {{ customerCode }}
+            </p>
+          </div>
+        </div>
+
+        <!-- 3 Focused Header Controls -->
+        <div v-if="detail" class="flex flex-wrap items-center gap-2">
+          <Button
+            v-if="detail.status === 'issued'"
+            label="Policy Change"
+            icon="pi pi-file-edit"
+            size="small"
+            @click="
+              router.push({
+                name: 'policy-rewrite-auto-changes',
+                params: { customerCode, quoteId },
+                query: { action: 'new' },
+              })
+            "
+          />
+          <RewriteDocumentActions
+            :customer-code="customerCode"
+            :quote-id="Number(quoteId)"
+            :context="documentContext"
+            :initial-source-key="documentSourceKey"
+            menu-mode
+            quote-proposal
+            liability-slips
+            @generated="documentsRefresh++"
+          />
+          <Button
+            v-if="detail.status === 'issued' && moreMenuItems.length > 0"
+            icon="pi pi-ellipsis-h"
+            severity="secondary"
+            outlined
+            size="small"
+            aria-label="More policy actions"
+            @click="toggleMoreMenu"
+          />
+          <Menu ref="moreMenuRef" :model="moreMenuItems" popup />
+
+          <!-- Headless dialog hosts triggered via More Actions menu -->
+          <RewritePolicyRenewButton
+            v-if="detail.status === 'issued'"
+            ref="renewRef"
+            :customer-code="customerCode"
+            :quote-id="detail.quote_id"
+            :cancelled="isCancelled"
+            hide-trigger
+            @saved="load"
+          />
+          <RewritePolicyServicing
+            v-if="detail.status === 'issued'"
+            ref="servicingRef"
+            :customer-code="customerCode"
+            :quote-id="Number(quoteId)"
+            :version="detail.version"
+            hide-triggers
+            @saved="load"
+          />
         </div>
       </div>
-      <div v-if="detail" class="flex flex-wrap items-center gap-2">
-        <Tag
-          :value="
-            detail.status === 'issued'
-              ? 'Issued'
-              : detail.status === 'withdrawn'
-                ? 'Withdrawn'
-                : 'Quote'
-          "
-          :severity="
-            detail.status === 'issued'
-              ? 'success'
-              : detail.status === 'withdrawn'
-                ? 'secondary'
-                : 'info'
-          "
-        />
-        <Tag
-          v-if="detail.status === 'issued' && detail.transaction?.status === 'pending'"
-          value="Finance pending"
-          severity="warn"
-        />
-        <Button
-          v-if="auth.isAdmin && detail.status === 'issued' && snapshot"
-          label="Edit assets"
-          icon="pi pi-pencil"
-          severity="secondary"
-          outlined
-          @click="
-            router.push({
-              name: 'policy-rewrite-auto-assets',
-              params: { customerCode, quoteId },
-            })
-          "
-        />
-        <Button
-          v-if="detail.status === 'issued'"
-          label="Policy Change"
-          icon="pi pi-file-edit"
-          severity="secondary"
-          outlined
-          @click="
-            router.push({
-              name: 'policy-rewrite-auto-changes',
-              params: { customerCode, quoteId },
-              query: { action: 'new' },
-            })
-          "
-        />
-        <RewritePolicyRenewButton
-          v-if="detail.status === 'issued'"
-          :customer-code="customerCode"
-          :quote-id="detail.quote_id"
-          :cancelled="isCancelled"
-          @saved="load"
-        />
-        <Button
-          v-if="detail.status === 'issued' && snapshot"
-          label="View financials"
-          icon="pi pi-calculator"
-          severity="secondary"
-          outlined
-          @click="viewFinancials"
-        />
-        <RewriteDocumentActions
-          :customer-code="customerCode"
-          :quote-id="Number(quoteId)"
-          :context="documentContext"
-          :initial-source-key="documentSourceKey"
-          quote-proposal
-          liability-slips
-          @generated="documentsRefresh++"
-        />
-        <RewritePolicyServicing
-          v-if="detail.status === 'issued'"
-          :customer-code="customerCode"
-          :quote-id="Number(quoteId)"
-          :version="detail.version"
-          @saved="load"
-        />
+
+      <!-- Compact 4-Column Inline Metadata & Revision Strip -->
+      <div
+        v-if="snapshot && revision"
+        class="mt-3.5 grid grid-cols-2 gap-3 border-t border-surface-100 pt-3 lg:grid-cols-4"
+      >
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Policy Term
+          </div>
+          <div class="mt-0.5 text-xs font-semibold tabular-nums text-surface-900">
+            {{ formatDate(snapshot.start_date) }} – {{ formatDate(snapshot.expiry_date) }}
+          </div>
+          <div class="text-[11px] text-surface-500">
+            {{ snapshot.contract_data.vehicles.length }}
+            {{ snapshot.contract_data.vehicles.length === 1 ? "vehicle" : "vehicles" }} ·
+            {{ snapshot.contract_data.drivers.length }}
+            {{ snapshot.contract_data.drivers.length === 1 ? "driver" : "drivers" }}
+          </div>
+        </div>
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Term Premium
+          </div>
+          <div class="mt-0.5 text-xs font-semibold tabular-nums text-surface-900">
+            {{ snapshot.premium !== null ? formatCurrency(snapshot.premium) : "—" }}
+          </div>
+          <div class="text-[11px] text-surface-500">
+            {{ snapshot.commission_basis?.company?.name ?? "Insurer" }}
+          </div>
+        </div>
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Financial Status
+          </div>
+          <div
+            class="mt-0.5 text-xs font-semibold"
+            :class="
+              detail?.transaction?.status === 'pending'
+                ? 'text-amber-700'
+                : detail?.transaction?.status === 'confirmed'
+                  ? 'text-emerald-700'
+                  : 'text-surface-700'
+            "
+          >
+            {{
+              detail?.transaction?.status === "pending"
+                ? "Pending confirmation"
+                : detail?.transaction?.status === "confirmed"
+                  ? `Confirmed (${detail.transaction.statement_month ?? "—"})`
+                  : detail?.status === "issued"
+                    ? "Not recorded"
+                    : "Draft quote"
+            }}
+          </div>
+          <div class="text-[11px] text-surface-500">
+            {{
+              detail?.transaction?.status === "pending"
+                ? "Statement month needed"
+                : detail?.transaction?.status === "confirmed"
+                  ? "Opening transaction finalized"
+                  : "Unissued"
+            }}
+          </div>
+        </div>
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Snapshot Revision
+          </div>
+          <div class="mt-0.5 text-xs font-semibold text-surface-900">
+            <span aria-current="page">{{ revisionLabel(revision) }}</span>
+          </div>
+          <div class="truncate text-[11px] text-surface-500">
+            Saved {{ timestamp(revision.created_at) }} · Operator
+            {{ revision.created_by_user_id ?? "not recorded" }}
+          </div>
+        </div>
       </div>
+
+      <Message v-if="snapshot && revision && staleReview" severity="warn" :closable="false" class="mt-3">
+        Historical review: the quote has changed since this revision. Review the current version
+        before issue.
+      </Message>
+      <Message
+        v-else-if="snapshot && revision && detail?.status === 'issued' && revision.revision_type === 'review'"
+        severity="info"
+        :closable="false"
+        class="mt-3"
+      >
+        You are viewing a review, not the issued revision. Open the issued revision below to view
+        the bound contract.
+      </Message>
     </header>
     <div v-if="loading" class="space-y-4" role="status" aria-label="Loading saved contract">
       <Skeleton height="4rem" /><Skeleton height="22rem" />
@@ -468,29 +663,6 @@ onActivated(() => {
         </div>
       </Message>
       <template v-if="snapshot && revision">
-        <section class="space-y-3 rounded-xl border border-surface-200 bg-white p-4 md:p-6">
-          <div class="flex flex-wrap items-end justify-between gap-3">
-            <span aria-current="page" class="text-sm font-semibold text-surface-900">{{
-              revisionLabel(revision)
-            }}</span>
-            <span class="text-sm text-surface-700"
-              >Saved {{ timestamp(revision.created_at) }} · Operator
-              {{ revision.created_by_user_id ?? "not recorded" }}</span
-            >
-          </div>
-          <Message v-if="staleReview" severity="warn" :closable="false"
-            >Historical review: the quote has changed since this revision. Review the current
-            version before issue.</Message
-          >
-          <Message
-            v-else-if="detail.status === 'issued' && revision.revision_type === 'review'"
-            severity="info"
-            :closable="false"
-            >You are viewing a review, not the issued revision. Open the issued revision below to
-            view the bound contract.</Message
-          >
-        </section>
-
         <Tabs v-model:value="activeTab">
           <TabList class="overflow-x-auto">
             <Tab value="policy-information">Policy Information</Tab>
@@ -498,7 +670,16 @@ onActivated(() => {
             <Tab value="vehicles"
               >Vehicles &amp; Coverages ({{ snapshot.contract_data.vehicles.length }})</Tab
             >
-            <Tab v-if="detail.status === 'issued'" value="financials">Financials</Tab>
+            <Tab v-if="detail.status === 'issued'" value="financials">
+              <span class="inline-flex items-center gap-1.5">
+                Financials
+                <span
+                  v-if="detail.transaction?.status === 'pending'"
+                  class="h-1.5 w-1.5 rounded-full bg-amber-500"
+                  aria-label="Pending"
+                />
+              </span>
+            </Tab>
             <Tab value="application-remarks">Application Remarks</Tab>
             <Tab v-if="detail.status === 'issued'" value="documents">Documents</Tab>
           </TabList>
@@ -696,15 +877,28 @@ onActivated(() => {
                 ref="financialSection"
                 tabindex="-1"
                 aria-label="Issued new-business financials"
-                class="rounded-xl border border-surface-200 bg-white p-4 md:p-6"
+                class="rounded-xl border border-surface-200 bg-surface-0 p-4 md:p-6"
               >
-                <h3 class="m-0 mb-2 text-base font-semibold text-surface-900">
-                  Issued new-business transaction
-                </h3>
-                <p class="text-sm text-surface-700">
-                  Issued {{ detail.issued_at ? timestamp(detail.issued_at) : "date not recorded" }}.
-                  Financial status is separate from coverage dates.
-                </p>
+                <div class="mb-2 flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 class="m-0 text-base font-semibold text-surface-900">
+                      Issued new-business transaction
+                    </h3>
+                    <p class="m-0 mt-1 text-sm text-surface-700">
+                      Issued {{ detail.issued_at ? timestamp(detail.issued_at) : "date not recorded" }}.
+                      Financial status is separate from coverage dates.
+                    </p>
+                  </div>
+                  <Button
+                    v-if="canPolicy('policies.edit_transactions')"
+                    label="Edit transactions"
+                    icon="pi pi-file-edit"
+                    severity="secondary"
+                    outlined
+                    size="small"
+                    @click="servicingRef?.open('transaction')"
+                  />
+                </div>
                 <template v-if="detail.transaction">
                   <Message
                     v-if="detail.transaction.status === 'pending'"

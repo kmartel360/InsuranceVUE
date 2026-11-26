@@ -1,0 +1,388 @@
+"""FastAPI router for Policy Rewrite Renewals & Renewal Pipeline (Track B, Slice B3).
+
+Replaces ``app/api/policy_rewrite_renewals.py`` with native FastAPI routes,
+Pydantic v2 validation, IAM permissions, optimistic locking, structlog, and AuditLog.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import sqlalchemy as sa
+import structlog
+from fastapi import Depends, Query, Request, status
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
+
+import models
+from app.api.policy_rewrite_renewal_pipeline_schemas import (
+    RewriteRenewalPipelineQuerySchema,
+    RewriteRenewalPipelineStatusSchema,
+)
+from app.extensions import db
+from app.fastapi_deps import get_db, require_permission
+from app.routers.base import create_router
+from app.schemas.policy_rewrite import RewriteEnvelope
+from app.schemas.policy_rewrite_lifecycle import (
+    PolicyRewriteRenewalCreateRequest,
+    PolicyRewriteRenewalIssueRequest,
+    PolicyRewriteRenewalOptionsQuery,
+    RewriteRenewalPipelineStatusEnvelope,
+)
+from app.services.auth.permissions import user_can_manage_owned
+from app.services.policy import rewrite_renewal_pipeline_service as pipeline
+from app.services.policy import rewrite_renewal_service as service
+from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.services.policy.rewrite_quote_api_service import (
+    get_locked_account_quote,
+    get_scoped_account,
+    serialize_quote,
+    serialize_transaction,
+)
+from app.utils.core.audit import create_audit_log
+from app.utils.optimistic_locking import VersionMismatchError, check_version
+from app.validation import DomainValidationError, validate_payload
+
+logger = structlog.get_logger(__name__)
+
+router = create_router(prefix="/api", tags=["policy-rewrite-renewals"])
+
+
+def _error_response(
+    message: str,
+    status_code: int,
+    *,
+    label: str = "Policy rewrite request failed",
+    details: dict[str, Any] | None = None,
+) -> JSONResponse:
+    content: dict[str, Any] = {"success": False, "error": label, "message": message}
+    if details is not None:
+        content["details"] = details
+    return JSONResponse(status_code=status_code, content=content)
+
+
+@router.get(
+    "/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/renewals/options",
+    response_model=RewriteEnvelope,
+)
+def get_renewal_options_route(
+    customer_code: str,
+    quote_id: int,
+    request: Request,
+    insurer_issued_at: str | None = Query(default=None),
+    actor: models.User = Depends(require_permission("policies.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    _ = insurer_issued_at
+    account = get_scoped_account(session, user=actor, customer_code=customer_code)
+    if account is None:
+        return _error_response("Account not found.", 404)
+    quote = session.execute(
+        sa.select(models.PolicyRewriteQuote).where(
+            models.PolicyRewriteQuote.id == quote_id,
+            models.PolicyRewriteQuote.client_customer_code == customer_code,
+        )
+    ).scalar_one_or_none()
+    if quote is None:
+        return _error_response("Policy not found.", 404)
+    try:
+        validate_payload(PolicyRewriteRenewalOptionsQuery, dict(request.query_params))
+        service.require_predecessor(quote)
+        agreements, selected_agreement_id = service.agreement_options(quote, account)
+        available_from = service.issuance_available_from(quote.expiry_date)
+        return {
+            "success": True,
+            "data": {
+                "start_date": quote.expiry_date.isoformat(),
+                "policy_number": quote.policy_number,
+                "version": quote.version,
+                "insurer_agreement_date": quote.expiry_date.isoformat(),
+                "agreements": agreements,
+                "selected_agreement_id": selected_agreement_id,
+                "issuance_available_from": available_from.isoformat(),
+                "can_issue": service.datetime.now(service.changes.TORONTO).date() >= available_from,
+            },
+        }
+    except DomainValidationError as error:
+        return _error_response("Renewal options validation failed.", 422, details=error.details)
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+
+
+@router.get(
+    "/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/renewals",
+    response_model=RewriteEnvelope,
+)
+def list_renewals_route(
+    customer_code: str,
+    quote_id: int,
+    actor: models.User = Depends(require_permission("policies.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account = get_scoped_account(session, user=actor, customer_code=customer_code)
+    if account is None:
+        return _error_response("Account not found.", 404)
+    quote = session.execute(
+        sa.select(models.PolicyRewriteQuote).where(
+            models.PolicyRewriteQuote.id == quote_id,
+            models.PolicyRewriteQuote.client_customer_code == customer_code,
+        )
+    ).scalar_one_or_none()
+    if quote is None:
+        return _error_response("Policy not found.", 404)
+
+    rows = list(
+        session.execute(
+            sa.select(models.PolicyRewriteQuote)
+            .where(
+                models.PolicyRewriteQuote.renewal_of_id == quote.id,
+                models.PolicyRewriteQuote.client_customer_code == customer_code,
+            )
+            .order_by(models.PolicyRewriteQuote.id)
+        )
+        .scalars()
+        .all()
+    )
+    source_snapshot = (
+        service.source_contract(quote) if any(row.status == "quote" for row in rows) else None
+    )
+    return {
+        "success": True,
+        "data": {
+            "version": quote.version,
+            "renewals": [
+                {
+                    **serialize_quote(session, row),
+                    "source_stale": (
+                        row.status == "quote" and row.renewal_source_snapshot != source_snapshot
+                    ),
+                }
+                for row in rows
+            ],
+        },
+    }
+
+
+def _create_renewal_impl(
+    session: Session,
+    *,
+    actor: models.User,
+    customer_code: str,
+    quote_id: int,
+    data: dict[str, Any],
+    direct_issue: bool,
+) -> Any:
+    account = get_scoped_account(session, user=actor, customer_code=customer_code)
+    if account is None:
+        return _error_response("Account not found.", 404)
+    quote = get_locked_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id
+    )
+    if quote is None:
+        return _error_response("Policy not found.", 404)
+
+    if (
+        direct_issue
+        and data.get("financials") is not None
+        and not user_can_manage_owned(actor, "policies.confirm_financials", quote)
+    ):
+        return _error_response(
+            "You do not have permission to confirm renewal financials. Leave financials pending instead.",
+            403,
+        )
+
+    try:
+        check_version(quote, data["version"])
+        if direct_issue:
+            renewal, transaction = service.renew_and_issue(quote, account, data, actor)
+        else:
+            renewal = service.create(quote, account, data, actor)
+            transaction = None
+        create_audit_log(
+            db,
+            operation="create",
+            entity_type="policy_rewrite_renewal",
+            entity_id=renewal.id,
+            changes={
+                "renewal_of_id": quote.id,
+                "previous_version": data["version"],
+                "version": quote.version,
+                "insurer_issued_at": (
+                    renewal.insurer_issued_at.isoformat() if renewal.insurer_issued_at else None
+                ),
+                "start_date": renewal.start_date.isoformat(),
+                "commission_basis": renewal.commission_basis,
+                "status": renewal.status,
+                "transaction": serialize_transaction(transaction),
+            },
+            note=(
+                "Policy renewed and issued atomically; predecessor coverage unchanged."
+                if direct_issue
+                else "Insurer-issued renewal draft recorded; predecessor coverage unchanged."
+            ),
+        )
+        payload = {
+            "version": quote.version,
+            "renewal": serialize_quote(session, renewal, transaction),
+        }
+        session.commit()
+        logger.info(
+            "rewrite.renewal.created",
+            quote_id=quote.id,
+            renewal_id=renewal.id,
+            direct_issue=direct_issue,
+            actor_id=actor.id,
+        )
+        return JSONResponse(status_code=201, content={"success": True, "data": payload})
+    except VersionMismatchError:
+        session.rollback()
+        raise
+    except StaleDataError:
+        session.rollback()
+        raise
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
+    except IntegrityError:
+        session.rollback()
+        logger.exception("rewrite.renewal.conflict", quote_id=quote_id)
+        return _error_response("The renewal conflicts with saved policy history.", 409)
+    except Exception:
+        session.rollback()
+        logger.exception("rewrite.renewal.failed", quote_id=quote_id)
+        return _error_response("Renewal preparation failed. No business changes were saved.", 500)
+
+
+@router.post(
+    "/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/renewals",
+    response_model=RewriteEnvelope,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_renewal_route(
+    customer_code: str,
+    quote_id: int,
+    payload: PolicyRewriteRenewalCreateRequest,
+    actor: models.User = Depends(require_permission("policies.write")),
+    session: Session = Depends(get_db),
+) -> Any:
+    return _create_renewal_impl(
+        session,
+        actor=actor,
+        customer_code=customer_code,
+        quote_id=quote_id,
+        data=payload.model_dump(),
+        direct_issue=False,
+    )
+
+
+@router.post(
+    "/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/renewals/issue",
+    response_model=RewriteEnvelope,
+    status_code=status.HTTP_201_CREATED,
+)
+def issue_renewal_route(
+    customer_code: str,
+    quote_id: int,
+    payload: PolicyRewriteRenewalIssueRequest,
+    actor: models.User = Depends(require_permission("policies.issue")),
+    session: Session = Depends(get_db),
+) -> Any:
+    return _create_renewal_impl(
+        session,
+        actor=actor,
+        customer_code=customer_code,
+        quote_id=quote_id,
+        data=payload.model_dump(),
+        direct_issue=True,
+    )
+
+
+@router.get("/policy-rewrite/renewals", response_model=RewriteEnvelope)
+def list_pipeline_renewals_route(
+    request: Request,
+    month: str | None = Query(default=None),
+    window: str | None = Query(default=None),
+    actor: models.User = Depends(require_permission("policies.read")),
+) -> Any:
+    _ = (month, window)
+    try:
+        data = validate_payload(RewriteRenewalPipelineQuerySchema, dict(request.query_params))
+    except DomainValidationError as error:
+        return _error_response(
+            "Renewal pipeline query validation failed.", 422, details=error.details
+        )
+    result = pipeline.list_expiring_terms(
+        actor.id,
+        month=data.month,
+        window=data.window,
+    )
+    return {"success": True, "data": result}
+
+
+@router.patch(
+    "/policy-rewrite/renewals/{quote_id}/status",
+    response_model=RewriteRenewalPipelineStatusEnvelope,
+)
+def update_pipeline_status_route(
+    quote_id: int,
+    payload: RewriteRenewalPipelineStatusSchema,
+    actor: models.User = Depends(require_permission("policies.write")),
+    session: Session = Depends(get_db),
+) -> Any:
+    quote = session.execute(
+        sa.select(models.PolicyRewriteQuote)
+        .where(
+            models.PolicyRewriteQuote.id == quote_id,
+            models.PolicyRewriteQuote.writing_user_id == actor.id,
+            models.PolicyRewriteQuote.status == "issued",
+        )
+        .with_for_update()
+    ).scalar_one_or_none()
+    if quote is None:
+        return _error_response("Rewrite policy not found.", 404)
+
+    try:
+        check_version(quote, payload.version)
+        previous_status = quote.renewal_status
+        changed = pipeline.set_pipeline_status(quote, payload.renewal_status)
+        if changed:
+            create_audit_log(
+                db,
+                operation="update",
+                entity_type="policy_rewrite_renewal_status",
+                entity_id=quote.id,
+                changes={
+                    "previous_renewal_status": previous_status,
+                    "renewal_status": quote.renewal_status,
+                    "version": quote.version,
+                },
+                note="Updated rewrite renewal pipeline status; coverage and transactions unchanged.",
+            )
+        session.commit()
+        logger.info(
+            "rewrite.renewal_pipeline.status_updated",
+            quote_id=quote.id,
+            renewal_status=quote.renewal_status,
+            changed=changed,
+            actor_id=actor.id,
+        )
+        return {
+            "success": True,
+            "data": {
+                "id": quote.id,
+                "version": quote.version,
+                "renewal_status": quote.renewal_status,
+            },
+        }
+    except VersionMismatchError:
+        session.rollback()
+        raise
+    except StaleDataError:
+        session.rollback()
+        raise
+    except Exception:
+        session.rollback()
+        logger.exception("rewrite.renewal_pipeline.status_failed", quote_id=quote_id)
+        return _error_response("Renewal pipeline status could not be saved.", 500)

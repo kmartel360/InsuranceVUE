@@ -220,8 +220,8 @@ async function open(quoteId = "9", expand = true, revisionId?: string | (string 
 }
 async function showFinancials() {
   await wrapper
-    .findAllComponents(Button)
-    .find((button) => button.props("label") === "View financials")!
+    .findAllComponents(Tab)
+    .find((tab) => tab.props().value === "financials")!
     .trigger("click");
   await flushPromises();
   expect(wrapper.find("section[aria-label='Issued new-business financials']").isVisible()).toBe(
@@ -266,10 +266,19 @@ describe("Rewrite saved contract detail", () => {
     mocks.get.mockResolvedValue(data);
     await open();
     expect(wrapper.text()).toContain("Mazda");
-    const edit = wrapper
-      .findAllComponents(Button)
-      .find((button) => button.props("label") === "Edit assets")!;
-    edit.vm.$emit("click");
+    const moreMenu = wrapper
+      .findAllComponents({ name: "Menu" })
+      .find((m) =>
+        ((m.props("model") as Array<{ items?: Array<{ label?: string }> }>) ?? []).some((g) =>
+          (g.items ?? []).some((item) => item.label === "Edit Assets"),
+        ),
+      )!;
+    const editAssetsItem = (
+      moreMenu.props("model") as Array<{ items?: Array<{ label?: string; command?: () => void }> }>
+    )
+      .flatMap((g) => g.items ?? [])
+      .find((item) => item.label === "Edit Assets")!;
+    editAssetsItem.command!();
     await flushPromises();
     expect(mocks.push).toHaveBeenCalledWith({
       name: "policy-rewrite-auto-assets",
@@ -1246,13 +1255,73 @@ describe("Rewrite documents tab", () => {
       lineOfBusinessId: 2,
       refreshKey: 0,
     });
-    expect(wrapper.find('header [aria-label="Liability slips"]').exists()).toBe(true);
-    expect(wrapper.find('header [aria-label="Generate document"]').exists()).toBe(true);
+    expect(wrapper.find('header [aria-label="Documents menu"]').exists()).toBe(true);
+    const docsMenu = wrapper
+      .findComponent(RewriteDocumentActions)
+      .findComponent({ name: "Menu" });
+    const docsItems = (
+      docsMenu.props("model") as Array<{ items?: Array<{ label?: string }> }>
+    ).flatMap((g) => g.items ?? []);
+    expect(docsItems.map((item) => item.label)).toEqual(
+      expect.arrayContaining(["Pink Slips / Liability Slips", "Generate Document"]),
+    );
     wrapper.findComponent(RewriteDocumentActions).vm.$emit("generated", { id: 77 });
     await flushPromises();
     expect((panel.props() as { refreshKey: number }).refreshKey).toBe(1);
     expect(wrapper.find('[aria-label="Transaction History"]').exists()).toBe(false);
     expect(wrapper.find('[aria-label="Change Drafts"]').exists()).toBe(false);
+  });
+
+  it("consolidates issued header actions into Policy Change, Documents menu, and More menu with clickable Finance pending pill", async () => {
+    await open("9", false);
+    const header = wrapper.find("header");
+    expect(
+      wrapper
+        .findAllComponents(Button)
+        .some(
+          (button) =>
+            header.element.contains(button.element) && button.props("label") === "Policy Change",
+        ),
+    ).toBe(true);
+    expect(header.find('[aria-label="Documents menu"]').exists()).toBe(true);
+    expect(header.find('[aria-label="More policy actions"]').exists()).toBe(true);
+    expect(
+      wrapper
+        .findAllComponents(Button)
+        .some(
+          (button) =>
+            header.element.contains(button.element) && button.props("label") === "View financials",
+        ),
+    ).toBe(false);
+
+    const moreMenu = wrapper
+      .findAllComponents({ name: "Menu" })
+      .find((m) =>
+        ((m.props("model") as Array<{ items?: Array<{ label?: string }> }>) ?? []).some((g) =>
+          (g.items ?? []).some((item) => item.label === "Edit Assets"),
+        ),
+      )!;
+    const moreLabels = (
+      moreMenu.props("model") as Array<{ items?: Array<{ label?: string }> }>
+    )
+      .flatMap((g) => g.items ?? [])
+      .map((item) => item.label);
+    expect(moreLabels).toEqual(
+      expect.arrayContaining([
+        "Cancel / Manage Lifecycle",
+        "Edit Policy Number",
+        "Edit Transactions",
+        "Edit Assets",
+      ]),
+    );
+
+    const financePill = header.find('[aria-label="Finance pending — open Financials tab"]');
+    expect(financePill.exists()).toBe(true);
+    await financePill.trigger("click");
+    await flushPromises();
+    expect(wrapper.find("section[aria-label='Issued new-business financials']").isVisible()).toBe(
+      true,
+    );
   });
 
   it("does not offer Documents before the policy is issued", async () => {

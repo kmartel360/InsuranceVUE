@@ -1,7 +1,14 @@
 import copy
 import uuid
 
+import pytest
+
 import models
+
+
+@pytest.fixture
+def client(compat_asgi_client):
+    return compat_asgi_client
 
 
 BASE = "/api/coverage-builder-rewrite/components"
@@ -128,7 +135,7 @@ def test_routes_require_admin(client, auth_headers):
     assert client.get(BASE, headers={}).status_code == 401
     response = client.get(BASE, headers=auth_headers)
     assert response.status_code == 403
-    assert response.get_json()["error"] == "Admin access required"
+    assert response.get_json()["error"] == "Forbidden"
 
 
 def test_label_only_components_publish_without_answer_keys(client, admin_headers):

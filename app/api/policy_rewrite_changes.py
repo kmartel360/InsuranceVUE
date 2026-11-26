@@ -1,4 +1,8 @@
-"""Account-scoped commands for rewrite-owned sequential Auto changes."""
+"""DEPRECATED(modernization): Legacy Flask Policy Rewrite Changes blueprint.
+
+Replaced by FastAPI ``app/routers/policy_rewrite_changes.py`` + ``app/schemas/policy_rewrite_lifecycle.py``
+(Track B, Slice B3). Unregistered from ``app/api/__init__.py``; scheduled for removal in Phase 4 cleanup.
+"""
 
 import logging
 from datetime import datetime, timezone

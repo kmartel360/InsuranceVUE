@@ -1,4 +1,8 @@
-"""Account-scoped rewrite cancellation, restoration and financial servicing."""
+"""DEPRECATED(modernization): Legacy Flask Policy Rewrite Cancellations blueprint.
+
+Replaced by FastAPI ``app/routers/policy_rewrite_cancellations.py`` + ``app/schemas/policy_rewrite_lifecycle.py``
+(Track B, Slice B3). Unregistered from ``app/api/__init__.py``; scheduled for removal in Phase 4 cleanup.
+"""
 
 import logging
 

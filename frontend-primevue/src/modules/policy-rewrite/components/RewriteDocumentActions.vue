@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import Button from "primevue/button";
+import Menu from "primevue/menu";
+import type { MenuItem } from "primevue/menuitem";
 import { useToast } from "primevue/usetoast";
 import {
   policyRewriteApi,
@@ -18,6 +20,7 @@ const props = defineProps<{
   quoteId: number;
   context: RewriteDocumentContext | null;
   compact?: boolean;
+  menuMode?: boolean;
   liabilitySlips?: boolean;
   quoteProposal?: boolean;
   initialSourceKey?: string;
@@ -28,6 +31,7 @@ const showDocument = ref(false);
 const showSlips = ref(false);
 const showQuoteEmail = ref(false);
 const downloadingProposal = ref(false);
+const docsMenuRef = ref();
 
 let toast: ReturnType<typeof useToast> | null = null;
 try {
@@ -100,6 +104,62 @@ async function downloadProposal() {
   }
 }
 
+const docsMenuItems = computed<MenuItem[]>(() => {
+  const policyDocItems: MenuItem[] = [];
+  if (props.liabilitySlips) {
+    policyDocItems.push({
+      label: "Pink Slips / Liability Slips",
+      icon: "pi pi-id-card",
+      disabled: Boolean(props.disabled),
+      command: () => {
+        showSlips.value = true;
+      },
+    });
+  }
+  policyDocItems.push({
+    label: "Generate Document",
+    icon: "pi pi-file-plus",
+    disabled: Boolean(props.disabled || !props.context),
+    command: () => {
+      showDocument.value = true;
+    },
+  });
+
+  const groups: MenuItem[] = [{ label: "Policy Documents", items: policyDocItems }];
+
+  if (showQuoteProposal.value) {
+    groups.push(
+      { separator: true },
+      {
+        label: "Proposals",
+        items: [
+          {
+            label: "Quote Proposal PDF",
+            icon: "pi pi-file-pdf",
+            disabled: Boolean(props.disabled || downloadingProposal.value),
+            command: () => {
+              void downloadProposal();
+            },
+          },
+          {
+            label: "Email Quote Proposal",
+            icon: "pi pi-envelope",
+            disabled: Boolean(props.disabled),
+            command: () => {
+              showQuoteEmail.value = true;
+            },
+          },
+        ],
+      },
+    );
+  }
+  return groups;
+});
+
+function toggleDocsMenu(event: Event) {
+  docsMenuRef.value?.toggle(event);
+}
+
 watch(
   () => [props.customerCode, props.quoteId],
   () => {
@@ -112,62 +172,79 @@ watch(
 
 <template>
   <div class="inline-flex flex-wrap items-center gap-1">
-    <Button
-      v-if="showQuoteProposal"
-      :label="compact ? undefined : 'Quote proposal'"
-      icon="pi pi-file-pdf"
-      aria-label="Quote proposal"
-      title="Download quote proposal PDF"
-      severity="secondary"
-      :loading="downloadingProposal"
-      :disabled="disabled || downloadingProposal"
-      :text="compact"
-      :rounded="compact"
-      :outlined="!compact"
-      :size="compact ? 'small' : undefined"
-      @click.stop="downloadProposal"
-    />
-    <Button
-      v-if="showQuoteProposal"
-      :label="compact ? undefined : 'Email proposal'"
-      icon="pi pi-envelope"
-      aria-label="Email quote proposal"
-      title="Email quote proposal"
-      severity="secondary"
-      :disabled="disabled"
-      :text="compact"
-      :rounded="compact"
-      :outlined="!compact"
-      :size="compact ? 'small' : undefined"
-      @click.stop="showQuoteEmail = true"
-    />
-    <Button
-      v-if="liabilitySlips"
-      :label="compact ? undefined : 'Liability slips'"
-      icon="pi pi-id-card"
-      aria-label="Liability slips"
-      title="Liability slips"
-      severity="secondary"
-      :disabled="disabled"
-      :text="compact"
-      :rounded="compact"
-      :outlined="!compact"
-      :size="compact ? 'small' : undefined"
-      @click.stop="showSlips = true"
-    />
-    <Button
-      :label="compact ? undefined : 'Generate document'"
-      icon="pi pi-file-plus"
-      aria-label="Generate document"
-      :title="context ? 'Generate document' : 'The saved document source is unavailable'"
-      severity="secondary"
-      :disabled="disabled || !context"
-      :text="compact"
-      :rounded="compact"
-      :outlined="!compact"
-      :size="compact ? 'small' : undefined"
-      @click.stop="showDocument = true"
-    />
+    <template v-if="menuMode">
+      <Button
+        label="Documents"
+        icon="pi pi-chevron-down"
+        icon-pos="right"
+        severity="secondary"
+        outlined
+        size="small"
+        :loading="downloadingProposal"
+        :disabled="disabled"
+        aria-label="Documents menu"
+        @click.stop="toggleDocsMenu"
+      />
+      <Menu ref="docsMenuRef" :model="docsMenuItems" popup />
+    </template>
+    <template v-else>
+      <Button
+        v-if="showQuoteProposal"
+        :label="compact ? undefined : 'Quote proposal'"
+        icon="pi pi-file-pdf"
+        aria-label="Quote proposal"
+        title="Download quote proposal PDF"
+        severity="secondary"
+        :loading="downloadingProposal"
+        :disabled="disabled || downloadingProposal"
+        :text="compact"
+        :rounded="compact"
+        :outlined="!compact"
+        :size="compact ? 'small' : undefined"
+        @click.stop="downloadProposal"
+      />
+      <Button
+        v-if="showQuoteProposal"
+        :label="compact ? undefined : 'Email proposal'"
+        icon="pi pi-envelope"
+        aria-label="Email quote proposal"
+        title="Email quote proposal"
+        severity="secondary"
+        :disabled="disabled"
+        :text="compact"
+        :rounded="compact"
+        :outlined="!compact"
+        :size="compact ? 'small' : undefined"
+        @click.stop="showQuoteEmail = true"
+      />
+      <Button
+        v-if="liabilitySlips"
+        :label="compact ? undefined : 'Liability slips'"
+        icon="pi pi-id-card"
+        aria-label="Liability slips"
+        title="Liability slips"
+        severity="secondary"
+        :disabled="disabled"
+        :text="compact"
+        :rounded="compact"
+        :outlined="!compact"
+        :size="compact ? 'small' : undefined"
+        @click.stop="showSlips = true"
+      />
+      <Button
+        :label="compact ? undefined : 'Generate document'"
+        icon="pi pi-file-plus"
+        aria-label="Generate document"
+        :title="context ? 'Generate document' : 'The saved document source is unavailable'"
+        severity="secondary"
+        :disabled="disabled || !context"
+        :text="compact"
+        :rounded="compact"
+        :outlined="!compact"
+        :size="compact ? 'small' : undefined"
+        @click.stop="showDocument = true"
+      />
+    </template>
     <RewriteGenerateDocumentDialog
       v-if="context && showDocument"
       v-model="showDocument"

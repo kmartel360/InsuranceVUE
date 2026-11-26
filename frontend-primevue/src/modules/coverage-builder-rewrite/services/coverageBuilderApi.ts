@@ -1,4 +1,5 @@
 import { isAxiosError } from "axios";
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 import { normalizeDefinition } from "./definition";
 
@@ -198,32 +199,11 @@ export interface ComponentDraft {
   description: string;
   definition: CoverageDefinition;
 }
-export interface ComponentSummary {
-  id: number;
-  name: string;
-  description: string;
-  version: number;
-  published_version: number;
-  has_unpublished_changes: boolean;
-  updated_at: string;
-  updated_by: string;
-}
-export interface PublishedSummary {
-  number: number;
-  name: string;
-  published_at: string;
-  published_by: string;
-}
-export interface PublishReadinessIssue {
-  path: string;
-  message: string;
-  target_id: string | null;
-  target_label: string | null;
-}
-export interface PublishReadiness {
-  ready: boolean;
-  issues: PublishReadinessIssue[];
-}
+export type ComponentSummary = components["schemas"]["CoverageBuilderSummaryResponse"];
+export type PublishedSummary = components["schemas"]["CoverageBuilderPublishedSummaryResponse"];
+export type PublishReadinessIssue =
+  components["schemas"]["CoverageBuilderPublishReadinessIssue"];
+export type PublishReadiness = components["schemas"]["CoverageBuilderPublishReadinessData"];
 export interface PublishedComponent extends PublishedSummary, ComponentDraft {}
 export interface RewriteComponent extends ComponentSummary, ComponentDraft {
   versions: PublishedSummary[];

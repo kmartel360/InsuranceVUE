@@ -211,7 +211,7 @@
               <td class="px-4 py-3">
                 <div class="flex items-center gap-3 min-w-0">
                   <div
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-navy-900/10 text-xs font-bold text-navy-900"
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-surface-200 bg-surface-50 text-xs font-bold text-surface-700"
                   >
                     {{ companyInitials(company.name) }}
                   </div>

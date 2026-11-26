@@ -1,6 +1,13 @@
 import uuid
 
+import pytest
+
 import models
+
+
+@pytest.fixture
+def client(compat_asgi_client):
+    return compat_asgi_client
 
 
 FORMS = "/api/coverage-builder-rewrite/forms"
@@ -196,7 +203,7 @@ def test_form_routes_require_admin(client, auth_headers):
     ):
         response = getattr(client, method)(path, headers=auth_headers)
         assert response.status_code == 403, (method, path)
-        assert response.get_json()["error"] == "Admin access required"
+        assert response.get_json()["error"] == "Forbidden"
 
 
 def test_form_draft_create_list_and_read_are_isolated(client, admin_headers, db):
@@ -708,7 +715,7 @@ def test_published_placement_identity_is_immutable(client, admin_headers):
     assert form["published_placements"] == []
     form = _publish_form(client, admin_headers, form).get_json()["data"]
     assert form["published_placements"] == [
-        {"id": placement["id"], "key": "dwelling", "page_id": dwelling["id"]}
+        {"id": placement["id"], "key": "dwelling", "page_id": dwelling["id"], "scope": "policy"}
     ]
 
     response = _save_form(
@@ -738,8 +745,8 @@ def test_published_placement_identity_is_immutable(client, admin_headers):
     form = _publish_form(client, admin_headers, removed.get_json()["data"]).get_json()["data"]
     assert form["published_version"] == 2
     assert form["published_placements"] == [
-        {"id": placement["id"], "key": "dwelling", "page_id": dwelling["id"]},
-        {"id": added["id"], "key": "liability", "page_id": liability["id"]},
+        {"id": placement["id"], "key": "dwelling", "page_id": dwelling["id"], "scope": "policy"},
+        {"id": added["id"], "key": "liability", "page_id": liability["id"], "scope": "policy"},
     ]
     loaded = client.get(f"{FORMS}/{form['id']}", headers=admin_headers).get_json()["data"]
     assert loaded["published_placements"] == form["published_placements"]

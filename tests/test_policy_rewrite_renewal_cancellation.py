@@ -36,7 +36,7 @@ def cancel_renewal(client, path, headers, financials=None):
 
 def set_clock(monkeypatch, now):
     from app.services.policy import rewrite_cancellation_service, rewrite_change_service
-    from app.api import policy_rewrite_changes
+    from app.routers import policy_rewrite_changes
 
     class FixedDatetime(datetime):
         @classmethod
@@ -227,7 +227,7 @@ def test_renewal_cancellation_rejects_overrides_wrong_terms_and_duplicate_comman
 def test_renewal_cancel_audit_failure_and_populated_reset(
     renewal_policy, admin_headers, monkeypatch, tmp_path,
 ):
-    from app.api import policy_rewrite_cancellations as api
+    from app.routers import policy_rewrite_cancellations as api
     from app.utils.documents.file_storage import FileStorageService
 
     client, path, renewal, _, _, account = renewal_policy

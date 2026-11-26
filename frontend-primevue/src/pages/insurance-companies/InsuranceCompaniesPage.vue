@@ -94,7 +94,7 @@
         <button
           v-if="searchText.trim()"
           type="button"
-          class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-navy-700 hover:underline"
+          class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
           @click="searchText = ''"
         >
           Clear search
@@ -140,7 +140,7 @@
         >
           <div class="flex min-w-0 items-center gap-2.5">
             <div
-              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-navy-900/10 text-xs font-bold text-navy-900"
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-surface-200 bg-surface-50 text-xs font-bold text-surface-700"
             >
               {{ companyInitials(company.name) }}
             </div>
@@ -291,7 +291,7 @@
               <td class="px-4 py-3">
                 <div class="flex items-center gap-2.5">
                   <div
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-navy-900/10 text-[11px] font-bold text-navy-900"
+                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-surface-200 bg-surface-50 text-[11px] font-bold text-surface-700"
                   >
                     {{ companyInitials(company.name) }}
                   </div>

@@ -347,3 +347,27 @@ it("shows the latest audited asset correction rather than the original issued as
   expect(wrapper!.text()).toContain("Corrected home address");
   expect(wrapper!.text()).not.toContain("Issued snapshot address");
 });
+
+it("consolidates issued Home header actions into Documents and More menus", async () => {
+  await openHome();
+  const header = wrapper!.find("header");
+  expect(header.find('[aria-label="Documents menu"]').exists()).toBe(true);
+  expect(header.find('[aria-label="More policy actions"]').exists()).toBe(true);
+
+  const menus = wrapper!.findAllComponents({ name: "Menu" });
+  const allMenuLabels = menus.flatMap((menu) =>
+    ((menu.props("model") as Array<{ items?: Array<{ label?: string }> }>) ?? [])
+      .flatMap((group) => group.items ?? [])
+      .map((item) => item.label),
+  );
+  expect(allMenuLabels).toEqual(
+    expect.arrayContaining([
+      "Generate Document",
+      "Quote Proposal PDF",
+      "Email Quote Proposal",
+      "Edit Policy Number",
+      "Edit Transactions",
+      "Edit Assets",
+    ]),
+  );
+});

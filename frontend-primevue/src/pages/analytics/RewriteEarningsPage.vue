@@ -4,7 +4,7 @@
     <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="m-0 text-xl font-bold tracking-tight text-surface-900">Earnings</h2>
+          <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">Earnings</h2>
           <Tag v-if="periodBadge" :value="periodBadge" severity="secondary" class="text-xs!" />
           <span
             v-tooltip.top="
@@ -75,7 +75,7 @@
       v-else-if="error"
       class="flex flex-col items-center gap-3 rounded-xl border border-surface-200 bg-surface-0 py-16 text-surface-500"
     >
-      <i class="pi pi-exclamation-circle text-4xl text-red-400" />
+      <i class="pi pi-exclamation-circle text-4xl text-red-500" />
       <p class="m-0 text-sm">{{ error }}</p>
       <Button label="Retry" size="small" severity="secondary" @click="load" />
     </div>
@@ -131,7 +131,7 @@
               <span
                 class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-surface-500"
               >
-                <span class="h-2 w-2 rounded-full bg-sky-600" />
+                <span class="h-2 w-2 rounded-full bg-navy-700" />
                 Renewals
               </span>
               <span
@@ -149,7 +149,7 @@
           <div class="mt-3 space-y-1.5">
             <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-100">
               <div
-                class="h-full rounded-full bg-sky-600 transition-all"
+                class="h-full rounded-full bg-navy-700 transition-all"
                 :style="{ width: `${renewalSharePct}%` }"
               />
             </div>
@@ -169,7 +169,7 @@
               <span
                 class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-surface-500"
               >
-                <span class="h-2 w-2 rounded-full bg-emerald-500" />
+                <span class="h-2 w-2 rounded-full bg-emerald-600" />
                 New Business
               </span>
               <span
@@ -187,7 +187,7 @@
           <div class="mt-3 space-y-1.5">
             <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-100">
               <div
-                class="h-full rounded-full bg-emerald-500 transition-all"
+                class="h-full rounded-full bg-emerald-600 transition-all"
                 :style="{ width: `${newBusinessSharePct}%` }"
               />
             </div>
@@ -396,12 +396,12 @@
 
             <Column field="renewal" header="Renewals" sortable style="width: 120px">
               <template #body="{ data: row }">
-                <span class="text-sm font-semibold tabular-nums text-sky-700">
+                <span class="text-sm font-semibold tabular-nums text-surface-700">
                   {{ fmt(row.renewal) }}
                 </span>
               </template>
               <template #footer>
-                <span class="text-sm font-bold tabular-nums text-sky-700">
+                <span class="text-sm font-bold tabular-nums text-surface-700">
                   {{ fmt(ledgerSums.renewal) }}
                 </span>
               </template>
@@ -415,7 +415,7 @@
                   :class="[
                     'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
                     row.adjustment > 0
-                      ? 'bg-violet-50 text-violet-700 border border-violet-200'
+                      ? 'bg-amber-50 text-amber-800 border border-amber-200'
                       : 'bg-red-50 text-red-600 border border-red-200',
                   ]"
                 >
@@ -561,10 +561,10 @@
             </span>
             <span class="inline-flex items-center gap-2.5">
               <span class="inline-flex items-center gap-1">
-                <span class="h-2 w-2 rounded-full bg-emerald-500" />NB
+                <span class="h-2 w-2 rounded-full bg-emerald-600" />NB
               </span>
               <span class="inline-flex items-center gap-1">
-                <span class="h-2 w-2 rounded-full bg-sky-600" />Ren
+                <span class="h-2 w-2 rounded-full bg-navy-700" />Ren
               </span>
             </span>
           </div>
@@ -615,12 +615,12 @@
 
               <div class="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-100">
                 <div
-                  class="h-full bg-emerald-500"
+                  class="h-full bg-emerald-600"
                   :style="{ width: `${item.nbBarPct}%` }"
                   :title="`New Business: ${fmt(item.new_business)}`"
                 />
                 <div
-                  class="h-full bg-sky-600"
+                  class="h-full bg-navy-700"
                   :style="{ width: `${item.renBarPct}%` }"
                   :title="`Renewals: ${fmt(item.renewal)}`"
                 />
@@ -654,11 +654,11 @@
               </div>
               <div class="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-200/70">
                 <div
-                  class="h-full bg-emerald-500/70"
+                  class="h-full bg-emerald-600/70"
                   :style="{ width: `${otherMixSummary.nbBarPct}%` }"
                 />
                 <div
-                  class="h-full bg-sky-600/70"
+                  class="h-full bg-navy-700/70"
                   :style="{ width: `${otherMixSummary.renBarPct}%` }"
                 />
               </div>
@@ -1230,7 +1230,7 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
       },
     },
     plotOptions: { bar: { columnWidth: "56%", borderRadius: 3 } },
-    colors: ["#0369a1", "#10b981", "#7c3aed"],
+    colors: ["#273f57", "#059669", "#d97706"],
     xaxis: {
       categories: rows.map((m) => fmtMonthShort(m.month)),
       labels: { style: { fontSize: "11px" } },
@@ -1266,15 +1266,15 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
                  <span style="font-weight:600">${fmt(prev)} (${fmtPctDelta(total, prev)})</span>
                </div>`
             : "";
-        return `<div style="padding:8px 12px;font-size:12px;font-family:Inter,sans-serif;min-width:195px">
+        return `<div style="padding:8px 12px;font-size:12px;font-family:Inter,system-ui,sans-serif;min-width:195px">
           <div style="font-weight:600;margin-bottom:6px;color:#374151">${label}</div>
-          <div style="display:flex;justify-content:space-between;gap:16px;color:#0284c7">
+          <div style="display:flex;justify-content:space-between;gap:16px;color:#273f57">
             <span>Renewals</span><span style="font-weight:600">${fmt(ren)}</span>
           </div>
-          <div style="display:flex;justify-content:space-between;gap:16px;color:#10b981;margin-top:4px">
+          <div style="display:flex;justify-content:space-between;gap:16px;color:#059669;margin-top:4px">
             <span>New Business</span><span style="font-weight:600">${fmt(nb)}</span>
           </div>
-          <div style="display:flex;justify-content:space-between;gap:16px;color:#7c3aed;margin-top:4px">
+          <div style="display:flex;justify-content:space-between;gap:16px;color:#b45309;margin-top:4px">
             <span>Adjustments</span><span style="font-weight:600">${fmt(adj)}</span>
           </div>
           <div style="display:flex;justify-content:space-between;gap:16px;border-top:1px solid #e5e7eb;margin-top:6px;padding-top:5px;font-weight:700;color:#111827">
@@ -1285,7 +1285,7 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
       },
     },
     legend: { position: "top", fontSize: "12px" },
-    grid: { borderColor: "#f0f0f0" },
+    grid: { borderColor: "#e5e7eb" },
     dataLabels: { enabled: false },
   };
 });
@@ -1340,7 +1340,7 @@ const yoyChartOptions = computed<ApexOptions>(() => ({
     y: { formatter: (v: number) => fmt(v) },
   },
   legend: { position: "top", fontSize: "12px" },
-  grid: { borderColor: "#f0f0f0" },
+  grid: { borderColor: "#e5e7eb" },
 }));
 
 // ─── Navigation ──────────────────────────────────────────────────────────────
@@ -1382,7 +1382,7 @@ function fmtPctDelta(curr: number, prev: number): string {
 
 function deltaClass(curr: number, prev: number): string {
   if (!prev) return "text-surface-400";
-  return curr >= prev ? "text-emerald-600" : "text-red-500";
+  return curr >= prev ? "text-emerald-700" : "text-red-600";
 }
 
 function deltaPillClass(curr: number, prev: number): string {

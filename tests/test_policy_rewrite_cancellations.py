@@ -195,7 +195,7 @@ def test_restore_historical_term_does_not_extend_expiry(issued_policy, admin_hea
 
 
 def test_stale_impact_invalid_dates_and_audit_failure_leave_no_cancellation(issued_policy, admin_headers, clock, monkeypatch):
-    from app.api import policy_rewrite_cancellations as api
+    from app.routers import policy_rewrite_cancellations as api
 
     client, path, _, _, _ = issued_policy
     result = bind(client, path, admin_headers, change(
@@ -334,7 +334,7 @@ def test_repeated_cancellation_restore_then_guarded_reset_removes_all_owned_hist
 def test_financial_and_restoration_audit_failures_are_atomic(
     issued_policy, admin_headers, clock, monkeypatch, operation,
 ):
-    from app.api import policy_rewrite_cancellations as api
+    from app.routers import policy_rewrite_cancellations as api
 
     client, path, _, _, _ = issued_policy
     result = cancel(client, path, admin_headers, f"{clock + timedelta(days=20)}T00:01",

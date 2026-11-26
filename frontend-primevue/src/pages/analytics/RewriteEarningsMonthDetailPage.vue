@@ -5,10 +5,10 @@
       <div class="flex items-center gap-3">
         <Button icon="pi pi-arrow-left" text rounded severity="secondary" @click="router.back()" />
         <div>
-          <h2 class="text-2xl font-bold text-surface-900 m-0">
+          <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
             {{ month ? fmtMonth(month) : "Transactions" }}
           </h2>
-          <p class="text-sm text-surface-500 m-0 mt-0.5">Earnings detail &mdash; payment month</p>
+          <p class="m-0 mt-0.5 text-xs text-surface-500">Earnings detail &mdash; payment month</p>
         </div>
       </div>
       <Button
@@ -32,41 +32,53 @@
     </div>
 
     <!-- Error -->
-    <div v-else-if="error" class="flex flex-col items-center gap-3 py-16 text-surface-400">
-      <i class="pi pi-exclamation-circle text-4xl text-red-400" />
+    <div v-else-if="error" class="flex flex-col items-center gap-3 py-16 text-surface-500">
+      <i class="pi pi-exclamation-circle text-4xl text-red-500" />
       <p class="m-0 text-sm">{{ error }}</p>
       <Button label="Retry" size="small" severity="secondary" @click="load" />
     </div>
 
     <template v-else-if="detail">
       <!-- KPI row -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
-          <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+          <p class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Adjusted Commission
           </p>
-          <p class="text-2xl font-bold text-primary m-0">{{ fmt(detail.total_commission) }}</p>
-          <p class="text-sm text-surface-500 m-0 mt-1">
+          <p class="m-0 text-2xl font-bold tabular-nums text-surface-900">
+            {{ fmt(detail.total_commission) }}
+          </p>
+          <p class="m-0 mt-1 text-xs tabular-nums text-surface-500">
             Transactions {{ fmt(detail.transaction_commission) }} + adjustments
             {{ fmt(detail.adjustment) }}
           </p>
         </div>
-        <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
-          <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Premium</p>
-          <p class="text-2xl font-bold text-surface-700 m-0">{{ fmt(totals.premium) }}</p>
+        <div class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+          <p class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Premium
+          </p>
+          <p class="m-0 text-2xl font-bold tabular-nums text-surface-900">
+            {{ fmt(totals.premium) }}
+          </p>
         </div>
-        <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
-          <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Transactions</p>
-          <p class="text-2xl font-bold text-surface-700 m-0">{{ detail.transactions.length }}</p>
+        <div class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+          <p class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Transactions
+          </p>
+          <p class="m-0 text-2xl font-bold tabular-nums text-surface-900">
+            {{ detail.transactions.length }}
+          </p>
         </div>
-        <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
-          <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Reconciled</p>
+        <div class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+          <p class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Reconciled
+          </p>
           <p
-            class="text-2xl font-bold m-0"
+            class="m-0 text-2xl font-bold tabular-nums"
             :class="
               reconciledCount === detail.transactions.length && detail.transactions.length > 0
-                ? 'text-emerald-600'
-                : 'text-surface-700'
+                ? 'text-emerald-700'
+                : 'text-surface-900'
             "
           >
             {{ reconciledCount }} / {{ detail.transactions.length }}

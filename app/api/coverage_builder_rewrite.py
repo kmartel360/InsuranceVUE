@@ -1,4 +1,9 @@
-"""Administrator endpoints for the isolated Coverage Builder Rewrite."""
+"""DEPRECATED(modernization): Legacy Flask Coverage Builder Rewrite blueprints.
+
+Replaced by FastAPI ``app/routers/coverage_builder_rewrite.py`` +
+``app/schemas/coverage_builder_rewrite.py`` (Track B, Slice B4).
+Unregistered from ``app/api/__init__.py``; scheduled for removal in Phase 4 cleanup.
+"""
 
 import logging
 

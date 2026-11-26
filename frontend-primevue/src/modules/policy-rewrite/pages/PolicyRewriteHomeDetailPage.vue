@@ -2,6 +2,8 @@
 import { computed, onActivated, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
+import Menu from "primevue/menu";
+import type { MenuItem } from "primevue/menuitem";
 import Message from "primevue/message";
 import Skeleton from "primevue/skeleton";
 import Tag from "primevue/tag";
@@ -17,6 +19,7 @@ import {
 } from "@/services/policyRewriteApi";
 import { useTabStore } from "@/stores/tabs";
 import { useAuthStore } from "@/stores/auth";
+import { formatCurrency, formatDate } from "@/utils/formatters";
 import { currentIssuedRevision } from "../services/policyPresentation";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
@@ -40,6 +43,84 @@ const quote = ref<PolicyRewriteQuote<RewriteHomeContract> | null>(null);
 const revisions = ref<PolicyRewriteRevisionDetail<RewriteHomeContract> | null>(null);
 const activeTab = ref("policy-information");
 const documentsRefresh = ref(0);
+const renewRef = ref<InstanceType<typeof RewritePolicyRenewButton>>();
+const servicingRef = ref<InstanceType<typeof RewritePolicyServicing>>();
+const moreMenuRef = ref();
+
+function canPolicy(permissionKey: string): boolean {
+  const ownerId = quote.value?.writing_user_id ?? null;
+  if (typeof auth.canManageOwned === "function") {
+    return auth.canManageOwned(permissionKey, ownerId);
+  }
+  return typeof auth.hasPermission === "function" ? auth.hasPermission(permissionKey) : true;
+}
+
+const moreMenuItems = computed<MenuItem[]>(() => {
+  if (!quote.value || quote.value.status !== "issued") return [];
+  const groups: MenuItem[] = [];
+
+  const lifecycleItems: MenuItem[] = [];
+  if (renewRef.value?.issuedRenewal) {
+    lifecycleItems.push({
+      label: "View Renewal",
+      icon: "pi pi-arrow-right",
+      command: () => renewRef.value?.openIssuedRenewal(),
+    });
+  } else if (renewRef.value?.canWrite !== false && renewRef.value?.eligible !== false) {
+    lifecycleItems.push({
+      label: "Renew Policy",
+      icon: "pi pi-refresh",
+      command: () => void renewRef.value?.openRenew(),
+    });
+  }
+  if (lifecycleItems.length > 0) {
+    groups.push({ label: "Policy Lifecycle", items: lifecycleItems });
+  }
+
+  const servicingItems: MenuItem[] = [];
+  if (canPolicy("policies.edit_policy_number")) {
+    servicingItems.push({
+      label: "Edit Policy Number",
+      icon: "pi pi-hashtag",
+      command: () => servicingRef.value?.open("number"),
+    });
+  }
+  if (canPolicy("policies.edit_transactions")) {
+    servicingItems.push({
+      label: "Edit Transactions",
+      icon: "pi pi-file-edit",
+      command: () => servicingRef.value?.open("transaction"),
+    });
+  }
+  if (servicingItems.length > 0) {
+    if (groups.length > 0) groups.push({ separator: true });
+    groups.push({ label: "Corrections & Servicing", items: servicingItems });
+  }
+
+  if (auth.isAdmin && snapshot.value) {
+    if (groups.length > 0) groups.push({ separator: true });
+    groups.push({
+      label: "Admin Maintenance",
+      items: [
+        {
+          label: "Edit Assets",
+          icon: "pi pi-pencil",
+          command: () => {
+            void router.push({
+              name: "policy-rewrite-home-assets",
+              params: { customerCode: props.customerCode, quoteId: props.quoteId },
+            });
+          },
+        },
+      ],
+    });
+  }
+  return groups;
+});
+
+function toggleMoreMenu(event: Event) {
+  moreMenuRef.value?.toggle(event);
+}
 
 const issuedRevision = computed(
   () => currentIssuedRevision(revisions.value?.revisions ?? []) ?? null,
@@ -125,72 +206,132 @@ onActivated(() => {
       </div>
     </div>
     <template v-else-if="quote">
-      <header class="flex flex-wrap items-start justify-between gap-3">
-        <div class="flex items-start gap-3">
-          <Button
-            icon="pi pi-arrow-left"
-            aria-label="Back to account policies"
-            text
-            rounded
-            severity="secondary"
-            size="small"
-            @click="backToPolicies"
-          />
-          <div>
-            <h2 class="m-0 text-2xl font-bold text-surface-900">
-              {{ quote.policy_number || `Home quote ${quote.id}` }}
-            </h2>
-            <p class="m-0 mt-0.5 text-sm text-surface-500">
-              {{ quote.line_of_business_name }} ·
-              {{
-                contract
-                  ? `${contract.locations.length} insured location${contract.locations.length === 1 ? "" : "s"}`
-                  : "Home"
-              }}
-            </p>
+      <!-- Clean Policy Header Card -->
+      <header class="rounded-xl border border-surface-200 bg-surface-0 px-4 py-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex min-w-0 items-start gap-2.5">
+            <Button
+              icon="pi pi-arrow-left"
+              aria-label="Back to account policies"
+              text
+              rounded
+              severity="secondary"
+              size="small"
+              class="mt-0.5 shrink-0"
+              @click="backToPolicies"
+            />
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
+                  {{ quote.policy_number || `Home quote ${quote.id}` }}
+                </h2>
+                <Tag
+                  :value="statusLabel"
+                  :severity="quote.status === 'issued' ? 'success' : 'secondary'"
+                />
+              </div>
+              <p class="m-0 mt-1 text-xs text-surface-500">
+                {{ quote.line_of_business_name }}
+                <template v-if="quote.insurance_company_name">
+                  &middot; {{ quote.insurance_company_name }}
+                </template>
+                &middot;
+                {{
+                  contract
+                    ? `${contract.locations.length} insured location${contract.locations.length === 1 ? "" : "s"}`
+                    : "Home"
+                }}
+                &middot; Account {{ customerCode }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Compact Header Controls -->
+          <div class="flex flex-wrap items-center gap-2">
+            <RewriteDocumentActions
+              :customer-code="customerCode"
+              :quote-id="quote.id"
+              :context="documentContextForQuote(quote)"
+              :initial-source-key="
+                quote.status === 'issued' && issuedRevision ? `revision:${issuedRevision.id}` : 'quote'
+              "
+              menu-mode
+              quote-proposal
+              @generated="documentsRefresh++"
+            />
+            <Button
+              v-if="quote.status === 'issued' && moreMenuItems.length > 0"
+              icon="pi pi-ellipsis-h"
+              severity="secondary"
+              outlined
+              size="small"
+              aria-label="More policy actions"
+              @click="toggleMoreMenu"
+            />
+            <Menu ref="moreMenuRef" :model="moreMenuItems" popup />
+
+            <RewritePolicyRenewButton
+              v-if="quote.status === 'issued'"
+              ref="renewRef"
+              :customer-code="customerCode"
+              :quote-id="quote.id"
+              :policy="quote"
+              hide-trigger
+              @saved="load"
+            />
+            <RewritePolicyServicing
+              v-if="quote.status === 'issued'"
+              ref="servicingRef"
+              :customer-code="customerCode"
+              :quote-id="quote.id"
+              :version="quote.version"
+              hide-triggers
+              @saved="load"
+            />
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <Tag
-            :value="statusLabel"
-            :severity="quote.status === 'issued' ? 'success' : 'secondary'"
-          />
-          <Button
-            v-if="auth.isAdmin && quote.status === 'issued' && snapshot"
-            label="Edit assets"
-            icon="pi pi-pencil"
-            severity="secondary"
-            @click="
-              router.push({
-                name: 'policy-rewrite-home-assets',
-                params: { customerCode, quoteId },
-              })
-            "
-          />
-          <RewritePolicyRenewButton
-            v-if="quote.status === 'issued'"
-            :customer-code="customerCode"
-            :quote-id="quote.id"
-            :policy="quote"
-            @saved="load"
-          />
-          <RewriteDocumentActions
-            :customer-code="customerCode"
-            :quote-id="quote.id"
-            :context="documentContextForQuote(quote)"
-            :initial-source-key="
-              quote.status === 'issued' && issuedRevision ? `revision:${issuedRevision.id}` : 'quote'
-            "
-            quote-proposal
-            @generated="documentsRefresh++"
-          />
-          <RewritePolicyServicing
-            v-if="quote.status === 'issued'"
-            :customer-code="customerCode"
-            :quote-id="quote.id"
-            :version="quote.version"
-            @saved="load"
-          />
+
+        <!-- Compact Inline Metadata Strip -->
+        <div
+          v-if="snapshot"
+          class="mt-3.5 grid grid-cols-2 gap-3 border-t border-surface-100 pt-3 lg:grid-cols-4"
+        >
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Policy Term
+            </div>
+            <div class="mt-0.5 text-xs font-semibold tabular-nums text-surface-900">
+              {{ formatDate(snapshot.start_date) }} – {{ formatDate(snapshot.expiry_date) }}
+            </div>
+          </div>
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Term Premium
+            </div>
+            <div class="mt-0.5 text-xs font-semibold tabular-nums text-surface-900">
+              {{ snapshot.premium !== null ? formatCurrency(snapshot.premium) : "—" }}
+            </div>
+          </div>
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Insurer
+            </div>
+            <div class="mt-0.5 text-xs font-semibold text-surface-900">
+              {{ quote.insurance_company_name || snapshot.commission_basis?.company?.name || "—" }}
+            </div>
+          </div>
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Insured Locations
+            </div>
+            <div class="mt-0.5 text-xs font-semibold text-surface-900">
+              {{
+                contract
+                  ? `${contract.locations.length} location${contract.locations.length === 1 ? "" : "s"}`
+                  : "—"
+              }}
+            </div>
+          </div>
         </div>
       </header>
 

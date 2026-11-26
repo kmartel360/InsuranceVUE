@@ -101,7 +101,7 @@ def _pipeline_fixture(db, test_user, *, expiry=None):
 
 
 def test_rewrite_renewal_pipeline_is_writer_scoped_and_uses_saved_commission_basis(
-    client, db, auth_headers, test_user, make_user,
+    compat_asgi_client, db, auth_headers, test_user, make_user,
 ):
     account, expiring, create_quote = _pipeline_fixture(db, test_user)
     other_user = make_user(
@@ -126,7 +126,7 @@ def test_rewrite_renewal_pipeline_is_writer_scoped_and_uses_saved_commission_bas
     successor.renewal_source_snapshot = {"source": "issued"}
     db.session.commit()
 
-    response = client.get("/api/policy-rewrite/renewals?window=30", headers=auth_headers)
+    response = compat_asgi_client.get("/api/policy-rewrite/renewals?window=30", headers=auth_headers)
 
     assert response.status_code == 200, response.json
     terms = response.json["data"]["terms"]
@@ -137,7 +137,7 @@ def test_rewrite_renewal_pipeline_is_writer_scoped_and_uses_saved_commission_bas
 
 
 def test_rewrite_renewal_pipeline_excludes_active_cancellations(
-    client, db, auth_headers, test_user,
+    compat_asgi_client, db, auth_headers, test_user,
 ):
     _, expiring, _ = _pipeline_fixture(db, test_user)
     db.session.add(models.PolicyRewriteCancellation(
@@ -151,19 +151,19 @@ def test_rewrite_renewal_pipeline_excludes_active_cancellations(
     ))
     db.session.commit()
 
-    response = client.get("/api/policy-rewrite/renewals?window=30", headers=auth_headers)
+    response = compat_asgi_client.get("/api/policy-rewrite/renewals?window=30", headers=auth_headers)
 
     assert response.status_code == 200, response.json
     assert response.json["data"]["terms"] == []
 
 
 def test_rewrite_renewal_pipeline_status_is_versioned_and_does_not_change_coverage(
-    client, db, auth_headers, test_user,
+    compat_asgi_client, db, auth_headers, test_user,
 ):
     _, quote, _ = _pipeline_fixture(db, test_user)
     initial_version = quote.version
 
-    response = client.patch(
+    response = compat_asgi_client.patch(
         f"/api/policy-rewrite/renewals/{quote.id}/status",
         json={"version": initial_version, "renewal_status": "non_renewed"},
         headers=auth_headers,
@@ -177,7 +177,7 @@ def test_rewrite_renewal_pipeline_status_is_versioned_and_does_not_change_covera
     assert quote.renewal_status == "non_renewed"
     assert models.PolicyRewriteLifecycleTransaction.query.filter_by(quote_id=quote.id).count() == 0
 
-    stale = client.patch(
+    stale = compat_asgi_client.patch(
         f"/api/policy-rewrite/renewals/{quote.id}/status",
         json={"version": initial_version, "renewal_status": "contacted"},
         headers=auth_headers,
@@ -186,12 +186,12 @@ def test_rewrite_renewal_pipeline_status_is_versioned_and_does_not_change_covera
     assert stale.json["error"] == "Version conflict"
 
 
-def test_rewrite_renewal_pipeline_validates_filters_and_requires_auth(client, db, auth_headers):
-    invalid = client.get(
+def test_rewrite_renewal_pipeline_validates_filters_and_requires_auth(compat_asgi_client, db, auth_headers):
+    invalid = compat_asgi_client.get(
         "/api/policy-rewrite/renewals?month=2026-13",
         headers=auth_headers,
     )
     assert invalid.status_code == 422
 
-    unauthenticated = client.get("/api/policy-rewrite/renewals?window=30")
+    unauthenticated = compat_asgi_client.get("/api/policy-rewrite/renewals?window=30")
     assert unauthenticated.status_code == 401

@@ -25,6 +25,7 @@ const props = withDefaults(
     outlined?: boolean;
     size?: "small" | "large";
     navigateOnRenew?: boolean;
+    hideTrigger?: boolean;
   }>(),
   {
     policy: null,
@@ -32,6 +33,7 @@ const props = withDefaults(
     label: "Renew Policy",
     outlined: true,
     navigateOnRenew: true,
+    hideTrigger: false,
   },
 );
 
@@ -178,29 +180,39 @@ function onRenewed(renewal: PolicyRewriteLineQuote) {
     });
   }
 }
+defineExpose({
+  openRenew: openRenewDialog,
+  openIssuedRenewal,
+  issuedRenewal,
+  eligible,
+  canWrite,
+  loading,
+});
 </script>
 
 <template>
-  <Button
-    v-if="issuedRenewal"
-    label="View Renewal"
-    icon="pi pi-arrow-right"
-    icon-pos="right"
-    severity="info"
-    :outlined="outlined"
-    :size="size"
-    @click="openIssuedRenewal"
-  />
-  <Button
-    v-else-if="canWrite && eligible"
-    :label="label"
-    icon="pi pi-refresh"
-    severity="secondary"
-    :outlined="outlined"
-    :size="size"
-    :loading="loading"
-    @click="openRenewDialog"
-  />
+  <template v-if="!hideTrigger">
+    <Button
+      v-if="issuedRenewal"
+      label="View Renewal"
+      icon="pi pi-arrow-right"
+      icon-pos="right"
+      severity="info"
+      :outlined="outlined"
+      :size="size"
+      @click="openIssuedRenewal"
+    />
+    <Button
+      v-else-if="canWrite && eligible"
+      :label="label"
+      icon="pi pi-refresh"
+      severity="secondary"
+      :outlined="outlined"
+      :size="size"
+      :loading="loading"
+      @click="openRenewDialog"
+    />
+  </template>
   <RewritePolicyActionDialog
     v-if="showDialog && dialogPolicy"
     :policy="dialogPolicy"

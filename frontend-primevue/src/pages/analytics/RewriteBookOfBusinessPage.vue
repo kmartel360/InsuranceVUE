@@ -191,7 +191,7 @@
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Confirmed Commission
             </div>
-            <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-navy-900">
+            <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
               {{ fmt(filteredTotals.commission) }}
             </div>
             <div class="mt-1 truncate text-xs text-surface-500 tabular-nums">
@@ -249,11 +249,11 @@
                 <div class="flex items-center gap-2">
                   <span class="h-2.5 w-2.5 shrink-0 rounded-xs bg-navy-700" />
                   <span class="text-xs font-semibold text-surface-900">Personal</span>
-                  <span class="text-sm font-bold tabular-nums text-navy-900">
+                  <span class="text-sm font-bold tabular-nums text-surface-900">
                     {{ fmt(segmentSummary.personal.premium) }}
                   </span>
                   <span
-                    class="rounded-full bg-surface-200/80 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-navy-900"
+                    class="rounded-full bg-surface-200/80 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-surface-700"
                   >
                     {{ pct(segmentSummary.personal.premium, segmentSummary.totalPremium) }}
                   </span>
@@ -362,7 +362,7 @@
               <button
                 v-if="selectedCarrierKey"
                 type="button"
-                class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-navy-700 hover:underline"
+                class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
                 @click="selectedCarrierKey = null"
               >
                 Clear carrier filter
@@ -425,7 +425,7 @@
               <span>Rolled up across all active insurers (Top 8 + Other)</span>
               <button
                 type="button"
-                class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-navy-700 hover:underline"
+                class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
                 @click="switchToFullLobTable"
               >
                 View full LOB table &rarr;
@@ -639,7 +639,7 @@
                       <div class="flex flex-wrap items-center gap-1.5">
                         <span
                           v-if="row.hasPersonal"
-                          class="rounded-full bg-surface-200/80 px-2 py-0.5 text-[11px] font-semibold text-navy-900"
+                          class="rounded-full bg-surface-200/80 px-2 py-0.5 text-[11px] font-semibold text-surface-700"
                         >
                           Personal
                         </span>
@@ -661,7 +661,7 @@
                     <td class="px-3 py-2.5 text-right tabular-nums text-surface-500">
                       {{ fmt(row.avgPremium) }}
                     </td>
-                    <td class="px-3 py-2.5 text-right font-semibold tabular-nums text-navy-900">
+                    <td class="px-3 py-2.5 text-right font-semibold tabular-nums text-surface-900">
                       {{ fmt(row.commission) }}
                     </td>
                     <td class="px-3 py-2.5 text-right tabular-nums text-surface-500">
@@ -738,7 +738,7 @@
                             <td class="px-3 py-2 text-right tabular-nums text-surface-500">
                               {{ fmt(sub.policies ? sub.premium / sub.policies : 0) }}
                             </td>
-                            <td class="px-3 py-2 text-right font-semibold tabular-nums text-navy-900">
+                            <td class="px-3 py-2 text-right font-semibold tabular-nums text-surface-900">
                               {{ fmt(sub.commission) }}
                             </td>
                             <td class="px-3 py-2 text-right tabular-nums">

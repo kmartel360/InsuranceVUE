@@ -440,7 +440,7 @@ defineExpose({
 
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="m-0 text-xl font-bold leading-tight tracking-tight text-surface-900">
+              <h2 class="m-0 text-xl font-semibold leading-tight tracking-tight text-surface-900">
                 {{ client.name }}
               </h2>
               <span
@@ -466,13 +466,13 @@ defineExpose({
               <button
                 v-if="canWriteClient"
                 type="button"
-                class="rounded border border-transparent bg-transparent px-1.5 py-0.5 font-mono text-xs text-surface-500 hover:border-surface-200 hover:text-surface-900 transition-colors cursor-pointer"
+                class="rounded border border-transparent bg-transparent px-1.5 py-0.5 tabular-nums text-xs text-surface-500 hover:border-surface-200 hover:text-surface-900 transition-colors cursor-pointer"
                 v-tooltip.top="'Change customer code'"
                 @click="emit('open-change-code')"
               >
                 #{{ client.customer_code }}
               </button>
-              <span v-else class="px-1.5 py-0.5 font-mono text-xs text-surface-500">
+              <span v-else class="px-1.5 py-0.5 tabular-nums text-xs text-surface-500">
                 #{{ client.customer_code }}
               </span>
             </div>

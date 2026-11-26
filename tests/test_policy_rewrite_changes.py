@@ -322,7 +322,7 @@ def test_policy_number_correction_rejects_another_chain_and_rolls_back_audit_fai
 
 @pytest.fixture(autouse=True)
 def fixed_clock(monkeypatch):
-    from app.api import policy_rewrite_changes
+    from app.routers import policy_rewrite_changes
     from app.services.policy import rewrite_change_service
 
     class FixedDatetime(datetime):
@@ -411,7 +411,7 @@ def test_withdraw_requires_current_version_and_rejects_issued_changes(app, db, m
 
 
 def test_withdraw_rolls_back_when_audit_fails(app, db, make_user, admin_headers, monkeypatch):
-    from app.api import policy_rewrite_changes as api
+    from app.routers import policy_rewrite_changes as api
     client, path, _, _, _ = setup_policy(app, db, make_user, admin_headers)
     draft = start(client, path, admin_headers)
     def fail(*args, **kwargs):
@@ -540,7 +540,7 @@ def test_change_rejects_outside_term_and_dst_ambiguity(app, db, make_user, admin
 
 
 def test_change_requires_review_and_rolls_back_issue_when_audit_fails(app, db, make_user, admin_headers, monkeypatch):
-    from app.api import policy_rewrite_changes as api
+    from app.routers import policy_rewrite_changes as api
     client, path, _, _, _ = setup_policy(app, db, make_user, admin_headers)
     result = edit(client, path, admin_headers, start(client, path, admin_headers), "10")
     endpoint = f"{path}/changes/{result['change']['id']}"
