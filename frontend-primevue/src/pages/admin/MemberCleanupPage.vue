@@ -1,17 +1,25 @@
 <template>
-  <div>
-    <div class="flex items-center justify-between mb-6">
+  <div class="space-y-4">
+    <div class="flex items-start justify-between gap-4">
       <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Members</h2>
+        <h2 class="text-xl font-semibold text-surface-900 m-0">Member Cleanup &amp; Merge</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Search people and entities across all accounts — a member's profile is global and
-          independent of any single client file.
+          Search global member profiles across all accounts to edit details, merge duplicates, or
+          delete orphaned records.
         </p>
+      </div>
+      <div
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 shrink-0"
+      >
+        <i class="pi pi-lock text-amber-600 text-xs" />
+        <span class="text-xs font-semibold text-amber-700 uppercase tracking-wider"
+          >Admin Only</span
+        >
       </div>
     </div>
 
     <!-- Search bar -->
-    <Card class="mb-4">
+    <Card>
       <template #content>
         <div class="flex gap-3 flex-wrap items-end">
           <div class="flex-1 min-w-64">
@@ -54,7 +62,10 @@
       <template #content>
         <div v-if="!search.trim()" class="py-14 text-center text-surface-400">
           <i class="pi pi-id-card text-5xl mb-4 block opacity-40" />
-          <p class="m-0 text-sm">Type above to search members by name, phone or email</p>
+          <p class="m-0 text-sm">
+            Type above to search members by name, phone or email. Select any two results to merge
+            duplicates.
+          </p>
         </div>
 
         <template v-else>

@@ -52,6 +52,7 @@
             @click="editVisible = true"
           />
           <Button
+            v-if="auth.isAdmin"
             label="Delete Member"
             icon="pi pi-trash"
             severity="danger"
@@ -477,11 +478,13 @@ import {
 } from "@/services/membersApi";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
+import { useAuthStore } from "@/stores/auth";
 
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const confirm = useConfirm();
+const auth = useAuthStore();
 
 const member = ref<MemberDetail | null>(null);
 const loading = ref(false);
@@ -531,7 +534,7 @@ async function deleteMember() {
   try {
     await membersApi.delete(member.value.id, member.value.version);
     toast.add({ severity: "success", summary: "Member deleted", life: 3000 });
-    router.push("/members");
+    router.push(auth.isAdmin ? "/admin/members" : "/dashboard");
   } catch (err: unknown) {
     const resp = (
       err as {

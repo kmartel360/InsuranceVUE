@@ -872,11 +872,11 @@ async function onTestAccountReset(result: TestAccountResetResult) {
       ? "Account deleted; file cleanup pending"
       : "Test account permanently deleted",
     detail: result.cleanup_pending
-      ? `Reset ${result.reset_id}. Use pending test file cleanup on the Clients page. Do not repeat account deletion.`
+      ? `Reset ${result.reset_id}. Use pending test file cleanup on the Admin page. Do not repeat account deletion.`
       : "Owned records and files were removed. Shared records and audit history were retained.",
     life: result.cleanup_pending ? 15000 : 6000,
   });
-  await router.replace("/accounts");
+  await router.replace(result.cleanup_pending ? "/admin" : "/dashboard");
 }
 
 async function refreshClientAndMembers() {

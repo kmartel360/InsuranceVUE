@@ -167,7 +167,7 @@ export function resolveWorkQueueTargetRoute(item: WorkQueueItem): RouteLocationR
         params: { customerCode: item.customer_code, quoteId: item.quote_id },
       };
     }
-    return item.customer_code ? `/accounts/${item.customer_code}?tab=policies` : "/accounts";
+    return item.customer_code ? `/accounts/${item.customer_code}?tab=policies` : "/dashboard";
   }
 
   if (item.kind === "renewal") {

@@ -56,6 +56,29 @@ def _use_json_logs(explicit: bool | None) -> bool:
     return os.getenv("FLASK_ENV", "production").lower() != "development"
 
 
+_LEADING_KEYS = ("timestamp", "level", "logger", "request_id", "user_id", "method", "path", "event")
+_TRAILING_KEYS = ("stack", "exception")
+
+
+def _order_log_fields(
+    _logger: Any,
+    _method_name: str,
+    event_dict: MutableMapping[str, Any],
+) -> MutableMapping[str, Any]:
+    """Place ``timestamp`` and core metadata at the start of every rendered log line."""
+    ordered: dict[str, Any] = {}
+    for key in _LEADING_KEYS:
+        if key in event_dict:
+            ordered[key] = event_dict[key]
+    for key, value in event_dict.items():
+        if key not in ordered and key not in _TRAILING_KEYS:
+            ordered[key] = value
+    for key in _TRAILING_KEYS:
+        if key in event_dict:
+            ordered[key] = event_dict[key]
+    return ordered
+
+
 def _shared_processors() -> list[Any]:
     return [
         structlog.contextvars.merge_contextvars,
@@ -106,6 +129,7 @@ def configure_logging(
         foreign_pre_chain=shared,
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+            _order_log_fields,
             console_renderer,
         ],
     )
@@ -113,6 +137,7 @@ def configure_logging(
         foreign_pre_chain=shared,
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+            _order_log_fields,
             file_renderer,
         ],
     )

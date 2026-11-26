@@ -52,5 +52,29 @@ fi
 
 echo "Starting application with umask $UMASK"
 
+# Auto-upgrade legacy container command overrides still pointing at WSGI `run:app`
+# to Gunicorn + Uvicorn ASGI workers serving `app.asgi:app` (FastAPI + mounted Flask).
+if [ "$1" = "gunicorn" ]; then
+    has_run_app=false
+    has_uvicorn_worker=false
+    for arg in "$@"; do
+        if [ "$arg" = "run:app" ]; then has_run_app=true; fi
+        if [ "$arg" = "uvicorn.workers.UvicornWorker" ]; then has_uvicorn_worker=true; fi
+    done
+    if [ "$has_run_app" = true ] && [ "$has_uvicorn_worker" = false ]; then
+        echo "Upgrading legacy gunicorn 'run:app' command to ASGI 'app.asgi:app' with UvicornWorker..."
+        upgraded=("gunicorn" "-k" "uvicorn.workers.UvicornWorker")
+        shift
+        for arg in "$@"; do
+            if [ "$arg" = "run:app" ]; then
+                upgraded+=("app.asgi:app")
+            else
+                upgraded+=("$arg")
+            fi
+        done
+        exec "${upgraded[@]}"
+    fi
+fi
+
 # Execute the command (running as root, but files will be created with proper permissions)
 exec "$@"

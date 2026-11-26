@@ -67,8 +67,7 @@ const router = createRouter({
         {
           path: "accounts",
           name: "accounts",
-          component: () => import("@/pages/accounts/AccountsPage.vue"),
-          meta: { title: "Accounts", icon: "pi-users" },
+          redirect: "/dashboard",
         },
         {
           path: "prospects",
@@ -112,8 +111,7 @@ const router = createRouter({
         {
           path: "members",
           name: "members",
-          component: () => import("@/pages/members/MembersPage.vue"),
-          meta: { title: "Members", icon: "pi-id-card" },
+          redirect: "/dashboard",
         },
         {
           path: "members/:id",
@@ -263,6 +261,12 @@ const router = createRouter({
           name: "admin-insurance-company-detail",
           component: () => import("@/pages/admin/InsuranceCompanyDetailPage.vue"),
           meta: { title: "Insurance Company Detail", requiresAdmin: true },
+        },
+        {
+          path: "admin/members",
+          name: "admin-members",
+          component: () => import("@/pages/admin/MemberCleanupPage.vue"),
+          meta: { title: "Member Cleanup & Merge", requiresAdmin: true },
         },
         {
           path: "admin/member-audit",

@@ -4,9 +4,6 @@
       <h3 class="m-0 text-sm font-semibold uppercase tracking-wider text-surface-700">
         Recently Viewed
       </h3>
-      <RouterLink to="/accounts" class="text-xs font-medium text-primary hover:underline">
-        All clients →
-      </RouterLink>
     </div>
 
     <p v-if="clients.length === 0" class="m-0 py-2 text-xs text-surface-500">

@@ -20,6 +20,9 @@ def _configure_logging(app: Flask) -> None:
         log_level=str(app.config.get('LOG_LEVEL', 'INFO')),
         instance_path=app.instance_path,
     )
+    # Route Flask's app.logger purely through the unified root structlog handlers
+    app.logger.handlers.clear()
+    app.logger.propagate = True
     app.logger.info(
         'Logging initialised → %s/logs/app.log (level=%s)',
         app.instance_path,
@@ -420,18 +423,18 @@ def create_app(config_object=Config):
 
     @app.errorhandler(Exception)
     def handle_unhandled_exception(exc):
-        """Log every unhandled exception with a full traceback, then return a JSON 500."""
-        import traceback as _tb
+        """Log genuine unhandled exceptions with structured exc_info, then return a JSON 500."""
         from flask import jsonify as _jsonify
-        app.logger.error(
-            'Unhandled exception on %s %s\n%s',
-            request.method, request.path,
-            _tb.format_exc(),
-        )
-        # Don't swallow HTTP exceptions (404, 405, …) — re-raise them
         from werkzeug.exceptions import HTTPException
+        # Don't log or swallow standard HTTP exceptions (404, 405, …) as unhandled 500s
         if isinstance(exc, HTTPException):
             return exc
+        app.logger.error(
+            'Unhandled exception on %s %s',
+            request.method,
+            request.path,
+            exc_info=exc,
+        )
         return _jsonify({'success': False, 'error': str(exc)}), 500
 
     from app.services.policy.rewrite_legacy_import.cli import register_cli as register_legacy_import_cli

@@ -7,7 +7,7 @@
       option-label="label"
       option-group-label="label"
       option-group-children="items"
-      placeholder="Search clients, policies…"
+      placeholder="Search clients, members, policies…"
       :loading="loading"
       :min-length="0"
       force-selection
@@ -78,25 +78,42 @@
           <i v-else class="pi pi-arrow-right text-xs text-surface-300 shrink-0" />
         </div>
 
-        <!-- Activity result -->
+        <!-- Member result -->
         <div
-          v-else-if="option._type === 'activity'"
+          v-else-if="option._type === 'member'"
           class="flex items-center justify-between gap-4 w-full py-0.5 min-w-0"
         >
           <div class="min-w-0 flex-1">
-            <p class="font-semibold text-surface-900 m-0 truncate text-sm">{{ option.title }}</p>
+            <p class="font-semibold text-surface-900 m-0 truncate text-sm">{{ option.name }}</p>
             <p class="text-xs text-surface-400 m-0 mt-0.5 truncate">
-              <span v-if="option.client_name" class="text-surface-600">{{
-                option.client_name
+              <span v-if="option.account_names.length" class="text-surface-600">{{
+                option.account_names.join(", ")
               }}</span>
-              · {{ option.activity_type?.replace(/_/g, " ") }}
+              <span v-else>Unlinked</span>
+              <template v-if="option.phone"> · {{ option.phone }}</template>
+              <template v-else-if="option.email"> · {{ option.email }}</template>
             </p>
           </div>
-          <Tag
-            :severity="option.status === 'open' ? 'warn' : 'secondary'"
-            :value="option.status"
-            class="text-xs"
-          />
+          <div class="flex items-center gap-2 shrink-0">
+            <Tag
+              :value="
+                option.member_type === 'entity'
+                  ? 'Entity'
+                  : option.member_type === 'insured'
+                    ? 'Insured'
+                    : 'Contact'
+              "
+              :severity="
+                option.member_type === 'entity'
+                  ? 'warn'
+                  : option.member_type === 'insured'
+                    ? 'info'
+                    : 'secondary'
+              "
+              class="text-xs"
+            />
+            <i class="pi pi-arrow-right text-xs text-surface-300" />
+          </div>
         </div>
 
         <!-- Recent client (pre-search) -->
@@ -161,15 +178,15 @@ interface PolicyResult {
   is_active: boolean;
 }
 
-interface ActivityResult {
-  _type: "activity";
+interface MemberResult {
+  _type: "member";
   label: string;
   id: number;
-  title: string;
-  customer_code: string;
-  client_name: string | null;
-  activity_type: string | null;
-  status: string;
+  name: string;
+  member_type: "insured" | "contact" | "entity";
+  phone: string | null;
+  email: string | null;
+  account_names: string[];
 }
 
 interface RecentClient {
@@ -181,7 +198,7 @@ interface RecentClient {
   province?: string | null;
 }
 
-type AnyResult = ClientResult | PolicyResult | ActivityResult | RecentClient;
+type AnyResult = ClientResult | MemberResult | PolicyResult | RecentClient;
 
 interface ResultGroup {
   label: string;
@@ -191,8 +208,8 @@ interface ResultGroup {
 
 interface SearchResponse {
   clients: Omit<ClientResult, "_type" | "label">[];
+  members?: Omit<MemberResult, "_type" | "label">[];
   policies: Omit<PolicyResult, "_type" | "label">[];
-  activities: Omit<ActivityResult, "_type" | "label">[];
 }
 
 // ── Component state ────────────────────────────────────────────────────────
@@ -255,6 +272,18 @@ const fetchResults = useDebounceFn(async (q: string) => {
       });
     }
 
+    if (data.members?.length) {
+      groups.push({
+        label: "Members",
+        icon: "pi pi-id-card",
+        items: data.members.map((m) => ({
+          _type: "member" as const,
+          label: m.name,
+          ...m,
+        })),
+      });
+    }
+
     if (data.policies.length) {
       groups.push({
         label: "Policies",
@@ -263,18 +292,6 @@ const fetchResults = useDebounceFn(async (q: string) => {
           _type: "policy" as const,
           label: p.policy_number,
           ...p,
-        })),
-      });
-    }
-
-    if (data.activities.length) {
-      groups.push({
-        label: "Activities",
-        icon: "pi pi-list-check",
-        items: data.activities.map((a) => ({
-          _type: "activity" as const,
-          label: a.title,
-          ...a,
         })),
       });
     }
@@ -304,10 +321,10 @@ function onSelect(event: { value: AnyResult }) {
 
   if (item._type === "client" || item._type === "recent") {
     void router.push(`/accounts/${item.customer_code}`);
+  } else if (item._type === "member") {
+    void router.push(`/members/${item.id}`);
   } else if (item._type === "policy") {
     void router.push(`/accounts/${item.customer_code}?tab=policies`);
-  } else if (item._type === "activity") {
-    void router.push(`/accounts/${item.customer_code}?tab=activities`);
   }
 }
 

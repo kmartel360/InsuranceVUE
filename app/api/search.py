@@ -1,10 +1,35 @@
 from flask import jsonify, request
+from sqlalchemy.orm import selectinload
 from app.extensions import db, limiter
 from . import api_bp
 from .utils import apply_account_visibility
 from app.auth import get_current_user
 import models
+import re as _re
 import sqlalchemy as sa
+
+
+def _member_primary_value(entries, key: str) -> str | None:
+    if not isinstance(entries, list):
+        return None
+    for item in entries:
+        if isinstance(item, dict) and item.get('is_primary') and item.get(key):
+            return str(item[key])
+    for item in entries:
+        if isinstance(item, dict) and item.get(key):
+            return str(item[key])
+    return None
+
+
+def _member_display_name(member: models.AccountMember) -> str:
+    if member.primary_member_type == 'entity' and member.company_name:
+        return member.company_name
+    parts = [p for p in (member.first_name, member.last_name) if p]
+    if parts:
+        return ' '.join(parts)
+    if member.company_name:
+        return member.company_name
+    return '(unnamed)'
 
 
 @api_bp.route('/search', methods=['GET'])
@@ -18,22 +43,20 @@ def global_search():
 
     Response:
     {
-      "clients":    [{"type": "client",   "customer_code", "name", "phone", "city", "province"}],
-      "policies":   [{"type": "policy",   "id", "policy_number", "customer_code", "client_name",
-                       "line_of_business", "insurance_company", "is_active"}],
-      "activities": [{"type": "activity", "id", "title", "customer_code", "client_name",
-                       "activity_type", "status"}]
+      "clients":  [{"type": "client", "customer_code", "name", "phone", "city", "province"}],
+      "members":  [{"type": "member", "id", "name", "member_type", "phone", "email", "account_names"}],
+      "policies": [{"type": "policy", "id", "policy_number", "customer_code", "client_name",
+                    "line_of_business", "insurance_company", "is_active"}]
     }
     """
     query = request.args.get('q', '').strip()
     if not query or len(query) < 2:
-        return jsonify({'clients': [], 'policies': [], 'activities': []})
+        return jsonify({'clients': [], 'members': [], 'policies': []})
 
     search_term = f'%{query}%'
+    digits_only = _re.sub(r'\D', '', query)
 
     # ── Clients ──────────────────────────────────────────────────────────────
-    import re as _re
-    digits_only = _re.sub(r'\D', '', query)
     normalized_phone = sa.func.replace(
         sa.func.replace(
             sa.func.replace(
@@ -52,6 +75,41 @@ def global_search():
                 sa.cast(models.Account.emails, sa.Text).ilike(search_term),
                 *([normalized_phone.ilike(f'%{digits_only}%')] if len(digits_only) >= 4 else []),
             )
+        )
+        .limit(4)
+        .all()
+    )
+
+    # ── Members ──────────────────────────────────────────────────────────────
+    normalized_member_phone = sa.func.replace(
+        sa.func.replace(
+            sa.func.replace(
+                sa.func.replace(sa.cast(models.AccountMember.phones, sa.Text), '-', ''),
+            ' ', ''),
+        '(', ''),
+    ')', '')
+
+    member_rows = (
+        models.AccountMember.query
+        .filter(
+            sa.or_(
+                models.AccountMember.first_name.ilike(search_term),
+                models.AccountMember.last_name.ilike(search_term),
+                models.AccountMember.company_name.ilike(search_term),
+                sa.func.concat(
+                    sa.func.coalesce(models.AccountMember.first_name, ''),
+                    ' ',
+                    sa.func.coalesce(models.AccountMember.last_name, ''),
+                ).ilike(search_term),
+                sa.cast(models.AccountMember.phones, sa.Text).ilike(search_term),
+                sa.cast(models.AccountMember.emails, sa.Text).ilike(search_term),
+                *([normalized_member_phone.ilike(f'%{digits_only}%')] if len(digits_only) >= 4 else []),
+            )
+        )
+        .order_by(models.AccountMember.last_name, models.AccountMember.first_name)
+        .options(
+            selectinload(models.AccountMember.account_links)
+            .selectinload(models.AccountMemberLink.client)
         )
         .limit(4)
         .all()
@@ -80,24 +138,6 @@ def global_search():
         )
         policy_clients = {r.customer_code: r.name for r in rows}
 
-    # ── Activities ───────────────────────────────────────────────────────────
-    activity_rows = (
-        models.ClientActivity.query
-        .filter(models.ClientActivity.title.ilike(search_term))
-        .limit(2)
-        .all()
-    )
-
-    activity_client_codes = list({a.client_customer_code for a in activity_rows})
-    activity_clients: dict[str, str] = {}
-    if activity_client_codes:
-        rows2 = (
-            db.session.query(models.Account.customer_code, models.Account.name)
-            .filter(models.Account.customer_code.in_(activity_client_codes))
-            .all()
-        )
-        activity_clients = {r.customer_code: r.name for r in rows2}
-
     return jsonify({
         'clients': [
             {
@@ -109,6 +149,22 @@ def global_search():
                 'province': c.province,
             }
             for c in client_rows
+        ],
+        'members': [
+            {
+                'type': 'member',
+                'id': m.id,
+                'name': _member_display_name(m),
+                'member_type': m.primary_member_type,
+                'phone': _member_primary_value(m.phones, 'number'),
+                'email': _member_primary_value(m.emails, 'email'),
+                'account_names': [
+                    link.client.name
+                    for link in m.account_links
+                    if link.end_date is None and link.client is not None
+                ],
+            }
+            for m in member_rows
         ],
         'policies': [
             {
@@ -122,17 +178,5 @@ def global_search():
                 'is_active': p.is_active,
             }
             for p in policy_rows
-        ],
-        'activities': [
-            {
-                'type': 'activity',
-                'id': a.id,
-                'title': a.title,
-                'customer_code': a.client_customer_code,
-                'client_name': activity_clients.get(a.client_customer_code),
-                'activity_type': a.activity_type,
-                'status': a.status,
-            }
-            for a in activity_rows
         ],
     })

@@ -424,7 +424,7 @@ it.each([false, true])(
     expect(JSON.parse(localStorage.getItem("icm_recent_clients")!)).toEqual([
       { customer_code: "654321", name: "Keep" },
     ]);
-    expect(mocks.replace).toHaveBeenCalledWith("/accounts");
+    expect(mocks.replace).toHaveBeenCalledWith(pending ? "/admin" : "/dashboard");
     expect(mocks.toast).toHaveBeenCalledWith(
       expect.objectContaining({
         severity: pending ? "warn" : "success",

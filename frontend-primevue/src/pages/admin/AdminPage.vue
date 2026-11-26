@@ -75,11 +75,27 @@
         </template>
       </Card>
     </div>
+
+    <!-- Test account file cleanup -->
+    <Card class="!shadow-sm">
+      <template #title>
+        <div class="flex items-center gap-2">
+          <i class="pi pi-trash text-sm text-surface-500" />
+          <span class="text-sm font-semibold text-surface-700 uppercase tracking-wider"
+            >Test Account File Cleanup</span
+          >
+        </div>
+      </template>
+      <template #content>
+        <TestAccountCleanupPanel />
+      </template>
+    </Card>
   </div>
 </template>
 
 <script setup lang="ts">
 import Card from "primevue/card";
+import TestAccountCleanupPanel from "@/components/accounts/TestAccountCleanupPanel.vue";
 
 interface AdminLink {
   label: string;
@@ -111,6 +127,7 @@ const sections: AdminSection[] = [
       { label: "Brokerages", to: "/admin/brokerages", icon: "pi-building" },
       { label: "Branches", to: "/admin/branches", icon: "pi-sitemap" },
       { label: "Lines of Business", to: "/admin/lob", icon: "pi-tags" },
+      { label: "Member Cleanup & Merge", to: "/admin/members", icon: "pi-id-card" },
       { label: "Member Audit", to: "/admin/member-audit", icon: "pi-search" },
     ],
   },

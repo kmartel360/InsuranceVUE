@@ -205,8 +205,6 @@ onUnmounted(() => {
 
 const navItems = [
   { label: "Dashboard", to: "/dashboard", icon: "pi-home" },
-  { label: "Accounts", to: "/accounts", icon: "pi-users" },
-  { label: "Members", to: "/members", icon: "pi-id-card" },
   { label: "Prospects", to: "/prospects", icon: "pi-user" },
   { label: "To-Do & Activities", to: "/activities", icon: "pi-list-check" },
   { label: "Book of Business", to: "/rewrite-book-of-business", icon: "pi-briefcase" },

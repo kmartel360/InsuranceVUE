@@ -393,9 +393,6 @@
               <span class="text-xs text-surface-500 shrink-0">{{ c.city || "—" }}</span>
             </div>
           </div>
-          <RouterLink to="/accounts" class="text-xs text-primary hover:underline mt-3 block">
-            View all clients →
-          </RouterLink>
         </template>
       </Card>
     </template>
@@ -435,9 +432,6 @@
                 <span class="text-xs text-surface-500 shrink-0">{{ c.city || "—" }}</span>
               </div>
             </div>
-            <RouterLink to="/accounts" class="text-xs text-primary hover:underline mt-3 block">
-              View all clients →
-            </RouterLink>
           </PageLoadState>
         </template>
       </Card>
