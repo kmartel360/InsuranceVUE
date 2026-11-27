@@ -22,25 +22,33 @@ from sqlalchemy.orm import Session
 
 import models
 from app.extensions import db
-from app.api import account, account_members, policy as policy_api
+from app.api import policy as policy_api
 from app.api.schemas import (
     AccountMemberSchema, AccountSchema, CommissionStructureInputSchema,
     PolicyEventCreateSchema, PolicyListSchema, PolicySchema,
     TransactionFinancialInputsSchema,
 )
 from app.api.utils import account_in_scope
+from app.services import member_service
+from app.services.crm import account_crm_service, member_crm_service
+from app.services.crm.additional_interest_service import CrmServiceError
 from app.services.policy.policy_event_handler import PolicyEventHandler
 from app.services.policy.policy_lifecycle_service import PolicyLifecycleError, PolicyLifecycleService
 from app.utils.core.optimistic_locking import check_version, increment_version
+from app.utils.document_service import DocumentService
 from app.utils.query_optimization import load_commercial_coverage_flags
 
 
 @pytest.fixture
 def application(app, db, test_user):
-    with patch.object(account_members, '_assert_account_in_scope'), \
-            patch.object(account_members, '_rename_client_dir_if_changed'), \
-            patch.object(account, 'account_in_scope', return_value=True):
+    with patch.object(account_crm_service, 'account_in_scope', return_value=True), \
+            patch.object(member_crm_service, 'account_in_scope', return_value=True), \
+            patch.object(DocumentService, 'rename_client_directory'):
         yield app
+
+
+def _actor():
+    return models.User.query.order_by(models.User.id).first()
 
 
 def make_account(code='123456', name='Original'):
@@ -98,11 +106,20 @@ def test_account_merge_moves_identity_and_is_atomic(application, caplog):
     term = make_term(source)
     db.session.commit()
     term_id, identity_id = term.id, term.policy_id
-    with application.test_request_context(json={
-        'target_version': target.version, 'source_version': source.version,
-    }):
-        response = inspect.unwrap(account.merge_clients)(target.customer_code, source.customer_code)
-    status = response[1] if isinstance(response, tuple) else response.status_code
+    status = 200
+    try:
+        account_crm_service.merge_or_preview_accounts(
+            db.session,
+            actor=_actor(),
+            customer_code=target.customer_code,
+            other_code=source.customer_code,
+            dry_run=False,
+            preview_token=None,
+            target_version=target.version,
+            source_version=source.version,
+        )
+    except CrmServiceError as err:
+        status = err.status_code
     if status >= 500:
         errors = [record.exc_info[1] for record in caplog.records if record.exc_info]
         if not any(
@@ -130,10 +147,13 @@ def test_member_edit_syncs_every_linked_account(application):
     link(member, first)
     link(member, second)
     db.session.commit()
-    with application.test_request_context(json={
-        'first_name': 'New', 'member_version': member.version,
-    }):
-        account_members.update_member(first.customer_code, member.id)
+    member_crm_service.update_account_member(
+        db.session,
+        actor=_actor(),
+        customer_code=first.customer_code,
+        member_id=member.id,
+        body={'first_name': 'New', 'member_version': member.version},
+    )
     assert (first.name, second.name) == ('New Name', 'New Name')
 
 
@@ -143,7 +163,7 @@ def test_removing_member_address_clears_account_projection(application):
     member = models.AccountMember(first_name='Member', addresses=[])
     db.session.add(member)
     link(member, owner)
-    account_members._sync_client_address(owner)
+    member_service.sync_account(owner, clear_missing_address=True)
     assert (owner.address1, owner.city) == (None, None)
 
 
@@ -154,10 +174,12 @@ def test_relink_preserves_ended_relationship_interval(application):
     original = link(member, owner)
     original.end_date = date(2026, 6, 1)
     db.session.commit()
-    with application.test_request_context(json={
-        'member_id': member.id, 'member_type': 'insured', 'account_version': owner.version,
-    }):
-        account_members.create_member(owner.customer_code)
+    member_crm_service.create_or_link_account_member(
+        db.session,
+        actor=_actor(),
+        customer_code=owner.customer_code,
+        body={'member_id': member.id, 'member_type': 'insured', 'account_version': owner.version},
+    )
     db.session.refresh(original)
     assert original.end_date == date(2026, 6, 1)
 
@@ -593,15 +615,16 @@ def test_new_account_is_visible_to_its_branch_agent(application):
     )
     db.session.add(user)
     db.session.commit()
-    with application.test_request_context(json={}), \
-            patch.object(account, 'get_current_user', return_value=user):
-        created = inspect.unwrap(account.create_client)(
-            {
-                'customer_code': '123456',
-                'name': 'New account',
-                'customer_type': 'personal',
-            }
-        )
+    created_payload = account_crm_service.create_account(
+        db.session,
+        actor=user,
+        raw_payload={
+            'customer_code': '123456',
+            'name': 'New account',
+            'customer_type': 'personal',
+        },
+    )
+    created = db.session.get(models.Account, created_payload['customer_code'])
     assert account_in_scope(user, created)
 
 
@@ -619,9 +642,8 @@ def test_member_detail_supports_auto_driver_roles(application):
         last_name='Person', added_date=date(2026, 1, 1), role='principal',
     ))
     db.session.commit()
-    with application.test_request_context():
-        response = account_members.get_member_detail(member.id)
-    assert response.status_code == 200
+    detail = member_crm_service.get_member_detail(db.session, user=_actor(), member_id=member.id)
+    assert detail['id'] == member.id
 
 
 def test_deleting_home_endorsement_restores_coverage(application):
@@ -661,11 +683,17 @@ def test_member_merge_does_not_discard_duplicate_only_contacts(application):
     )
     db.session.add_all([survivor, duplicate])
     db.session.commit()
-    with application.test_request_context(json={
-        'duplicate_id': duplicate.id, 'survivor_version': survivor.version,
-        'duplicate_version': duplicate.version,
-    }):
-        account_members.merge_member(survivor.id)
+    member_crm_service.execute_member_merge(
+        db.session,
+        actor=_actor(),
+        survivor_id=survivor.id,
+        duplicate_id=duplicate.id,
+        survivor_version=survivor.version,
+        duplicate_version=duplicate.version,
+        overrides={},
+        primary_choices={},
+        preview_token=None,
+    )
     assert survivor.phones == [{'type': 'mobile', 'number': '555-0100'}]
 
 
@@ -714,9 +742,7 @@ def test_account_detail_edit_roundtrip_preserves_unedited_ownership_and_notes(ap
     expected_ownership = writer.brokerage_id, writer.branch_id, writer.id
     owner.brokerage_id, owner.branch_id, owner.writing_user_id = expected_ownership
     db.session.commit()
-    with application.test_request_context():
-        response = inspect.unwrap(account.get_client)(owner.customer_code)
-    detail = response.get_json()
+    detail = account_crm_service.get_account_detail(db.session, user=_actor(), customer_code=owner.customer_code)
     drawer_payload = {
         'version': detail['version'],
         'notes': detail.get('notes') or None,
@@ -724,8 +750,12 @@ def test_account_detail_edit_roundtrip_preserves_unedited_ownership_and_notes(ap
         'branch_id': detail.get('branch_id'),
         'writing_user_id': detail.get('writing_user_id'),
     }
-    with application.test_request_context(json=drawer_payload):
-        inspect.unwrap(account.update_client)(owner.customer_code)
+    account_crm_service.update_account(
+        db.session,
+        actor=_actor(),
+        customer_code=owner.customer_code,
+        request_data=drawer_payload,
+    )
     assert (owner.notes, owner.brokerage_id, owner.branch_id, owner.writing_user_id) == (
         'Existing account notes', *expected_ownership,
     )

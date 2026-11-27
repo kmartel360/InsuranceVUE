@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 import pytest
-from marshmallow import ValidationError
+from pydantic import ValidationError
 from pypdf import PdfReader
 
-from app.api.policy_rewrite_document_schemas import RewriteAutoQuoteProposalQuerySchema
+from app.schemas.policy_rewrite_documents import RewriteQuoteProposalQuery
 from app.services.policy.rewrite_documents.auto_quote_proposal import (
     build_auto_quote_email_draft,
     build_review_items,
@@ -152,24 +152,28 @@ def test_monthly_with_fee_and_term_months():
 
 
 def test_query_schema_accepts_default_saved_quote_or_revision():
-    schema = RewriteAutoQuoteProposalQuerySchema()
-    assert schema.load({}) == {"saved_quote": None, "inline": False}
-    assert schema.load({"saved_quote": "true", "version": "3"}) == {
-        "saved_quote": True,
-        "version": 3,
-        "inline": False,
-    }
-    assert schema.load({"revision_id": "12", "inline": "true"}) == {
-        "saved_quote": None,
-        "revision_id": 12,
-        "inline": True,
-    }
+    default = RewriteQuoteProposalQuery.model_validate({})
+    assert default.saved_quote is None
+    assert default.revision_id is None
+    assert default.version is None
+    assert default.inline is False
+
+    saved = RewriteQuoteProposalQuery.model_validate({"saved_quote": "true", "version": "3"})
+    assert saved.saved_quote is True
+    assert saved.version == 3
+    assert saved.inline is False
+
+    revision = RewriteQuoteProposalQuery.model_validate({"revision_id": "12", "inline": "true"})
+    assert revision.saved_quote is None
+    assert revision.revision_id == 12
+    assert revision.inline is True
+
     with pytest.raises(ValidationError):
-        schema.load({"saved_quote": "true", "revision_id": "12"})
+        RewriteQuoteProposalQuery.model_validate({"saved_quote": "true", "revision_id": "12"})
     with pytest.raises(ValidationError):
-        schema.load({"revision_id": "12", "version": "2"})
+        RewriteQuoteProposalQuery.model_validate({"revision_id": "12", "version": "2"})
     with pytest.raises(ValidationError):
-        schema.load({"saved_quote": "false"})
+        RewriteQuoteProposalQuery.model_validate({"saved_quote": "false"})
 
 
 def test_single_vehicle_pdf_layout_rules():

@@ -680,7 +680,7 @@ it("creates a new draft with an explicit payload and then opens its editor route
     description: "",
     definition: {
       schema_version: 1,
-      pages: [{ id: expect.any(String), key: "property", page_id: 1, version: 2 }],
+      pages: [{ id: expect.any(String), key: "property", page_id: 1, version: 2, scope: "policy" }],
       specialty_pages: [],
     },
   });

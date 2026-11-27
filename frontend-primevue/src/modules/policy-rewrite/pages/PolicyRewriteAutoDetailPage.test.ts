@@ -243,7 +243,9 @@ describe("Rewrite saved contract detail", () => {
       .findAllComponents(Tab)
       .find((tab) => tab.props().value === "application-remarks")!
       .trigger("click");
-    await flushPromises();
+    await vi.waitFor(() => {
+      expect(wrapper.findComponent(ApplicationRemarks).exists()).toBe(true);
+    });
     const remarks = wrapper.findComponent(ApplicationRemarks);
     expect(remarks.props()).toMatchObject({
       readonly: true,

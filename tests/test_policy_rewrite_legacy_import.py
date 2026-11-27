@@ -152,14 +152,26 @@ def _issued_legacy_root_renewal(db, test_user):
     return account, chain, term
 
 
-def _enable_rewrite_import(db):
-    db.session.add(models.SystemSettings(
-        key="policy_rewrite.enabled",
-        value="true",
-        value_type="bool",
-        category="system",
-    ))
+def _set_rewrite_import_switch(db, enabled: bool):
+    row = models.SystemSettings.query.filter_by(key="policy_rewrite.enabled").first()
+    if row is None:
+        db.session.add(models.SystemSettings(
+            key="policy_rewrite.enabled",
+            value="true" if enabled else "false",
+            value_type="bool",
+            category="system",
+        ))
+    else:
+        row.value = "true" if enabled else "false"
     db.session.commit()
+
+
+def _enable_rewrite_import(db):
+    _set_rewrite_import_switch(db, True)
+
+
+def _disable_rewrite_import(db):
+    _set_rewrite_import_switch(db, False)
 
 
 def test_root_imported_renewal_opening_type_and_analytics():
@@ -180,10 +192,14 @@ def test_root_imported_renewal_opening_type_and_analytics():
             statement_month="2026-03",
             premium=Decimal("100.00"),
             agreement_snapshot={"company": {"rate": "0.10"}},
+            gross_commission=Decimal("10.00"),
             agent_amount=Decimal("6.00"),
+            reconciled=False,
+            reconciled_at=None,
+            reconciled_by_rel=None,
         ),
         quote,
-        SimpleNamespace(name="Test Account"),
+        SimpleNamespace(name="Test Account", customer_type="personal"),
         SimpleNamespace(name="Test Insurer"),
         SimpleNamespace(name="Auto"),
         "policy",
@@ -206,6 +222,7 @@ def test_legacy_import_dry_run_commit_reconcile_and_idempotency(app, db, test_us
     legacy_opening.transaction_type = "REW"
     legacy_change.transaction_type = "RII"
     db.session.commit()
+    _disable_rewrite_import(db)
 
     dry_run = run_import(operator="Import Operator", chain_id=chain.id)
     assert dry_run["ready"] == 1, dry_run["chains"]
@@ -800,6 +817,7 @@ def test_legacy_import_rolls_back_chain_and_enrollment_after_mapping_failure(
 
 def test_legacy_import_commit_refuses_disabled_global_switch(app, db, test_user):
     account, chain, _term = _issued_legacy_root_renewal(db, test_user)
+    _disable_rewrite_import(db)
 
     result = run_import(operator="Import Operator", commit=True, chain_id=chain.id)
 

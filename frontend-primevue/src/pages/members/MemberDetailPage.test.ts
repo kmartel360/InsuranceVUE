@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { createPinia } from "pinia";
 import PrimeVue from "primevue/config";
 import ToastService from "primevue/toastservice";
 import ConfirmationService from "primevue/confirmationservice";
@@ -54,7 +55,7 @@ async function renderRoles(roles: MemberPolicyRole[]) {
   mocks.get.mockResolvedValue(member);
   wrapper = mount(MemberDetailPage, {
     global: {
-      plugins: [PrimeVue, ToastService, ConfirmationService],
+      plugins: [createPinia(), PrimeVue, ToastService, ConfirmationService],
       stubs: {
         RouterLink: RouterLinkStub,
         MemberProfileEditDialog: true,
