@@ -1,7 +1,7 @@
 import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 import type { AddressEntry, EmailEntry, PhoneEntry, Policy } from "@/services/accountsApi";
-import type { AppliedQuoteResult } from "@/services/autoPolicyApi";
+import type { AppliedQuoteResult } from "@/modules/policy-rewrite/services/autoEditor";
 import type { PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 
 type ApiSchemas = components["schemas"];

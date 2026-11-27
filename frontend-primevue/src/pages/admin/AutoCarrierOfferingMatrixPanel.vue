@@ -246,7 +246,7 @@ import {
   autoCoverageCatalogueApi,
   type AutoCoverageCatalogue,
   type AutoCoverageDefinition,
-} from "@/services/autoCoverageCatalogueApi";
+} from "@/modules/policy-rewrite/services/autoCoverageCatalogueApi";
 
 type OfferingStatus = "available" | "unavailable" | "unverified";
 type OptionKind = "limits" | "deductibles" | "durations";

@@ -21,7 +21,7 @@ from .context import (
 from .redaction import redact_processor
 
 _HANDLER_TAG = "_insure_observability_handler"
-_NOISY_LOGGERS = ("urllib3", "httpx", "httpcore", "watchfiles", "pdfminer", "PIL")
+_NOISY_LOGGERS = ("urllib3", "httpx", "httpcore", "httpx2", "httpcore2", "watchfiles", "pdfminer", "PIL")
 
 
 def _inject_request_context(

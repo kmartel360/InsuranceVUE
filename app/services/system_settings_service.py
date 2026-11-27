@@ -263,6 +263,8 @@ def get_operational_status() -> dict[str, Any]:
     smtp_configured = bool(
         os.environ.get("GMAIL_USER", "").strip() and os.environ.get("GMAIL_APP_PASSWORD", "").strip()
     )
+    from app.services.redis_client import check_redis_connection
+
     return {
         "environment": os.environ.get("FLASK_ENV", "production"),
         "timezone": get_app_timezone_name(),
@@ -275,4 +277,5 @@ def get_operational_status() -> dict[str, Any]:
         "google_oauth_configured": google_configured,
         "github_copilot_configured": copilot_configured,
         "smtp_configured": smtp_configured,
+        "redis": check_redis_connection(),
     }

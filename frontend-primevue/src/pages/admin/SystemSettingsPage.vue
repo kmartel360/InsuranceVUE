@@ -329,7 +329,35 @@ onMounted(load);
                   :value="status.smtp_configured ? 'SMTP Email: Configured' : 'SMTP Email: Not Set'"
                   :severity="status.smtp_configured ? 'success' : 'warn'"
                 />
+                <Tag
+                  :value="
+                    !status.redis.configured
+                      ? 'Redis: Not Set'
+                      : status.redis.connected
+                        ? `Redis: Connected${status.redis.latency_ms !== null && status.redis.latency_ms !== undefined ? ` (${status.redis.latency_ms} ms)` : ''}`
+                        : 'Redis: Unavailable'
+                  "
+                  :severity="
+                    !status.redis.configured
+                      ? 'secondary'
+                      : status.redis.connected
+                        ? 'success'
+                        : 'danger'
+                  "
+                />
               </div>
+              <p
+                v-if="status.redis.configured && status.redis.connected && status.redis.server_version"
+                class="text-xs text-surface-600 m-0"
+              >
+                Redis server v{{ status.redis.server_version }}
+              </p>
+              <p
+                v-else-if="status.redis.configured && !status.redis.connected && status.redis.error"
+                class="text-xs text-red-600 m-0"
+              >
+                Redis error: {{ status.redis.error }}
+              </p>
               <p class="text-xs text-surface-500 m-0 pt-1">
                 Document upload limits and storage paths are managed under
                 <button

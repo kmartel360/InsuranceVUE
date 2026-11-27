@@ -42,15 +42,14 @@ def validate_driver_assignments(vehicles, drivers, *, vehicle_key="vehicle_uuid"
 
 def normalize_driver_details(driver):
     """Validate new JSON fields and serialize dates before JSON persistence."""
-    from marshmallow import ValidationError
-    from app.api.schemas import AutoDriverDetailsSchema
+    from app.schemas.crm_internal import normalize_driver_details_payload
+    from app.validation import DomainValidationError
 
     fields = {key: driver[key] for key in ("suspensions", "vehicle_assignments") if key in driver}
     try:
-        schema = AutoDriverDetailsSchema()
-        return {**driver, **schema.dump(schema.load(fields))}
-    except ValidationError as exc:
-        raise ValueError(f"Invalid driver history or assignments: {exc.messages}") from exc
+        return {**driver, **normalize_driver_details_payload(fields)}
+    except DomainValidationError as exc:
+        raise ValueError(f"Invalid driver history or assignments: {exc.details}") from exc
 
 
 def legacy_assignment_fields(assignments, vehicles):

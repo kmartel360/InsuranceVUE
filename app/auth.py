@@ -264,15 +264,16 @@ def register():
 @limiter.limit('20 per minute; 100 per hour')
 def login():
     """Login user and return JWT token"""
-    from app.api.schemas import LoginSchema
+    from app.schemas.auth import LoginRequest
+    from app.validation import DomainValidationError, validate_payload
     try:
-        data = LoginSchema().load(request.get_json() or {})
-    except MarshmallowValidationError as err:
-        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+        parsed = validate_payload(LoginRequest, request.get_json() or {})
+    except DomainValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.details}), 422
 
-    email       = data['email'].strip()
-    password    = data['password']
-    remember_me = data['remember_me']
+    email       = parsed.email.strip()
+    password    = parsed.password
+    remember_me = parsed.remember_me
     
     # Find user by email
     user = models.User.query.filter_by(email=email).first()
@@ -467,13 +468,14 @@ def refresh():
 @limiter.limit('5 per minute; 20 per hour')
 def forgot_password():
     """Generate password reset token for user"""
-    from app.api.schemas import ForgotPasswordSchema
+    from app.schemas.auth import ForgotPasswordRequest
+    from app.validation import DomainValidationError, validate_payload
     try:
-        data = ForgotPasswordSchema().load(request.get_json() or {})
-    except MarshmallowValidationError as err:
-        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+        parsed = validate_payload(ForgotPasswordRequest, request.get_json() or {})
+    except DomainValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.details}), 422
 
-    email = data['email'].strip()
+    email = parsed.email.strip()
     
     # Find user
     user = models.User.query.filter_by(email=email).first()
@@ -514,14 +516,15 @@ def forgot_password():
 @limiter.limit('10 per minute')
 def reset_password():
     """Reset password using reset token"""
-    from app.api.schemas import ResetPasswordSchema
+    from app.schemas.auth import ResetPasswordRequest
+    from app.validation import DomainValidationError, validate_payload
     try:
-        data = ResetPasswordSchema().load(request.get_json() or {})
-    except MarshmallowValidationError as err:
-        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+        parsed = validate_payload(ResetPasswordRequest, request.get_json() or {})
+    except DomainValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.details}), 422
 
-    reset_token  = data['reset_token']
-    new_password = data['new_password']
+    reset_token  = parsed.reset_token
+    new_password = parsed.new_password
 
     # Verify token and get user
     payload = verify_token(reset_token, expected_type='password_reset')

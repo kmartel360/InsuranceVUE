@@ -8,10 +8,6 @@ from decimal import Decimal
 import pytest
 
 import models
-from app.services.commissions.commission_calculator import (
-    CommissionCalculationError,
-    CommissionCalculator,
-)
 from tests.auth_support import established_session_headers
 from tests.factories import make_account
 
@@ -229,43 +225,6 @@ def test_company_agreements_auth_crud_filters_conflicts_and_safe_delete(
     assert audit_count >= 4
 
 
-def test_commission_calculator_rejects_negative_branch_percentage(db, make_user):
-    brok = models.Brokerage(name="Guard Brokerage")
-    db.session.add(brok)
-    db.session.flush()
-    branch = models.Branch(brokerage_id=brok.id, office_code="GRD01", name="Guard Branch")
-    db.session.add(branch)
-    db.session.flush()
-    agent = make_user(email="guard-agent@example.test", brokerage_id=brok.id, branch_id=branch.id)
-
-    bba = models.BrokerageBranchAgreement(
-        brokerage_id=brok.id,
-        branch_id=branch.id,
-        transaction_type="NBS",
-        brokerage_percentage=Decimal("40.00"),
-        effective_date=date(2026, 1, 1),
-        is_active=True,
-    )
-    uca = models.UserCommissionAgreement(
-        user_id=agent.id,
-        branch_id=branch.id,
-        transaction_type="NBS",
-        user_percentage=Decimal("70.00"),
-        effective_date=date(2026, 1, 1),
-        is_active=True,
-    )
-    db.session.add_all([bba, uca])
-    db.session.commit()
-
-    with pytest.raises(CommissionCalculationError, match="exceeds 100%"):
-        CommissionCalculator._find_structure(
-            user_id=agent.id,
-            branch_id=branch.id,
-            transaction_type="NBS",
-            effective_date=date(2026, 6, 1),
-        )
-
-
 def test_earnings_adjustments_auth_validation_attribution_and_no_header_spoof(
     asgi_client, db, make_user,
 ):
@@ -365,24 +324,3 @@ def test_earnings_adjustments_auth_validation_attribution_and_no_header_spoof(
 
     # Audit logs written
     assert models.AuditLog.query.filter_by(entity_type="earnings_adjustment").count() >= 3
-
-
-def test_legacy_commission_and_statement_blueprints_require_iam_permissions(
-    asgi_client, db, admin_headers, make_user,
-):
-    broker = make_user(email="legacy-lock-broker@example.test", can_view_all_clients=False)
-    broker_headers = established_session_headers(broker)
-
-    # Unauthenticated -> 401
-    assert asgi_client.get("/api/commissions/structures").status_code == 401
-    assert asgi_client.get("/api/commissions/calculations/1").status_code == 401
-    assert asgi_client.get("/api/statements/").status_code == 401
-
-    # Regular broker without commissions.manage / statements.manage -> 403
-    assert asgi_client.get("/api/commissions/structures", headers=broker_headers).status_code == 403
-    assert asgi_client.get("/api/commissions/calculations/1", headers=broker_headers).status_code == 403
-    assert asgi_client.get("/api/statements/", headers=broker_headers).status_code == 403
-
-    # Admin passes the blueprint IAM guards
-    assert asgi_client.get("/api/commissions/structures", headers=admin_headers).status_code == 200
-    assert asgi_client.get("/api/statements/", headers=admin_headers).status_code == 200

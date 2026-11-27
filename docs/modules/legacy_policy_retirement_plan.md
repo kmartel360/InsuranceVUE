@@ -1,6 +1,6 @@
 # Legacy Policy System Retirement Plan
 
-Status: **planning**. Nothing in this plan has been implemented.
+Status: **Phase 4 code cleanup complete (2026-11-26)**. Legacy policy Flask routes, dead backend services, unreachable legacy frontend workspaces, and legacy-only tests have been removed. Legacy database tables/models, the read-only driver-history bridge, General Document Templates (`app/api/template.py`), and the shared Component Library (`app/api/commercial_app/form_components.py`) are preserved.
 
 Retire the legacy policy system (legacy Policies/Quotes tabs, legacy Auto, Home,
 Commercial App and Commercial Coverage V2 workspaces, legacy renewals and

@@ -599,7 +599,8 @@ class TemplateService:
                          generated_by: Optional[str] = None,
                          activity_params: Optional[Dict[str, Any]] = None,
                          selected_vehicle_indices: Optional[List[int]] = None,
-                         extra_context_builder: Optional[Callable[[Any], Dict[str, Any]]] = None) -> Document:
+                         extra_context_builder: Optional[Callable[[Any], Dict[str, Any]]] = None,
+                         generated_by_user_id: Optional[int] = None) -> Document:
         """
         Generate a document from template.
         
@@ -808,8 +809,7 @@ class TemplateService:
             # Create activity for document generation
             if client_code:  # Only create activity if there's a client
                 from models import ClientActivity
-                from flask import g
-                
+
                 # Use provided activity params or defaults
                 if activity_params:
                     status = activity_params.get('status', 'closed')
@@ -823,7 +823,7 @@ class TemplateService:
                     priority = 'low'
                     description = template.name
                     follow_up_date = None
-                
+
                 activity = ClientActivity(
                     activity_type='document_generated',
                     source='system',
@@ -835,7 +835,7 @@ class TemplateService:
                     client_customer_code=client_code,
                     related_policy_id=policy_id,
                     related_document_id=document.id,
-                    created_by_user_id=g.current_user.id if hasattr(g, 'current_user') and g.current_user else None
+                    created_by_user_id=generated_by_user_id,
                 )
                 db.session.add(activity)
             

@@ -367,7 +367,7 @@ export type ClientFinancials = AccountFinancials;
 // ─── Quote import ─────────────────────────────────────────────────────────────
 
 export interface ImportedQuotePreview {
-  auto_preview?: import("./autoPolicyApi").AppliedQuoteResult;
+  auto_preview?: import("@/modules/policy-rewrite/services/autoEditor").AppliedQuoteResult;
   quote_type: "auto" | "home";
   summary: Record<string, unknown>;
   premium: number | null;

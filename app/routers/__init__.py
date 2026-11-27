@@ -7,8 +7,10 @@ from .activities import router as activities_router
 from .auth import router as auth_router
 from .catalog import router as catalog_router
 from .commissions import router as commissions_router
+from .component_library import router as component_library_router
 from .coverage_builder_rewrite import router as coverage_builder_rewrite_router
 from .crm import router as crm_router
+from .document_templates import router as document_templates_router
 from .documents import router as documents_router
 from .email_templates import router as email_templates_router
 from .finance import router as finance_router
@@ -38,8 +40,10 @@ __all__ = [
     "auth_router",
     "catalog_router",
     "commissions_router",
+    "component_library_router",
     "coverage_builder_rewrite_router",
     "crm_router",
+    "document_templates_router",
     "documents_router",
     "email_templates_router",
     "finance_router",
@@ -73,8 +77,10 @@ def all_routers() -> list[APIRouter]:
         activities_router,
         catalog_router,
         commissions_router,
+        component_library_router,
         coverage_builder_rewrite_router,
         crm_router,
+        document_templates_router,
         documents_router,
         email_templates_router,
         finance_router,

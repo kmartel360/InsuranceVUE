@@ -181,7 +181,7 @@ def merge_accounts(target, source, plan, preview_token=None):
 
 
 def contact_merge_plan(survivor, duplicate):
-    from app.api.schemas import AccountMemberSchema
+    from app.schemas.crm_internal import validate_member_contact_field
 
     result = []
     for field in CONTACT_FIELDS:
@@ -191,9 +191,7 @@ def contact_merge_plan(survivor, duplicate):
             if values is None:
                 values = []
             try:
-                values = AccountMemberSchema(
-                    only=(field,), load_instance=False,
-                ).load({field: values})[field]
+                values = validate_member_contact_field(field, values)
             except ValidationError as error:
                 raise ValidationError(
                     f"Member {member.id} has invalid {field}; correct its contact data before merging.",

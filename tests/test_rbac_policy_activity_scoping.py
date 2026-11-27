@@ -11,7 +11,7 @@ RBAC — Policy / PolicyEvent / ClientActivity visibility scoping
 import models
 from app.auth import generate_token
 from app.extensions import db as _db
-from tests.factories import make_account, make_branch, make_brokerage, make_policy
+from tests.factories import make_account, make_branch, make_brokerage
 
 
 def _headers_for(app, user):
@@ -19,65 +19,6 @@ def _headers_for(app, user):
         token = generate_token(models.User.query.get(user.id))
         _db.session.remove()
     return {"Authorization": f"Bearer {token}"}
-
-
-def test_policy_list_and_get_scoped_by_own_branch_id(app, make_user, db):
-    brokerage = make_brokerage(db)
-    branch_a = make_branch(db, brokerage=brokerage)
-    branch_b = make_branch(db, brokerage=brokerage)
-    account = make_account(db, branch_id=branch_a.id, brokerage_id=brokerage.id)
-
-    agent = make_user(email="policy-agent@example.com", user_level="agent", branch_id=branch_a.id)
-    headers = _headers_for(app, agent)
-
-    policy_a = make_policy(db, account=account, policy_number="POL-A", branch_id=branch_a.id)
-    policy_b = make_policy(db, account=account, policy_number="POL-B", branch_id=branch_b.id)
-
-    client = app.test_client()
-    resp = client.get("/api/policies", headers=headers)
-    assert resp.status_code == 200
-    numbers = {p["policy_number"] for p in resp.get_json()["data"]}
-    assert "POL-A" in numbers
-    assert "POL-B" not in numbers
-
-    assert client.get(f"/api/policies/{policy_a.id}", headers=headers).status_code == 200
-    assert client.get(f"/api/policies/{policy_b.id}", headers=headers).status_code == 404
-
-
-def test_policy_corporate_sees_whole_brokerage(app, make_user, db):
-    brokerage_1 = make_brokerage(db)
-    brokerage_2 = make_brokerage(db)
-    branch_1a = make_branch(db, brokerage=brokerage_1)
-    branch_2a = make_branch(db, brokerage=brokerage_2)
-    account = make_account(db)
-
-    corporate_user = make_user(
-        email="policy-corporate@example.com", user_level="corporate", brokerage_id=brokerage_1.id
-    )
-    headers = _headers_for(app, corporate_user)
-
-    make_policy(db, account=account, policy_number="POL-B1", branch_id=branch_1a.id)
-    make_policy(db, account=account, policy_number="POL-B2", branch_id=branch_2a.id)
-
-    client = app.test_client()
-    resp = client.get("/api/policies", headers=headers)
-    assert resp.status_code == 200
-    numbers = {p["policy_number"] for p in resp.get_json()["data"]}
-    assert "POL-B1" in numbers
-    assert "POL-B2" not in numbers
-
-
-def test_unassigned_user_sees_no_policies(app, make_user, db):
-    account = make_account(db)
-    make_policy(db, account=account, policy_number="POL-X")
-
-    unassigned = make_user(email="policy-unassigned@example.com")
-    headers = _headers_for(app, unassigned)
-
-    client = app.test_client()
-    resp = client.get("/api/policies", headers=headers)
-    assert resp.status_code == 200
-    assert resp.get_json()["data"] == []
 
 
 def test_activity_scoped_via_owning_account_branch(app, asgi_client, make_user, db):

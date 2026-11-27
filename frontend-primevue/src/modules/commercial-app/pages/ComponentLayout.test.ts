@@ -3,9 +3,7 @@ import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Select from "primevue/select";
 import Button from "primevue/button";
-import Dialog from "primevue/dialog";
 import ComponentEditorPage from "./ComponentEditorPage.vue";
-import StepBuilderStepPage from "./StepBuilderStepPage.vue";
 import DynamicForm from "@/components/wizard/DynamicForm.vue";
 import CompactLayoutSettings from "@/components/wizard/CompactLayoutSettings.vue";
 import type { FormComponent } from "@/services/commercialWizardApi";
@@ -188,26 +186,6 @@ it("previews and persists column count and group placement through both editors"
     columns: "two",
     groups: [{ placement: "right" }],
   });
-  wrapper.unmount();
-  wrapper = mount(StepBuilderStepPage, { global });
-  await flushPromises();
-  await wrapper
-    .findAllComponents(Button)
-    .find((button) => button.props("icon") === "pi pi-pencil" && !button.props("label"))!
-    .trigger("click");
-  await flushPromises();
-  const stepSettings = wrapper.findComponent(CompactLayoutSettings);
-  expect(stepSettings.props()).toMatchObject({ columns: "two", groups: [{ placement: "right" }] });
-  stepSettings.findAllComponents(Select)[1]!.vm.$emit("update:modelValue", "full");
-  await flushPromises();
-  stepSettings.findAllComponents(Select)[0]!.vm.$emit("update:modelValue", "one");
-  await flushPromises();
-  expect(stepSettings.findAllComponents(Select)[1]!.props("disabled")).toBe(true);
-  await click("Save Changes");
-  expect(component.field_schema).toMatchObject({
-    compactColumns: "one",
-    groups: [{ placement: "full" }],
-  });
   expect(component.field_schema.fields?.[0]?.key).toBe("limit");
 });
 it("reorders groups beside column selectors and persists their order in both editors", async () => {
@@ -240,26 +218,8 @@ it("reorders groups beside column selectors and persists their order in both edi
     ["b", 0],
     ["a", 1],
   ]);
-  wrapper.unmount();
-  wrapper = mount(StepBuilderStepPage, { global });
-  await flushPromises();
-  await wrapper
-    .findAllComponents(Button)
-    .find((button) => button.props("icon") === "pi pi-pencil" && !button.props("label"))!
-    .trigger("click");
-  await flushPromises();
-  const step = wrapper.findComponent(CompactLayoutSettings);
-  expect(step.find('[aria-label="Move A down"]').attributes("disabled")).toBeDefined();
-  await step.find('[aria-label="Move B down"]').trigger("click");
-  await flushPromises();
-  await click("Save Changes");
-  expect(component.field_schema.groups?.map((group) => [group.key, group.order])).toEqual([
-    ["a", 0],
-    ["b", 1],
-  ]);
-  expect(component.field_schema.fields?.map((field) => field.key)).toEqual(["a", "b"]);
 });
-it("previews and persists checkbox label position in both component editors", async () => {
+it("previews and persists checkbox label position in the component editor", async () => {
   component.field_schema = {
     layout: "compact",
     fields: [{ key: "included", name: "included", label: "Included", type: "checkbox" }],
@@ -272,19 +232,6 @@ it("previews and persists checkbox label position in both component editors", as
   wrapper.unmount();
   await openEditor();
   expect(wrapper.find(".checkbox-label--right").exists()).toBe(true);
-  wrapper.unmount();
-  wrapper = mount(StepBuilderStepPage, { global });
-  await flushPromises();
-  await wrapper
-    .findAllComponents(Button)
-    .find((button) => button.props("icon") === "pi pi-pencil" && !button.props("label"))!
-    .trigger("click");
-  await flushPromises();
-  await selectLayout("checkbox-label-0", "left");
-  await click("Save Changes");
-  expect(component.field_schema.fields?.[0]?.checkboxLabelPosition).toBe("left");
-  wrapper.unmount();
-  await openEditor();
   await selectLayout("checkbox-label-0", "default");
   await click("Save");
   expect(component.field_schema.fields?.[0]?.checkboxLabelPosition).toBeUndefined();
@@ -301,33 +248,4 @@ it("saves Compact for newly created components", async () => {
   expect(mocks.create).toHaveBeenCalledWith(
     expect.objectContaining({ field_schema: expect.objectContaining({ layout: "compact" }) }),
   );
-});
-it("preserves Compact in the step editor and allows switching it back to Standard", async () => {
-  component.field_schema.layout = "compact";
-  wrapper = mount(StepBuilderStepPage, { global });
-  await flushPromises();
-  await wrapper
-    .findAllComponents(Button)
-    .find((button) => button.props("icon") === "pi pi-pencil" && !button.props("label"))!
-    .trigger("click");
-  await flushPromises();
-  const dialog = wrapper.findAllComponents(Dialog).find((item) => item.props("visible"))!;
-  expect(dialog.exists()).toBe(true);
-  expect(
-    wrapper
-      .findAllComponents(Select)
-      .find((item) => item.props("inputId") === "step-component-layout")
-      ?.props("modelValue"),
-  ).toBe("compact");
-  await click("Save Changes");
-  expect(component.field_schema.layout).toBe("compact");
-  await wrapper
-    .findAllComponents(Button)
-    .find((button) => button.props("icon") === "pi pi-pencil" && !button.props("label"))!
-    .trigger("click");
-  await flushPromises();
-  await selectLayout("step-component-layout", "standard");
-  await click("Save Changes");
-  expect(component.field_schema.layout).toBe("standard");
-  expect(component.field_schema.fields?.[0]?.key).toBe("limit");
 });

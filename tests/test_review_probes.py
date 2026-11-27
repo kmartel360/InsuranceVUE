@@ -22,18 +22,18 @@ from sqlalchemy.orm import Session
 
 import models
 from app.extensions import db
-from app.api import policy as policy_api
-from app.api.schemas import (
-    AccountMemberSchema, AccountSchema, CommissionStructureInputSchema,
-    PolicyEventCreateSchema, PolicyListSchema, PolicySchema,
-    TransactionFinancialInputsSchema,
+from app.schemas.crm_internal import (
+    calculate_account_total_premium,
+    dump_account,
+    dump_policy_term_summaries,
+    validate_account_create,
+    validate_member_profile,
+    validate_policy_term_input,
 )
 from app.api.utils import account_in_scope
 from app.services import member_service
 from app.services.crm import account_crm_service, member_crm_service
 from app.services.crm.additional_interest_service import CrmServiceError
-from app.services.policy.policy_event_handler import PolicyEventHandler
-from app.services.policy.policy_lifecycle_service import PolicyLifecycleError, PolicyLifecycleService
 from app.utils.core.optimistic_locking import check_version, increment_version
 from app.utils.document_service import DocumentService
 from app.utils.query_optimization import load_commercial_coverage_flags
@@ -184,105 +184,6 @@ def test_relink_preserves_ended_relationship_interval(application):
     assert original.end_date == date(2026, 6, 1)
 
 
-def test_delete_endorsement_removes_its_ledger_impact(application):
-    term = make_term(make_account())
-    add_transaction(term, 'NBS', 1000, date(2026, 1, 1))
-    endorsement = add_transaction(term, 'PCH', 100, date(2026, 2, 1))
-    ledger = models.BillingLedger(
-        policy_id=term.id, policy_event_id=endorsement.id,
-        entry_type='COMMISSION_EARNED', amount=Decimal('10'),
-        entry_date=date(2026, 2, 1), reconciled=False,
-    )
-    db.session.add(ledger)
-    db.session.commit()
-    with patch.object(PolicyEventHandler, '_revert_auto_change_if_linked'):
-        PolicyEventHandler().delete_event(endorsement)
-    db.session.commit()
-    remaining = db.session.query(db.func.sum(models.BillingLedger.amount)).scalar() or 0
-    assert remaining == 0
-
-
-def test_backdated_inception_does_not_replace_later_restatement(application):
-    term = make_term(make_account())
-    add_transaction(term, 'RII', 2000, date(2026, 3, 1))
-    term.latest_premium = Decimal('2000')
-    with patch('app.services.commissions.commission_calculator.CommissionCalculator.calculate_for_transaction'):
-        handler = PolicyEventHandler()
-        handler.create_event(term, {
-            'transaction_type': 'RII', 'start_date': '2026-02-01',
-            'premium': 1500, 'statement_month': '2026-02',
-        })
-    after_create = term.latest_premium
-    handler.rebuild_policy_state(term)
-    assert after_create == term.latest_premium
-
-
-def test_rebuilding_old_cancelled_term_does_not_repoint_current(application):
-    old = make_term(make_account())
-    old.is_active, old.policy_status = False, 'renewed'
-    newer = models.PolicyTerm(
-        client_customer_code=old.client_customer_code,
-        policy_number=old.policy_number, start_date=date(2027, 1, 1),
-        issued_at=datetime(2027, 1, 1), is_active=True, policy_status='active',
-    )
-    models.Policy.attach_renewal_term(old, newer)
-    add_transaction(old, 'NBS', 1000, date(2026, 1, 1))
-    add_transaction(old, 'XLC', -100, date(2026, 6, 1))
-    with patch('app.services.commissions.commission_calculator.CommissionCalculator.calculate_for_transaction'):
-        handler = PolicyEventHandler()
-        with pytest.raises(ValueError, match='superseded'):
-            handler.create_event(old, {
-                'transaction_type': 'XLC', 'start_date': '2026-06-01',
-                'premium': -100, 'statement_month': '2026-06',
-            })
-    handler.rebuild_policy_state(old)
-    assert old.identity.current_term_id == newer.id
-
-
-def test_renewal_carries_forward_policy_addresses(application):
-    old = make_term(make_account())
-    old.mailing_same_as_account = False
-    old.mailing_address1 = 'Policy mailing address'
-    old.risk_same_as_mailing = False
-    old.risk_address1 = 'Different risk address'
-    db.session.commit()
-    data = {
-        'action': 'renewal', 'start_date': date(2027, 1, 1),
-        'expiry_date': date(2028, 1, 1), 'premium': Decimal('1200'),
-        'statement_month': '2027-01',
-    }
-    with patch('app.services.commissions.commission_calculator.CommissionCalculator.calculate_for_transaction'):
-        new, _ = PolicyLifecycleService.perform_action(old, data)
-    assert (new.mailing_same_as_account, new.mailing_address1,
-            new.risk_same_as_mailing, new.risk_address1) == (
-        False, 'Policy mailing address', False, 'Different risk address',
-    )
-
-
-def test_issue_credits_writing_agent_not_operator(application, make_user):
-    term = make_term(make_account(), issued=False)
-    operator = make_user(email='operator-review@example.test')
-    company = models.InsuranceCompany(name='Review insurer')
-    lob = models.LineOfBusiness(name='Review commission LOB')
-    db.session.add_all([company, lob])
-    db.session.flush()
-    agreement = models.CommissionCompanyAgreement(
-        insurance_company_id=company.id, line_of_business_id=lob.id,
-        commission_rate=Decimal('0.1'), effective_date=date(2020, 1, 1),
-    )
-    db.session.add(agreement)
-    db.session.flush()
-    term.commission_agreement_id = agreement.id
-    term.insurance_company_id = company.id
-    term.line_of_business_id = lob.id
-    writer_id = term.writing_user_id
-    add_transaction(term, 'NBS', 1000, date(2026, 1, 1))
-    with patch('app.services.policy.policy_lifecycle_service.CommissionCalculator.calculate_for_transaction') as calc, \
-            patch('app.services.policy.policy_lifecycle_service.ledger_service.write_transaction_entries'):
-        PolicyLifecycleService.issue(term, {'statement_month': '2026-01'}, current_user=operator)
-    assert calc.call_args.kwargs['user_id'] == writer_id
-
-
 def test_same_version_cannot_be_committed_twice(application):
     owner = make_account()
     db.session.commit()
@@ -307,33 +208,17 @@ def test_same_version_cannot_be_committed_twice(application):
 def test_policy_schema_does_not_load_derived_financial_state(application):
     term = make_term(make_account())
     with pytest.raises(ValidationError):
-        PolicySchema().load({'latest_premium': 1, 'is_active': False, 'policy_status': 'cancelled'},
-                            instance=term, partial=True)
+        validate_policy_term_input({
+            'client_customer_code': term.client_customer_code,
+            'policy_number': term.policy_number,
+            'start_date': '2026-01-01',
+            'latest_premium': 1,
+            'is_active': False,
+            'policy_status': 'cancelled',
+        })
     assert (term.latest_premium, term.is_active, term.policy_status) == (
         Decimal('1000'), True, 'active',
     )
-
-
-def test_unknown_premium_is_pending_and_not_allocated(application):
-    term = make_term(make_account())
-    with patch('app.services.commissions.commission_calculator.CommissionCalculator.calculate_for_transaction') as calc:
-        transaction = PolicyEventHandler().create_event(term, {
-            'transaction_type': 'PCH', 'start_date': '2026-02-01',
-            'premium': None, 'statement_month': '2026-02',
-        })
-    assert (transaction.status, calc.call_count) == ('pending', 0)
-
-
-def test_invalid_insured_replacement_preserves_existing_insured(application):
-    term = make_term(make_account())
-    member = models.AccountMember(first_name='Existing')
-    db.session.add(member)
-    db.session.flush()
-    db.session.add(models.PolicyInsured(policy_id=term.id, member_id=member.id))
-    db.session.commit()
-    with application.test_request_context(json={'member_ids': [999999], 'version': term.version}):
-        inspect.unwrap(policy_api.update_policy_insureds)(term)
-    assert models.PolicyInsured.query.filter_by(policy_id=term.id).count() == 1
 
 
 def test_account_premium_projection_keeps_explicit_zero(application):
@@ -341,14 +226,19 @@ def test_account_premium_projection_keeps_explicit_zero(application):
     term.latest_premium = Decimal('0')
     db.session.flush()
     owner = db.session.get(models.Account, term.client_customer_code)
-    assert AccountSchema().calculate_total_premium(owner) == 0
+    assert calculate_account_total_premium(owner) == 0
 
 
 def test_member_contact_arrays_reject_invalid_shapes(application):
-    schema = AccountMemberSchema()
-    assert "phones" in schema.validate({"phones": "not-an-array"})
-    assert "phones" in schema.validate({"phones": [{"type": "mobile"}]})
-    assert schema.validate({"phones": [{"type": "mobile", "number": "555-0100"}]}) == {}
+    with pytest.raises(ValidationError) as err1:
+        validate_member_profile({"phones": "not-an-array"})
+    assert "phones" in err1.value.messages
+    with pytest.raises(ValidationError) as err2:
+        validate_member_profile({"phones": [{"type": "mobile"}]})
+    assert "phones" in err2.value.messages
+    assert validate_member_profile({"phones": [{"type": "mobile", "number": "555-0100"}]}) == {
+        "phones": [{"type": "mobile", "number": "555-0100"}]
+    }
 
 
 def test_contact_json_columns_reject_non_array_database_values(application):
@@ -390,46 +280,17 @@ def test_commission_percentages_have_durable_range_check(application):
 
 
 def test_account_and_policy_schema_limits_match_model_contract(application):
-    assert "name" in AccountSchema().validate({
-        "customer_code": "123456", "name": "x" * 129,
-    })
-    assert PolicySchema().validate({
-        "client_customer_code": "123456", "policy_number": "P" * 65,
-        "start_date": "2026-01-01",
-    })
-
-
-def test_event_and_financial_schemas_reject_invalid_domain_values(application):
-    event_schema = PolicyEventCreateSchema()
-    base = {
-        "transaction_type": "NBS", "start_date": "2026-01-01",
-        "expiry_date": "2027-01-01", "client_customer_code": "123456",
-        "policy_number": "DR14-POLICY", "insurance_company_id": 1,
-        "line_of_business_id": 1,
-    }
-    assert "transaction_type" in event_schema.validate({**base, "transaction_type": "BAD"})
-    assert "statement_month" in event_schema.validate({**base, "statement_month": "2026-13"})
-    assert "statement_month" in event_schema.validate({**base, "statement_month": "2026-02-31"})
-    assert "expiry_date" in event_schema.validate({
-        **base, "expiry_date": "2026-01-01",
-    })
-    assert "premium" in TransactionFinancialInputsSchema().validate({"premium": "not-a-number"})
-    assert "commission_rate" in TransactionFinancialInputsSchema().validate({
-        "commission_rate": "1.01",
-    })
-
-
-def test_commission_structure_validation_matches_database_precision(application):
-    schema = CommissionStructureInputSchema()
-    valid = {
-        "code": "DR14-VALID", "name": "DR14 Valid",
-        "brokerage_percentage": "33.33", "branch_percentage": "33.33",
-        "user_percentage": "33.34",
-    }
-    assert schema.validate(valid) == {}
-    assert schema.validate({
-        **valid, "user_percentage": "33.33",
-    })
+    with pytest.raises(ValidationError) as account_err:
+        validate_account_create({
+            "customer_code": "123456", "name": "x" * 129,
+        })
+    assert "name" in account_err.value.messages
+    with pytest.raises(ValidationError) as policy_err:
+        validate_policy_term_input({
+            "client_customer_code": "123456", "policy_number": "P" * 65,
+            "start_date": "2026-01-01",
+        })
+    assert "policy_number" in policy_err.value.messages
 
 
 def test_control_metadata_lists_all_account_ownership_edges(application):
@@ -465,57 +326,14 @@ def test_policy_coverage_flag_loads_in_one_batch(application, term_count):
     sa_event.listen(db.engine, 'before_cursor_execute', capture)
     try:
         load_commercial_coverage_flags(terms)
-        dumped = PolicyListSchema(
-            many=True, only=['id', 'has_commercial_coverage'],
-        ).dump(terms)
+        dumped = dump_policy_term_summaries(
+            terms, only=['id', 'has_commercial_coverage'],
+        )
     finally:
         sa_event.remove(db.engine, 'before_cursor_execute', capture)
     assert len(statements) == 1, f'{len(statements)} SQL statements for {len(terms)} terms'
     assert dumped[0]['has_commercial_coverage'] is True
     assert all(not row['has_commercial_coverage'] for row in dumped[1:])
-
-
-@pytest.mark.parametrize("term_count", [1, 25, 100])
-def test_policy_list_is_paginated_and_omits_unrequested_relationships(
-    client, auth_headers, db, application, term_count,
-):
-    owner = make_account()
-    terms = [
-        make_term(owner, number=f'REVIEW-PAGE-{term_count}-{index:03}')
-        for index in range(term_count)
-    ]
-    db.session.add(models.CommercialPolicyCoverage(policy_id=terms[0].id))
-    db.session.commit()
-
-    statements = []
-
-    def capture(conn, cursor, statement, params, context, many):
-        statements.append(statement)
-
-    sa_event.listen(db.engine, 'before_cursor_execute', capture)
-    try:
-        response = client.get('/api/policies?per_page=100&page=1', headers=auth_headers)
-    finally:
-        sa_event.remove(db.engine, 'before_cursor_execute', capture)
-    assert response.status_code == 200
-    payload = response.get_json()
-    assert payload['pagination'] == {
-        'total': term_count, 'page': 1, 'limit': 100, 'pages': 1,
-    }
-    assert len(payload['data']) == term_count
-    assert all('events' not in row and 'client_name' not in row for row in payload['data'])
-    assert payload['data'][0]['has_commercial_coverage'] is True
-    assert len(statements) <= 10, f'{term_count} terms required {len(statements)} queries'
-
-    if term_count == 100:
-        included = client.get(
-            '/api/policies?include=events,client&page=1&per_page=1',
-            headers=auth_headers,
-        )
-        assert included.status_code == 200
-        included_policy = included.get_json()['data'][0]
-        assert included_policy['events'] == []
-        assert included_policy['client_name'] == owner.name
 
 
 def test_account_policy_summaries_gate_transaction_history(application):
@@ -533,15 +351,15 @@ def test_account_policy_summaries_gate_transaction_history(application):
 
     sa_event.listen(db.engine, 'before_cursor_execute', capture)
     try:
-        summary = AccountSchema(only=['policies']).dump(owner)
+        summary = dump_account(owner, only=['policies'])
     finally:
         sa_event.remove(db.engine, 'before_cursor_execute', capture)
     assert 'events' not in summary['policies'][0]
     assert not any('FROM policy_transactions' in statement for statement in statements)
 
-    with_events = AccountSchema(
-        only=['policies'], include_events=True,
-    ).dump(owner)
+    with_events = dump_account(
+        owner, only=['policies'], include_events=True,
+    )
     assert len(with_events['policies'][0]['events']) == 1
 
 
@@ -646,35 +464,6 @@ def test_member_detail_supports_auto_driver_roles(application):
     assert detail['id'] == member.id
 
 
-def test_deleting_home_endorsement_restores_coverage(application):
-    term = make_term(make_account())
-    add_transaction(term, 'NBS', 1000, date(2026, 1, 1))
-    endorsement = add_transaction(term, 'PCH', 100, date(2026, 2, 1))
-    home = models.HomePolicy(
-        policy_number=term.policy_number, insured_name='Review',
-        start_date=term.start_date, linked_policy_id=term.id,
-    )
-    db.session.add(home)
-    db.session.flush()
-    term.home_policy_id = home.id
-    detail = models.HomePolicyDetail(
-        home_policy_id=home.id, policy_type='homeowner', dwelling_limit=Decimal('600000'),
-    )
-    log = models.HomePolicyChangeLog(
-        home_policy_id=home.id, effective_date=date(2026, 2, 1),
-        before_state={'policy_type': 'homeowner', 'dwelling_limit': 500000},
-        after_state={'policy_type': 'homeowner', 'dwelling_limit': 600000},
-        linked_policy_event_id=endorsement.id,
-    )
-    db.session.add_all([detail, log])
-    db.session.commit()
-    with patch.object(PolicyEventHandler, '_revert_auto_change_if_linked'):
-        PolicyEventHandler().delete_event(endorsement)
-    db.session.commit()
-    db.session.refresh(detail)
-    assert detail.dwelling_limit == Decimal('500000')
-
-
 def test_member_merge_does_not_discard_duplicate_only_contacts(application):
     survivor = models.AccountMember(first_name='Survivor', phones=[], emails=[], addresses=[])
     duplicate = models.AccountMember(
@@ -695,44 +484,6 @@ def test_member_merge_does_not_discard_duplicate_only_contacts(application):
         preview_token=None,
     )
     assert survivor.phones == [{'type': 'mobile', 'number': '555-0100'}]
-
-
-@pytest.mark.parametrize('delete_method', ['ordinary', 'hard_delete'])
-def test_deleting_historical_term_keeps_actual_current_term(application, delete_method):
-    original = make_term(make_account(), start=date(2024, 1, 1))
-    original.is_active, original.policy_status = False, 'renewed'
-    middle = models.PolicyTerm(
-        client_customer_code=original.client_customer_code, policy_number=original.policy_number,
-        start_date=date(2025, 1, 1), is_active=False, policy_status='renewed',
-    )
-    models.Policy.attach_renewal_term(original, middle)
-    current = models.PolicyTerm(
-        client_customer_code=original.client_customer_code, policy_number=original.policy_number,
-        start_date=date(2026, 1, 1), is_active=True, policy_status='active',
-    )
-    models.Policy.attach_renewal_term(middle, current)
-    db.session.commit()
-    identity_id, current_id = original.policy_id, current.id
-    with application.test_request_context(json={'version': middle.version}):
-        if delete_method == 'ordinary':
-            response = inspect.unwrap(policy_api.delete_policy)(middle)
-            assert response[1] == 400
-        else:
-            with pytest.raises(PolicyLifecycleError, match='superseded'):
-                PolicyLifecycleService.hard_delete(middle.id)
-    identity = db.session.get(models.Policy, identity_id)
-    assert identity.current_term_id == current_id
-    assert db.session.get(models.PolicyTerm, middle.id) is not None
-
-
-def test_deleting_last_nbs_does_not_leave_empty_identity(application):
-    term = make_term(make_account())
-    transaction = add_transaction(term, 'NBS', 1000, term.start_date)
-    identity_id = term.policy_id
-    with patch.object(PolicyEventHandler, '_revert_auto_change_if_linked'):
-        PolicyEventHandler().delete_event(transaction)
-    db.session.commit()
-    assert db.session.get(models.Policy, identity_id) is None
 
 
 def test_account_detail_edit_roundtrip_preserves_unedited_ownership_and_notes(application):

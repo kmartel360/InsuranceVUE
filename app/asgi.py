@@ -37,6 +37,7 @@ from app.observability import (
 )
 from app.routers import all_routers
 from app.routers.base import allowed_cors_origins, apply_cors_headers, apply_security_headers
+from app.services.redis_client import log_redis_startup_status
 from app.utils.core.optimistic_locking import VersionMismatchError
 from app.validation import DomainValidationError
 
@@ -100,6 +101,9 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
     )
     fastapi_app.state.flask_app = flask_app
     fastapi_app.state.cors_origins = allowed_cors_origins()
+
+    if not flask_app.config.get("TESTING"):
+        log_redis_startup_status()
 
     @fastapi_app.middleware("http")
     async def gateway_guards(request: Request, call_next: Callable[..., Any]) -> Response:

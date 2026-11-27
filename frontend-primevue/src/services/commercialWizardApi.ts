@@ -14,13 +14,6 @@ export interface DocumentTemplate {
   updated_at: string;
 }
 
-/** Paginated response for GET /templates */
-interface TemplatesListResponse {
-  templates: DocumentTemplate[];
-  total: number;
-  pagination?: { total?: number; page?: number; per_page?: number };
-}
-
 /** A single field definition inside a FormComponent's field_schema. */
 export interface FormField {
   key: string;
@@ -216,14 +209,6 @@ export interface TemplateSectionUI extends RawStep {
 
 // ─── Response envelopes ────────────────────────────────────────────────────────
 
-interface GetCoverageTemplatesResponse {
-  application_types: CoverageTemplate[];
-}
-
-interface GetSectionsResponse {
-  steps: RawStep[];
-}
-
 interface GetSectionComponentsResponse {
   components: RawComponent[];
 }
@@ -235,11 +220,6 @@ export interface FullConfigStep {
   section_code: string;
   section_name: string;
   components: FormComponent[];
-}
-
-interface GetFullConfigResponse {
-  application_type_id: number;
-  steps: Record<string, FullConfigStep>;
 }
 
 // ─── Request payloads ──────────────────────────────────────────────────────────
@@ -257,89 +237,10 @@ export interface UpdateCoverageTemplatePayload {
 // ─── API ──────────────────────────────────────────────────────────────────────
 
 export const commercialWizardApi = {
-  getCoverageTemplates(params: { is_active?: boolean } = {}) {
-    return api.get<GetCoverageTemplatesResponse>("/template-management/coverage-templates", {
-      params,
-    });
-  },
-
-  getCoverageTemplate(id: number) {
-    return api.get<CoverageTemplate>(`/template-management/coverage-templates/${id}`);
-  },
-
-  getSections(params: { is_active?: boolean } = {}) {
-    return api.get<GetSectionsResponse>("/template-management/coverage-sections", { params });
-  },
-
   getSectionComponents(stepId: number) {
     return api.get<GetSectionComponentsResponse>(
       `/template-management/coverage-sections/${stepId}/form-components`,
     );
-  },
-
-  /** All steps' components in one call — avoids the N+1 pattern of calling
-   * getSectionComponents() once per step on every wizard page load. */
-  getFullConfig(applicationTypeId: number) {
-    return api.get<GetFullConfigResponse>(
-      `/template-management/coverage-templates/${applicationTypeId}/full-config`,
-    );
-  },
-
-  createCoverageTemplate(formData: FormData) {
-    return api.post<CoverageTemplate>("/template-management/coverage-templates", formData, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
-  },
-
-  /** Validate complete form_data against every required section for this coverage template. */
-  validateApplication(applicationTypeId: number, formData: Record<string, any>) {
-    return api
-      .post<{ is_valid: boolean; errors_by_section: Record<string, string[]> }>(
-        `/template-management/validate/coverage-template/${applicationTypeId}`,
-        formData,
-      )
-      .then((r) => r.data);
-  },
-
-  updateCoverageTemplate(id: number, data: UpdateCoverageTemplatePayload) {
-    return api.put<CoverageTemplate>(`/template-management/coverage-templates/${id}`, data);
-  },
-
-  deleteCoverageTemplate(id: number) {
-    return api.delete(`/template-management/coverage-templates/${id}`);
-  },
-
-  generatePlaceholderReference(id: number) {
-    return api.get<ArrayBuffer>(
-      `/template-management/coverage-templates/${id}/placeholder-reference`,
-      { responseType: "arraybuffer" },
-    );
-  },
-
-  updateSection(id: number, data: Partial<RawStep>) {
-    return api.put(`/template-management/coverage-sections/${id}`, data);
-  },
-
-  createSection(data: Partial<RawStep>) {
-    return api.post<RawStep>("/template-management/coverage-sections", data);
-  },
-
-  deleteSection(id: number) {
-    return api.delete(`/template-management/coverage-sections/${id}`);
-  },
-
-  // ─── Templates (commapp_document_templates) ───────────────────────────────
-
-  /** List all document templates. */
-  getTemplates(
-    params: { per_page?: number; page?: number; search?: string; is_active?: boolean } = {},
-  ) {
-    return api.get<TemplatesListResponse>("/template-management/templates", { params });
-  },
-
-  /** Get single document template by ID. */
-  getTemplate(id: number) {
-    return api.get<DocumentTemplate>(`/template-management/templates/${id}`);
   },
 
   // ─── Section Library (FormComponent CRUD) ─────────────────────────────────
@@ -376,44 +277,19 @@ export const commercialWizardApi = {
     return api.delete(`/template-management/section-library/${id}/permanent`);
   },
 
-  /** Alias for getSectionLibraryList — used by admin dashboard stats. */
+  /** Alias for getSectionLibraryList — used by Component Library UI. */
   getComponents(
     params: { section_type?: string; is_active?: boolean; page?: number; per_page?: number } = {},
   ) {
     return api.get<SectionLibraryListResponse>("/template-management/section-library", { params });
   },
 
-  // ─── Step ↔ FormComponent linking ────────────────────────────────────────
-
-  /** Link a FormComponent (section) to a TemplateSection. */
-  linkComponent(
-    stepId: number,
-    sectionId: number,
-    config: {
-      order_position?: number;
-      is_required?: boolean;
-      conditional_logic?: ConditionalLogic | null;
-    } = {},
-  ) {
-    return api.post(
-      `/template-management/coverage-sections/${stepId}/form-components/${sectionId}`,
-      config,
-    );
-  },
-
-  /** Unlink a FormComponent (section) from a TemplateSection. */
-  unlinkComponent(stepId: number, sectionId: number) {
-    return api.delete(
-      `/template-management/coverage-sections/${stepId}/form-components/${sectionId}`,
-    );
-  },
-
-  /** Alias for updateSectionLibraryItem — used by StepBuilder. */
+  /** Alias for updateSectionLibraryItem. */
   updateComponent(id: number, data: Partial<FormComponent>) {
     return api.put<FormComponent>(`/template-management/section-library/${id}`, data);
   },
 
-  /** Alias for createSectionLibraryItem — used by StepBuilder. */
+  /** Alias for createSectionLibraryItem. */
   createComponent(data: Partial<FormComponent>) {
     return api.post<FormComponent>("/template-management/section-library", data);
   },

@@ -115,17 +115,17 @@ def touch_policy_term(policy):
 
 
 def validate_profile(payload, partial=True):
-    from app.api.schemas import MemberProfileUpdateSchema
-    return MemberProfileUpdateSchema().load(payload, partial=partial)
+    from app.schemas.crm_internal import validate_member_profile
+    return validate_member_profile(payload, partial=partial)
 
 
 def update_profile(
     member_id, payload, customer_code=None, link_payload=None,
     member_version=None, account_version=None,
 ):
-    from app.api.schemas import MemberLinkUpdateSchema
+    from app.schemas.crm_internal import validate_member_link_update
     profile_data = validate_profile(payload)
-    link_data = MemberLinkUpdateSchema().load(link_payload or {}, partial=True)
+    link_data = validate_member_link_update(link_payload or {}, partial=True)
     accounts, members = lock_context([member_id], [customer_code] if customer_code else [])
     if not members:
         raise ValidationError({"member_id": ["Member no longer exists."]})
@@ -189,8 +189,8 @@ def _demote_other_primaries(link):
 
 
 def create_link(customer_code, body, account_version):
-    from app.api.schemas import MemberLinkCreationSchema
-    link_data = MemberLinkCreationSchema().load({
+    from app.schemas.crm_internal import validate_member_link_creation
+    link_data = validate_member_link_creation({
         field: body[field] for field in (*LINK_FIELDS, "member_id") if field in body
     })
     member_id = link_data.pop("member_id", None)

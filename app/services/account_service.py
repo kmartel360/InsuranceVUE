@@ -37,15 +37,11 @@ def assign_creation_ownership(account, user):
 
 
 def validated_ownership_update(account, payload, user):
-    from app.api.schemas import AccountSchema
+    from app.schemas.crm_internal import validate_account_ownership
 
     if not any(key in payload and payload[key] != getattr(account, key) for key in OWNERSHIP_FIELDS):
         return {}
     proposed = {key: payload.get(key, getattr(account, key)) for key in OWNERSHIP_FIELDS}
-    schema = AccountSchema(only=OWNERSHIP_FIELDS, load_instance=False)
-    for field in schema.fields.values():
-        field.allow_none = False
-        field.required = True
-    candidate = models.Account(**schema.load(proposed))
+    candidate = models.Account(**validate_account_ownership(proposed))
     assign_creation_ownership(candidate, user)
     return {key: getattr(candidate, key) for key in OWNERSHIP_FIELDS}

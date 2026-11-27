@@ -201,17 +201,17 @@ def test_google_status_and_unlink(asgi_client, db, auth_headers, test_user):
     assert refreshed.google_login_email is None
 
 
-def test_api_route_without_token_is_rejected(client):
-    """Legacy Flask global before_request middleware must still 401 unmigrated /api/* routes."""
-    resp = client.get("/api/policy-events")
+def test_api_route_without_token_is_rejected(asgi_client):
+    """Protected /api/* routes must reject requests without a token."""
+    resp = asgi_client.get("/api/document-templates")
     assert resp.status_code == 401
 
 
-def test_api_route_with_bearer_token_succeeds(client, auth_headers):
-    resp = client.get("/api/policy-events", headers=auth_headers)
+def test_api_route_with_bearer_token_succeeds(asgi_client, auth_headers):
+    resp = asgi_client.get("/api/document-templates", headers=auth_headers)
     assert resp.status_code == 200
 
 
-def test_api_route_with_garbage_token_is_rejected(client):
-    resp = client.get("/api/policy-events", headers={"Authorization": "Bearer not-a-real-token"})
+def test_api_route_with_garbage_token_is_rejected(asgi_client):
+    resp = asgi_client.get("/api/document-templates", headers={"Authorization": "Bearer not-a-real-token"})
     assert resp.status_code == 401

@@ -3,7 +3,6 @@ import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import AccountDetailPage from "./AccountDetailPage.vue";
 import TestAccountResetDialog from "@/components/accounts/TestAccountResetDialog.vue";
-import ClientPoliciesTab from "@/components/accounts/ClientPoliciesTab.vue";
 import AccountDetailRedesigned from "@/components/accounts/AccountDetailRedesigned.vue";
 import AccountDetailDossierSquare from "@/components/accounts/AccountDetailDossierSquare.vue";
 import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
@@ -161,7 +160,7 @@ it("renders the redesigned account layout directly without the deprecated Classi
     unissuedRewriteQuotes: [records[0]],
     issuedRewritePolicies: records.slice(1),
   });
-  expect(component.findComponent(ClientPoliciesTab).exists()).toBe(false);
+  expect(component.findComponent({ name: "ClientPoliciesTab" }).exists()).toBe(false);
 });
 
 it("toggles between Layout A (Current) and Layout B (Square Dossier) and persists selection", async () => {
@@ -220,7 +219,7 @@ it("surfaces rewrite load failures to the account layout without hiding the acco
     issuedRewritePolicies: [],
     unissuedRewriteQuotes: [],
   });
-  expect(component.findComponent(ClientPoliciesTab).exists()).toBe(false);
+  expect(component.findComponent({ name: "ClientPoliciesTab" }).exists()).toBe(false);
 });
 
 it("hides legacy policies and quotes and excludes them from passed rewrite collections", async () => {
@@ -241,7 +240,7 @@ it("hides legacy policies and quotes and excludes them from passed rewrite colle
     issuedRewritePolicies: [expect.objectContaining({ id: 2 })],
   });
   expect(component.text()).not.toMatch(/enroll|opt.in|legacy/i);
-  expect(component.findComponent(ClientPoliciesTab).exists()).toBe(false);
+  expect(component.findComponent({ name: "ClientPoliciesTab" }).exists()).toBe(false);
 });
 
 it("uses current rewrite terms rather than legacy copies in the deactivation warning", async () => {

@@ -58,6 +58,14 @@ class TokenPolicyResponse(LenientModel):
     password_reset_hours: int
 
 
+class RedisStatusResponse(LenientModel):
+    configured: bool
+    connected: bool
+    latency_ms: float | None = None
+    server_version: str | None = None
+    error: str | None = None
+
+
 class SystemOperationalStatusResponse(LenientModel):
     environment: str
     timezone: str
@@ -66,3 +74,4 @@ class SystemOperationalStatusResponse(LenientModel):
     google_oauth_configured: bool
     github_copilot_configured: bool
     smtp_configured: bool
+    redis: RedisStatusResponse

@@ -10,7 +10,6 @@ import sqlalchemy as sa
 import models
 from app.services import member_service
 from tests.factories import make_account, make_member
-from tests.test_financial_history import commissioned
 
 
 @pytest.fixture

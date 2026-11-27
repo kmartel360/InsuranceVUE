@@ -40,9 +40,9 @@ def test_asgi_serves_both_fastapi_routes_and_flask_fallback(asgi_client, db, aut
     assert "no-store" in fa_resp.headers["cache-control"]
 
     # Mounted Flask fallback route through the exact same ASGI app
-    flask_resp = asgi_client.get("/api/policy-events", headers=auth_headers)
+    flask_resp = asgi_client.get("/.well-known/security.txt")
     assert flask_resp.status_code == 200
-    assert isinstance(flask_resp.json(), list)
+    assert "Contact:" in flask_resp.text
 
 
 def test_fastapi_cookie_auth_enforces_double_submit_csrf_and_audits_once(

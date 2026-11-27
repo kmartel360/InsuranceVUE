@@ -64,11 +64,6 @@
                 (val) => $emit('update:modelValue', { ...modelValue, [section.code]: val })
               "
             />
-            <PropertyLocationsSection
-              v-else-if="section.section_type === 'property_locations'"
-              :modelValue="locations ?? []"
-              @update:modelValue="(val) => $emit('update:locations', val)"
-            />
             <Message v-else severity="info" :closable="false">
               Unsupported section type: {{ section.section_type }}
             </Message>
@@ -118,13 +113,6 @@
             "
           />
 
-          <!-- Property Locations (repeating PropertyLocationCard list) -->
-          <PropertyLocationsSection
-            v-else-if="section.section_type === 'property_locations'"
-            :modelValue="locations ?? []"
-            @update:modelValue="(val) => $emit('update:locations', val)"
-          />
-
           <!-- Unsupported fallback -->
           <Message v-else severity="info" :closable="false">
             Unsupported section type: {{ section.section_type }}
@@ -145,7 +133,6 @@ import { commercialWizardApi, type FormComponent } from "@/services/commercialWi
 import DynamicForm from "./DynamicForm.vue";
 import DynamicRepeater from "./DynamicRepeater.vue";
 import VueformSection from "./VueformSection.vue";
-import PropertyLocationsSection from "./PropertyLocationsSection.vue";
 
 // ─── Props / emits ──────────────────────────────────────────────────────────
 

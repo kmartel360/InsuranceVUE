@@ -123,11 +123,11 @@ def import_policy_rewrite_prospect_quote_route(
     actor: models.User = Depends(require_permission("policies.write")),
     session: Session = Depends(get_db),
 ) -> Any:
-    from app.api.policy_rewrite_intake_schemas import RewriteProspectQuoteIntakeSchema
+    from app.schemas.crm_internal import validate_rewrite_prospect_quote_intake
     from app.services.policy.rewrite_prospect_intake import import_prospect_quote
 
     try:
-        data = RewriteProspectQuoteIntakeSchema().load(payload or {})
+        data = validate_rewrite_prospect_quote_intake(payload or {})
         account, quote = import_prospect_quote(
             data,
             actor,

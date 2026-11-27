@@ -13,12 +13,12 @@ from sqlalchemy.orm.exc import StaleDataError
 
 import models
 from app.extensions import db as application_db, migrate
-from app.api.schemas import AccountMemberSchema
+from app.schemas.crm_internal import dump_member, validate_member_profile
 from app.utils.core.optimistic_locking import check_version, increment_version
+from app.validation import DomainValidationError
 from tests.factories import make_account, make_auto_policy, make_home_policy, make_member, make_policy
 from tests.db_support import temporary_database
 from tests.schema_baseline import restore_baseline
-from tests.test_financial_history import commissioned
 
 
 @pytest.fixture(params=["account", "member", "term", "auto", "home", "commercial"])
@@ -115,9 +115,9 @@ def test_simultaneous_same_version_writes_have_one_winner(db, versioned_row):
 
 def test_member_schema_exposes_opaque_read_only_version(db):
     member = make_member(db, make_account(db))
-    schema = AccountMemberSchema()
-    assert schema.dump(member)["version"] == member.version
-    assert schema.fields["version"].dump_only
+    assert dump_member(member)["version"] == member.version
+    with pytest.raises(DomainValidationError):
+        validate_member_profile({"version": 999})
 
 
 def test_prospect_conversion_returns_updated_account_version(asgi_client, auth_headers, db, test_user):
@@ -151,7 +151,7 @@ def test_noop_flush_does_not_increment_version(db, versioned_row):
     assert row.version == version
 
 
-@pytest.mark.parametrize("operation", ["account", "member", "policy", "issue", "revert", "action", "insureds", "google"])
+@pytest.mark.parametrize("operation", ["account", "member", "google"])
 def test_http_mapper_conflicts_return_409_and_roll_back(client, asgi_client, db, commissioned, monkeypatch, operation):
     term, _, operator, headers = commissioned
     account = db.session.get(models.Account, term.client_customer_code)
@@ -164,19 +164,16 @@ def test_http_mapper_conflicts_return_409_and_roll_back(client, asgi_client, db,
         raise StaleDataError("Injected failed version predicate")
 
     method, payload = "post", {}
-    use_asgi = False
     if operation == "account":
         monkeypatch.setattr("app.routers.accounts.update_account", conflict)
         path, method, payload = f"/api/accounts/{account.customer_code}", "put", {
             "notes": "editing", "version": account.version,
         }
-        use_asgi = True
-    elif operation in {"member", "google"}:
+    else:
         monkeypatch.setattr("app.services.member_service.update_profile", conflict)
         path, method, payload = f"/api/members/{member.id}", "put", {
             "notes": "editing", "version": member.version,
         }
-        use_asgi = True
         if operation == "google":
             contact = models.GoogleContact(
                 user_id=operator.id, google_resource_name="people/version",
@@ -187,30 +184,8 @@ def test_http_mapper_conflicts_return_409_and_roll_back(client, asgi_client, db,
             path, payload = f"/api/google-contacts/{contact.id}/sync-update", {
                 "app": {"notes": "editing", "member_version": member.version},
             }
-    elif operation == "policy":
-        monkeypatch.setattr("app.services.policy.policy_edit_service.update_policy", conflict)
-        path, method, payload = f"/api/policies/{term.id}", "put", {
-            "policy_number": "editing", "version": term.version,
-        }
-    elif operation == "insureds":
-        monkeypatch.setattr("app.services.policy.policy_insured_service.replace_policy_insureds", conflict)
-        path, method, payload = f"/api/policies/{term.id}/insureds", "put", {
-            "member_ids": [member.id], "version": term.version,
-        }
-    else:
-        action = {"issue": "issue", "revert": "revert_to_quote", "action": "perform_action"}[operation]
-        monkeypatch.setattr(f"app.services.policy.policy_lifecycle_service.PolicyLifecycleService.{action}", conflict)
-        suffix = {"issue": "issue", "revert": "revert-to-quote", "action": "actions"}[operation]
-        path = f"/api/policies/{term.id}/{suffix}"
-        payload = {"version": term.version}
-        if operation == "action":
-            payload.update({"action": "policy_change", "start_date": "2026-02-01", "premium": 100})
-    if use_asgi:
-        response = getattr(asgi_client, method)(path, headers=headers, json=payload)
-        body = response.json()
-    else:
-        response = getattr(client, method)(path, headers=headers, json=payload)
-        body = response.get_json()
+    response = getattr(asgi_client, method)(path, headers=headers, json=payload)
+    body = response.json()
     assert response.status_code == 409, body
     assert body["error"] == "Version conflict"
     assert body["success"] is False

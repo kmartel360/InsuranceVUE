@@ -49,9 +49,9 @@ _RelationshipTypeModel: Any = models.MemberRelationshipType
 
 
 def _dump_member(member: Any) -> dict[str, Any]:
-    from app.api.schemas import AccountMemberSchema
+    from app.schemas.crm_internal import dump_member
 
-    return cast(dict[str, Any], AccountMemberSchema().dump(member))
+    return dump_member(member)
 
 
 def _serialize_member_with_link(member: Any, link: Any) -> dict[str, Any]:

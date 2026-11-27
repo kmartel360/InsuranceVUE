@@ -32,6 +32,7 @@ include = [
     "app/services/crm",
     "app/services/organizations",
     "app/services/policy/rewrite_quote_api_service.py",
+    "app/services/redis_client.py",
     "app/services/system_settings_service.py",
     "app/validation",
     "app/utils/core/optimistic_locking.py",

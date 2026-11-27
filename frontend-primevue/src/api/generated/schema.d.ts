@@ -2046,6 +2046,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/document-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Document Templates */
+        get: operations["list_document_templates_api_document_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-templates/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Document Template */
+        post: operations["upload_document_template_api_document_templates_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Document Template */
+        get: operations["get_document_template_api_document_templates__template_id__get"];
+        /** Update Document Template */
+        put: operations["update_document_template_api_document_templates__template_id__put"];
+        post?: never;
+        /** Delete Document Template */
+        delete: operations["delete_document_template_api_document_templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-templates/{template_id}/field-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update Document Template Field Mappings */
+        post: operations["update_document_template_field_mappings_api_document_templates__template_id__field_mappings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-templates/{template_id}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Document From Template */
+        post: operations["generate_document_from_template_api_document_templates__template_id__generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/document-templates/{template_id}/generations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Document Template Generation History */
+        get: operations["get_document_template_generation_history_api_document_templates__template_id__generations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents": {
         parameters: {
             query?: never;
@@ -4399,6 +4503,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/template-fields/available-tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Available Template Tables */
+        get: operations["get_available_template_tables_api_template_fields_available_tables_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/template-fields/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest Template Field Mappings */
+        post: operations["suggest_template_field_mappings_api_template_fields_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/template-fields/table/{table_name}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Template Table Fields */
+        get: operations["get_template_table_fields_api_template_fields_table__table_name__fields_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/template-management/section-library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Component Library */
+        get: operations["list_component_library_api_template_management_section_library_get"];
+        put?: never;
+        /** Create Component Library Item */
+        post: operations["create_component_library_item_api_template_management_section_library_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/template-management/section-library/{component_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Component Library Item */
+        get: operations["get_component_library_item_api_template_management_section_library__component_id__get"];
+        /** Update Component Library Item */
+        put: operations["update_component_library_item_api_template_management_section_library__component_id__put"];
+        post?: never;
+        /** Deactivate Component Library Item */
+        delete: operations["deactivate_component_library_item_api_template_management_section_library__component_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/template-management/section-library/{component_id}/permanent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Permanently Delete Component Library Item */
+        delete: operations["permanently_delete_component_library_item_api_template_management_section_library__component_id__permanent_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/template-management/section-library/{component_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Component Library Item Usage */
+        get: operations["get_component_library_item_usage_api_template_management_section_library__component_id__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/test-account-resets/pending": {
         parameters: {
             query?: never;
@@ -5574,6 +5800,31 @@ export interface components {
             /** Policy Id */
             policy_id?: string | null;
         };
+        /** Body_upload_document_template_api_document_templates_upload_post */
+        Body_upload_document_template_api_document_templates_upload_post: {
+            /** Category */
+            category?: string | null;
+            /** Coverage Template Id */
+            coverage_template_id?: string | null;
+            /** Description */
+            description?: string | null;
+            /** File */
+            file?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Policy Type */
+            policy_type?: string | null;
+            /** Requires Policy */
+            requires_policy?: string | null;
+            /** Show Certificate Holder */
+            show_certificate_holder?: string | null;
+            /** Show Coverages */
+            show_coverages?: string | null;
+            /** Show Named Insured */
+            show_named_insured?: string | null;
+            /** Template Purpose */
+            template_purpose?: string | null;
+        };
         /** Body_upload_document_template_route_api_policy_rewrite_document_templates_post */
         Body_upload_document_template_route_api_policy_rewrite_document_templates_post: {
             /** File */
@@ -6619,6 +6870,11 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ComponentLibraryMessageResponse */
+        ComponentLibraryMessageResponse: {
+            /** Message */
+            message: string;
+        };
         /** ContactMatchCandidate */
         ContactMatchCandidate: {
             /** Company Name */
@@ -6647,6 +6903,11 @@ export interface components {
              * @default true
              */
             success: boolean;
+        };
+        /** ContactRefPayload */
+        ContactRefPayload: {
+            /** Id */
+            id?: number | null;
         };
         /** CopilotCampaignBriefRequest */
         CopilotCampaignBriefRequest: {
@@ -7012,6 +7273,38 @@ export interface components {
             /** Sort Order */
             sort_order?: number | null;
         };
+        /** DocumentGenerationHistoryResponse */
+        DocumentGenerationHistoryResponse: {
+            /** Logs */
+            logs: components["schemas"]["DocumentGenerationLogItemResponse"][];
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
+        /** DocumentGenerationLogItemResponse */
+        DocumentGenerationLogItemResponse: {
+            /** Client Customer Code */
+            client_customer_code?: string | null;
+            /** Document Id */
+            document_id?: number | null;
+            /** Error Message */
+            error_message?: string | null;
+            /** Generated At */
+            generated_at?: string | null;
+            /** Generated By */
+            generated_by?: string | null;
+            /** Id */
+            id: number;
+            /** Policy Id */
+            policy_id?: number | null;
+            /** Success */
+            success: boolean;
+        };
         /** DocumentImportRequest */
         DocumentImportRequest: {
             /** Files */
@@ -7129,6 +7422,194 @@ export interface components {
              * @default true
              */
             success: boolean;
+        };
+        /** DocumentTemplateDeleteResponse */
+        DocumentTemplateDeleteResponse: {
+            /** Message */
+            message: string;
+        };
+        /** DocumentTemplateDetailResponse */
+        DocumentTemplateDetailResponse: {
+            /** Category */
+            category?: string | null;
+            /** Coverage Template Id */
+            coverage_template_id?: number | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Default Filename Pattern */
+            default_filename_pattern?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Field Mappings */
+            field_mappings: {
+                [key: string]: unknown;
+            };
+            /** File Size */
+            file_size?: number | null;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Policy Type */
+            policy_type?: string | null;
+            /** Requires Policy */
+            requires_policy: boolean;
+            /** Show Certificate Holder */
+            show_certificate_holder: boolean;
+            /** Show Coverages */
+            show_coverages: boolean;
+            /** Show Named Insured */
+            show_named_insured: boolean;
+            /** Template Filename */
+            template_filename?: string | null;
+            /** Template Path */
+            template_path?: string | null;
+            /** Template Purpose */
+            template_purpose?: string | null;
+            /**
+             * Template Type
+             * @default docx
+             */
+            template_type: string;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Uploaded At */
+            uploaded_at?: string | null;
+            /** Uploaded By */
+            uploaded_by?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** DocumentTemplateFieldMappingsRequest */
+        DocumentTemplateFieldMappingsRequest: {
+            /** Custom Fields */
+            custom_fields?: {
+                [key: string]: unknown;
+            }[];
+            /** Database Fields */
+            database_fields?: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** DocumentTemplateListResponse */
+        DocumentTemplateListResponse: {
+            /** Data */
+            data: components["schemas"]["DocumentTemplateSummaryResponse"][];
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+        };
+        /** DocumentTemplateSummaryResponse */
+        DocumentTemplateSummaryResponse: {
+            /** Category */
+            category?: string | null;
+            /** Coverage Template Id */
+            coverage_template_id?: number | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Extracted Variables */
+            extracted_variables?: string[];
+            /**
+             * Field Count
+             * @default 0
+             */
+            field_count: number;
+            /** File Size */
+            file_size?: number | null;
+            /**
+             * Generation Count
+             * @default 0
+             */
+            generation_count: number;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Last Generated At */
+            last_generated_at?: string | null;
+            /** Name */
+            name: string;
+            /** Policy Type */
+            policy_type?: string | null;
+            /** Requires Policy */
+            requires_policy: boolean;
+            /** Show Certificate Holder */
+            show_certificate_holder: boolean;
+            /** Show Coverages */
+            show_coverages: boolean;
+            /** Show Named Insured */
+            show_named_insured: boolean;
+            /** Template Filename */
+            template_filename?: string | null;
+            /** Template Purpose */
+            template_purpose?: string | null;
+            /**
+             * Template Type
+             * @default docx
+             */
+            template_type: string;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Uploaded At */
+            uploaded_at?: string | null;
+            /** Uploaded By */
+            uploaded_by?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** DocumentTemplateUpdateRequest */
+        DocumentTemplateUpdateRequest: {
+            /** Category */
+            category?: string | null;
+            /** Coverage Template Id */
+            coverage_template_id?: number | null;
+            /** Default Filename Pattern */
+            default_filename_pattern?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Policy Type */
+            policy_type?: string | null;
+            /** Requires Policy */
+            requires_policy?: boolean | null;
+            /** Show Certificate Holder */
+            show_certificate_holder?: boolean | null;
+            /** Show Coverages */
+            show_coverages?: boolean | null;
+            /** Show Named Insured */
+            show_named_insured?: boolean | null;
+            /** Template Purpose */
+            template_purpose?: string | null;
+        };
+        /** DocumentTemplateUpdateResponse */
+        DocumentTemplateUpdateResponse: {
+            /** Message */
+            message: string;
+            /** Template */
+            template: {
+                [key: string]: unknown;
+            };
+        };
+        /** DocumentTemplateUploadResponse */
+        DocumentTemplateUploadResponse: {
+            /** Message */
+            message: string;
+            /** Template */
+            template: {
+                [key: string]: unknown;
+            };
         };
         /** DocumentUpdateRequest */
         DocumentUpdateRequest: {
@@ -7405,6 +7886,197 @@ export interface components {
             /** Email */
             email: string;
         };
+        /** FormComponentCreateRequest */
+        FormComponentCreateRequest: {
+            /** Category */
+            category?: string | null;
+            /** Code */
+            code: string;
+            /** Default Props */
+            default_props?: unknown;
+            /** Description */
+            description?: string | null;
+            /** Display Label */
+            display_label?: string | null;
+            /** Field Schema */
+            field_schema: unknown;
+            /** Icon */
+            icon?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Section Type
+             * @default form
+             * @enum {string}
+             */
+            section_type: "form" | "form_group" | "table" | "repeater" | "conditional" | "checkbox_group" | "vueform" | "property_locations";
+            /** Vue Component Name */
+            vue_component_name?: string | null;
+        };
+        /** FormComponentListResponse */
+        FormComponentListResponse: {
+            /** Categories */
+            categories: string[];
+            /** Components */
+            components: components["schemas"]["FormComponentResponse"][];
+            /** Limit */
+            limit: number;
+            /** Page */
+            page: number;
+            /** Total */
+            total: number;
+        };
+        /** FormComponentResponse */
+        FormComponentResponse: {
+            /** Rename Cascade */
+            _rename_cascade?: {
+                [key: string]: unknown;
+            } | null;
+            /** Category */
+            category?: string | null;
+            /** Code */
+            code: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Default Props */
+            default_props?: unknown;
+            /** Description */
+            description?: string | null;
+            /** Display Label */
+            display_label?: string | null;
+            /** Field Schema */
+            field_schema?: unknown;
+            /** Icon */
+            icon?: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            reusability_info: components["schemas"]["FormComponentReusabilityInfo"];
+            /** Section Type */
+            section_type?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /**
+             * Usage Count
+             * @default 0
+             */
+            usage_count: number;
+            /** Used In Components */
+            used_in_components?: unknown;
+            /** Vue Component Name */
+            vue_component_name?: string | null;
+        };
+        /** FormComponentReusabilityInfo */
+        FormComponentReusabilityInfo: {
+            /**
+             * Is Reusable
+             * @default false
+             */
+            is_reusable: boolean;
+            /**
+             * Usage Count
+             * @default 0
+             */
+            usage_count: number;
+            /** Used In Components */
+            used_in_components?: unknown[];
+        };
+        /** FormComponentUpdateRequest */
+        FormComponentUpdateRequest: {
+            /** Category */
+            category?: string | null;
+            /** Code */
+            code?: string | null;
+            /** Default Props */
+            default_props?: unknown;
+            /** Description */
+            description?: string | null;
+            /** Display Label */
+            display_label?: string | null;
+            /** Field Schema */
+            field_schema?: unknown;
+            /** Icon */
+            icon?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Section Type */
+            section_type?: ("form" | "form_group" | "table" | "repeater" | "conditional" | "checkbox_group" | "vueform" | "property_locations") | null;
+            /** Vue Component Name */
+            vue_component_name?: string | null;
+        };
+        /** FormComponentUsageEntryResponse */
+        FormComponentUsageEntryResponse: {
+            /**
+             * Is Required
+             * @default false
+             */
+            is_required: boolean;
+            /** Order Position */
+            order_position?: number | null;
+            /** Section Code */
+            section_code?: string | null;
+            /** Section Id */
+            section_id: number;
+            /** Section Name */
+            section_name?: string | null;
+        };
+        /** FormComponentUsageResponse */
+        FormComponentUsageResponse: {
+            /** Component Code */
+            component_code: string;
+            /** Component Id */
+            component_id: number;
+            /** Component Name */
+            component_name: string;
+            /** Usage Count */
+            usage_count: number;
+            /** Used In Components */
+            used_in_components: components["schemas"]["FormComponentUsageEntryResponse"][];
+        };
+        /** GenerateTemplateDocumentEnvelope */
+        GenerateTemplateDocumentEnvelope: {
+            document: components["schemas"]["GeneratedTemplateDocumentResponse"];
+            /** Message */
+            message: string;
+        };
+        /** GenerateTemplateDocumentRequest */
+        GenerateTemplateDocumentRequest: {
+            /** Activity Params */
+            activity_params?: {
+                [key: string]: unknown;
+            } | null;
+            /** Certificate Holder */
+            certificate_holder?: components["schemas"]["ContactRefPayload"] | {
+                [key: string]: unknown;
+            } | null;
+            /** Client Code */
+            client_code?: string | null;
+            /** Custom Values */
+            custom_values?: {
+                [key: string]: unknown;
+            };
+            /** Named Insured */
+            named_insured?: components["schemas"]["ContactRefPayload"] | {
+                [key: string]: unknown;
+            } | null;
+            /** Policy Id */
+            policy_id?: number | null;
+            /** Selected Vehicle Indices */
+            selected_vehicle_indices?: number[];
+        };
         /** GeneratedCustomerCodeData */
         GeneratedCustomerCodeData: {
             /** Customer Code */
@@ -7438,6 +8110,25 @@ export interface components {
             mime_type: string;
             /** Width */
             width: number;
+        };
+        /** GeneratedTemplateDocumentResponse */
+        GeneratedTemplateDocumentResponse: {
+            /** Client Customer Code */
+            client_customer_code?: string | null;
+            /** Download Url */
+            download_url: string;
+            /** File Path */
+            file_path?: string | null;
+            /** File Size */
+            file_size?: number | null;
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: number;
+            /** Policy Id */
+            policy_id?: number | null;
+            /** Uploaded At */
+            uploaded_at?: string | null;
         };
         /** GitHubCopilotConnectUrlResponse */
         GitHubCopilotConnectUrlResponse: {
@@ -9505,6 +10196,19 @@ export interface components {
             /** Upload Date */
             upload_date: string | null;
         };
+        /** RedisStatusResponse */
+        RedisStatusResponse: {
+            /** Configured */
+            configured: boolean;
+            /** Connected */
+            connected: boolean;
+            /** Error */
+            error?: string | null;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Server Version */
+            server_version?: string | null;
+        };
         /** ReferralCreateRequest */
         ReferralCreateRequest: {
             /** Converted Customer Code */
@@ -11167,6 +11871,20 @@ export interface components {
             /** Skipped */
             skipped: number;
         };
+        /** SuggestFieldMappingsRequest */
+        SuggestFieldMappingsRequest: {
+            /** Document Template Id */
+            document_template_id?: number | null;
+            /**
+             * Top N
+             * @default 5
+             */
+            top_n: number;
+            /** Variable */
+            variable?: string | null;
+            /** Variables */
+            variables?: string[] | null;
+        };
         /** SyncUpdateRequest */
         SyncUpdateRequest: {
             /** App */
@@ -11215,6 +11933,7 @@ export interface components {
             github_copilot_configured: boolean;
             /** Google Oauth Configured */
             google_oauth_configured: boolean;
+            redis: components["schemas"]["RedisStatusResponse"];
             /** Smtp Configured */
             smtp_configured: boolean;
             /** Timezone */
@@ -11479,6 +12198,25 @@ export interface components {
             tax_category: components["schemas"]["TaxSummaryCategoryInfo"];
             /** Total Amount */
             total_amount: number;
+        };
+        /** TemplateAvailableTablesResponse */
+        TemplateAvailableTablesResponse: {
+            /** Tables */
+            tables: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** TemplateSuggestResponse */
+        TemplateSuggestResponse: {
+            /** Suggestions */
+            suggestions: unknown;
+        };
+        /** TemplateTableFieldsResponse */
+        TemplateTableFieldsResponse: {
+            /** Fields */
+            fields: {
+                [key: string]: unknown;
+            }[];
         };
         /** TemplateVariableResponse */
         TemplateVariableResponse: {
@@ -17221,6 +17959,275 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentCategoryMutationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_document_templates_api_document_templates_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                is_active?: string | null;
+                search?: string | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplateListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_document_template_api_document_templates_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_document_template_api_document_templates_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplateUploadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_document_template_api_document_templates__template_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplateDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_document_template_api_document_templates__template_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTemplateUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplateUpdateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_document_template_api_document_templates__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplateDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_document_template_field_mappings_api_document_templates__template_id__field_mappings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTemplateFieldMappingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplateDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_document_from_template_api_document_templates__template_id__generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateTemplateDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerateTemplateDocumentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_document_template_generation_history_api_document_templates__template_id__generations_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentGenerationHistoryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -22998,6 +24005,331 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceMessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_available_template_tables_api_template_fields_available_tables_get: {
+        parameters: {
+            query?: {
+                document_template_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateAvailableTablesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_template_field_mappings_api_template_fields_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestFieldMappingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateSuggestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_template_table_fields_api_template_fields_table__table_name__fields_get: {
+        parameters: {
+            query?: {
+                document_template_id?: number | null;
+            };
+            header?: never;
+            path: {
+                table_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateTableFieldsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_component_library_api_template_management_section_library_get: {
+        parameters: {
+            query?: {
+                section_type?: string | null;
+                category?: string | null;
+                is_active?: string | null;
+                page?: number;
+                limit?: number | null;
+                per_page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormComponentListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_component_library_item_api_template_management_section_library_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormComponentCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormComponentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_component_library_item_api_template_management_section_library__component_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormComponentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_component_library_item_api_template_management_section_library__component_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormComponentUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormComponentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deactivate_component_library_item_api_template_management_section_library__component_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentLibraryMessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    permanently_delete_component_library_item_api_template_management_section_library__component_id__permanent_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentLibraryMessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_component_library_item_usage_api_template_management_section_library__component_id__usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                component_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormComponentUsageResponse"];
                 };
             };
             /** @description Validation Error */

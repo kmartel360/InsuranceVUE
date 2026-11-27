@@ -1642,7 +1642,7 @@ def sync_update(
 
     # ── Update app client / member ───────────────────────────────────────────
     if payload.update_app and app_data:
-        from app.api.schemas import AccountUpdateInputSchema
+        from app.schemas.crm_internal import validate_account_update
 
         try:
             if member is not None:
@@ -1688,7 +1688,7 @@ def sync_update(
                 member_service.lock_context(account_codes=[client.customer_code])
                 account_version = required_version(app_data, "account_version")
                 check_version(client, account_version)
-                data: dict[str, Any] = AccountUpdateInputSchema().load(
+                data: dict[str, Any] = validate_account_update(
                     {
                         field: app_data[field]
                         for field in (
@@ -1699,8 +1699,7 @@ def sync_update(
                             *member_service.ADDRESS_FIELDS,
                         )
                         if field in app_data
-                    },
-                    partial=True,
+                    }
                 )
                 member_service.validate_account_edit(client, data)
                 changes = {

@@ -15,11 +15,10 @@ from tests.factories import make_account, make_auto_policy, make_branch, make_me
 
 
 def test_rewrite_schemas_do_not_inherit_legacy_driver_validation():
-    from app.api.schemas import AutoDriverDetailsSchema, RewriteAutoDriverInputSchema as compatibility_schema
     from app.api.policy_rewrite_schemas import RewriteAutoDriverDetailsSchema
+    from app.schemas.crm_internal import AutoDriverDetailsModel
 
-    assert compatibility_schema is RewriteAutoDriverInputSchema
-    assert not issubclass(RewriteAutoDriverInputSchema, AutoDriverDetailsSchema)
+    assert not issubclass(RewriteAutoDriverInputSchema, AutoDriverDetailsModel)
     assert issubclass(RewriteAutoDriverInputSchema, RewriteAutoDriverDetailsSchema)
     loaded = RewriteAutoDriverInputSchema().load({
         "member_id": 1,
@@ -524,11 +523,12 @@ def test_rewrite_preview_parses_endorsement_packages_combos_and_bundled_coverage
 def test_rewrite_reference_services_are_independent():
     import ast
     import app.api.policy_rewrite_schemas as schemas
+    import app.routers.policy_rewrite as router
     from app.services.policy import rewrite_auto
 
     files = [
         Path(schemas.__file__),
-        Path(schemas.__file__).with_name("policy_rewrite.py"),
+        Path(router.__file__),
         *Path(rewrite_auto.__file__).parent.glob("*.py"),
     ]
     for path in files:
@@ -543,12 +543,8 @@ def test_rewrite_reference_services_are_independent():
 def test_rewrite_reference_endpoints_use_owned_services_and_do_not_create_records(
     compat_asgi_client, db, admin_headers, monkeypatch
 ):
-    from app.services.auto_policy import quote_preview as legacy_preview
     from app.services.policy.rewrite_auto import quote_preview, coverage_catalogue
-    from app.services.auto_policy.coverage_catalogue import get_coverage_catalogue as legacy_catalogue
 
-    assert quote_preview.parse_auto_quote_preview is not legacy_preview.parse_auto_quote_preview
-    assert coverage_catalogue.get_coverage_catalogue is not legacy_catalogue
     client = compat_asgi_client
     parsed = {"schema_version": 2, "vehicles": [], "drivers": [], "carrier": "Test"}
     captured_paths = []

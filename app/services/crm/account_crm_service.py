@@ -137,15 +137,16 @@ def _dump_accounts(
     include_events: bool = False,
     include_edit_fields: bool = False,
 ) -> Any:
-    from app.api.schemas import AccountSchema
+    from app.schemas.crm_internal import dump_account, dump_accounts
 
     fields = _account_fields_to_include(
         include_policies=include_policies,
         include_quotes=include_quotes,
         include_edit_fields=include_edit_fields,
     )
-    schema = AccountSchema(many=many, only=fields, include_events=include_events)
-    return schema.dump(accounts)
+    if many:
+        return dump_accounts(accounts, only=fields, include_events=include_events)
+    return dump_account(accounts, only=fields, include_events=include_events)
 
 
 def list_accounts(
@@ -489,14 +490,11 @@ def create_account(
     actor: models.User,
     raw_payload: dict[str, Any],
 ) -> dict[str, Any]:
-    from app.api.schemas import AccountCreateSchema, AccountSchema
+    from app.schemas.crm_internal import dump_account, validate_account_create
     from app.services import member_service
     from app.services.account_service import assign_creation_ownership
 
-    try:
-        data = cast(dict[str, Any], AccountCreateSchema().load(raw_payload))
-    except MarshmallowValidationError as exc:
-        raise DomainValidationError(exc.messages) from exc
+    data = validate_account_create(raw_payload)
 
     member_commands = data.pop("members", [])
     customer_code = data.get("customer_code")
@@ -563,7 +561,7 @@ def create_account(
         raise
 
     logger.info("crm.account.created", customer_code=client.customer_code, actor_id=actor.id)
-    return cast(dict[str, Any], AccountSchema(session=db.session).dump(client))
+    return dump_account(client)
 
 
 def update_account(
@@ -573,7 +571,7 @@ def update_account(
     customer_code: str,
     request_data: dict[str, Any],
 ) -> dict[str, Any]:
-    from app.api.schemas import AccountSchema, AccountUpdateInputSchema
+    from app.schemas.crm_internal import dump_account, validate_account_update
     from app.services.account_service import validated_ownership_update
     from app.services.member_service import (
         account_source_member,
@@ -591,13 +589,8 @@ def update_account(
 
     try:
         expected_version = required_version(request_data)
-        data = cast(
-            dict[str, Any],
-            AccountUpdateInputSchema().load(
-                {key: value for key, value in request_data.items() if key != "version"},
-                partial=True,
-                session=session,
-            ),
+        data = validate_account_update(
+            {key: value for key, value in request_data.items() if key != "version"}
         )
         lock_context(account_codes=[customer_code])
         check_version(existing_client, expected_version)
@@ -702,7 +695,7 @@ def update_account(
         session.commit()
 
     logger.info("crm.account.updated", customer_code=customer_code, actor_id=actor.id)
-    return cast(dict[str, Any], AccountSchema(session=db.session).dump(existing_client))
+    return dump_account(existing_client)
 
 
 def deactivate_account(
@@ -1010,7 +1003,7 @@ def get_account_financials(
     user: models.User,
     customer_code: str,
 ) -> dict[str, Any]:
-    from app.services.policy.confirmation_service import NONFINANCIAL_TYPES
+    NONFINANCIAL_TYPES = frozenset({"NRW", "LAP"})
 
     account = session.get(models.Account, customer_code)
     if account is None or not account_in_scope(user, account):

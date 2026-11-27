@@ -5,7 +5,6 @@
  */
 export * from "./accountsApi";
 export * from "./membersApi";
-export * from "./policiesApi";
 
 import { accountsApi } from "./accountsApi";
 import { membersApi } from "./membersApi";

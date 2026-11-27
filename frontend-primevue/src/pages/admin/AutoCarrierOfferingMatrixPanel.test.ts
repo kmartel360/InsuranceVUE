@@ -4,11 +4,11 @@ import { defineComponent, h, type PropType } from "vue";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
 import fixture from "@/services/__fixtures__/autoCoverageCatalogue.json";
-import type { AutoCoverageCatalogue } from "@/services/autoCoverageCatalogueApi";
+import type { AutoCoverageCatalogue } from "@/modules/policy-rewrite/services/autoCoverageCatalogueApi";
 import AutoCarrierOfferingMatrixPanel from "./AutoCarrierOfferingMatrixPanel.vue";
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock("@/services/autoCoverageCatalogueApi", () => ({
+vi.mock("@/modules/policy-rewrite/services/autoCoverageCatalogueApi", () => ({
   autoCoverageCatalogueApi: { get: mocks.get },
 }));
 
