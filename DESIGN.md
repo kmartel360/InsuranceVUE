@@ -136,7 +136,7 @@ To balance architectural ledger crispness with modern PrimeVue ergonomics across
 
 | Element | Border Radius | Border & Shadow |
 |---|---|---|
-| **Cards, Panels, Tables, Banners** | **`2px`** (`rounded-[2px]`) | `1px solid border-surface-200`, **flat (`shadow-none`)** |
+| **Cards, Panels, Tables, Banners** | **`2px`** (`rounded-[2px]`) | `1px solid border-surface-200`, subtle tactile shadow (`--im-panel-shadow`: `0 1px 3px rgb(15 23 42 / 0.08)`) |
 | **Buttons, Inputs, Selects, Segmented Toggles** | **`4px`** (`rounded`) | `1px solid border-surface-300` (inputs) / `border-surface-200` (secondary buttons) |
 | **Status Badges, Count Chips, Avatars** | **`2px`** (`rounded-[2px]`) | `1px solid` semantic border (never `rounded-full` pill bloat on status tags) |
 | **Status Indicators (Micro-Marks)** | **`0px`** (`rounded-none`, `6px × 6px`) | Solid semantic fill (`bg-emerald-600`, `bg-amber-500`, `bg-red-600`) |

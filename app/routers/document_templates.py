@@ -17,10 +17,9 @@ import sqlalchemy as sa
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
-from werkzeug.datastructures import FileStorage
 
 import models
-from app.extensions import db as flask_db
+from app.extensions import db
 from app.fastapi_deps import get_current_user, get_db, require_permission
 from app.observability import get_logger
 from app.routers.base import AuditedAPIRoute
@@ -47,6 +46,7 @@ from app.services.auth.rbac import account_in_scope
 from app.utils.core.audit import create_audit_log
 from app.utils.field_resolver import FieldResolver
 from app.utils.template_service import TemplateService
+from app.utils.uploads import UploadedFile
 
 logger = get_logger(__name__)
 
@@ -243,11 +243,7 @@ def upload_document_template(
             status_code=422,
         )
 
-    storage = FileStorage(
-        stream=file.file,
-        filename=file.filename,
-        content_type=file.content_type or "application/octet-stream",
-    )
+    storage = UploadedFile.from_upload_file(file)
 
     is_valid, error_msg = TemplateService.validate_file(storage)
     if not is_valid:
@@ -270,7 +266,7 @@ def upload_document_template(
     try:
         template: Any = TemplateService.save_template(storage, metadata)
         create_audit_log(
-            flask_db,
+            db,
             operation="create",
             entity_type="document_template",
             entity_id=str(template.id),
@@ -365,7 +361,7 @@ def update_document_template(
 
     template.version = int(template.version or 1) + 1
     create_audit_log(
-        flask_db,
+        db,
         operation="update",
         entity_type="document_template",
         entity_id=str(template.id),
@@ -403,7 +399,7 @@ def delete_document_template(
     file_path = template.template_path
     session.delete(template)
     create_audit_log(
-        flask_db,
+        db,
         operation="delete",
         entity_type="document_template",
         entity_id=str(template_id),
@@ -452,7 +448,7 @@ def update_document_template_field_mappings(
     }
     template.version = int(template.version or 1) + 1
     create_audit_log(
-        flask_db,
+        db,
         operation="update",
         entity_type="document_template",
         entity_id=str(template.id),

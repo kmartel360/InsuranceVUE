@@ -12,14 +12,13 @@ import uuid
 import json
 from datetime import datetime
 from typing import Dict, List, Optional, Any, Callable
-from werkzeug.datastructures import FileStorage
-from werkzeug.utils import secure_filename
 from docxtpl import DocxTemplate
 
 from app.extensions import db
-from models import DocumentTemplate, DocumentGenerationLog, Document, DocumentCategory
 from app.utils.document_service import DocumentService
 from app.utils.pdf_conversion import convert_docx_to_pdf
+from app.utils.uploads import UploadedFile, secure_filename
+from models import DocumentTemplate, DocumentGenerationLog, Document, DocumentCategory
 
 logger = logging.getLogger(__name__)
 
@@ -214,12 +213,12 @@ class TemplateService:
                 raise ValueError(f"Error parsing template: {error_msg}")
     
     @staticmethod
-    def validate_file(file: FileStorage) -> tuple[bool, Optional[str]]:
+    def validate_file(file: UploadedFile) -> tuple[bool, Optional[str]]:
         """
         Validate uploaded template file.
         
         Args:
-            file: FileStorage object from Flask request
+            file: UploadedFile object from Flask request
             
         Returns:
             Tuple of (is_valid, error_message)
@@ -249,12 +248,12 @@ class TemplateService:
         return True, None
     
     @staticmethod
-    def save_template(file: FileStorage, metadata: Dict[str, Any]) -> DocumentTemplate:
+    def save_template(file: UploadedFile, metadata: Dict[str, Any]) -> DocumentTemplate:
         """
         Save uploaded template to disk and database.
         
         Args:
-            file: FileStorage object with .docx file
+            file: UploadedFile object with .docx file
             metadata: Dictionary with name, description, category, uploaded_by
             
         Returns:

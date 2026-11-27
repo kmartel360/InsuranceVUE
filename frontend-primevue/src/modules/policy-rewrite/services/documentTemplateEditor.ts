@@ -26,7 +26,8 @@ export function selectionOptions(
     (option) =>
       option.value === "policy" ||
       (option.value === "vehicle" && contractType === "auto") ||
-      (option.value === "location" && ["home", "commercial", "form"].includes(contractType ?? "")),
+      (option.value === "location" &&
+        ["home", "commercial", "garage_auto", "form"].includes(contractType ?? "")),
   );
 }
 
@@ -150,8 +151,9 @@ export function scopeOptions(
       (type) =>
         (type.value === "commercial" &&
           line.business_segment === "commercial" &&
-          !["auto", "home"].includes(line.coverage_type ?? "")) ||
-        (["auto", "home"].includes(type.value) && type.value === line.coverage_type) ||
+          !["auto", "home", "garage_auto"].includes(line.coverage_type ?? "")) ||
+        (["auto", "home", "garage_auto"].includes(type.value) &&
+          type.value === line.coverage_type) ||
         (type.value === "template" && line.coverage_template_id !== null),
     );
     return sources.map((source) => ({

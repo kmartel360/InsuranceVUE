@@ -1,64 +1,63 @@
 <template>
   <div class="space-y-4">
     <!-- Summary & filter strip -->
-    <Card class="shadow-sm!">
-      <template #content>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter queue">
-            <button
-              v-for="pill in filterPills"
-              :key="pill.value"
-              type="button"
+    <section class="im-panel p-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter queue">
+          <button
+            v-for="pill in filterPills"
+            :key="pill.value"
+            type="button"
+            :class="[
+              'inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+              activeFilter === pill.value
+                ? 'border-navy-900 bg-navy-900 text-white font-semibold dark:border-surface-0 dark:bg-surface-0 dark:text-surface-900'
+                : pill.value === 'overdue' && pill.count > 0
+                  ? 'border-red-200 bg-red-50 text-red-700 hover:border-red-300 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300'
+                  : 'border-surface-200 bg-surface-0 text-surface-700 hover:bg-surface-50 hover:text-surface-900',
+            ]"
+            @click="selectFilter(pill.value)"
+          >
+            <i :class="['pi text-[11px]', pill.icon]" />
+            <span>{{ pill.label }}</span>
+            <span
               :class="[
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                'ml-0.5 rounded-[2px] px-1.5 py-0.5 text-[10px] leading-none font-semibold tabular-nums',
                 activeFilter === pill.value
-                  ? 'border-primary bg-primary text-white'
+                  ? 'bg-white/20 text-white dark:bg-surface-900/20 dark:text-surface-900'
                   : pill.value === 'overdue' && pill.count > 0
-                    ? 'border-red-200 bg-red-50 text-red-700 hover:border-red-300'
-                    : 'border-surface-200 bg-surface-0 text-surface-700 hover:border-primary hover:text-primary',
+                    ? 'bg-red-600 text-white'
+                    : 'border border-surface-200 bg-surface-50 text-surface-600',
               ]"
-              @click="selectFilter(pill.value)"
             >
-              <i :class="['pi text-[11px]', pill.icon]" />
-              <span>{{ pill.label }}</span>
-              <span
-                :class="[
-                  'ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold',
-                  activeFilter === pill.value
-                    ? 'bg-white/20 text-white'
-                    : pill.value === 'overdue' && pill.count > 0
-                      ? 'bg-red-600 text-white'
-                      : 'bg-surface-100 text-surface-600',
-                ]"
-              >
-                {{ pill.count }}
-              </span>
-            </button>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <IconField>
-              <InputIcon class="pi pi-search" />
-              <InputText
-                v-model="search"
-                placeholder="Filter client, policy, title…"
-                size="small"
-                class="w-56"
-              />
-            </IconField>
-            <Button
-              icon="pi pi-refresh"
-              size="small"
-              severity="secondary"
-              outlined
-              :loading="loading"
-              aria-label="Refresh work queue"
-              @click="refresh"
-            />
-          </div>
+              {{ pill.count }}
+            </span>
+          </button>
         </div>
-      </template>
-    </Card>
+
+        <div class="flex items-center gap-2">
+          <IconField>
+            <InputIcon class="pi pi-search" />
+            <InputText
+              v-model="search"
+              placeholder="Filter client, policy, title…"
+              size="small"
+              class="w-56"
+            />
+          </IconField>
+          <Button
+            icon="pi pi-refresh"
+            size="small"
+            severity="secondary"
+            outlined
+            class="h-8! w-8!"
+            :loading="loading"
+            aria-label="Refresh work queue"
+            @click="refresh"
+          />
+        </div>
+      </div>
+    </section>
 
     <!-- Loading -->
     <div v-if="loading && !loaded" class="space-y-3">
@@ -74,227 +73,224 @@
     </Message>
 
     <!-- Empty -->
-    <Card v-else-if="visibleItems.length === 0" class="shadow-sm!">
-      <template #content>
-        <div class="py-10 text-center space-y-2">
-          <i class="pi pi-check-circle text-3xl text-emerald-500 block" />
-          <p class="text-sm font-semibold text-surface-800 m-0">
-            {{
-              search.trim()
-                ? "No queue items match your search"
-                : activeFilter === "all"
-                  ? "All caught up"
-                  : "Nothing in this category right now"
-            }}
-          </p>
-          <p class="text-xs text-surface-500 m-0">
-            Pending financials, open activities, renewals within 20 days, and X-dates will appear
-            here automatically.
-          </p>
-        </div>
-      </template>
-    </Card>
+    <section v-else-if="visibleItems.length === 0" class="im-panel p-10 text-center space-y-2">
+      <i class="pi pi-check-circle text-3xl text-emerald-600 block" />
+      <p class="text-sm font-semibold text-surface-900 m-0">
+        {{
+          search.trim()
+            ? "No queue items match your search"
+            : activeFilter === "all"
+              ? "All caught up"
+              : "Nothing in this category right now"
+        }}
+      </p>
+      <p class="text-xs text-surface-500 m-0">
+        Pending financials, open activities, renewals within 20 days, and X-dates will appear here
+        automatically.
+      </p>
+    </section>
 
     <!-- Grouped queue sections -->
     <template v-else>
-      <Card v-for="section in sections" :key="section.key" class="shadow-sm!">
-        <template #title>
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span
-                :class="[
-                  'text-xs font-semibold uppercase tracking-wider',
-                  section.key === 'overdue' ? 'text-red-600' : 'text-surface-500',
-                ]"
-              >
-                {{ section.title }}
-              </span>
-              <span
-                :class="[
-                  'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                  section.key === 'overdue'
-                    ? 'bg-red-50 text-red-700'
-                    : 'bg-surface-100 text-surface-600',
-                ]"
-              >
-                {{ section.items.length }}
-              </span>
-            </div>
-            <span class="text-xs font-normal text-surface-400">{{ section.hint }}</span>
-          </div>
-        </template>
-        <template #content>
-          <div class="divide-y divide-surface-100">
-            <div
-              v-for="item in section.items"
-              :key="item.id"
-              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+      <section v-for="section in sections" :key="section.key" class="im-panel overflow-hidden">
+        <div class="im-panel-header flex-wrap">
+          <div class="flex items-center gap-2">
+            <span
+              v-if="section.key === 'overdue'"
+              class="h-1.5 w-1.5 shrink-0 rounded-none bg-red-600"
+            />
+            <span
+              :class="[
+                'text-[11px] font-semibold uppercase tracking-wider',
+                section.key === 'overdue' ? 'text-red-600 dark:text-red-400' : 'text-surface-500',
+              ]"
             >
-              <!-- Left: category + title + metadata -->
-              <div class="flex items-start gap-3 min-w-0 flex-1">
-                <Tag
-                  :value="kindMeta[item.kind].shortLabel"
-                  :severity="kindMeta[item.kind].severity"
-                  class="shrink-0 mt-0.5 text-xs"
-                />
-                <div class="min-w-0 flex-1">
-                  <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <button
-                      v-if="item.kind === 'activity' && !item.customer_code"
-                      type="button"
-                      class="text-sm font-semibold text-surface-900 hover:text-primary hover:underline truncate bg-transparent border-0 p-0 cursor-pointer text-left"
-                      @click="emit('edit-activity', item.meta.activity_id)"
-                    >
-                      {{ item.title }}
-                    </button>
-                    <RouterLink
-                      v-else
-                      :to="targetRoute(item)"
-                      class="text-sm font-semibold text-surface-900 hover:text-primary hover:underline truncate"
-                    >
-                      {{ item.title }}
-                    </RouterLink>
-                    <span class="text-xs text-surface-400">·</span>
-                    <RouterLink
-                      v-if="item.customer_code"
-                      :to="`/accounts/${item.customer_code}`"
-                      class="text-xs font-semibold text-primary hover:underline truncate"
-                    >
-                      {{ item.client_name || item.customer_code }}
-                    </RouterLink>
-                    <span v-else class="text-xs text-surface-500">General task</span>
-                  </div>
-                  <p v-if="item.subtitle" class="text-xs text-surface-500 m-0 mt-0.5 truncate">
-                    {{ item.subtitle }}
-                  </p>
-                </div>
-              </div>
+              {{ section.title }}
+            </span>
+            <span
+              :class="[
+                'rounded-[2px] border px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
+                section.key === 'overdue'
+                  ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300'
+                  : 'border-surface-200 bg-surface-0 text-surface-600',
+              ]"
+            >
+              {{ section.items.length }}
+            </span>
+          </div>
+          <span class="text-xs text-surface-400">{{ section.hint }}</span>
+        </div>
 
-              <!-- Right: timing badge + direct action -->
-              <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                <div class="text-right mr-1">
-                  <p
-                    class="text-xs font-semibold m-0"
-                    :class="
-                      item.urgency === 'overdue'
-                        ? 'text-red-600'
-                        : item.urgency === 'due_soon'
-                          ? 'text-amber-700'
-                          : 'text-surface-500'
-                    "
-                  >
-                    {{ timingLabel(item) }}
-                  </p>
-                  <p v-if="item.due_date" class="text-[11px] text-surface-400 m-0">
-                    {{ fmtDate(item.due_date) }}
-                  </p>
-                </div>
-
-                <!-- Activity inline actions -->
-                <template v-if="item.kind === 'activity'">
-                  <Button
-                    icon="pi pi-check"
-                    label="Close"
-                    size="small"
-                    severity="success"
-                    outlined
-                    @click="openCloseDialog(item)"
-                  />
-                  <Button
-                    icon="pi pi-pencil"
-                    size="small"
-                    severity="secondary"
-                    text
-                    rounded
-                    aria-label="Edit activity"
+        <div class="p-4 divide-y divide-surface-100">
+          <div
+            v-for="item in section.items"
+            :key="item.id"
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+          >
+            <!-- Left: category + title + metadata -->
+            <div class="flex items-start gap-3 min-w-0 flex-1">
+              <Tag
+                :value="kindMeta[item.kind].shortLabel"
+                :severity="kindMeta[item.kind].severity"
+                class="shrink-0 mt-0.5 text-xs"
+              />
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <button
+                    v-if="item.kind === 'activity' && !item.customer_code"
+                    type="button"
+                    class="text-sm font-semibold text-surface-900 hover:text-primary hover:underline truncate bg-transparent border-0 p-0 cursor-pointer text-left"
                     @click="emit('edit-activity', item.meta.activity_id)"
-                  />
-                </template>
-
-                <!-- Renewal inline status + actions -->
-                <template v-else-if="item.kind === 'renewal'">
-                  <Select
-                    :model-value="item.meta.renewal_status"
-                    :options="renewalStatusOptions"
-                    option-label="label"
-                    option-value="value"
-                    size="small"
-                    class="w-36"
-                    :disabled="savingRenewalIds.has(item.meta.quote_id)"
-                    @change="
-                      (event: { value: RewriteRenewalStatus }) =>
-                        updateRenewalStatus(item, event.value)
-                    "
-                  />
-                  <Button
-                    v-if="canRenewQueueItem(item)"
-                    label="Renew"
-                    icon="pi pi-refresh"
-                    size="small"
-                    :loading="loadingRenewalId === item.meta.quote_id"
-                    :disabled="loadingRenewalId !== null"
-                    @click="openRenewalDialog(item)"
-                  />
-                  <Button
-                    icon="pi pi-arrow-right"
-                    size="small"
-                    severity="secondary"
-                    text
-                    rounded
-                    aria-label="Open renewal policy"
-                    @click="navigateTo(item)"
-                  />
-                </template>
-
-                <!-- Pending financial direct deep-link -->
-                <template v-else-if="item.kind === 'pending_financial'">
-                  <Button
-                    label="Confirm Financials"
-                    icon="pi pi-arrow-right"
-                    icon-pos="right"
-                    size="small"
-                    severity="warn"
-                    outlined
-                    @click="navigateTo(item)"
-                  />
-                </template>
-
-                <!-- X-Date inline actions + deep-link -->
-                <template v-else-if="item.kind === 'x_date'">
-                  <Button
-                    label="Next Year"
-                    icon="pi pi-calendar-plus"
-                    size="small"
-                    severity="secondary"
-                    outlined
-                    :loading="savingXDateIds.has(item.meta.quote_id)"
-                    :disabled="savingXDateIds.has(item.meta.quote_id)"
-                    @click="handleXDateAction(item, 'next_year')"
-                  />
-                  <Button
-                    label="Ignore"
-                    icon="pi pi-eye-slash"
-                    size="small"
-                    severity="secondary"
-                    text
-                    :disabled="savingXDateIds.has(item.meta.quote_id)"
-                    @click="handleXDateAction(item, 'ignore')"
-                  />
-                  <Button
-                    icon="pi pi-arrow-right"
-                    size="small"
-                    severity="secondary"
-                    text
-                    rounded
-                    aria-label="Open prospect"
-                    @click="navigateTo(item)"
-                  />
-                </template>
+                  >
+                    {{ item.title }}
+                  </button>
+                  <RouterLink
+                    v-else
+                    :to="targetRoute(item)"
+                    class="text-sm font-semibold text-surface-900 hover:text-primary hover:underline truncate no-underline"
+                  >
+                    {{ item.title }}
+                  </RouterLink>
+                  <span class="text-xs text-surface-400">&middot;</span>
+                  <RouterLink
+                    v-if="item.customer_code"
+                    :to="`/accounts/${item.customer_code}`"
+                    class="text-xs font-semibold text-primary hover:underline truncate no-underline"
+                  >
+                    {{ item.client_name || item.customer_code }}
+                  </RouterLink>
+                  <span v-else class="text-xs text-surface-500">General task</span>
+                </div>
+                <p v-if="item.subtitle" class="text-xs text-surface-500 m-0 mt-0.5 truncate">
+                  {{ item.subtitle }}
+                </p>
               </div>
             </div>
+
+            <!-- Right: timing badge + direct action -->
+            <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+              <div class="text-right mr-1">
+                <p
+                  class="text-xs font-semibold tabular-nums m-0"
+                  :class="
+                    item.urgency === 'overdue'
+                      ? 'text-red-600 dark:text-red-400'
+                      : item.urgency === 'due_soon'
+                        ? 'text-amber-800 dark:text-amber-400'
+                        : 'text-surface-500'
+                  "
+                >
+                  {{ timingLabel(item) }}
+                </p>
+                <p v-if="item.due_date" class="text-[11px] tabular-nums text-surface-400 m-0">
+                  {{ fmtDate(item.due_date) }}
+                </p>
+              </div>
+
+              <!-- Activity inline actions -->
+              <template v-if="item.kind === 'activity'">
+                <Button
+                  icon="pi pi-check"
+                  label="Close"
+                  size="small"
+                  severity="success"
+                  outlined
+                  @click="openCloseDialog(item)"
+                />
+                <Button
+                  icon="pi pi-pencil"
+                  size="small"
+                  severity="secondary"
+                  text
+                  class="h-7! w-7!"
+                  aria-label="Edit activity"
+                  @click="emit('edit-activity', item.meta.activity_id)"
+                />
+              </template>
+
+              <!-- Renewal inline status + actions -->
+              <template v-else-if="item.kind === 'renewal'">
+                <Select
+                  :model-value="item.meta.renewal_status"
+                  :options="renewalStatusOptions"
+                  option-label="label"
+                  option-value="value"
+                  size="small"
+                  class="w-36"
+                  :disabled="savingRenewalIds.has(item.meta.quote_id)"
+                  @change="
+                    (event: { value: RewriteRenewalStatus }) =>
+                      updateRenewalStatus(item, event.value)
+                  "
+                />
+                <Button
+                  v-if="canRenewQueueItem(item)"
+                  label="Renew"
+                  icon="pi pi-refresh"
+                  size="small"
+                  :loading="loadingRenewalId === item.meta.quote_id"
+                  :disabled="loadingRenewalId !== null"
+                  @click="openRenewalDialog(item)"
+                />
+                <Button
+                  icon="pi pi-arrow-right"
+                  size="small"
+                  severity="secondary"
+                  text
+                  class="h-7! w-7!"
+                  aria-label="Open renewal policy"
+                  @click="navigateTo(item)"
+                />
+              </template>
+
+              <!-- Pending financial direct deep-link -->
+              <template v-else-if="item.kind === 'pending_financial'">
+                <Button
+                  label="Confirm Financials"
+                  icon="pi pi-arrow-right"
+                  icon-pos="right"
+                  size="small"
+                  severity="warn"
+                  outlined
+                  @click="navigateTo(item)"
+                />
+              </template>
+
+              <!-- X-Date inline actions + deep-link -->
+              <template v-else-if="item.kind === 'x_date'">
+                <Button
+                  label="Next Year"
+                  icon="pi pi-calendar-plus"
+                  size="small"
+                  severity="secondary"
+                  outlined
+                  :loading="savingXDateIds.has(item.meta.quote_id)"
+                  :disabled="savingXDateIds.has(item.meta.quote_id)"
+                  @click="handleXDateAction(item, 'next_year')"
+                />
+                <Button
+                  label="Ignore"
+                  icon="pi pi-eye-slash"
+                  size="small"
+                  severity="secondary"
+                  text
+                  :disabled="savingXDateIds.has(item.meta.quote_id)"
+                  @click="handleXDateAction(item, 'ignore')"
+                />
+                <Button
+                  icon="pi pi-arrow-right"
+                  size="small"
+                  severity="secondary"
+                  text
+                  class="h-7! w-7!"
+                  aria-label="Open prospect"
+                  @click="navigateTo(item)"
+                />
+              </template>
+            </div>
           </div>
-        </template>
-      </Card>
+        </div>
+      </section>
     </template>
 
     <CloseActivityDialog
@@ -320,7 +316,6 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
-import Card from "primevue/card";
 import Button from "primevue/button";
 import Tag from "primevue/tag";
 import Select from "primevue/select";

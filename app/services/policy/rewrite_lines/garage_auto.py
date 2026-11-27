@@ -1,0 +1,578 @@
+"""Garage Auto (Ontario OAF 4) line adapter for the policy rewrite."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import Annotated, Any, Literal
+
+from pydantic import Field, StrictInt, StrictStr, field_validator, model_validator
+
+from app.schemas.coverage_builder_rewrite_definitions import StrictSchemaVersionOne
+from app.schemas.policy_rewrite_contracts import FiniteFloat, StrictIsoDate
+from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.validation import DomainValidationError, StrictModel, validate_payload
+from .base import ANNUAL_OR_CUSTOM, LineAdapter, register
+
+NonNegativeFloat = Annotated[FiniteFloat, Field(ge=0)]
+NonNegativeInt = Annotated[StrictInt, Field(ge=0)]
+ShortText = Annotated[StrictStr, Field(max_length=256)]
+LongText = Annotated[StrictStr, Field(max_length=4000)]
+
+BusinessTypeLiteral = Literal[
+    "automobile_dealer",
+    "repair_garage",
+    "service_station",
+    "storage_garage",
+    "parking_lot",
+    "other",
+]
+BUSINESS_TYPE_LABELS: dict[str, str] = {
+    "automobile_dealer": "Automobile Dealer",
+    "repair_garage": "Repair Garage",
+    "service_station": "Service Station",
+    "storage_garage": "Storage Garage",
+    "parking_lot": "Parking Lot",
+    "other": "Other Business",
+}
+
+LanguageLiteral = Literal["english", "french"]
+MeridiemLiteral = Literal["am", "pm"]
+MedRehabOptionLiteral = Literal["standard", "130000", "1000000"]
+BenefitConditionLiteral = Literal["catastrophic_only", "an_impairment"]
+Section5RatingBasisLiteral = Literal["monthly_average", "co_insurance", "other"]
+Section5SubsectionLiteral = Literal["5.1.2", "5.1.3", "5.1.4"]
+
+SECTION_5_SUBSECTION_LABELS: dict[str, str] = {
+    "5.1.2": "5.1.2 Comprehensive (excl. collision/upset & open lot theft)",
+    "5.1.3": "5.1.3 Specified Perils (excl. open lot theft)",
+    "5.1.4": "5.1.4 Specified Perils (excl. theft)",
+}
+
+
+def location_letter(index: int) -> str:
+    """Return OAF 4 location label: A, B, C, ..., Z, AA, AB..."""
+    if index < 0:
+        return ""
+    result = ""
+    current = index
+    while True:
+        result = chr(ord("A") + (current % 26)) + result
+        current = current // 26 - 1
+        if current < 0:
+            break
+    return result
+
+
+class GarageApplicationHeaderModel(StrictModel):
+    new_policy: bool = True
+    replacing_policy_number: ShortText | None = None
+    language_preferred: LanguageLiteral | None = "english"
+    from_time: Annotated[StrictStr, Field(max_length=32)] | None = "12:01"
+    from_meridiem: MeridiemLiteral | None = "am"
+    to_time: Annotated[StrictStr, Field(max_length=32)] | None = "12:01 am"
+
+
+class GarageLocationModel(StrictModel):
+    location_id: Annotated[StrictStr, Field(min_length=1, max_length=128)]
+    address1: ShortText | None = None
+    address2: ShortText | None = None
+    city: Annotated[StrictStr, Field(max_length=128)] | None = None
+    province: Annotated[StrictStr, Field(max_length=64)] | None = "ON"
+    postal_code: Annotated[StrictStr, Field(max_length=32)] | None = None
+    building: bool = False
+    lot: bool = False
+
+
+class GarageBusinessModel(StrictModel):
+    business_types: list[BusinessTypeLiteral] = Field(default_factory=list, max_length=6)
+    description: LongText | None = None
+    estimated_total_payroll: NonNegativeFloat | None = None
+    full_time_employees: NonNegativeInt | None = None
+    part_time_employees: NonNegativeInt | None = None
+
+    @field_validator("business_types")
+    @classmethod
+    def _unique_business_types(cls, value: list[BusinessTypeLiteral]) -> list[BusinessTypeLiteral]:
+        if len(value) != len(set(value)):
+            raise ValueError("Business types must be unique.")
+        return value
+
+
+class GarageSection1LiabilityModel(StrictModel):
+    included: bool = True
+    inclusive_limit: NonNegativeFloat | None = None
+    bodily_injury_limit: NonNegativeFloat | None = None
+    bodily_injury_premium: NonNegativeFloat | None = None
+    property_damage_limit: NonNegativeFloat | None = None
+    property_damage_premium: NonNegativeFloat | None = None
+    advance_premium: NonNegativeFloat | None = None
+
+
+class GarageAccidentBenefitRowModel(StrictModel):
+    included: bool = False
+    limit: NonNegativeFloat | None = None
+    premium: NonNegativeFloat | None = None
+    advance_premium: NonNegativeFloat | None = None
+
+
+class GarageMedicalRehabBenefitModel(StrictModel):
+    option: MedRehabOptionLiteral = "standard"
+    limit: NonNegativeFloat | None = None
+    premium: NonNegativeFloat | None = None
+    advance_premium: NonNegativeFloat | None = None
+
+
+class GarageIncomeReplacementBenefitModel(StrictModel):
+    included: bool = False
+    weekly_limit: NonNegativeFloat | None = None
+    premium: NonNegativeFloat | None = None
+    advance_premium: NonNegativeFloat | None = None
+
+
+class GarageConditionalBenefitRowModel(GarageAccidentBenefitRowModel):
+    condition: BenefitConditionLiteral | None = None
+
+
+class GarageSection2AccidentBenefitsModel(StrictModel):
+    standard_benefits_included: bool = True
+    standard_advance_premium: NonNegativeFloat | None = None
+    medical_rehab_attendant_care: GarageMedicalRehabBenefitModel = Field(
+        default_factory=GarageMedicalRehabBenefitModel
+    )
+    optional_catastrophic_impairment: GarageAccidentBenefitRowModel = Field(
+        default_factory=GarageAccidentBenefitRowModel
+    )
+    income_replacement: GarageIncomeReplacementBenefitModel = Field(
+        default_factory=GarageIncomeReplacementBenefitModel
+    )
+    non_earner: GarageAccidentBenefitRowModel = Field(
+        default_factory=GarageAccidentBenefitRowModel
+    )
+    caregiver: GarageConditionalBenefitRowModel = Field(
+        default_factory=GarageConditionalBenefitRowModel
+    )
+    lost_educational_expenses: GarageAccidentBenefitRowModel = Field(
+        default_factory=GarageAccidentBenefitRowModel
+    )
+    expenses_of_visitors: GarageAccidentBenefitRowModel = Field(
+        default_factory=GarageAccidentBenefitRowModel
+    )
+    housekeeping_home_maintenance: GarageConditionalBenefitRowModel = Field(
+        default_factory=GarageConditionalBenefitRowModel
+    )
+    damage_to_personal_items: GarageAccidentBenefitRowModel = Field(
+        default_factory=GarageAccidentBenefitRowModel
+    )
+    death: GarageAccidentBenefitRowModel = Field(
+        default_factory=GarageAccidentBenefitRowModel
+    )
+    funeral: GarageAccidentBenefitRowModel = Field(
+        default_factory=GarageAccidentBenefitRowModel
+    )
+    dependant_care: GarageAccidentBenefitRowModel = Field(
+        default_factory=GarageAccidentBenefitRowModel
+    )
+    indexation: GarageAccidentBenefitRowModel = Field(
+        default_factory=GarageAccidentBenefitRowModel
+    )
+
+
+class GarageSection3UninsuredAutoModel(StrictModel):
+    included: bool = True
+    advance_premium: NonNegativeFloat | None = None
+
+
+class GarageSection4DcpdModel(StrictModel):
+    included: bool = True
+    deductible: NonNegativeFloat | None = 0
+    advance_premium: NonNegativeFloat | None = None
+
+
+class GarageSection5CollisionModel(StrictModel):
+    included: bool = False
+    deductible: NonNegativeFloat | None = None
+    advance_premium: NonNegativeFloat | None = None
+
+
+class GarageSection5LocationCoverageModel(StrictModel):
+    location_id: Annotated[StrictStr, Field(min_length=1, max_length=128)]
+    subsections_insured: list[Section5SubsectionLiteral] = Field(default_factory=list, max_length=3)
+    limit_of_liability: NonNegativeFloat | None = None
+    deductible: NonNegativeFloat | None = None
+    advance_premium: NonNegativeFloat | None = None
+
+    @field_validator("subsections_insured")
+    @classmethod
+    def _unique_subsections(
+        cls, value: list[Section5SubsectionLiteral]
+    ) -> list[Section5SubsectionLiteral]:
+        if len(value) != len(set(value)):
+            raise ValueError("Section 5 subsections must be unique per location.")
+        return value
+
+
+class GarageSection5OwnedAutosModel(StrictModel):
+    collision_upset: GarageSection5CollisionModel = Field(
+        default_factory=GarageSection5CollisionModel
+    )
+    rating_basis: Section5RatingBasisLiteral | None = None
+    rating_basis_other: ShortText | None = None
+    location_coverages: list[GarageSection5LocationCoverageModel] = Field(default_factory=list)
+
+    @field_validator("location_coverages")
+    @classmethod
+    def _unique_locations(
+        cls, value: list[GarageSection5LocationCoverageModel]
+    ) -> list[GarageSection5LocationCoverageModel]:
+        ids = [row.location_id for row in value]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Each location may appear only once in Section 5.")
+        return value
+
+
+class GarageSection6CollisionModel(StrictModel):
+    included: bool = False
+    limit_per_automobile: NonNegativeFloat | None = None
+    deductible: NonNegativeFloat | None = None
+    advance_premium: NonNegativeFloat | None = None
+
+
+class GarageSection6LocationCoverageModel(StrictModel):
+    location_id: Annotated[StrictStr, Field(min_length=1, max_length=128)]
+    included: bool = False
+    max_customers_automobiles: NonNegativeInt | None = None
+    limit_any_one_occurrence: NonNegativeFloat | None = None
+    deductible: NonNegativeFloat | None = None
+    advance_premium: NonNegativeFloat | None = None
+
+
+class GarageSection6CustomersAutosModel(StrictModel):
+    collision_upset: GarageSection6CollisionModel = Field(
+        default_factory=GarageSection6CollisionModel
+    )
+    specified_perils_locations: list[GarageSection6LocationCoverageModel] = Field(
+        default_factory=list
+    )
+
+    @field_validator("specified_perils_locations")
+    @classmethod
+    def _unique_locations(
+        cls, value: list[GarageSection6LocationCoverageModel]
+    ) -> list[GarageSection6LocationCoverageModel]:
+        ids = [row.location_id for row in value]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Each location may appear only once in Section 6.")
+        return value
+
+
+class GarageEndorsementsModel(StrictModel):
+    oef_81_included: bool | None = True
+    oef_81_same_as_section_1: bool = True
+    oef_81_limit: NonNegativeFloat | None = None
+    oef_81_advance_premium: NonNegativeFloat | None = None
+
+
+class GarageLienholderModel(StrictModel):
+    name: ShortText | None = None
+    address: ShortText | None = None
+    city: Annotated[StrictStr, Field(max_length=128)] | None = None
+    province: Annotated[StrictStr, Field(max_length=64)] | None = None
+    postal_code: Annotated[StrictStr, Field(max_length=32)] | None = None
+
+
+class GaragePremiumSummaryModel(StrictModel):
+    minimum_retained_premium: NonNegativeFloat | None = None
+    total_advance_premium: NonNegativeFloat | None = None
+
+
+class GaragePriorHistoryModel(StrictModel):
+    cancelled_declined_refused: bool | None = None
+    insurer_name: ShortText | None = None
+    policy_number: Annotated[StrictStr, Field(max_length=128)] | None = None
+    details: LongText | None = None
+
+
+class GarageLossRowModel(StrictModel):
+    id: Annotated[StrictStr, Field(min_length=1, max_length=128)]
+    loss_date: StrictIsoDate | None = None
+    bi_amount: NonNegativeFloat | None = None
+    pd_amount: NonNegativeFloat | None = None
+    ab_amount: NonNegativeFloat | None = None
+    dcpd_amount: NonNegativeFloat | None = None
+    ua_amount: NonNegativeFloat | None = None
+    coll_owned_amount: NonNegativeFloat | None = None
+    coll_customer_amount: NonNegativeFloat | None = None
+    comp_sp_owned_amount: NonNegativeFloat | None = None
+    comp_sp_customer_amount: NonNegativeFloat | None = None
+    details: LongText | None = None
+
+
+class GarageRecentAutoInsuranceModel(StrictModel):
+    insurer: ShortText | None = None
+    policy_number: Annotated[StrictStr, Field(max_length=128)] | None = None
+    expiry_date: StrictIsoDate | None = None
+
+
+class GarageRemarkRowModel(StrictModel):
+    id: Annotated[StrictStr, Field(min_length=1, max_length=128)]
+    item_no: Annotated[StrictStr, Field(max_length=64)] | None = None
+    text: LongText | None = None
+
+
+class GarageAutoContractModel(StrictModel):
+    schema_version: StrictSchemaVersionOne = 1
+    application: GarageApplicationHeaderModel = Field(default_factory=GarageApplicationHeaderModel)
+    locations: list[GarageLocationModel] = Field(default_factory=list, max_length=26)
+    business: GarageBusinessModel = Field(default_factory=GarageBusinessModel)
+    section_1_liability: GarageSection1LiabilityModel = Field(
+        default_factory=GarageSection1LiabilityModel
+    )
+    section_2_accident_benefits: GarageSection2AccidentBenefitsModel = Field(
+        default_factory=GarageSection2AccidentBenefitsModel
+    )
+    section_3_uninsured_auto: GarageSection3UninsuredAutoModel = Field(
+        default_factory=GarageSection3UninsuredAutoModel
+    )
+    section_4_dcpd: GarageSection4DcpdModel = Field(default_factory=GarageSection4DcpdModel)
+    section_5_owned_automobiles: GarageSection5OwnedAutosModel = Field(
+        default_factory=GarageSection5OwnedAutosModel
+    )
+    section_6_customers_automobiles: GarageSection6CustomersAutosModel = Field(
+        default_factory=GarageSection6CustomersAutosModel
+    )
+    endorsements: GarageEndorsementsModel = Field(default_factory=GarageEndorsementsModel)
+    lienholder: GarageLienholderModel = Field(default_factory=GarageLienholderModel)
+    premium_summary: GaragePremiumSummaryModel = Field(default_factory=GaragePremiumSummaryModel)
+    prior_insurance_history: GaragePriorHistoryModel = Field(
+        default_factory=GaragePriorHistoryModel
+    )
+    losses: list[GarageLossRowModel] = Field(default_factory=list, max_length=50)
+    recent_auto_insurance: GarageRecentAutoInsuranceModel = Field(
+        default_factory=GarageRecentAutoInsuranceModel
+    )
+    remarks: list[GarageRemarkRowModel] = Field(default_factory=list, max_length=50)
+
+    @field_validator("locations")
+    @classmethod
+    def _unique_location_ids(cls, value: list[GarageLocationModel]) -> list[GarageLocationModel]:
+        ids = [row.location_id for row in value]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Each premises location must have a unique ID.")
+        return value
+
+    @field_validator("losses")
+    @classmethod
+    def _unique_loss_ids(cls, value: list[GarageLossRowModel]) -> list[GarageLossRowModel]:
+        ids = [row.id for row in value]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Each loss history row must have a unique ID.")
+        return value
+
+    @field_validator("remarks")
+    @classmethod
+    def _unique_remark_ids(cls, value: list[GarageRemarkRowModel]) -> list[GarageRemarkRowModel]:
+        ids = [row.id for row in value]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Each remark row must have a unique ID.")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_location_references(self) -> GarageAutoContractModel:
+        known_ids = {loc.location_id for loc in self.locations}
+        for row in self.section_5_owned_automobiles.location_coverages:
+            if row.location_id not in known_ids:
+                raise ValueError(
+                    f"Section 5 location coverage references unknown location '{row.location_id}'."
+                )
+        for row in self.section_6_customers_automobiles.specified_perils_locations:
+            if row.location_id not in known_ids:
+                raise ValueError(
+                    f"Section 6 location coverage references unknown location '{row.location_id}'."
+                )
+        return self
+
+
+def _load(contract):
+    try:
+        return validate_payload(GarageAutoContractModel, contract or {}).model_dump(mode="json")
+    except DomainValidationError as error:
+        raise PolicyRewriteQuoteError(
+            f"Invalid Garage Auto contract data: {error.details}", 422
+        ) from error
+
+
+def _validate(account, named_insureds, contract, for_review):
+    if for_review and not named_insureds:
+        raise PolicyRewriteQuoteError(
+            "At least one named insured is required to review a Garage Auto quote."
+        )
+    if for_review:
+        locations = contract.get("locations") or []
+        if not locations:
+            raise PolicyRewriteQuoteError(
+                "Add at least one business premises location before reviewing a Garage Auto quote.",
+                422,
+            )
+        incomplete = []
+        for idx, loc in enumerate(locations):
+            letter = location_letter(idx)
+            missing = []
+            if not (loc.get("address1") or "").strip():
+                missing.append("Street Address")
+            if not (loc.get("city") or "").strip():
+                missing.append("City")
+            if missing:
+                incomplete.append(f"Location ({letter}): " + ", ".join(missing))
+        if incomplete:
+            raise PolicyRewriteQuoteError(
+                "Complete required Garage Auto premises details before review: "
+                + "; ".join(incomplete)
+                + ".",
+                422,
+            )
+
+
+def _format_address(data: dict[str, Any], *, line1_key: str = "address1") -> str:
+    parts = [
+        (data.get(key) or "").strip()
+        for key in (line1_key, "address2", "city", "province", "postal_code")
+    ]
+    return ", ".join(part for part in parts if part)
+
+
+def _document_context(contract):
+    result = deepcopy(contract)
+    locations = result.get("locations") or []
+    letter_by_id: dict[str, str] = {}
+    for index, loc in enumerate(locations):
+        letter = location_letter(index)
+        letter_by_id[loc.get("location_id", "")] = letter
+        loc["letter"] = letter
+        loc["address_display"] = _format_address(loc)
+
+    business = result.get("business") or {}
+    types = business.get("business_types") or []
+    business["business_types_display"] = ", ".join(
+        BUSINESS_TYPE_LABELS.get(item, item) for item in types
+    )
+
+    sec5 = result.get("section_5_owned_automobiles") or {}
+    for row in sec5.get("location_coverages") or []:
+        row["location_letter"] = letter_by_id.get(row.get("location_id", ""), "")
+        row["subsections_display"] = ", ".join(row.get("subsections_insured") or [])
+
+    sec6 = result.get("section_6_customers_automobiles") or {}
+    for row in sec6.get("specified_perils_locations") or []:
+        row["location_letter"] = letter_by_id.get(row.get("location_id", ""), "")
+
+    lienholder = result.get("lienholder") or {}
+    lienholder_address = _format_address(lienholder, line1_key="address")
+    lienholder["display"] = "\n".join(
+        part for part in ((lienholder.get("name") or "").strip(), lienholder_address) if part
+    )
+    return result
+
+
+def _document_field_definitions(contract):
+    from .document_fields import schema_fields
+
+    return [
+        *schema_fields(GarageAutoContractModel),
+        {
+            "path": "contract.locations[].letter",
+            "label": "Location Letter (A/B/C/D) (helper)",
+            "type": "string",
+        },
+        {
+            "path": "contract.locations[].address_display",
+            "label": "Location Full Address (helper)",
+            "type": "string",
+        },
+        {
+            "path": "contract.business.business_types_display",
+            "label": "Business Types (helper)",
+            "type": "string",
+        },
+        {
+            "path": "contract.section_5_owned_automobiles.location_coverages[].location_letter",
+            "label": "Section 5 Location Letter (helper)",
+            "type": "string",
+        },
+        {
+            "path": "contract.section_5_owned_automobiles.location_coverages[].subsections_display",
+            "label": "Section 5 Subsections Insured (helper)",
+            "type": "string",
+        },
+        {
+            "path": "contract.section_6_customers_automobiles.specified_perils_locations[].location_letter",
+            "label": "Section 6 Location Letter (helper)",
+            "type": "string",
+        },
+        {
+            "path": "contract.lienholder.display",
+            "label": "Lienholder Name and Address (helper)",
+            "type": "string",
+        },
+    ]
+
+
+GARAGE_AUTO = register(
+    LineAdapter(
+        key="garage_auto",
+        label="Garage Auto",
+        load_contract=_load,
+        term_policy=lambda line, contract: ANNUAL_OR_CUSTOM,
+        validate_contract=_validate,
+        list_identities={
+            "locations": "location_id",
+            "section_5_owned_automobiles.location_coverages": "location_id",
+            "section_6_customers_automobiles.specified_perils_locations": "location_id",
+            "losses": "id",
+            "remarks": "id",
+        },
+        renewal_resets={
+            "application.new_policy": False,
+            "section_1_liability.bodily_injury_premium": None,
+            "section_1_liability.property_damage_premium": None,
+            "section_1_liability.advance_premium": None,
+            "section_2_accident_benefits.standard_advance_premium": None,
+            "section_2_accident_benefits.medical_rehab_attendant_care.premium": None,
+            "section_2_accident_benefits.medical_rehab_attendant_care.advance_premium": None,
+            "section_2_accident_benefits.optional_catastrophic_impairment.premium": None,
+            "section_2_accident_benefits.optional_catastrophic_impairment.advance_premium": None,
+            "section_2_accident_benefits.income_replacement.premium": None,
+            "section_2_accident_benefits.income_replacement.advance_premium": None,
+            "section_2_accident_benefits.non_earner.premium": None,
+            "section_2_accident_benefits.non_earner.advance_premium": None,
+            "section_2_accident_benefits.caregiver.premium": None,
+            "section_2_accident_benefits.caregiver.advance_premium": None,
+            "section_2_accident_benefits.lost_educational_expenses.premium": None,
+            "section_2_accident_benefits.lost_educational_expenses.advance_premium": None,
+            "section_2_accident_benefits.expenses_of_visitors.premium": None,
+            "section_2_accident_benefits.expenses_of_visitors.advance_premium": None,
+            "section_2_accident_benefits.housekeeping_home_maintenance.premium": None,
+            "section_2_accident_benefits.housekeeping_home_maintenance.advance_premium": None,
+            "section_2_accident_benefits.damage_to_personal_items.premium": None,
+            "section_2_accident_benefits.damage_to_personal_items.advance_premium": None,
+            "section_2_accident_benefits.death.premium": None,
+            "section_2_accident_benefits.death.advance_premium": None,
+            "section_2_accident_benefits.funeral.premium": None,
+            "section_2_accident_benefits.funeral.advance_premium": None,
+            "section_2_accident_benefits.dependant_care.premium": None,
+            "section_2_accident_benefits.dependant_care.advance_premium": None,
+            "section_2_accident_benefits.indexation.premium": None,
+            "section_2_accident_benefits.indexation.advance_premium": None,
+            "section_3_uninsured_auto.advance_premium": None,
+            "section_4_dcpd.advance_premium": None,
+            "section_5_owned_automobiles.collision_upset.advance_premium": None,
+            "section_5_owned_automobiles.location_coverages.advance_premium": None,
+            "section_6_customers_automobiles.collision_upset.advance_premium": None,
+            "section_6_customers_automobiles.specified_perils_locations.advance_premium": None,
+            "endorsements.oef_81_advance_premium": None,
+            "premium_summary.minimum_retained_premium": None,
+            "premium_summary.total_advance_premium": None,
+        },
+        document_context=_document_context,
+        document_field_definitions=_document_field_definitions,
+    )
+)

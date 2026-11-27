@@ -40,7 +40,7 @@ _IMAGE_SYSTEM_GUIDANCE = (
 class GeminiIntegrationError(Exception):
     """Raised when Gemini credentials are missing/invalid or generation fails."""
 
-    def __init__(self, message: str, status_code: int = 502) -> None:
+    def __init__(self, message: str, status_code: int = 503) -> None:
         super().__init__(message)
         self.status_code = status_code
 
@@ -109,13 +109,13 @@ def validate_api_key(api_key: str) -> dict[str, str]:
     except requests.Timeout as exc:
         raise GeminiIntegrationError(
             "Google Gemini did not respond in time. Please try again.",
-            status_code=504,
+            status_code=503,
         ) from exc
     except requests.RequestException as exc:
         logger.warning("gemini.validate_failed", exc_type=type(exc).__name__)
         raise GeminiIntegrationError(
             "Could not reach Google Gemini right now. Please try again.",
-            status_code=502,
+            status_code=503,
         ) from exc
 
     if response.status_code in (400, 401, 403):
@@ -134,7 +134,7 @@ def validate_api_key(api_key: str) -> dict[str, str]:
                 response,
                 f"Google Gemini returned an error (HTTP {response.status_code}).",
             ),
-            status_code=502,
+            status_code=400 if response.status_code < 500 else 503,
         )
 
     return {"text_model": model, "image_model": get_image_model()}
@@ -160,13 +160,13 @@ def _generate_content(
     except requests.Timeout as exc:
         raise GeminiIntegrationError(
             "Google Gemini generation timed out. Please try again.",
-            status_code=504,
+            status_code=503,
         ) from exc
     except requests.RequestException as exc:
         logger.warning("gemini.request_failed", model=model, exc_type=type(exc).__name__)
         raise GeminiIntegrationError(
             "Could not reach Google Gemini right now. Please try again.",
-            status_code=502,
+            status_code=503,
         ) from exc
 
     if response.status_code in (401, 403):
@@ -184,17 +184,20 @@ def _generate_content(
             response,
             f"Google Gemini returned an error (HTTP {response.status_code}).",
         )
-        raise GeminiIntegrationError(detail, status_code=502)
+        raise GeminiIntegrationError(
+            detail,
+            status_code=400 if response.status_code < 500 else 503,
+        )
 
     try:
         body = response.json()
     except ValueError as exc:
         raise GeminiIntegrationError(
             "Google Gemini returned an unexpected response.",
-            status_code=502,
+            status_code=503,
         ) from exc
     if not isinstance(body, dict):
-        raise GeminiIntegrationError("Google Gemini returned an unexpected response.", status_code=502)
+        raise GeminiIntegrationError("Google Gemini returned an unexpected response.", status_code=503)
     return body
 
 
@@ -240,20 +243,20 @@ def generate_campaign_copy(api_key: str, brief: dict[str, Any]) -> dict[str, str
 
     raw_text = "".join(text_chunks).strip()
     if not raw_text:
-        raise GeminiIntegrationError("Google Gemini returned no campaign copy.", status_code=502)
+        raise GeminiIntegrationError("Google Gemini returned no campaign copy.", status_code=503)
 
     try:
         result = json.loads(raw_text)
     except (json.JSONDecodeError, TypeError) as exc:
         raise GeminiIntegrationError(
             "Google Gemini returned an invalid campaign draft.",
-            status_code=502,
+            status_code=503,
         ) from exc
 
     if not isinstance(result, dict):
         raise GeminiIntegrationError(
             "Google Gemini returned an invalid campaign draft.",
-            status_code=502,
+            status_code=503,
         )
 
     title = result.get("title")
@@ -261,12 +264,12 @@ def generate_campaign_copy(api_key: str, brief: dict[str, Any]) -> dict[str, str
     if not isinstance(title, str) or not title.strip() or len(title.strip()) > 180:
         raise GeminiIntegrationError(
             "Google Gemini returned an invalid campaign title.",
-            status_code=502,
+            status_code=503,
         )
     if not isinstance(caption, str) or not caption.strip() or len(caption.strip()) > 5000:
         raise GeminiIntegrationError(
             "Google Gemini returned an invalid campaign caption.",
-            status_code=502,
+            status_code=503,
         )
     return {"title": title.strip(), "caption": caption.strip()}
 
@@ -311,30 +314,30 @@ def generate_image(
             except (ValueError, TypeError) as exc:
                 raise GeminiIntegrationError(
                     "Google Gemini returned malformed image data.",
-                    status_code=502,
+                    status_code=503,
                 ) from exc
             if len(raw_bytes) > MAX_IMAGE_BYTES:
                 raise GeminiIntegrationError(
                     "Generated image exceeded the 10 MB size limit.",
-                    status_code=502,
+                    status_code=503,
                 )
             try:
                 with Image.open(BytesIO(raw_bytes)) as img:
                     if img.format not in ("PNG", "JPEG", "WEBP"):
                         raise GeminiIntegrationError(
                             "Google Gemini returned an unsupported image format.",
-                            status_code=502,
+                            status_code=503,
                         )
             except (UnidentifiedImageError, OSError) as exc:
                 raise GeminiIntegrationError(
                     "Google Gemini returned an unreadable image.",
-                    status_code=502,
+                    status_code=503,
                 ) from exc
             return raw_bytes
 
     raise GeminiIntegrationError(
         "Google Gemini did not return an image. Check that your API key has access to the configured image model.",
-        status_code=502,
+        status_code=503,
     )
 
 
@@ -350,7 +353,7 @@ def compose_branding(
     artwork = Image.new("RGB", (width, height), "#ffffff")
     with Image.open(BytesIO(content)) as source:
         if source.width * source.height > 40_000_000:
-            raise GeminiIntegrationError("Generated image exceeds the pixel limit.", status_code=502)
+            raise GeminiIntegrationError("Generated image exceeds the pixel limit.", status_code=503)
         fitted = ImageOps.pad(source.convert("RGB"), (width, artwork_height), color="#ffffff")
         artwork.paste(fitted, (0, 0))
     if settings is not None:
@@ -393,5 +396,5 @@ def compose_branding(
     output = BytesIO()
     artwork.save(output, format="PNG")
     if output.tell() > MAX_IMAGE_BYTES:
-        raise GeminiIntegrationError("Generated image is too large to save.", status_code=502)
+        raise GeminiIntegrationError("Generated image is too large to save.", status_code=503)
     return output.getvalue()

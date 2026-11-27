@@ -51,6 +51,7 @@ it("offers only current forms and requires replacing an obsolete assignment befo
     "auto",
     "home",
     "commercial",
+    "garage_auto",
     "rewrite-form:5",
   ]);
   vm.openEdit(lob);

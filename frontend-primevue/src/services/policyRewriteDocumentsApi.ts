@@ -21,6 +21,7 @@ export const REWRITE_DOCUMENT_CONTRACT_TYPES = [
   { value: "commercial", label: "Commercial (prebuilt)" },
   { value: "auto", label: "Auto (prebuilt)" },
   { value: "home", label: "Home (prebuilt)" },
+  { value: "garage_auto", label: "Garage Auto (prebuilt)" },
   { value: "form", label: "Forms" },
   { value: "template", label: "Legacy coverage-template lines" },
 ] as const;

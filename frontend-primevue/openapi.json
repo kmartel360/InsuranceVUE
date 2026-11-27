@@ -14308,7 +14308,8 @@
                 "enum": [
                   "auto",
                   "home",
-                  "commercial"
+                  "commercial",
+                  "garage_auto"
                 ],
                 "type": "string"
               },
@@ -14426,7 +14427,8 @@
                 "enum": [
                   "auto",
                   "home",
-                  "commercial"
+                  "commercial",
+                  "garage_auto"
                 ],
                 "type": "string"
               },
@@ -14532,7 +14534,8 @@
                 "enum": [
                   "auto",
                   "home",
-                  "commercial"
+                  "commercial",
+                  "garage_auto"
                 ],
                 "type": "string"
               },
@@ -19955,6 +19958,7 @@
                   "auto",
                   "home",
                   "commercial",
+                  "garage_auto",
                   "form",
                   "template"
                 ],
@@ -20263,6 +20267,7 @@
                   "auto",
                   "home",
                   "commercial",
+                  "garage_auto",
                   "form",
                   "template"
                 ],
@@ -20542,6 +20547,7 @@
                   "auto",
                   "home",
                   "commercial",
+                  "garage_auto",
                   "form",
                   "template"
                 ],
@@ -20798,6 +20804,7 @@
                   "auto",
                   "home",
                   "commercial",
+                  "garage_auto",
                   "form",
                   "template"
                 ],
@@ -42588,6 +42595,7 @@
                     "auto",
                     "home",
                     "commercial",
+                    "garage_auto",
                     "form",
                     "template"
                   ],
@@ -42736,6 +42744,7 @@
                     "auto",
                     "home",
                     "commercial",
+                    "garage_auto",
                     "form",
                     "template"
                   ],

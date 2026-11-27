@@ -263,10 +263,11 @@ def get_operational_status() -> dict[str, Any]:
     smtp_configured = bool(
         os.environ.get("GMAIL_USER", "").strip() and os.environ.get("GMAIL_APP_PASSWORD", "").strip()
     )
+    from app.config import get_app_env
     from app.services.redis_client import check_redis_connection
 
     return {
-        "environment": os.environ.get("FLASK_ENV", "production"),
+        "environment": get_app_env(),
         "timezone": get_app_timezone_name(),
         "token_policy": {
             "access_token_hours": _access_token_expiry_hours(),

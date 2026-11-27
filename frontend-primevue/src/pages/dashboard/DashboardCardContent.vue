@@ -1146,6 +1146,5 @@ if (!ctx) {
 
 .dashboard-card :deep(.p-card) {
   border: 1px solid var(--p-surface-200);
-  box-shadow: none;
 }
 </style>

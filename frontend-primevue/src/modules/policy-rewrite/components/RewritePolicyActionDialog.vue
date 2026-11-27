@@ -408,9 +408,11 @@ async function submit() {
           {{
             policy.coverage_type === "home"
               ? "The property, coverages and addresses carry forward."
-              : policy.coverage_type === "auto" || policy.contract_type === "auto"
-                ? "Current drivers, vehicles, coverages and addresses carry forward."
-                : "Current coverages, schedules and addresses carry forward."
+              : policy.coverage_type === "garage_auto" || policy.contract_type === "garage_auto"
+                ? "Current business premises, coverages, limits and history carry forward."
+                : policy.coverage_type === "auto" || policy.contract_type === "auto"
+                  ? "Current drivers, vehicles, coverages and addresses carry forward."
+                  : "Current coverages, schedules and addresses carry forward."
           }}
         </p>
         <p class="m-0 text-xs font-semibold uppercase text-surface-500">Renewal agreement</p>

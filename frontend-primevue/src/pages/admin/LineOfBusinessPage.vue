@@ -64,6 +64,11 @@
                 value="Commercial"
                 severity="warn"
               />
+              <Tag
+                v-else-if="data.coverage_type === 'garage_auto'"
+                value="Garage Auto"
+                severity="info"
+              />
               <span v-else class="text-surface-300">—</span>
             </template>
           </Column>
@@ -252,7 +257,7 @@ const defaultForm = () => ({
   raw_lobs: "",
   is_active: true,
   business_segment: null as "personal" | "commercial" | null,
-  coverage_type: null as "auto" | "home" | "commercial" | null,
+  coverage_type: null as "auto" | "home" | "commercial" | "garage_auto" | null,
   coverage_template_id: null as number | null,
   coverage_builder_rewrite_form_id: null as number | null,
 });
@@ -273,6 +278,7 @@ const coverageOptions = computed(() => [
       { label: "Auto Coverage Form", value: "auto" },
       { label: "Home Coverage Form", value: "home" },
       { label: "Commercial Coverage Form", value: "commercial" },
+      { label: "Garage Auto Coverage Form", value: "garage_auto" },
     ],
   },
   {
@@ -298,7 +304,7 @@ const coverageFormValue = computed<string | null>({
       form.value.coverage_template_id = null;
       form.value.coverage_builder_rewrite_form_id = Number(val.slice("rewrite-form:".length));
     } else {
-      form.value.coverage_type = val as "auto" | "home" | "commercial" | null;
+      form.value.coverage_type = val as "auto" | "home" | "commercial" | "garage_auto" | null;
       form.value.coverage_template_id = null;
       form.value.coverage_builder_rewrite_form_id = null;
     }

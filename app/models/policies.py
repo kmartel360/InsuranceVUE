@@ -22,8 +22,8 @@ class LineOfBusiness(db.Model):
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     # Whether this LOB belongs to personal lines or commercial lines
     business_segment = db.Column(db.String(20), nullable=True)  # 'personal' | 'commercial'
-    # Which coverage form applies: 'auto', 'commercial', or NULL (none/generic)
-    coverage_type = db.Column(db.String(20), nullable=True)  # 'auto' | 'home' | 'commercial' | None
+    # Which coverage form applies: 'auto', 'home', 'commercial', 'garage_auto', or NULL (none/generic)
+    coverage_type = db.Column(db.String(20), nullable=True)  # 'auto' | 'home' | 'commercial' | 'garage_auto' | None
     # Explicit admin-built CoverageTemplate override for this LOB. Takes priority over
     # coverage_type/name-matching in resolve_coverage_template() and frontend routing.
     coverage_template_id = db.Column(db.Integer, db.ForeignKey("coverage_templates.id", ondelete="SET NULL"), nullable=True)

@@ -37,9 +37,7 @@ services:
       SECURITY_PASSWORD_SALT: ${SECURITY_PASSWORD_SALT}
       DATABASE_URL: postgresql+psycopg://insurance_user:${DB_PASSWORD}@db:5432/insurance_db
       REDIS_URL: ${REDIS_URL:-}
-      FLASK_ENV: production
-      SESSION_TYPE: sqlalchemy
-      SESSION_SQLALCHEMY_TABLE: sessions
+      APP_ENV: production
       SKIP_MIGRATIONS: ${SKIP_MIGRATIONS:-false}
       CORS_ORIGINS: ${CORS_ORIGINS}
       PUID: ${PUID:-99}

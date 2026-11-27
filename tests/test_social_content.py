@@ -240,7 +240,7 @@ def test_image_generation_validates_request_and_rejects_bad_provider_bytes(
     response = client.post('/api/social-content/generate-image', headers=auth_headers, json={
         'prompt': 'Ontario home on a clear winter morning', 'format': 'square',
     })
-    assert response.status_code == 502
+    assert response.status_code == 503
 
 
 def test_gemini_connect_copy_and_image_generation(

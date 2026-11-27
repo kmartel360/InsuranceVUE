@@ -101,7 +101,7 @@ def _graphql_request(
     except requests.Timeout as exc:
         raise BufferIntegrationError(
             "Buffer did not respond in time. Please try again.",
-            status_code=504,
+            status_code=503,
         ) from exc
     except requests.RequestException as exc:
         logger.warning("buffer.request_failed", exc_type=type(exc).__name__)
@@ -330,7 +330,7 @@ def create_post(
     data = _graphql_request(api_key, _CREATE_POST_MUTATION, variables={"input": post_input})
     result = data.get("createPost")
     if not isinstance(result, dict):
-        raise BufferIntegrationError("Buffer did not return a post result.", status_code=502)
+        raise BufferIntegrationError("Buffer did not return a post result.", status_code=503)
 
     if result.get("__typename") == "MutationError" or (
         result.get("message") and not result.get("post")
@@ -342,7 +342,7 @@ def create_post(
 
     post = result.get("post")
     if not isinstance(post, dict) or not post.get("id"):
-        raise BufferIntegrationError("Buffer did not return a created post ID.", status_code=502)
+        raise BufferIntegrationError("Buffer did not return a created post ID.", status_code=503)
 
     default_status = "draft" if mode == "draft" else ("scheduled" if mode == "custom_scheduled" else "queued")
     return {

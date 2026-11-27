@@ -15,15 +15,20 @@ import {
 import { useAuthStore } from "@/stores/auth";
 import PolicyRewriteAutoQuoteForm from "@/components/policies/PolicyRewriteAutoQuoteForm.vue";
 import RewriteHomeQuoteForm from "../components/RewriteHomeQuoteForm.vue";
+import RewriteGarageAutoQuoteForm from "../components/RewriteGarageAutoQuoteForm.vue";
 import {
   normalizeRewriteHomeContract,
   type RewriteHomeContract,
 } from "../services/homeReferenceApi";
+import {
+  normalizeGarageAutoContract,
+  type RewriteGarageAutoContract,
+} from "../services/garageAutoContract";
 
 const props = defineProps<{
   customerCode: string;
   quoteId: string;
-  coverageType: "auto" | "home";
+  coverageType: "auto" | "home" | "garage_auto";
 }>();
 const auth = useAuthStore();
 const router = useRouter();
@@ -31,13 +36,15 @@ const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
 const autoQuote = ref<PolicyRewriteQuote | null>(null);
 const homeQuote = ref<PolicyRewriteQuote<RewriteHomeContract> | null>(null);
+const garageAutoQuote = ref<PolicyRewriteQuote<RewriteGarageAutoContract> | null>(null);
 const loading = ref(true);
 const error = ref("");
 const formKey = ref(0);
 
 function back() {
+  const routeSegment = props.coverageType === "garage_auto" ? "garage-auto" : props.coverageType;
   return router.push({
-    name: `policy-rewrite-${props.coverageType}-detail`,
+    name: `policy-rewrite-${routeSegment}-detail`,
     params: { customerCode: props.customerCode, quoteId: props.quoteId },
   });
 }
@@ -67,6 +74,7 @@ async function load() {
   error.value = "";
   autoQuote.value = null;
   homeQuote.value = null;
+  garageAutoQuote.value = null;
   try {
     if (!auth.isAdmin)
       throw new Error("Administrator access is required to correct policy assets.");
@@ -81,6 +89,12 @@ async function load() {
       homeQuote.value = {
         ...quote,
         contract_data: normalizeRewriteHomeContract(quote.contract_data),
+      };
+    } else if (props.coverageType === "garage_auto") {
+      const quote = await currentQuote<RewriteGarageAutoContract>(id);
+      garageAutoQuote.value = {
+        ...quote,
+        contract_data: normalizeGarageAutoContract(quote.contract_data),
       };
     } else {
       const quote = await currentQuote<PolicyRewriteQuote["contract_data"]>(id);
@@ -103,7 +117,7 @@ async function load() {
 }
 
 async function save<TContract>(payload: PolicyRewriteQuoteInput<TContract>) {
-  const quote = homeQuote.value ?? autoQuote.value;
+  const quote = homeQuote.value ?? autoQuote.value ?? garageAutoQuote.value;
   if (!quote) throw new Error("Reload the policy before correcting assets.");
   await policyRewriteApi.correctAssets(props.customerCode, quote.id, {
     version: quote.version,
@@ -124,7 +138,12 @@ onActivated(() => {
     <header>
       <h2 class="text-2xl font-bold text-surface-900 m-0">Edit assets</h2>
       <p class="text-sm text-surface-500 m-0 mt-0.5">
-        {{ homeQuote?.policy_number || autoQuote?.policy_number || coverageType }}
+        {{
+          homeQuote?.policy_number ||
+          autoQuote?.policy_number ||
+          garageAutoQuote?.policy_number ||
+          coverageType
+        }}
       </p>
     </header>
     <div v-if="loading" role="status" aria-label="Loading policy assets" class="space-y-4">
@@ -162,6 +181,19 @@ onActivated(() => {
         :members="members"
         :quote="autoQuote"
         :change-draft="{ effectiveDate: autoQuote.start_date, save }"
+        asset-correction
+        @saved="back"
+        @cancel="back"
+        @reload="load"
+      />
+      <RewriteGarageAutoQuoteForm
+        v-else-if="garageAutoQuote"
+        :key="formKey"
+        :customer-code="customerCode"
+        :account="account"
+        :members="members"
+        :quote="garageAutoQuote"
+        :change-draft="{ save }"
         asset-correction
         @saved="back"
         @cancel="back"

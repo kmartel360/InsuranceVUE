@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 import models
-from app.extensions import db as flask_db
+from app.extensions import db
 from app.fastapi_deps import get_current_user, get_db, require_permission
 from app.routers.base import AuditedAPIRoute
 from app.schemas.component_library import (
@@ -185,7 +185,7 @@ def create_component_library_item(
     session.add(component)
     session.flush()
     create_audit_log(
-        flask_db,
+        db,
         operation="create",
         entity_type="form_component",
         entity_id=str(component.id),
@@ -238,7 +238,7 @@ def update_component_library_item(
     rename_summary = cascade_component_rename(old_code, str(component.code), key_renames)
 
     create_audit_log(
-        flask_db,
+        db,
         operation="update",
         entity_type="form_component",
         entity_id=str(component.id),
@@ -270,7 +270,7 @@ def deactivate_component_library_item(
 
     component.is_active = False
     create_audit_log(
-        flask_db,
+        db,
         operation="deactivate",
         entity_type="form_component",
         entity_id=str(component.id),
@@ -296,7 +296,7 @@ def permanently_delete_component_library_item(
     code = str(component.code)
     session.delete(component)
     create_audit_log(
-        flask_db,
+        db,
         operation="delete",
         entity_type="form_component",
         entity_id=str(component_id),

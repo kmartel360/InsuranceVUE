@@ -21,12 +21,10 @@ import uuid
 from datetime import date
 from pathlib import Path
 
-from werkzeug.datastructures import FileStorage
-from werkzeug.utils import secure_filename
-
 from app.extensions import db
 from app.utils.file_storage import FileStorageService
 from app.utils.pdf_conversion import convert_docx_to_pdf, convert_image_to_pdf
+from app.utils.uploads import UploadedFile, secure_filename
 from models import Document, DocumentCategory
 
 logger = logging.getLogger(__name__)
@@ -100,7 +98,7 @@ class DocumentService(FileStorageService):
     # ------------------------------------------------------------------
 
     @classmethod
-    def validate_file(cls, file: FileStorage) -> tuple[str, str]:
+    def validate_file(cls, file: UploadedFile) -> tuple[str, str]:
         """Validate an uploaded file for extension, size, and MIME type.
 
         Args:
@@ -158,7 +156,7 @@ class DocumentService(FileStorageService):
     @classmethod
     def save_client_document(
         cls,
-        file: FileStorage,
+        file: UploadedFile,
         client_customer_code: str,
         document_category_id: int,
         policy_id: int | None = None,
@@ -228,7 +226,7 @@ class DocumentService(FileStorageService):
     @classmethod
     def save_business_receipt(
         cls,
-        file: FileStorage,
+        file: UploadedFile,
         user_id: int,
         document_category_id: int,
         tax_category_id: int,

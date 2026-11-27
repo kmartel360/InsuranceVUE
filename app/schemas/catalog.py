@@ -17,7 +17,7 @@ from pydantic import Field, field_validator
 from app.validation import LenientModel
 
 BusinessSegmentLiteral = Literal["personal", "commercial"]
-CoverageTypeLiteral = Literal["auto", "home", "commercial"]
+CoverageTypeLiteral = Literal["auto", "home", "commercial", "garage_auto"]
 ShortRateTableTypeLiteral = Literal["lookup", "formula"]
 ShortRateFormulaLiteral = Literal["pro_rata", "pro_rata_plus_penalty"]
 

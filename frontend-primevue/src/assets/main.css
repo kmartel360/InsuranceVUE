@@ -295,8 +295,16 @@ body {
 }
 
 /* ─── Design Language v2.0 Shared Surface Primitives ────────────── */
+:root {
+  --im-panel-shadow: 0 1px 3px 0 rgb(15 23 42 / 0.08), 0 1px 2px -1px rgb(15 23 42 / 0.06);
+}
+.app-dark {
+  --im-panel-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.36), 0 1px 2px -1px rgb(0 0 0 / 0.28);
+}
+
 .p-card {
   border: 1px solid var(--p-surface-200);
+  box-shadow: var(--im-panel-shadow);
 }
 .app-dark .p-card {
   border-color: var(--p-surface-700);
@@ -306,6 +314,7 @@ body {
   background-color: var(--p-surface-0);
   border: 1px solid var(--p-surface-200);
   border-radius: 2px;
+  box-shadow: var(--im-panel-shadow);
 }
 .im-panel-header {
   display: flex;
@@ -323,6 +332,11 @@ body {
   border: 1px solid var(--p-surface-200);
   border-radius: 2px;
   overflow: hidden;
+  box-shadow: var(--im-panel-shadow);
+}
+.im-panel .im-kpi-strip,
+.p-card .im-kpi-strip {
+  box-shadow: none;
 }
 .im-kpi-cell {
   background-color: var(--p-surface-0);

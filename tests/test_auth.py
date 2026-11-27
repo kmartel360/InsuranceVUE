@@ -87,7 +87,7 @@ def test_verify_and_logout_blacklist_access_token_and_revoke_refresh(asgi_client
 
 
 def test_refresh_rotates_and_detects_reuse_in_production(asgi_client, test_user, monkeypatch):
-    monkeypatch.setenv("FLASK_ENV", "production")
+    monkeypatch.setenv("APP_ENV", "production")
     login_resp = asgi_client.post(
         "/api/auth/login",
         json={"email": "user@example.com", "password": "TestPass123!"},

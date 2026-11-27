@@ -6,7 +6,7 @@ The app fixture creates ORM tables. Migration replay is checked separately by
 import os
 import secrets
 
-os.environ.setdefault("FLASK_ENV", "development")
+os.environ.setdefault("APP_ENV", "development")
 os.environ.setdefault("SECRET_KEY", secrets.token_hex(32))
 
 import pytest
@@ -142,9 +142,23 @@ class _FlaskCompatResponse:
 
     @property
     def cache_control(self):
-        from werkzeug.http import parse_cache_control_header
+        raw = self.headers.get("cache-control") or ""
+        directives = {}
+        for part in raw.split(","):
+            token = part.strip()
+            if not token:
+                continue
+            if "=" in token:
+                k, v = token.split("=", 1)
+                directives[k.strip().lower().replace("-", "_")] = v.strip().strip('"')
+            else:
+                directives[token.lower().replace("-", "_")] = True
 
-        return parse_cache_control_header(self.headers.get("cache-control"))
+        class _CacheControl:
+            def __getattr__(self, name):
+                return directives.get(name, False)
+
+        return _CacheControl()
 
     @property
     def json(self):

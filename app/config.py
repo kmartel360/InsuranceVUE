@@ -15,9 +15,22 @@ if env_path.exists():
     load_dotenv(env_path)
 
 
+def get_app_env() -> str:
+    """Return the active runtime environment (``APP_ENV`` with legacy ``FLASK_ENV`` fallback)."""
+    raw = os.getenv("APP_ENV")
+    if raw is None or not raw.strip():
+        raw = os.getenv("FLASK_ENV")
+    return (raw or "production").strip().lower()
+
+
+def is_development_env() -> bool:
+    """Return True when running in local development mode."""
+    return get_app_env() == "development"
+
+
 class Config:
     _secret_key = os.getenv("SECRET_KEY", "change-me-dev-only")
-    if os.getenv("FLASK_ENV", "production") == "production" and _secret_key in (
+    if get_app_env() == "production" and _secret_key in (
         "change-me-dev-only",
         "change-me",
         "",
@@ -29,7 +42,7 @@ class Config:
 
     # Cookie security — httpOnly auth cookies
     SESSION_COOKIE_HTTPONLY = True
-    SESSION_COOKIE_SECURE = os.getenv("FLASK_ENV", "production") != "development"
+    SESSION_COOKIE_SECURE = not is_development_env()
     SESSION_COOKIE_SAMESITE = "Strict"
 
     _database_url = os.getenv("DATABASE_URL")

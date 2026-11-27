@@ -201,6 +201,7 @@ describe("template scope", () => {
       "type:commercial",
       "type:auto",
       "type:home",
+      "type:garage_auto",
     ]);
     expect(groups[4].items).toEqual([
       { label: "Auto (prebuilt) · Personal Auto", value: "type:auto:line:1" },

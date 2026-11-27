@@ -83,7 +83,13 @@ export function documentContextForQuote(
 ): RewriteDocumentContext | null {
   const contractType =
     quote.contract_type ??
-    (quote.coverage_type === "auto" ? "auto" : quote.coverage_type === "home" ? "home" : null);
+    (quote.coverage_type === "auto"
+      ? "auto"
+      : quote.coverage_type === "home"
+        ? "home"
+        : quote.coverage_type === "garage_auto"
+          ? "garage_auto"
+          : null);
   if (!contractType) return null;
   const context = { contractType, lineOfBusinessId: quote.line_of_business_id };
   if (contractType !== "form") return context;

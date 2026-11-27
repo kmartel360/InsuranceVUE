@@ -110,7 +110,7 @@ export const AppTheme = definePreset(Aura, {
     card: {
       root: {
         borderRadius: "{border.radius.xs}",
-        shadow: "none",
+        shadow: "0 1px 3px 0 rgba(15, 23, 42, 0.08), 0 1px 2px -1px rgba(15, 23, 42, 0.06)",
       },
     },
     button: {

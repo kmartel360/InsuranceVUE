@@ -9261,7 +9261,7 @@ export interface components {
             /** Coverage Template Id */
             coverage_template_id?: number | null;
             /** Coverage Type */
-            coverage_type?: ("auto" | "home" | "commercial") | null;
+            coverage_type?: ("auto" | "home" | "commercial" | "garage_auto") | null;
             /**
              * Is Active
              * @default true
@@ -9287,7 +9287,7 @@ export interface components {
             /** Coverage Template Name */
             coverage_template_name?: string | null;
             /** Coverage Type */
-            coverage_type: ("auto" | "home" | "commercial") | null;
+            coverage_type: ("auto" | "home" | "commercial" | "garage_auto") | null;
             /** Id */
             id: number;
             /** Is Active */
@@ -9308,7 +9308,7 @@ export interface components {
             /** Coverage Template Id */
             coverage_template_id?: number | null;
             /** Coverage Type */
-            coverage_type?: ("auto" | "home" | "commercial") | null;
+            coverage_type?: ("auto" | "home" | "commercial" | "garage_auto") | null;
             /** Is Active */
             is_active?: boolean | null;
             /** Name */
@@ -10934,7 +10934,7 @@ export interface components {
         /** RewriteDocumentFieldCatalogueResponse */
         RewriteDocumentFieldCatalogueResponse: {
             /** Contract Type */
-            contract_type: ("auto" | "home" | "commercial" | "form" | "template") | null;
+            contract_type: ("auto" | "home" | "commercial" | "garage_auto" | "form" | "template") | null;
             /** Fields */
             fields: components["schemas"]["RewriteDocumentCatalogueFieldResponse"][];
             /** Form Id */
@@ -11021,7 +11021,7 @@ export interface components {
             /** Blank Fields */
             blank_fields: string[];
             /** Contract Type */
-            contract_type: ("auto" | "home" | "commercial" | "form" | "template") | null;
+            contract_type: ("auto" | "home" | "commercial" | "garage_auto" | "form" | "template") | null;
             /** Created At */
             created_at: string | null;
             /** Description */
@@ -11098,7 +11098,7 @@ export interface components {
             /** Blank Fields */
             blank_fields: string[];
             /** Contract Type */
-            contract_type: ("auto" | "home" | "commercial" | "form" | "template") | null;
+            contract_type: ("auto" | "home" | "commercial" | "garage_auto" | "form" | "template") | null;
             /** Created At */
             created_at: string | null;
             /** Description */
@@ -11162,7 +11162,7 @@ export interface components {
             /** Blank Fields */
             blank_fields?: string[] | null;
             /** Contract Type */
-            contract_type?: ("auto" | "home" | "commercial" | "form" | "template") | null;
+            contract_type?: ("auto" | "home" | "commercial" | "garage_auto" | "form" | "template") | null;
             /** Description */
             description?: string | null;
             /** Document Category Id */
@@ -22692,7 +22692,7 @@ export interface operations {
     document_field_catalogue_route_api_policy_rewrite_document_field_catalogue_get: {
         parameters: {
             query?: {
-                contract_type?: ("auto" | "home" | "commercial" | "form" | "template") | null;
+                contract_type?: ("auto" | "home" | "commercial" | "garage_auto" | "form" | "template") | null;
                 form_id?: number | null;
                 form_version?: number | null;
                 line_of_business_id?: number | null;
@@ -22728,7 +22728,7 @@ export interface operations {
         parameters: {
             query?: {
                 purpose?: ("declarations" | "change_letter" | "cancellation_letter" | "renewal_letter" | "pink_card" | "certificate" | "insurer_form" | "other") | null;
-                contract_type?: ("auto" | "home" | "commercial" | "form" | "template") | null;
+                contract_type?: ("auto" | "home" | "commercial" | "garage_auto" | "form" | "template") | null;
                 form_id?: number | null;
                 form_version?: number | null;
                 line_of_business_id?: number | null;

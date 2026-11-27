@@ -6,8 +6,6 @@ Replaces the legacy Flask ``app/api/policy_rewrite_documents.py`` blueprint.
 from __future__ import annotations
 
 import json
-import shutil
-from pathlib import Path
 from typing import Annotated, Any
 
 import sqlalchemy as sa
@@ -53,6 +51,7 @@ from app.services.policy.rewrite_documents.home_quote_proposal import (
     print_home_quote_proposal,
 )
 from app.services.policy.rewrite_documents.liability_slips import generate_liability_slips
+from app.utils.uploads import UploadedFile
 from app.validation.errors import pydantic_errors_to_dict
 
 logger = get_logger(__name__)
@@ -60,20 +59,6 @@ logger = get_logger(__name__)
 router = create_router(prefix="/api", tags=["Policy Rewrite Documents"])
 
 _QUOTE_BASE = "/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}"
-
-
-class _FastApiFileStorage:
-    """Adapter presenting a FastAPI ``UploadFile`` with the Werkzeug ``FileStorage`` contract."""
-
-    def __init__(self, upload: UploadFile) -> None:
-        self.filename: str = upload.filename or ""
-        self.stream: Any = upload.file
-
-    def save(self, dst: str | Path) -> None:
-        self.stream.seek(0)
-        with Path(dst).open("wb") as out:
-            shutil.copyfileobj(self.stream, out)
-        self.stream.seek(0)
 
 
 def _error_response(
@@ -485,7 +470,7 @@ def upload_document_template_route(
     try:
         template = service.create_template(
             loaded,
-            _FastApiFileStorage(file),
+            UploadedFile.from_upload_file(file),
             actor.email,
         )
         logger.info(

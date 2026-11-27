@@ -24,7 +24,9 @@ def __getattr__(name: str) -> Any:
 if __name__ == "__main__":
     import uvicorn
 
-    debug = os.getenv("FLASK_ENV", "production") == "development"
+    from app.config import is_development_env
+
+    debug = is_development_env()
     uvicorn.run(
         "app.asgi:app",
         host="0.0.0.0",

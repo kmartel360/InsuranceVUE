@@ -61,6 +61,15 @@ function openNewCommercialRewriteQuote() {
   });
 }
 
+function openNewGarageAutoRewriteQuote() {
+  tabStore.pendingNewTab = true;
+  router.push({
+    name: "policy-rewrite-garage-auto-quote-new",
+    params: { customerCode: props.customerCode },
+    query: { returnTo: router.currentRoute.value.fullPath },
+  });
+}
+
 function openEditRewriteQuote(quote: PolicyRewriteLineQuote) {
   tabStore.pendingNewTab = true;
   router.push({
@@ -173,6 +182,13 @@ function reloadRewriteIssue() {
           size="small"
           outlined
           @click="openNewCommercialRewriteQuote"
+        />
+        <Button
+          label="New Garage Auto Quote"
+          icon="pi pi-plus"
+          size="small"
+          outlined
+          @click="openNewGarageAutoRewriteQuote"
         />
       </div>
     </div>

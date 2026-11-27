@@ -11,7 +11,7 @@ export interface LineOfBusiness {
   is_active: boolean;
   commission_rate?: number | null;
   business_segment?: "personal" | "commercial" | null;
-  coverage_type?: "auto" | "home" | "commercial" | null;
+  coverage_type?: "auto" | "home" | "commercial" | "garage_auto" | null;
 }
 
 export type CompanyAgreement = ApiSchemas["CompanyAgreementResponse"] & {

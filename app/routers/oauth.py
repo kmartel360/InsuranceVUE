@@ -576,9 +576,15 @@ def buffer_integration_connect(
         info = buffer_service.validate_and_list_channels(payload.api_key, supported_only=True)
         encrypted = encrypt_secret(payload.api_key)
     except buffer_service.BufferIntegrationError as exc:
-        return JSONResponse(status_code=exc.status_code, content={"error": str(exc)})
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"success": False, "error": str(exc), "message": str(exc)},
+        )
     except IntegrationCryptoError as exc:
-        return JSONResponse(status_code=503, content={"error": str(exc)})
+        return JSONResponse(
+            status_code=503,
+            content={"success": False, "error": str(exc), "message": str(exc)},
+        )
 
     now = datetime.now(UTC).replace(tzinfo=None)
     user = session.get(models.User, current_user.id)
@@ -687,9 +693,15 @@ def gemini_integration_connect(
         models_info = gemini_service.validate_api_key(payload.api_key)
         encrypted = encrypt_secret(payload.api_key)
     except gemini_service.GeminiIntegrationError as exc:
-        return JSONResponse(status_code=exc.status_code, content={"error": str(exc)})
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"success": False, "error": str(exc), "message": str(exc)},
+        )
     except IntegrationCryptoError as exc:
-        return JSONResponse(status_code=503, content={"error": str(exc)})
+        return JSONResponse(
+            status_code=503,
+            content={"success": False, "error": str(exc), "message": str(exc)},
+        )
 
     now = datetime.now(UTC).replace(tzinfo=None)
     user = session.get(models.User, current_user.id)

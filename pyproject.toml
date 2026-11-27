@@ -40,6 +40,7 @@ include = [
     "app/services/system_settings_service.py",
     "app/validation",
     "app/utils/core/optimistic_locking.py",
+    "app/utils/uploads.py",
     "scripts/export_openapi.py",
 ]
 reportMissingTypeStubs = false

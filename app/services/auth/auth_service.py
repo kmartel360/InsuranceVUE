@@ -333,7 +333,9 @@ def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
         logger.warning("auth.refresh.unrecognised", user_id=payload.get("user_id"))
         raise AuthError("Refresh token not recognised", 401)
 
-    is_dev = os.getenv("FLASK_ENV", "production") == "development"
+    from app.config import is_development_env
+
+    is_dev = is_development_env()
     if db_token.revoked:
         if not is_dev:
             session.execute(

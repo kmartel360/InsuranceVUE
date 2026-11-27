@@ -33,6 +33,7 @@ import {
 } from "@/services/policyRewriteApi";
 import PolicyRewriteAutoQuoteForm from "@/components/policies/PolicyRewriteAutoQuoteForm.vue";
 import RewriteHomeQuoteForm from "../components/RewriteHomeQuoteForm.vue";
+import RewriteGarageAutoQuoteForm from "../components/RewriteGarageAutoQuoteForm.vue";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
 import RewritePolicyInformationPanel from "../components/RewritePolicyInformationPanel.vue";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
@@ -42,6 +43,7 @@ import RewriteCommercialNonLocationCoverages from "../components/RewriteCommerci
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
 import RewriteHomeContractSnapshot from "../components/RewriteHomeContractSnapshot.vue";
+import RewriteGarageAutoContractSnapshot from "../components/RewriteGarageAutoContractSnapshot.vue";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteContractDetails from "../components/RewriteContractDetails.vue";
 import RewriteChangeComparison from "../components/RewriteChangeComparison.vue";
@@ -53,6 +55,11 @@ import {
   type RewriteHomeLegacyContract,
   type RewriteHomeUnrecordedContract,
 } from "../services/homeReferenceApi";
+import {
+  isGarageAutoContract,
+  normalizeGarageAutoContract,
+  type RewriteGarageAutoContract,
+} from "../services/garageAutoContract";
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency } from "@/utils/formatters";
 import { historyEffectiveDate } from "../services/transactionHistory";
@@ -72,6 +79,7 @@ const members = ref<AccountMember[]>([]);
 type RewriteLineContract =
   | RewriteAutoContract
   | RewriteHomeContract
+  | RewriteGarageAutoContract
   | PolicyRewriteFormContract
   | RewriteCommercialContract;
 
@@ -114,6 +122,10 @@ const baseSnapshot = computed(() => {
     : detail.value?.opening_contract;
 });
 const isHome = computed(() => quote.value?.coverage_type === "home");
+const isGarageAuto = computed(
+  () =>
+    quote.value?.contract_type === "garage_auto" || quote.value?.coverage_type === "garage_auto",
+);
 const isForm = computed(() => quote.value?.contract_type === "form");
 const isCommercial = computed(() => quote.value?.contract_type === "commercial");
 const commercialLatest = computed(() => {
@@ -148,7 +160,7 @@ const differences = computed(() => {
             key,
             label:
               key === "contract_data"
-                ? `${isForm.value || isCommercial.value ? "Commercial" : isHome.value ? "Home" : "Auto"} contract`
+                ? `${isForm.value || isCommercial.value ? "Commercial" : isGarageAuto.value ? "Garage Auto" : isHome.value ? "Home" : "Auto"} contract`
                 : key.replaceAll("_", " "),
             before: { [key]: difference.before },
             after: { [key]: difference.after },
@@ -212,10 +224,28 @@ const homeEditorQuote = computed(() => {
   if (!current || current.coverage_type !== "home" || !isHomeContract(contract)) return null;
   return { ...current, contract_data: normalizeRewriteHomeContract(contract) };
 });
+const garageAutoEditorQuote = computed(() => {
+  const current = editorQuote.value;
+  const contract = current?.contract_data;
+  if (
+    !current ||
+    (current.contract_type !== "garage_auto" && current.coverage_type !== "garage_auto") ||
+    !isGarageAutoContract(contract)
+  )
+    return null;
+  return { ...current, contract_data: normalizeGarageAutoContract(contract) };
+});
 const autoEditorQuote = computed<PolicyRewriteQuote<RewriteAutoContract> | null>(() => {
   const current = editorQuote.value;
   const contract = current?.contract_data;
-  if (!current || current.coverage_type === "home" || !isAutoContract(contract)) return null;
+  if (
+    !current ||
+    current.coverage_type === "home" ||
+    current.coverage_type === "garage_auto" ||
+    current.contract_type === "garage_auto" ||
+    !isAutoContract(contract)
+  )
+    return null;
   return { ...current, contract_data: contract };
 });
 const autoLatestSnapshot = computed(() => {
@@ -232,6 +262,12 @@ const homeSelectedContract = computed(() => {
   const contract = selected.value?.contract_snapshot.contract_data;
   return isHome.value && isHomeContract(contract) ? normalizeRewriteHomeContract(contract) : null;
 });
+const garageAutoSelectedContract = computed(() => {
+  const contract = selected.value?.contract_snapshot.contract_data;
+  return isGarageAuto.value && isGarageAutoContract(contract)
+    ? normalizeGarageAutoContract(contract)
+    : null;
+});
 const formLatestContract = computed(() => {
   const contract = detail.value?.latest_contract.contract_data;
   return isForm.value && isFormContract(contract) ? contract : null;
@@ -243,6 +279,12 @@ const formSelectedContract = computed(() => {
 const homeLatestContract = computed(() => {
   const contract = detail.value?.latest_contract.contract_data;
   return isHome.value && isHomeContract(contract) ? normalizeRewriteHomeContract(contract) : null;
+});
+const garageAutoLatestContract = computed(() => {
+  const contract = detail.value?.latest_contract.contract_data;
+  return isGarageAuto.value && isGarageAutoContract(contract)
+    ? normalizeGarageAutoContract(contract)
+    : null;
 });
 const canFinalizeAtConfirmation = computed(() =>
   confirmation.value === "issue"
@@ -331,6 +373,8 @@ async function load() {
     if (
       loadedQuote.coverage_type !== "auto" &&
       loadedQuote.coverage_type !== "home" &&
+      loadedQuote.coverage_type !== "garage_auto" &&
+      loadedQuote.contract_type !== "garage_auto" &&
       loadedQuote.contract_type !== "form" &&
       loadedQuote.contract_type !== "commercial"
     ) {
@@ -338,7 +382,10 @@ async function load() {
     }
     if (
       (loadedQuote.coverage_type === "home" && !isHomeContract(loadedQuote.contract_data)) ||
-      (loadedQuote.coverage_type === "auto" && !isAutoContract(loadedQuote.contract_data))
+      (loadedQuote.coverage_type === "auto" && !isAutoContract(loadedQuote.contract_data)) ||
+      ((loadedQuote.coverage_type === "garage_auto" ||
+        loadedQuote.contract_type === "garage_auto") &&
+        !isGarageAutoContract(loadedQuote.contract_data))
     ) {
       throw new Error("The saved policy contract is invalid. No changes were loaded.");
     }
@@ -366,7 +413,7 @@ async function load() {
     editing.value = false;
     tabs.setTitle(
       router.currentRoute.value.fullPath,
-      `${loadedQuote.policy_number || (["form", "commercial"].includes(loadedQuote.contract_type ?? "") ? "Commercial" : loadedQuote.coverage_type === "home" ? "Home" : "Auto")} · Changes`,
+      `${loadedQuote.policy_number || (["form", "commercial"].includes(loadedQuote.contract_type ?? "") ? "Commercial" : loadedQuote.contract_type === "garage_auto" || loadedQuote.coverage_type === "garage_auto" ? "Garage Auto" : loadedQuote.coverage_type === "home" ? "Home" : "Auto")} · Changes`,
     );
     const today = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Toronto",
@@ -446,6 +493,14 @@ function saveHomeDraft(
 ) {
   return saveDraft(payload);
 }
+function saveGarageAutoDraft(
+  payload: Pick<
+    PolicyRewriteQuoteInput<RewriteGarageAutoContract>,
+    "named_insured_ids" | "contract_data" | "policy_information"
+  >,
+) {
+  return saveDraft(payload);
+}
 async function review() {
   if (!detail.value || !selected.value || disabled.value) return false;
   busy.value = true;
@@ -493,6 +548,9 @@ async function prepareIssue(
   );
 }
 function prepareHomeIssue(payload: PolicyRewriteQuoteInput<RewriteHomeContract>) {
+  return prepareIssue(payload);
+}
+function prepareGarageAutoIssue(payload: PolicyRewriteQuoteInput<RewriteGarageAutoContract>) {
   return prepareIssue(payload);
 }
 async function saveFormDraft(action: "draft" | "issue" = "draft") {
@@ -763,6 +821,13 @@ onActivated(() => {
             No change draft selected. Start a draft to make changes.
           </p>
         </template>
+        <template v-else-if="isGarageAuto && garageAutoLatestContract">
+          <RewritePolicyInformationSnapshot :snapshot="detail.latest_contract" />
+          <RewriteGarageAutoContractSnapshot :contract="garageAutoLatestContract" />
+          <p class="text-sm text-surface-500">
+            No change draft selected. Start a draft to make changes.
+          </p>
+        </template>
         <RewriteContractDetails v-else-if="autoLatestSnapshot" :snapshot="autoLatestSnapshot">
           <template #changes
             ><p class="text-sm text-surface-500">
@@ -905,6 +970,37 @@ onActivated(() => {
               </TabPanel>
             </template>
           </RewriteHomeQuoteForm>
+          <RewriteGarageAutoQuoteForm
+            v-else-if="garageAutoEditorQuote"
+            :key="editorKey"
+            :customer-code="customerCode"
+            :account="account"
+            :members="members"
+            :quote="garageAutoEditorQuote"
+            :change-draft="{
+              save: saveGarageAutoDraft,
+              issue: prepareGarageAutoIssue,
+            }"
+            @busy="editorBusy = $event"
+            @saved="draftSaved"
+            @cancel="editing = false"
+          >
+            <template #heading>
+              <h3 class="m-0 text-lg font-semibold text-surface-900">
+                Edit Garage Auto change draft
+              </h3>
+            </template>
+            <template #extra-tabs><Tab value="changes">Changes</Tab></template>
+            <template #extra-panels>
+              <TabPanel value="changes" class="pt-4">
+                <RewriteChangeComparison
+                  :differences="differences"
+                  :before="baseSnapshot"
+                  :after="selected.contract_snapshot"
+                />
+              </TabPanel>
+            </template>
+          </RewriteGarageAutoQuoteForm>
           <div
             v-else-if="
               (isForm && formBundle && formContract) || (isCommercial && commercialContract)
@@ -1142,6 +1238,66 @@ onActivated(() => {
             </template>
             <Message v-else severity="error" :closable="false">
               This saved Home change snapshot is invalid. No contract details are shown.
+            </Message>
+          </template>
+          <template v-else-if="isGarageAuto">
+            <template v-if="garageAutoSelectedContract">
+              <RewritePolicyInformationSnapshot :snapshot="selected.contract_snapshot" />
+              <RewriteGarageAutoContractSnapshot :contract="garageAutoSelectedContract" />
+              <section class="space-y-3" aria-label="Garage Auto policy change comparison">
+                <h4 class="m-0 text-sm font-semibold text-surface-900">Change comparison</h4>
+                <RewriteChangeComparison
+                  :differences="differences"
+                  :before="baseSnapshot"
+                  :after="selected.contract_snapshot"
+                />
+              </section>
+              <section
+                v-if="selected.transactions.length"
+                class="space-y-3"
+                aria-label="Change financial transactions"
+              >
+                <h4 class="m-0 text-sm font-semibold text-surface-900">Financial transactions</h4>
+                <div
+                  v-for="transaction in selected.transactions"
+                  :key="transaction.id"
+                  class="flex flex-wrap items-center gap-3 border-t border-surface-200 pt-3"
+                >
+                  <span class="text-sm font-semibold text-surface-900">
+                    {{ transaction.transaction_type === "PCH_REV" ? "Reversal" : "Policy change" }}
+                    #{{ transaction.id }}
+                  </span>
+                  <Tag
+                    :value="transaction.status === 'confirmed' ? 'Finalized' : 'Pending'"
+                    :severity="transaction.status === 'confirmed' ? 'success' : 'warn'"
+                  />
+                  <span class="text-sm text-surface-700">
+                    Premium
+                    {{
+                      transaction.premium == null ? "Pending" : formatCurrency(transaction.premium)
+                    }}
+                    · Statement {{ transaction.statement_month || "Pending" }}
+                  </span>
+                  <span v-if="transaction.status === 'confirmed'" class="text-sm text-surface-700">
+                    Gross {{ formatCurrency(transaction.gross_commission) }} · Brokerage
+                    {{ formatCurrency(transaction.brokerage_amount) }} · Branch
+                    {{ formatCurrency(transaction.branch_amount) }} · Agent
+                    {{ formatCurrency(transaction.agent_amount) }}
+                  </span>
+                  <Button
+                    v-else
+                    label="Finalize financials"
+                    icon="pi pi-calculator"
+                    severity="secondary"
+                    size="small"
+                    :disabled="disabled"
+                    @click="openFinancials(transaction)"
+                  />
+                </div>
+              </section>
+            </template>
+            <Message v-else severity="error" :closable="false">
+              This saved Garage Auto change snapshot is invalid. No contract details are shown.
             </Message>
           </template>
           <RewriteContractDetails

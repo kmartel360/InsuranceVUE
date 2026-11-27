@@ -131,7 +131,14 @@ function toggleExpanded(policy: PolicyRewriteLineQuote) {
 function lobIcon(policy: PolicyRewriteLineQuote): string {
   const lob = (policy.line_of_business_name || "").toLowerCase();
   const cov = (policy.coverage_type || policy.contract_type || "").toLowerCase();
-  if (cov === "auto" || lob.includes("auto") || lob.includes("fleet")) return "pi pi-car";
+  if (
+    cov === "auto" ||
+    cov === "garage_auto" ||
+    lob.includes("auto") ||
+    lob.includes("fleet") ||
+    lob.includes("garage")
+  )
+    return "pi pi-car";
   if (cov === "home" || lob.includes("home") || lob.includes("tenant") || lob.includes("condo"))
     return "pi pi-home";
   if (cov === "commercial" || policy.line_of_business_segment === "commercial")
@@ -161,8 +168,8 @@ function daysUntilExpiry(policy: PolicyRewriteLineQuote): number | null {
 function canPolicyChange(policy: PolicyRewriteLineQuote): boolean {
   return (
     policy.recorded_status !== "cancelled" &&
-    (["form", "commercial"].includes(policy.contract_type || "") ||
-      ["auto", "home"].includes(policy.coverage_type || ""))
+    (["form", "commercial", "garage_auto"].includes(policy.contract_type || "") ||
+      ["auto", "home", "garage_auto"].includes(policy.coverage_type || ""))
   );
 }
 

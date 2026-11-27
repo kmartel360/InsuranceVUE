@@ -53,7 +53,9 @@ def _use_json_logs(explicit: bool | None) -> bool:
         return True
     if fmt == "console":
         return False
-    return os.getenv("FLASK_ENV", "production").lower() != "development"
+    from app.config import is_development_env
+
+    return not is_development_env()
 
 
 _LEADING_KEYS = ("timestamp", "level", "logger", "request_id", "user_id", "method", "path", "event")

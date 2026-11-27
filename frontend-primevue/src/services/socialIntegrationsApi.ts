@@ -1,4 +1,13 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
+
+type ApiSchemas = components["schemas"];
+
+export type BufferConnectRequest = ApiSchemas["BufferConnectRequest"];
+export type GeminiConnectRequest = ApiSchemas["GeminiConnectRequest"];
+export type BufferChannelResponse = ApiSchemas["BufferChannelResponse"];
+export type BufferIntegrationStatusResponse = ApiSchemas["BufferIntegrationStatusResponse"];
+export type GeminiIntegrationStatusResponse = ApiSchemas["GeminiIntegrationStatusResponse"];
 
 export interface BufferChannel {
   id: string;
@@ -21,7 +30,7 @@ export interface BufferIntegrationStatus {
 export interface GeminiIntegrationStatus {
   configured: boolean;
   connected: boolean;
-  source: "user" | "server" | "none";
+  source: GeminiIntegrationStatusResponse["source"];
   connected_at: string | null;
   text_model: string;
   image_model: string;
@@ -35,13 +44,14 @@ export const socialIntegrationsApi = {
   },
 
   connectBuffer(apiKey: string): Promise<{ data: BufferIntegrationStatus }> {
-    return api.post<BufferIntegrationStatus>("/integrations/buffer/connect", {
-      api_key: apiKey,
-    });
+    const payload: BufferConnectRequest = { api_key: apiKey };
+    return api.post<BufferIntegrationStatus>("/integrations/buffer/connect", payload);
   },
 
   disconnectBuffer(): Promise<void> {
-    return api.delete("/integrations/buffer/disconnect").then(() => undefined);
+    return api
+      .delete<ApiSchemas["MessageResponse"]>("/integrations/buffer/disconnect")
+      .then(() => undefined);
   },
 
   getGeminiStatus(): Promise<{ data: GeminiIntegrationStatus }> {
@@ -49,12 +59,13 @@ export const socialIntegrationsApi = {
   },
 
   connectGemini(apiKey: string): Promise<{ data: GeminiIntegrationStatus }> {
-    return api.post<GeminiIntegrationStatus>("/integrations/gemini/connect", {
-      api_key: apiKey,
-    });
+    const payload: GeminiConnectRequest = { api_key: apiKey };
+    return api.post<GeminiIntegrationStatus>("/integrations/gemini/connect", payload);
   },
 
   disconnectGemini(): Promise<void> {
-    return api.delete("/integrations/gemini/disconnect").then(() => undefined);
+    return api
+      .delete<ApiSchemas["MessageResponse"]>("/integrations/gemini/disconnect")
+      .then(() => undefined);
   },
 };

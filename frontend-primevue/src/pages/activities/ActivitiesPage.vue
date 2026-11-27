@@ -3,43 +3,55 @@
     <!-- ── Page header ───────────────────────────────────────────────────── -->
     <div class="flex items-center justify-between gap-4 flex-wrap">
       <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">To-Do &amp; Activities</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+        <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">
+          To-Do &amp; Activities
+        </h2>
+        <p class="text-xs text-surface-500 m-0 mt-0.5">
           Pending financials, open activities, renewals within 20 days, and prospect X-dates
         </p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
         <!-- View toggle -->
-        <div class="flex rounded-lg border border-surface-200 overflow-hidden text-sm">
+        <div
+          class="inline-flex rounded border border-surface-200 bg-surface-100 p-0.5 text-xs"
+          role="group"
+          aria-label="Activities view mode"
+        >
           <button
+            type="button"
             :class="[
-              'px-3 py-1.5 flex items-center gap-1.5 transition-colors cursor-pointer',
+              'rounded-[2px] border-0 px-2.5 py-1 flex items-center gap-1.5 transition-colors cursor-pointer',
               viewMode === 'queue'
-                ? 'bg-primary text-white'
-                : 'bg-surface-0 text-surface-700 hover:bg-surface-50',
+                ? 'bg-surface-0 font-semibold text-surface-900'
+                : 'bg-transparent font-medium text-surface-500 hover:text-surface-900',
             ]"
+            :aria-pressed="viewMode === 'queue'"
             @click="setViewMode('queue')"
           >
             <i class="pi pi-inbox text-xs" /> To-Do Queue
           </button>
           <button
+            type="button"
             :class="[
-              'px-3 py-1.5 flex items-center gap-1.5 transition-colors border-l border-surface-200 cursor-pointer',
+              'rounded-[2px] border-0 px-2.5 py-1 flex items-center gap-1.5 transition-colors cursor-pointer',
               viewMode === 'calendar'
-                ? 'bg-primary text-white'
-                : 'bg-surface-0 text-surface-700 hover:bg-surface-50',
+                ? 'bg-surface-0 font-semibold text-surface-900'
+                : 'bg-transparent font-medium text-surface-500 hover:text-surface-900',
             ]"
+            :aria-pressed="viewMode === 'calendar'"
             @click="setViewMode('calendar')"
           >
             <i class="pi pi-calendar text-xs" /> Calendar
           </button>
           <button
+            type="button"
             :class="[
-              'px-3 py-1.5 flex items-center gap-1.5 transition-colors border-l border-surface-200 cursor-pointer',
+              'rounded-[2px] border-0 px-2.5 py-1 flex items-center gap-1.5 transition-colors cursor-pointer',
               viewMode === 'list'
-                ? 'bg-primary text-white'
-                : 'bg-surface-0 text-surface-700 hover:bg-surface-50',
+                ? 'bg-surface-0 font-semibold text-surface-900'
+                : 'bg-transparent font-medium text-surface-500 hover:text-surface-900',
             ]"
+            :aria-pressed="viewMode === 'list'"
             @click="setViewMode('list')"
           >
             <i class="pi pi-list text-xs" /> All Activities
@@ -52,9 +64,11 @@
           icon="pi pi-calendar-plus"
           severity="secondary"
           outlined
+          size="small"
+          class="h-8!"
           @click="openCreateGcalEvent()"
         />
-        <Button label="New Activity" icon="pi pi-plus" @click="openCreate()" />
+        <Button label="New Activity" icon="pi pi-plus" size="small" class="h-8!" @click="openCreate()" />
       </div>
     </div>
 
@@ -68,7 +82,7 @@
     />
 
     <!-- ── Filters (Calendar & List views) ───────────────────────────────── -->
-    <Card v-if="viewMode !== 'queue'" class="shadow-sm!">
+    <Card v-if="viewMode !== 'queue'">
       <template #content>
         <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
           <div>
@@ -145,21 +159,25 @@
         <!-- Google Calendar indicator -->
         <div
           v-if="gcalConnected"
-          class="mt-3 flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200"
+          class="mt-3 flex flex-wrap items-center gap-3 px-3 py-2 bg-emerald-50 rounded-[2px] border border-emerald-200 border-l-[3px] border-l-emerald-600 dark:border-emerald-800/60 dark:bg-emerald-950/40"
         >
-          <i class="pi pi-google text-green-700" />
-          <span class="text-sm text-green-800 flex-1">
+          <i class="pi pi-google text-emerald-700 dark:text-emerald-400 text-xs" />
+          <span class="text-xs text-emerald-800 dark:text-emerald-200 flex-1">
             Google Calendar connected
             <span v-if="gcalEmail" class="font-semibold ml-1">{{ gcalEmail }}</span>
-            <span class="text-xs text-green-600 ml-1">(green events)</span>
+            <span class="text-xs text-emerald-700/80 dark:text-emerald-300/80 ml-1"
+              >(green events)</span
+            >
           </span>
-          <span v-if="gcalLastSynced" class="text-xs text-green-600 shrink-0">
+          <span v-if="gcalLastSynced" class="text-xs text-emerald-700 dark:text-emerald-300 shrink-0">
             Synced {{ gcalLastSyncedLabel }}
           </span>
-          <span class="text-xs text-green-500 shrink-0">· auto-syncs every 5 min</span>
+          <span class="text-xs text-emerald-700/80 dark:text-emerald-300/80 shrink-0"
+            >&middot; auto-syncs every 5 min</span
+          >
           <RouterLink
             to="/account-settings?tab=integrations"
-            class="text-xs text-green-700 underline shrink-0"
+            class="text-xs font-semibold text-emerald-800 dark:text-emerald-300 underline shrink-0"
           >
             Manage connection
           </RouterLink>
@@ -168,9 +186,9 @@
         <!-- List mode bulk actions -->
         <div
           v-if="viewMode === 'list' && selected.length"
-          class="mt-3 flex items-center gap-3 p-3 bg-surface-50 rounded-lg border border-surface-200"
+          class="mt-3 flex items-center gap-3 px-3 py-2 bg-surface-50 rounded-[2px] border border-surface-200"
         >
-          <span class="text-sm text-surface-700">
+          <span class="text-xs text-surface-700 tabular-nums">
             <span class="font-semibold text-surface-900">{{ selected.length }}</span> selected
           </span>
           <Button
@@ -196,42 +214,41 @@
 
     <!-- ── Calendar View ─────────────────────────────────────────────────── -->
     <template v-if="viewMode === 'calendar'">
-      <Card class="shadow-sm!">
+      <Card>
         <template #content>
           <FullCalendar ref="calendarRef" :options="calendarOptions" class="icm-calendar" />
         </template>
       </Card>
 
       <!-- Unscheduled activities -->
-      <Card v-if="unscheduledActivities.length > 0" class="shadow-sm!">
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-            Unscheduled
-            <span class="text-xs text-surface-400 font-normal normal-case ml-2"
-              >(open, no follow-up date set)</span
-            >
-          </span>
-        </template>
-        <template #content>
-          <div class="flex flex-wrap gap-2">
-            <div
-              v-for="a in unscheduledActivities"
-              :key="a.id"
-              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-surface-200 bg-surface-50 cursor-pointer hover:bg-surface-100 transition-colors"
-              @click="openEdit(a)"
-            >
-              <span :class="['w-2 h-2 rounded-full shrink-0', priorityDotClass(a.priority)]" />
-              <span class="text-sm font-semibold text-surface-900">{{ a.title }}</span>
-              <span v-if="a.client_name" class="text-xs text-surface-500">{{ a.client_name }}</span>
-            </div>
+      <section v-if="unscheduledActivities.length > 0" class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Unscheduled
+            </span>
+            <span class="text-xs text-surface-400">(open, no follow-up date set)</span>
           </div>
-        </template>
-      </Card>
+        </div>
+        <div class="p-4 flex flex-wrap gap-2">
+          <button
+            v-for="a in unscheduledActivities"
+            :key="a.id"
+            type="button"
+            class="flex items-center gap-2 px-2.5 py-1.5 rounded-[2px] border border-surface-200 bg-surface-50 cursor-pointer hover:bg-surface-100 transition-colors text-left"
+            @click="openEdit(a)"
+          >
+            <span :class="['h-1.5 w-1.5 rounded-none shrink-0', priorityDotClass(a.priority)]" />
+            <span class="text-xs font-semibold text-surface-900">{{ a.title }}</span>
+            <span v-if="a.client_name" class="text-xs text-surface-500">{{ a.client_name }}</span>
+          </button>
+        </div>
+      </section>
     </template>
 
     <!-- ── List View ─────────────────────────────────────────────────────── -->
     <template v-else-if="viewMode === 'list'">
-      <Card class="shadow-sm!">
+      <Card>
         <template #content>
           <DataTable
             v-model:selection="selected"
@@ -333,8 +350,9 @@
                   <Button
                     icon="pi pi-pencil"
                     text
-                    rounded
                     size="small"
+                    severity="secondary"
+                    class="h-7! w-7!"
                     v-tooltip.top="'Edit'"
                     @click="openEdit(data)"
                   />

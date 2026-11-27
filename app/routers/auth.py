@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import secrets
 from typing import Any, Literal
 
@@ -51,7 +50,9 @@ router = create_router(prefix="/api/auth", tags=["Auth & IAM"])
 
 
 def _cookie_secure() -> bool:
-    return os.getenv("FLASK_ENV", "production") != "development"
+    from app.config import is_development_env
+
+    return not is_development_env()
 
 
 def _cookie_samesite(secure: bool) -> Literal["none", "lax"]:

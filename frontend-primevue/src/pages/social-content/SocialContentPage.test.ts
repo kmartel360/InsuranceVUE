@@ -16,9 +16,12 @@ const mocks = vi.hoisted(() => ({
   deleteDraft: vi.fn(),
   markPublished: vi.fn(),
   generateCampaignCopy: vi.fn(),
+  generateImage: vi.fn(),
+  getBranding: vi.fn(),
   listBufferChannels: vi.fn(),
   sendToBuffer: vi.fn(),
   syncBufferStatus: vi.fn(),
+  getGeminiStatus: vi.fn(),
   routerPush: vi.fn(),
   toast: vi.fn(),
   confirm: vi.fn(),
@@ -35,11 +38,18 @@ vi.mock("@/services/socialContentApi", () => ({
     deleteDraft: mocks.deleteDraft,
     markPublished: mocks.markPublished,
     generateCampaignCopy: mocks.generateCampaignCopy,
+    generateImage: mocks.generateImage,
+    getBranding: mocks.getBranding,
     listBufferChannels: mocks.listBufferChannels,
     sendToBuffer: mocks.sendToBuffer,
     syncBufferStatus: mocks.syncBufferStatus,
   },
   socialAssetUrl: (asset: { content_url: string }) => asset.content_url,
+}));
+vi.mock("@/services/socialIntegrationsApi", () => ({
+  socialIntegrationsApi: {
+    getGeminiStatus: mocks.getGeminiStatus,
+  },
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.routerPush }) }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
@@ -75,18 +85,59 @@ beforeEach(() => {
   }));
   mocks.listAssets.mockResolvedValue(emptyPage);
   mocks.listDrafts.mockResolvedValue(emptyPage);
+  mocks.getBranding.mockResolvedValue({
+    business_name: "All-Risks",
+    broker_name: "Kevin Martel",
+    tagline: "Protect what matters most.",
+    email: "",
+    phone: "",
+    website: "",
+    primary_color: "#152638",
+    secondary_color: "#009ddc",
+    guidelines: "",
+    logo_asset_id: null,
+  });
+  mocks.getGeminiStatus.mockResolvedValue({
+    data: {
+      configured: true,
+      connected: true,
+      source: "user",
+      connected_at: "2026-11-27T10:00:00Z",
+      text_model: "gemini-2.5-flash",
+      image_model: "gemini-2.5-flash-image",
+    },
+  });
   mocks.listBufferChannels.mockResolvedValue({
     connected: true,
     organization_name: "Martel Insurance",
     publish_now_enabled: false,
     channels: [
-      { id: "ch_fb_1", name: "All-Risks Facebook", service: "facebook", organization_id: "org_1", organization_name: "Martel Insurance" },
-      { id: "ch_ig_1", name: "All-Risks Instagram", service: "instagram", organization_id: "org_1", organization_name: "Martel Insurance" },
+      {
+        id: "ch_fb_1",
+        name: "All-Risks Facebook",
+        service: "facebook",
+        organization_id: "org_1",
+        organization_name: "Martel Insurance",
+      },
+      {
+        id: "ch_ig_1",
+        name: "All-Risks Instagram",
+        service: "instagram",
+        organization_id: "org_1",
+        organization_name: "Martel Insurance",
+      },
     ],
   });
   mocks.importStarterPack.mockResolvedValue({ imported: 12, skipped: 0 });
   mocks.uploadAsset.mockResolvedValue({ id: 2, original_filename: "asset.png" });
-  mocks.createDraft.mockResolvedValue({ id: 3 });
+  mocks.createDraft.mockResolvedValue({
+    id: 3,
+    title: "Roofing operations review",
+    caption: "Questions about your business insurance?",
+    platforms: ["facebook"],
+    status: "draft",
+    asset: null,
+  });
   mocks.updateDraft.mockResolvedValue({ id: 3 });
   mocks.deleteDraft.mockResolvedValue(undefined);
   mocks.deleteAsset.mockResolvedValue(undefined);
@@ -95,9 +146,25 @@ beforeEach(() => {
     title: "Protect your home before winter",
     caption: "Talk with your broker about preparing your home coverage for winter.",
   });
+  mocks.generateImage.mockResolvedValue({
+    image_base64: "AQID",
+    mime_type: "image/png",
+    width: 1080,
+    height: 1350,
+  });
   mocks.sendToBuffer.mockResolvedValue({
     draft: { id: 10, status: "ready" },
-    deliveries: [{ id: 1, channel_id: "ch_fb_1", channel_name: "All-Risks Facebook", service: "facebook", buffer_post_id: "buf_1", mode: "draft", status: "draft" }],
+    deliveries: [
+      {
+        id: 1,
+        channel_id: "ch_fb_1",
+        channel_name: "All-Risks Facebook",
+        service: "facebook",
+        buffer_post_id: "buf_1",
+        mode: "draft",
+        status: "draft",
+      },
+    ],
     errors: [],
   });
   mocks.syncBufferStatus.mockResolvedValue({ id: 10, status: "published" });
@@ -115,45 +182,62 @@ function button(label: string) {
   return wrapper.findAllComponents(Button).find((component) => component.props("label") === label)!;
 }
 
-describe("Social Content workspace", () => {
-  it("loads private draft, asset, and Buffer channel lists and shows the useful empty state", async () => {
+describe("Social Content workspace (Gemini + Buffer Studio)", () => {
+  it("loads drafts, assets, Gemini status, and Buffer channels into the KPI strip", async () => {
     await flushPromises();
     expect(mocks.listDrafts).toHaveBeenCalledOnce();
     expect(mocks.listAssets).toHaveBeenCalledOnce();
     expect(mocks.listBufferChannels).toHaveBeenCalledOnce();
+    expect(mocks.getGeminiStatus).toHaveBeenCalledOnce();
     expect(wrapper.text()).toContain("No posts in this view");
-    expect(wrapper.text()).toContain("Your asset library is empty");
-    expect(wrapper.text()).toContain("Buffer: 2 channels");
+    expect(wrapper.text()).toContain("2 channels");
+    expect(wrapper.text()).toContain("Safe mode (Publish Now off)");
+    expect(wrapper.text()).toContain("gemini-2.5-flash");
   });
 
-  it("creates a Facebook post draft without invoking publishing", async () => {
+  it("shows a setup banner when Gemini or Buffer is not connected", async () => {
+    mocks.getGeminiStatus.mockResolvedValue({
+      data: {
+        configured: true,
+        connected: false,
+        source: "none",
+        connected_at: null,
+        text_model: "gemini-2.5-flash",
+        image_model: "gemini-2.5-flash-image",
+      },
+    });
+    wrapper.unmount();
+    wrapper = mount(SocialContentPage, {
+      global: { plugins: [PrimeVue, ConfirmationService], stubs: componentStubs },
+    });
     await flushPromises();
-    await button("New Post").trigger("click");
-    const title = document.body.querySelector<HTMLInputElement>("#social-post-title")!;
-    title.value = "Roofing operations review";
-    title.dispatchEvent(new Event("input", { bubbles: true }));
-    const caption = document.body.querySelector<HTMLTextAreaElement>("#social-post-caption")!;
-    caption.value = "Questions about your business insurance?";
-    caption.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(wrapper.text()).toContain("Setup needed:");
+    expect(wrapper.text()).toContain("Configure in Integrations");
+  });
+
+  it("creates a Facebook post draft in Gemini Studio without invoking publishing", async () => {
+    await flushPromises();
+    await wrapper.find("#social-post-title").setValue("Roofing operations review");
+    await wrapper.find("#social-post-caption").setValue("Questions about your business insurance?");
     await flushPromises();
     await button("Save Draft").trigger("click");
     await flushPromises();
-    expect(mocks.createDraft).toHaveBeenCalledWith(expect.objectContaining({
-      title: "Roofing operations review",
-      caption: "Questions about your business insurance?",
-      platforms: ["facebook"],
-      status: "draft",
-    }));
+    expect(mocks.createDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Roofing operations review",
+        caption: "Questions about your business insurance?",
+        platforms: ["facebook"],
+        status: "draft",
+      }),
+    );
     expect(mocks.markPublished).not.toHaveBeenCalled();
   });
 
-  it("uses Google Gemini to fill editable post fields without saving automatically", async () => {
+  it("uses Google Gemini to fill editable studio fields and live preview without saving automatically", async () => {
     await flushPromises();
-    await button("New Post").trigger("click");
-    await button("Draft with Gemini").trigger("click");
-    const brief = document.body.querySelector<HTMLTextAreaElement>("#gemini-campaign-brief")!;
-    brief.value = "Encourage homeowners to review seasonal risks";
-    brief.dispatchEvent(new Event("input", { bubbles: true }));
+    await wrapper.find("#gemini-campaign-brief").setValue(
+      "Encourage homeowners to review seasonal risks",
+    );
     await flushPromises();
     await button("Generate Draft").trigger("click");
     await flushPromises();
@@ -164,10 +248,13 @@ describe("Social Content workspace", () => {
       platforms: ["facebook"],
       tone: "professional",
     });
-    expect(document.body.querySelector<HTMLInputElement>("#social-post-title")?.value)
-      .toBe("Protect your home before winter");
-    expect(document.body.querySelector<HTMLTextAreaElement>("#social-post-caption")?.value)
-      .toBe("Talk with your broker about preparing your home coverage for winter.");
+    expect((wrapper.find("#social-post-title").element as HTMLInputElement).value).toBe(
+      "Protect your home before winter",
+    );
+    expect((wrapper.find("#social-post-caption").element as HTMLTextAreaElement).value).toBe(
+      "Talk with your broker about preparing your home coverage for winter.",
+    );
+    expect(wrapper.text()).toContain("Talk with your broker about preparing your home coverage");
     expect(mocks.createDraft).not.toHaveBeenCalled();
   });
 
@@ -212,7 +299,9 @@ describe("Social Content workspace", () => {
     await flushPromises();
     expect(mocks.importStarterPack).toHaveBeenCalledOnce();
     expect(mocks.listAssets).toHaveBeenCalledTimes(2);
-    expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ summary: "Attempt 5 assets imported" }));
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ summary: "Attempt 5 assets imported" }),
+    );
   });
 
   it("opens a full-size, uncropped asset preview with image details", async () => {
@@ -253,10 +342,5 @@ describe("Social Content workspace", () => {
     await flushPromises();
     expect(mocks.uploadAsset).toHaveBeenCalledWith(file, "A roofing crew on a residential roof");
     expect(mocks.listAssets).toHaveBeenCalledTimes(2);
-  });
-
-  it("offers the asset library tab", async () => {
-    await flushPromises();
-    expect(wrapper.text()).toContain("Asset Library");
   });
 });

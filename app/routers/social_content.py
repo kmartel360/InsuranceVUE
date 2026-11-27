@@ -24,7 +24,6 @@ from fastapi import Depends, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
-from werkzeug.utils import secure_filename
 
 import models
 from app.config import get_config, get_instance_path
@@ -54,6 +53,7 @@ from app.schemas.social_content import (
 from app.services.buffer import buffer_service
 from app.services.gemini import social_generation_service as gemini_service
 from app.utils.core.audit import create_audit_log
+from app.utils.uploads import secure_filename
 
 logger = structlog.get_logger(__name__)
 
@@ -83,7 +83,10 @@ _STARTER_ASSETS: tuple[tuple[str, str], ...] = (
 
 
 def _error(message: str, status_code: int) -> JSONResponse:
-    return JSONResponse(status_code=status_code, content={"success": False, "error": message})
+    return JSONResponse(
+        status_code=status_code,
+        content={"success": False, "error": message, "message": message},
+    )
 
 
 def _asset_to_dict(asset: Any) -> dict[str, Any]:
@@ -325,7 +328,7 @@ def generate_social_image_route(
             profile.settings.get("guidelines", "") if profile else "",
         )
         if len(content) > _MAX_ASSET_BYTES or _inspect_image(content) is None:
-            return _error("The image service returned an invalid or oversized image.", 502)
+            return _error("The image service returned an invalid or oversized image.", 503)
         composed = gemini_service.compose_branding(
             content, payload.format, settings, logo_content
         )
@@ -926,7 +929,7 @@ def send_draft_to_buffer_route(
     session.refresh(draft)
 
     if succeeded == 0:
-        return _error(errors[0] if errors else "Could not send this post to Buffer.", 502)
+        return _error(errors[0] if errors else "Could not send this post to Buffer.", 400)
 
     logger.info(
         "social_content.sent_to_buffer",

@@ -186,7 +186,7 @@ def build_quote_options(
             models.LineOfBusiness.business_segment == "commercial",
             sa.or_(
                 models.LineOfBusiness.coverage_type.is_(None),
-                models.LineOfBusiness.coverage_type.notin_(("auto", "home")),
+                models.LineOfBusiness.coverage_type.notin_(("auto", "home", "garage_auto")),
             ),
         )
     else:
@@ -330,7 +330,7 @@ def list_account_quotes(
                         models.LineOfBusiness.business_segment == "commercial",
                         sa.or_(
                             models.LineOfBusiness.coverage_type.is_(None),
-                            models.LineOfBusiness.coverage_type.notin_(("auto", "home")),
+                            models.LineOfBusiness.coverage_type.notin_(("auto", "home", "garage_auto")),
                         ),
                     ),
                 )

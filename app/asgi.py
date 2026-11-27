@@ -216,6 +216,8 @@ def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
         handler = getattr(request.state, "handled_by", "fastapi")
         response.headers["X-Request-ID"] = req_id
+        if request.method != "OPTIONS":
+            apply_cors_headers(request, response, fastapi_app.state.cors_origins)
 
         if request.method != "OPTIONS":
             log_fields: dict[str, Any] = {

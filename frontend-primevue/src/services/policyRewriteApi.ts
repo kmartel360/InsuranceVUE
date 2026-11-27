@@ -1520,7 +1520,7 @@ export interface PolicyRewriteQuote<TContract = RewriteAutoContract> {
   line_of_business_id: number;
   line_of_business_name: string;
   coverage_type?: string;
-  contract_type?: "auto" | "home" | "template" | "form" | "commercial";
+  contract_type?: "auto" | "home" | "template" | "form" | "commercial" | "garage_auto";
   broker_information?: RewriteBrokerInformation;
   contract_warnings?: string[];
   line_of_business_segment?: "personal" | "commercial" | null;
@@ -2197,7 +2197,7 @@ export const policyRewriteApi = {
   async quoteOptions(
     customerCode: string,
     startDate: string,
-    coverageType: "auto" | "home" | "template" | "form" | "commercial",
+    coverageType: "auto" | "home" | "template" | "form" | "commercial" | "garage_auto",
   ): Promise<PolicyRewriteQuoteOptions> {
     const response = await api.get<ApiEnvelope<PolicyRewriteQuoteOptions>>(
       `/accounts/${customerCode}/policy-rewrite/quote-options`,
@@ -2208,7 +2208,7 @@ export const policyRewriteApi = {
 
   async listQuotes(
     customerCode: string,
-    coverageType?: "auto" | "home" | "template" | "form" | "commercial",
+    coverageType?: "auto" | "home" | "template" | "form" | "commercial" | "garage_auto",
   ): Promise<PolicyRewriteLineQuote[]> {
     const path = `/accounts/${customerCode}/policy-rewrite/quotes`;
     const response = coverageType

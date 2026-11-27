@@ -196,7 +196,7 @@ def main():
         from app.services.policy.rewrite_documents.mapping import MappingValue
         configuration = json.loads(arguments.mappings.read_text())
         contract_type = configuration.get("contract_type")
-        if contract_type not in {"auto", "home", "commercial"}:
+        if contract_type not in {"auto", "home", "commercial", "garage_auto"}:
             raise ValueError("Offline mapping validation needs an explicit prebuilt contract_type; validate builder Forms in the application.")
         mappings = {name: MappingValue().deserialize(value)
                     for name, value in configuration["field_mappings"].items()}

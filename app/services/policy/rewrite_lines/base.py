@@ -82,7 +82,7 @@ def _line_key(line):
         return TEMPLATE_KEY
     if (
         getattr(line, "business_segment", None) == "commercial"
-        and line.coverage_type not in ("auto", "home")
+        and line.coverage_type not in ("auto", "home", "garage_auto")
         and "commercial" in _ADAPTERS
     ):
         return "commercial"

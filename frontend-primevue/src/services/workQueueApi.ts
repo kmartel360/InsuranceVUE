@@ -133,12 +133,19 @@ export const WORK_QUEUE_KIND_META: Record<
   },
 };
 
-type RewriteContractType = "auto" | "home" | "template" | "form" | "commercial";
+type RewriteContractType = "auto" | "home" | "template" | "form" | "commercial" | "garage_auto";
 
 function toRewriteRouteTarget(
   item: Pick<WorkQueueItemBase, "contract_type" | "coverage_type">,
 ): { coverage_type: string; contract_type?: RewriteContractType } {
-  const validContracts: RewriteContractType[] = ["auto", "home", "template", "form", "commercial"];
+  const validContracts: RewriteContractType[] = [
+    "auto",
+    "home",
+    "template",
+    "form",
+    "commercial",
+    "garage_auto",
+  ];
   const contractType = validContracts.find((c) => c === item.contract_type);
   return {
     coverage_type: item.coverage_type ?? "auto",

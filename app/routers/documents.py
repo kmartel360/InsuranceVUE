@@ -26,8 +26,6 @@ from fastapi import Body, Depends, File, Form, Query, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
-from werkzeug.datastructures import FileStorage
-from werkzeug.utils import secure_filename
 
 import models
 from app.extensions import db
@@ -63,6 +61,7 @@ from app.services.auth.rbac import account_in_scope, apply_account_visibility
 from app.utils.core.audit import create_audit_log
 from app.utils.documents.document_service import DocumentService
 from app.utils.documents.pdf_conversion import convert_docx_to_pdf, convert_image_to_pdf
+from app.utils.uploads import UploadedFile, secure_filename
 
 logger = structlog.get_logger(__name__)
 
@@ -118,13 +117,8 @@ def _validate_upload_filename(filename: str | None) -> tuple[str, str]:
     return safe_name, ext.lower()
 
 
-def _as_file_storage(upload: UploadFile) -> FileStorage:
-    upload.file.seek(0)
-    return FileStorage(
-        stream=upload.file,
-        filename=upload.filename or "",
-        content_type=upload.content_type or "application/octet-stream",
-    )
+def _as_file_storage(upload: UploadFile) -> UploadedFile:
+    return UploadedFile.from_upload_file(upload)
 
 
 def _actor_label(actor: models.User) -> str:

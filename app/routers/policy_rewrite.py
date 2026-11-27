@@ -694,7 +694,7 @@ def correct_quote_assets_route(
         current_snapshot["contract_data"] = json_safe(corrected)
         quote.contract_data = json_safe(corrected)
         if (
-            (adapter.key == "home" and corrected.get("locations"))
+            (adapter.key in ("home", "garage_auto") and corrected.get("locations"))
             or (adapter.key == "auto" and (corrected.get("vehicles") or corrected.get("drivers")))
             or adapter.key == "commercial"
         ):

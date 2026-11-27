@@ -748,7 +748,7 @@ def _load(contract):
 
 
 def _bind_line(line, contract):
-    if line.business_segment != "commercial" or line.coverage_type in ("auto", "home"):
+    if line.business_segment != "commercial" or line.coverage_type in ("auto", "home", "garage_auto"):
         raise PolicyRewriteQuoteError("Select a commercial line of business for this contract.", 422)
     return contract
 

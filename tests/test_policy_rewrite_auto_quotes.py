@@ -2096,10 +2096,10 @@ def test_rewrite_document_template_upload_resolves_branded_replacement(
     app, db, tmp_path, monkeypatch,
 ):
     from docx import Document as WordDocument
-    from werkzeug.datastructures import FileStorage
 
     from app.services.policy.rewrite_documents import service
     from app.utils.documents.document_service import DocumentService
+    from app.utils.uploads import UploadedFile
 
     monkeypatch.setattr(DocumentService, "PROJECT_ROOT", tmp_path)
     category = models.DocumentCategory(
@@ -2131,7 +2131,7 @@ def test_rewrite_document_template_upload_resolves_branded_replacement(
     stream = io.BytesIO()
     document.save(stream)
     stream.seek(0)
-    upload = FileStorage(stream=stream, filename="branded.docx")
+    upload = UploadedFile(stream=stream, filename="branded.docx")
 
     replacement = service.create_template(
         {

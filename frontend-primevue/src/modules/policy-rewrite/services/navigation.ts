@@ -9,8 +9,10 @@ export function rewritePolicyRoute(
       ? "commercial"
       : policy.contract_type === "form"
         ? "form"
-        : policy.coverage_type === "home"
-          ? "home"
-          : "auto";
+        : policy.contract_type === "garage_auto" || policy.coverage_type === "garage_auto"
+          ? "garage-auto"
+          : policy.coverage_type === "home"
+            ? "home"
+            : "auto";
   return `policy-rewrite-${type}-${view}`;
 }

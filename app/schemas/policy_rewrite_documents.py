@@ -29,7 +29,7 @@ RewriteDocumentPurposeLiteral = Literal[
     "insurer_form",
     "other",
 ]
-RewriteDocumentContractTypeLiteral = Literal["auto", "home", "commercial", "form", "template"]
+RewriteDocumentContractTypeLiteral = Literal["auto", "home", "commercial", "garage_auto", "form", "template"]
 RewriteDocumentSelectionTypeLiteral = Literal["policy", "vehicle", "location"]
 RewriteDocumentFileTypeLiteral = Literal["docx", "pdf_form"]
 RewriteDocumentInputTypeLiteral = Literal["text", "date", "number", "checkbox", "entity", "choice"]

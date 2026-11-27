@@ -16,10 +16,10 @@ from docxtpl import DocxTemplate
 from jinja2 import StrictUndefined
 from jinja2.sandbox import SandboxedEnvironment
 from pypdf.errors import PdfReadError
-from werkzeug.utils import secure_filename
 
 import models
 from app.extensions import db
+from app.utils.uploads import secure_filename
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_documents.context import (
     build_document_context, build_field_catalogue, coverage_form_version, document_adapter, validate_selection_type,

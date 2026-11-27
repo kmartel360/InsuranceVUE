@@ -204,9 +204,9 @@ def document_adapter(line, contract_type):
     adapter = rewrite_lines.adapter_by_key(contract_type)
     if line is not None:
         matches = (
-            (contract_type in {"auto", "home"} and line.coverage_type == contract_type)
+            (contract_type in {"auto", "home", "garage_auto"} and line.coverage_type == contract_type)
             or (contract_type == "commercial" and line.business_segment == "commercial"
-                and line.coverage_type not in {"auto", "home"})
+                and line.coverage_type not in {"auto", "home", "garage_auto"})
             or (contract_type == "template" and line.coverage_template_id is not None)
             or contract_type == "form"
         )
@@ -263,9 +263,9 @@ def build_field_catalogue(*, line_of_business_id=None, contract_type=None, form_
 
 def validate_selection_type(selection_type, contract_type):
     allowed = {
-        "policy": {None, "auto", "home", "commercial", "form", "template"},
+        "policy": {None, "auto", "home", "commercial", "garage_auto", "form", "template"},
         "vehicle": {"auto"},
-        "location": {"home", "commercial", "form"},
+        "location": {"home", "commercial", "garage_auto", "form"},
     }
     if contract_type not in allowed.get(selection_type, set()):
         raise PolicyRewriteQuoteError("The selected print context is not available for this document source.", 422)
@@ -424,7 +424,7 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
                 if row.get("vin"):
                     label += f" - {row['vin']}"
             else:
-                address = row.get("address") or row.get("property") or {}
+                address = row.get("address") or row.get("property") or row
                 description = ", ".join(str(address.get(key) or "").strip()
                                         for key in ("address1", "city") if address.get(key))
                 if not description:
