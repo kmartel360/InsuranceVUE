@@ -1058,10 +1058,15 @@ def merge_documents(
                         raise RuntimeError(f"Unsupported file type: {item['mime_type']}")
 
                     merger.append(pdf_to_add)
-                except Exception as exc:
+                except Exception:
+                    logger.exception(
+                        "documents.merge.item_failed",
+                        document_id=item["doc"].id,
+                        filename=item["doc"].filename,
+                    )
                     return JSONResponse(
                         status_code=status.HTTP_400_BAD_REQUEST,
-                        content={"error": f"Failed to process {item['doc'].filename}: {exc}"},
+                        content={"error": f"Failed to process {item['doc'].filename}"},
                     )
 
             policy_number: str | None = None

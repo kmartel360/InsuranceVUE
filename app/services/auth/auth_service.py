@@ -535,6 +535,18 @@ def reset_user_password(session: Session, *, reset_token: str, new_password: str
         )
         .values(revoked=True)
     )
+    from app.extensions import db
+    from app.observability import bind_actor
+    from app.utils.core.audit import create_audit_log
+
+    bind_actor(user.id, user.email, brokerage_id=user.brokerage_id, branch_id=user.branch_id)
+    create_audit_log(
+        db,
+        operation="password_reset",
+        entity_type="User",
+        entity_id=str(user.id),
+        note="Password reset completed; active sessions revoked",
+    )
     session.commit()
     for row_jti, row_exp in active_rows:
         mark_session_revoked_in_cache(str(row_jti), row_exp)

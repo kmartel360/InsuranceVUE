@@ -78,8 +78,21 @@ class _MaxBodySizeMiddleware:
             },
             status_code=413,
         )
+        req_id = sanitize_request_id(request.headers.get("x-request-id"))
+        response.headers["X-Request-ID"] = req_id
         apply_security_headers(request, response)
         apply_cors_headers(request, response, self.cors_origins)
+        from app.services.auth.rate_limit import _client_ip
+
+        logger.warning(
+            "http.request",
+            request_id=req_id,
+            method=request.method,
+            path=request.url.path,
+            status_code=413,
+            client_ip=_client_ip(request),
+            handler="max_body_size",
+        )
         return response
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -202,6 +215,7 @@ def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
                 response = await call_next(request)
         except Exception:
             duration_ms = round((time.perf_counter() - started) * 1000, 2)
+            request.state._unhandled_logged = True
             logger.exception(
                 "http.request.unhandled_error",
                 duration_ms=duration_ms,
@@ -218,11 +232,17 @@ def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
             apply_cors_headers(request, response, fastapi_app.state.cors_origins)
 
         if request.method != "OPTIONS":
+            from app.services.auth.rate_limit import _client_ip
+
+            user_agent = (request.headers.get("user-agent") or "")[:200]
             log_fields: dict[str, Any] = {
                 "status_code": response.status_code,
                 "duration_ms": duration_ms,
                 "handler": handler,
+                "client_ip": _client_ip(request),
             }
+            if user_agent:
+                log_fields["user_agent"] = user_agent
             if response.status_code >= 500:
                 logger.error("http.request", **log_fields)
             elif response.status_code >= 400:
@@ -323,9 +343,15 @@ def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
     @fastapi_app.exception_handler(Exception)
     async def handle_unhandled_exception(
         request: Request,
-        _exc: Exception,
+        exc: Exception,
     ) -> JSONResponse:
-        db.session.rollback()
+        if not getattr(request.state, "_unhandled_logged", False):
+            logger.exception(
+                "http.request.unhandled_outer_error",
+                method=request.method,
+                path=request.url.path,
+                exc_info=exc,
+            )
         response = JSONResponse(
             {
                 "success": False,

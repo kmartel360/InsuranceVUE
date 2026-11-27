@@ -22,8 +22,32 @@ import { useTheme } from "@/composables/useTheme";
 import App from "./App.vue";
 import router from "./router";
 import "./assets/main.css";
+import { showApiError } from "@/utils/globalErrorHandler";
 
 const app = createApp(App);
+
+app.config.errorHandler = (err, _instance, info) => {
+  const message = err instanceof Error ? err.message : String(err);
+  console.error("[Vue errorHandler]", info, err);
+  showApiError(undefined, window.location.pathname, `${message} (${info})`);
+};
+
+window.addEventListener("error", (event) => {
+  const message = event.message || "Unexpected runtime error";
+  if (message.includes("ResizeObserver loop")) return;
+  console.error("[window.error]", message, event.error);
+});
+
+window.addEventListener("unhandledrejection", (event) => {
+  const reason = event.reason;
+  // Axios API rejections are already handled by the response interceptor
+  if (reason && typeof reason === "object" && ("isAxiosError" in reason || "type" in reason)) {
+    return;
+  }
+  const message = reason instanceof Error ? reason.message : String(reason ?? "Unhandled rejection");
+  console.error("[window.unhandledrejection]", reason);
+  showApiError(undefined, window.location.pathname, message);
+});
 
 app.use(createPinia());
 app.use(router);

@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 
 import models
 from app.config import get_config
+from app.extensions import db
 from app.fastapi_deps import get_current_user, get_db
-from app.observability import get_logger
+from app.observability import bind_actor, get_logger
 from app.routers.base import allowed_cors_origins, create_router
 from app.schemas.auth import (
     ForgotPasswordRequest,
@@ -45,6 +46,7 @@ from app.services.auth.rate_limit import (
     clear_failed_logins,
     record_failed_login,
 )
+from app.utils.core.audit import create_audit_log
 
 logger = get_logger(__name__)
 
@@ -171,6 +173,20 @@ def login(
         raise HTTPException(status_code=exc.status_code, detail={"error": exc.message}) from exc
 
     clear_failed_logins(payload.email)
+    bind_actor(
+        user.id,
+        user.email,
+        brokerage_id=user.brokerage_id,
+        branch_id=user.branch_id,
+    )
+    create_audit_log(
+        db,
+        operation="login",
+        entity_type="auth_session",
+        entity_id=str(user.id),
+        note="Password login succeeded",
+    )
+    session.commit()
     csrf = _set_auth_cookies(
         response,
         access_token=access_token,

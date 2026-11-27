@@ -11,7 +11,7 @@ from .context import (
     sanitize_request_id,
 )
 from .logging import configure_logging, get_logger
-from .redaction import REDACTED, redact_sensitive_data
+from .redaction import REDACTED, error_location, redact_sensitive_data
 
 __all__ = [
     "REDACTED",
@@ -19,6 +19,7 @@ __all__ = [
     "bind_request_context",
     "clear_request_context",
     "configure_logging",
+    "error_location",
     "get_actor_email",
     "get_actor_id",
     "get_logger",

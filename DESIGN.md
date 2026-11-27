@@ -3,8 +3,9 @@ name: InsureManager
 version: "2.0"
 description: Complete operational design language for InsureManager — calm, compact, architectural brokerage software built on PrimeVue 4 and Tailwind CSS v4.
 colors:
-  action-slate: "#6b7280"
-  action-slate-press: "#4b5563"
+  primary-ink-navy: "#1b2430"
+  primary-ink-navy-hover: "#2c3747"
+  primary-ink-navy-press: "#111720"
   shell-navy: "#152638"
   shell-navy-mid: "#273f57"
   shell-navy-hover: "#435161"
@@ -104,7 +105,7 @@ InsureManager is daily operational software for insurance brokers, CSRs, and age
 
 | Role | Token / Hex | Usage | Forbidden Usage |
 |---|---|---|---|
-| **Action Slate (Primary)** | `primary` (`#6b7280`, press `#4b5563`) | Primary CTA buttons, active focus rings, primary links | Decorative backgrounds or badges |
+| **Primary Ink Navy (Primary)** | `primary` (`#1b2430`, hover `#2c3747`, press `#111720`) | Primary CTA buttons, active focus rings, active tab underlines, primary links | Decorative backgrounds or badges |
 | **Brokerage Navy (Shell & Data)** | `navy-900` (`#152638`), `navy-700` (`#273f57`), `navy-400` (`#687a8f`) | Left sidebar shell, active tab underline, primary chart/bar series (Personal / Renewals) | Body text or KPI numbers (breaks `.app-dark`) |
 | **Emerald (Positive / Active)** | `emerald-600` / `emerald-700` (`#059669` / `#047857`), fill `emerald-50`, border `emerald-200` | Active/Issued status, positive YoY deltas, New Business / Commercial series, reconciled counts | Decorative icons |
 | **Admin Amber (Caution / Pending)** | `amber-500` / `amber-800` (`#f59e0b` / `#92400e`), fill `amber-50`, border `amber-200` | Finance pending, expiring soon, high priority, manual adjustments, action banners, admin mode | Marketing callouts |

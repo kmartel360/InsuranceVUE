@@ -21,14 +21,32 @@ const props = defineProps<{
 const emit = defineEmits<{ answer: [key: string, value: unknown] }>();
 const id = useId();
 const groups = computed(() => {
-  const sections = new Map<string, RewriteDocumentInputField[]>();
+  const result: { key: string; name: string; fields: RewriteDocumentInputField[] }[] = [];
+  const namedSections = new Map<
+    string,
+    { key: string; name: string; fields: RewriteDocumentInputField[] }
+  >();
   for (const field of props.fields) {
-    const name = field.section?.trim() || "Details for this document";
-    const fields = sections.get(name) ?? [];
-    fields.push(field);
-    sections.set(name, fields);
+    const section = field.section?.trim() ?? "";
+    if (!section) {
+      const previous = result[result.length - 1];
+      if (previous && previous.name === "") {
+        previous.fields.push(field);
+      } else {
+        result.push({ key: `standalone-${result.length}`, name: "", fields: [field] });
+      }
+      continue;
+    }
+    const existing = namedSections.get(section);
+    if (existing) {
+      existing.fields.push(field);
+    } else {
+      const entry = { key: `section-${section}`, name: section, fields: [field] };
+      namedSections.set(section, entry);
+      result.push(entry);
+    }
   }
-  return [...sections].map(([name, fields]) => ({ name, fields }));
+  return result;
 });
 const inputId = (field: RewriteDocumentInputField) => `${props.idPrefix ?? id}-${field.key}`;
 const text = (key: string) =>
@@ -52,11 +70,13 @@ function set(key: string, value: unknown) {
   <div class="space-y-5">
     <fieldset
       v-for="group in groups"
-      :key="group.name"
+      :key="group.key"
       :disabled="disabled || preview"
       class="m-0 min-w-0 border-0 p-0"
     >
-      <legend class="mb-3 text-sm font-semibold text-surface-900">{{ group.name }}</legend>
+      <legend v-if="group.name" class="mb-3 text-sm font-semibold text-surface-900">
+        {{ group.name }}
+      </legend>
       <div class="grid grid-cols-1 gap-4 md:grid-cols-6">
         <div
           v-for="field in group.fields"

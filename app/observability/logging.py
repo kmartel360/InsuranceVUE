@@ -13,6 +13,8 @@ from typing import Any
 import structlog
 
 from .context import (
+    branch_id_var,
+    brokerage_id_var,
     request_id_var,
     request_method_var,
     request_path_var,
@@ -29,13 +31,19 @@ def _inject_request_context(
     _method_name: str,
     event_dict: MutableMapping[str, Any],
 ) -> MutableMapping[str, Any]:
-    """Attach active request correlation fields to both structlog and stdlib records."""
+    """Attach active request correlation and tenant fields to both structlog and stdlib records."""
     request_id = request_id_var.get()
     if request_id is not None:
         event_dict.setdefault("request_id", request_id)
     user_id = user_id_var.get()
     if user_id is not None:
         event_dict.setdefault("user_id", user_id)
+    brokerage_id = brokerage_id_var.get()
+    if brokerage_id is not None:
+        event_dict.setdefault("brokerage_id", brokerage_id)
+    branch_id = branch_id_var.get()
+    if branch_id is not None:
+        event_dict.setdefault("branch_id", branch_id)
     method = request_method_var.get()
     if method is not None:
         event_dict.setdefault("method", method)
@@ -43,6 +51,22 @@ def _inject_request_context(
     if path is not None:
         event_dict.setdefault("path", path)
     return event_dict
+
+
+def _should_log_to_file(instance_path: str | Path | None) -> bool:
+    """Avoid multiprocess-unsafe RotatingFileHandler in production/Gunicorn containers."""
+    if instance_path is None:
+        return False
+    explicit = os.getenv("LOG_TO_FILE", "").strip().lower()
+    if explicit in ("0", "false", "no"):
+        return False
+    if explicit in ("1", "true", "yes"):
+        return True
+    if "gunicorn" in os.getenv("SERVER_SOFTWARE", "").lower():
+        return False
+    from app.config import is_development_env
+
+    return is_development_env()
 
 
 def _use_json_logs(explicit: bool | None) -> bool:
@@ -58,7 +82,18 @@ def _use_json_logs(explicit: bool | None) -> bool:
     return not is_development_env()
 
 
-_LEADING_KEYS = ("timestamp", "level", "logger", "request_id", "user_id", "method", "path", "event")
+_LEADING_KEYS = (
+    "timestamp",
+    "level",
+    "logger",
+    "request_id",
+    "user_id",
+    "brokerage_id",
+    "branch_id",
+    "method",
+    "path",
+    "event",
+)
 _TRAILING_KEYS = ("stack", "exception")
 
 
@@ -157,7 +192,7 @@ def configure_logging(
     setattr(stream_handler, _HANDLER_TAG, True)
     root.addHandler(stream_handler)
 
-    if instance_path is not None:
+    if instance_path is not None and _should_log_to_file(instance_path):
         log_dir = Path(instance_path) / "logs"
         log_dir.mkdir(parents=True, exist_ok=True)
         file_handler = RotatingFileHandler(
@@ -171,9 +206,17 @@ def configure_logging(
         setattr(file_handler, _HANDLER_TAG, True)
         root.addHandler(file_handler)
 
+    # Clear duplicate server handlers before propagating errors into the unified JSON pipeline.
     for server_logger_name in ("gunicorn.error", "uvicorn.error"):
         server_logger = logging.getLogger(server_logger_name)
+        server_logger.handlers.clear()
         server_logger.propagate = True
+
+    # Silence plain-text server access loggers; gateway_guards emits structured JSON http.request logs.
+    for access_logger_name in ("gunicorn.access", "uvicorn.access"):
+        access_logger = logging.getLogger(access_logger_name)
+        access_logger.handlers.clear()
+        access_logger.propagate = False
 
     for noisy in _NOISY_LOGGERS:
         logging.getLogger(noisy).setLevel(max(level_num, logging.WARNING))

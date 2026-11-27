@@ -17,6 +17,8 @@ request_method_var: ContextVar[str | None] = ContextVar("obs_request_method", de
 request_path_var: ContextVar[str | None] = ContextVar("obs_request_path", default=None)
 user_id_var: ContextVar[int | None] = ContextVar("obs_user_id", default=None)
 user_email_var: ContextVar[str | None] = ContextVar("obs_user_email", default=None)
+brokerage_id_var: ContextVar[int | None] = ContextVar("obs_brokerage_id", default=None)
+branch_id_var: ContextVar[int | None] = ContextVar("obs_branch_id", default=None)
 
 
 def new_request_id() -> str:
@@ -46,10 +48,20 @@ def bind_request_context(
         request_path_var.set(path)
 
 
-def bind_actor(user_id: int | None, email: str | None) -> None:
-    """Record the verified authenticated user for logs and ``AuditLog.operator``."""
+def bind_actor(
+    user_id: int | None,
+    email: str | None,
+    *,
+    brokerage_id: int | None = None,
+    branch_id: int | None = None,
+) -> None:
+    """Record the verified authenticated user and tenant scope for logs and ``AuditLog.operator``."""
     user_id_var.set(user_id)
     user_email_var.set(email)
+    if brokerage_id is not None:
+        brokerage_id_var.set(brokerage_id)
+    if branch_id is not None:
+        branch_id_var.set(branch_id)
 
 
 def clear_request_context() -> None:
@@ -58,6 +70,8 @@ def clear_request_context() -> None:
     request_path_var.set(None)
     user_id_var.set(None)
     user_email_var.set(None)
+    brokerage_id_var.set(None)
+    branch_id_var.set(None)
 
 
 def get_request_id() -> str | None:

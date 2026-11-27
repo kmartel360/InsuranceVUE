@@ -4,6 +4,7 @@ export interface ApiErrorState {
   visible: boolean;
   status?: number;
   url?: string;
+  requestId?: string;
   detail: string;
   raw?: unknown;
 }
@@ -16,11 +17,13 @@ export function showApiError(
   url: string,
   detail: string,
   raw?: unknown,
+  requestId?: string,
 ) {
   errorState.value = {
     visible: true,
     ...(status !== undefined && { status }),
     url,
+    ...(requestId ? { requestId } : {}),
     detail,
     ...(raw !== undefined && { raw }),
   };

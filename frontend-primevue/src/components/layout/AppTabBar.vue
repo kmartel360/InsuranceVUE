@@ -21,7 +21,7 @@
         :class="[
           'tab-item group flex items-center gap-1.5 px-3 shrink-0 cursor-pointer select-none border-r border-surface-200 border-b-2 transition-colors',
           tab.key === tabStore.activeKey
-            ? 'bg-surface-0 text-surface-900 font-semibold border-b-navy-900 dark:border-b-surface-0'
+            ? 'bg-surface-0 text-surface-900 font-semibold border-b-primary'
             : 'bg-surface-50 text-surface-500 font-medium border-b-transparent hover:bg-surface-100 dark:hover:bg-surface-800 hover:text-surface-900 dark:hover:text-surface-100',
         ]"
         style="max-width: 210px; min-width: 100px"
@@ -36,7 +36,7 @@
           :class="[
             'pi shrink-0 text-[11px]',
             tab.icon,
-            tab.key === tabStore.activeKey ? 'text-navy-900 dark:text-surface-0' : 'text-surface-400',
+            tab.key === tabStore.activeKey ? 'text-primary' : 'text-surface-400',
           ]"
           aria-hidden="true"
         />

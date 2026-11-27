@@ -9,7 +9,7 @@ import Aura from "@primeuix/themes/aura";
  *   - Interactive Controls (Buttons, Inputs, Selects, Dialogs, Menus): 4px radius
  *
  * Brand & Neutral Scale:
- *   - Action Slate (#6b7280 / press #4b5563): Primary CTA & interactive focus
+ *   - Primary Ink Navy (#1B2430 / hover #2C3747 / press #111720): Primary CTA & interactive focus
  *   - Brokerage Navy (#152638): Structural sidebar shell & primary chart series
  *   - Semantic status (Emerald / Amber / Red): Strictly for state & data meaning
  */
@@ -24,17 +24,17 @@ export const AppTheme = definePreset(Aura, {
       xl: "4px",
     },
     brand: {
-      "50": "#f9fafb",
-      "100": "#f3f4f6",
-      "200": "#e5e7eb",
-      "300": "#d1d5db",
-      "400": "#9ca3af",
-      "500": "#6b7280",
-      "600": "#4b5563",
-      "700": "#374151",
-      "800": "#1f2937",
-      "900": "#1B2430",
-      "950": "#030712",
+      "50": "#f2f4f7",
+      "100": "#e2e7ee",
+      "200": "#c5cfdc",
+      "300": "#9aa9be",
+      "400": "#6d8099",
+      "500": "#4c5e75",
+      "600": "#3a485b",
+      "700": "#2c3747",
+      "800": "#232d3b",
+      "900": "#1b2430",
+      "950": "#111720",
     },
   },
   semantic: {
@@ -50,6 +50,38 @@ export const AppTheme = definePreset(Aura, {
       800: "{brand.800}",
       900: "{brand.900}",
       950: "{brand.950}",
+    },
+    colorScheme: {
+      light: {
+        primary: {
+          color: "{primary.900}",
+          inverseColor: "#ffffff",
+          hoverColor: "{primary.700}",
+          activeColor: "{primary.950}",
+          contrastColor: "#ffffff",
+        },
+        highlight: {
+          background: "{primary.50}",
+          focusBackground: "{primary.100}",
+          color: "{primary.900}",
+          focusColor: "{primary.950}",
+        },
+      },
+      dark: {
+        primary: {
+          color: "{primary.200}",
+          inverseColor: "{primary.950}",
+          hoverColor: "{primary.100}",
+          activeColor: "{primary.50}",
+          contrastColor: "{primary.950}",
+        },
+        highlight: {
+          background: "color-mix(in srgb, {primary.300}, transparent 84%)",
+          focusBackground: "color-mix(in srgb, {primary.300}, transparent 76%)",
+          color: "rgba(255, 255, 255, 0.87)",
+          focusColor: "rgba(255, 255, 255, 0.95)",
+        },
+      },
     },
     content: {
       borderRadius: "{border.radius.xs}",
@@ -148,10 +180,10 @@ export const AppTheme = definePreset(Aura, {
             color: "{surface.500}",
             hoverColor: "{surface.900}",
             activeColor: "{surface.900}",
-            activeBorderColor: "#152638",
+            activeBorderColor: "{primary.color}",
           },
           activeBar: {
-            background: "#152638",
+            background: "{primary.color}",
           },
         },
         dark: {
@@ -159,10 +191,10 @@ export const AppTheme = definePreset(Aura, {
             color: "{surface.400}",
             hoverColor: "{surface.0}",
             activeColor: "{surface.0}",
-            activeBorderColor: "{surface.0}",
+            activeBorderColor: "{primary.color}",
           },
           activeBar: {
-            background: "{surface.0}",
+            background: "{primary.color}",
           },
         },
       },

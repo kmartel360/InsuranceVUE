@@ -1,51 +1,22 @@
-"""Dedicated diagnostic logger for Google OAuth flows (Sign-In + Calendar/Contacts).
+"""Diagnostic logger for Google OAuth flows (Sign-In + Calendar/Contacts).
 
-Writes full DEBUG-level detail — including stack traces — to
-instance/logs/google_auth.log, independent of the app-wide LOG_LEVEL (which
-defaults to WARNING and would otherwise hide most of this). Use this whenever
-diagnosing connection/token-exchange issues in the Google auth flow.
+Routes through the unified ``app.observability`` redacted logging pipeline so
+Google OAuth diagnostics inherit request correlation (``request_id``/``user_id``)
+and automatic secret redaction without a multiprocess-unsafe raw file handler.
 """
 
 from __future__ import annotations
 
 import logging
-from logging.handlers import RotatingFileHandler
-from pathlib import Path
+import os
 
-from app.config import get_instance_path
-
-_LOGGER_NAME = 'google_auth'
-_configured_paths: set[Path] = set()
+_LOGGER_NAME = "google_auth"
 
 
 def get_google_auth_logger() -> logging.Logger:
-    """Return the 'google_auth' logger, attaching its rotating file handler
-    (instance/logs/google_auth.log) on first use per instance directory."""
+    """Return the ``google_auth`` stdlib logger attached to the unified redacted pipeline."""
     logger = logging.getLogger(_LOGGER_NAME)
-
-    log_dir = get_instance_path() / 'logs'
-    if log_dir in _configured_paths:
-        return logger
-
-    log_dir.mkdir(parents=True, exist_ok=True)
-
-    formatter = logging.Formatter(
-        '%(asctime)s [%(levelname)s] %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S',
-    )
-    file_handler = RotatingFileHandler(
-        log_dir / 'google_auth.log',
-        maxBytes=2 * 1024 * 1024,  # 2 MB per file
-        backupCount=5,
-        encoding='utf-8',
-    )
-    file_handler.setFormatter(formatter)
-    file_handler.setLevel(logging.DEBUG)
-
-    logger.addHandler(file_handler)
-    logger.setLevel(logging.DEBUG)
-    logger.propagate = True  # also still bubbles up to the main app.log
-
-    _configured_paths.add(log_dir)
-    logger.info('Google auth diagnostic logging initialised → %s/google_auth.log', log_dir)
+    debug_enabled = os.getenv("GOOGLE_AUTH_DEBUG", "").strip().lower() in ("1", "true", "yes")
+    logger.setLevel(logging.DEBUG if debug_enabled else logging.INFO)
+    logger.propagate = True
     return logger

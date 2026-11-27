@@ -37,6 +37,17 @@
         </p>
       </div>
 
+      <div v-if="errorState.requestId">
+        <p class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider m-0 mb-1">
+          Request ID
+        </p>
+        <p
+          class="text-xs tabular-nums text-surface-700 m-0 break-all bg-surface-50 rounded-[2px] px-2.5 py-1.5 border border-surface-200"
+        >
+          {{ errorState.requestId }}
+        </p>
+      </div>
+
       <div>
         <p class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider m-0 mb-1">
           Error Detail
@@ -85,11 +96,14 @@ const formattedDetail = computed(() => {
 });
 
 const copyError = () => {
-  const text = [
+  const lines = [
     `Status: ${errorState.value.status ?? "network error"}`,
     `URL: ${errorState.value.url ?? ""}`,
-    `Detail: ${formattedDetail.value}`,
-  ].join("\n");
-  navigator.clipboard.writeText(text).catch(() => {});
+  ];
+  if (errorState.value.requestId) {
+    lines.push(`Request ID: ${errorState.value.requestId}`);
+  }
+  lines.push(`Detail: ${formattedDetail.value}`);
+  navigator.clipboard.writeText(lines.join("\n")).catch(() => {});
 };
 </script>

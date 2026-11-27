@@ -844,9 +844,84 @@ export interface InputFieldGroup {
   items: { field: RewriteDocumentInputField; index: number }[];
 }
 
+export type InputFormBlock =
+  | {
+      kind: "field";
+      id: string;
+      field: RewriteDocumentInputField;
+      index: number;
+    }
+  | {
+      kind: "section";
+      id: string;
+      section: string;
+      items: { field: RewriteDocumentInputField; index: number }[];
+    };
+
 export const normalizeSectionName = (section?: string | null): string => (section ?? "").trim();
 
-/** Group input fields by section in first-appearance order (matches RewriteDocumentInputs). */
+/**
+ * Represent the generation form as an ordered list of top-level blocks:
+ * - Standalone (unsectioned) fields sit directly at their exact position (above, between, or below sections).
+ * - Named sections group all fields sharing that section name contiguously at their first-appearance position.
+ */
+export function buildInputFormBlocks(
+  fields: readonly RewriteDocumentInputField[],
+  extraEmptySections: readonly string[] = [],
+): InputFormBlock[] {
+  const blocks: InputFormBlock[] = [];
+  const sectionMap = new Map<string, Extract<InputFormBlock, { kind: "section" }>>();
+
+  fields.forEach((field, index) => {
+    const section = normalizeSectionName(field.section);
+    if (!section) {
+      blocks.push({
+        kind: "field",
+        id: field.key ? `field:${field.key}` : `field-idx:${index}`,
+        field,
+        index,
+      });
+      return;
+    }
+    const existing = sectionMap.get(section);
+    if (existing) {
+      existing.items.push({ field, index });
+    } else {
+      const block: Extract<InputFormBlock, { kind: "section" }> = {
+        kind: "section",
+        id: `section:${section}`,
+        section,
+        items: [{ field, index }],
+      };
+      sectionMap.set(section, block);
+      blocks.push(block);
+    }
+  });
+
+  for (const raw of extraEmptySections) {
+    const section = normalizeSectionName(raw);
+    if (section && !sectionMap.has(section)) {
+      const block: Extract<InputFormBlock, { kind: "section" }> = {
+        kind: "section",
+        id: `section:${section}`,
+        section,
+        items: [],
+      };
+      sectionMap.set(section, block);
+      blocks.push(block);
+    }
+  }
+
+  return blocks;
+}
+
+function flattenBlocks(blocks: readonly InputFormBlock[]): RewriteDocumentInputField[] {
+  return blocks.flatMap((block) =>
+    block.kind === "field" ? [block.field] : block.items.map((item) => item.field),
+  );
+}
+
+/** Group input fields by section in first-appearance order. */
 export function groupInputFields(
   fields: readonly RewriteDocumentInputField[],
   extraEmptySections: readonly string[] = [],
@@ -865,13 +940,74 @@ export function groupInputFields(
   return [...bySection.entries()].map(([section, items]) => ({ section, items }));
 }
 
-function flattenGroups(groups: readonly InputFieldGroup[]): RewriteDocumentInputField[] {
-  return groups.flatMap((group) => group.items.map((item) => item.field));
+function findFieldInBlocks(
+  blocks: readonly InputFormBlock[],
+  fromIndex: number,
+): { blockIdx: number; posInSection: number } | null {
+  for (let b = 0; b < blocks.length; b += 1) {
+    const block = blocks[b]!;
+    if (block.kind === "field") {
+      if (block.index === fromIndex) return { blockIdx: b, posInSection: 0 };
+    } else {
+      const pos = block.items.findIndex((item) => item.index === fromIndex);
+      if (pos !== -1) return { blockIdx: b, posInSection: pos };
+    }
+  }
+  return null;
 }
 
 /**
- * Move a single question to a target section and position (within that section) via drag-and-drop.
- * Keeps all sections contiguous so the rendered generation form matches editor order 1-to-1.
+ * Move any field (standalone or inside a section) to a top-level standalone slot
+ * (`0` = above the first block, `blocks.length` = below the last block), clearing its section.
+ */
+export function moveInputFieldToTopLevel(
+  fields: readonly RewriteDocumentInputField[],
+  fromIndex: number,
+  targetBlockIndex: number,
+): RewriteDocumentInputField[] {
+  const moving = fields[fromIndex];
+  if (!moving) return [...fields];
+
+  const blocks = buildInputFormBlocks(fields);
+  const located = findFieldInBlocks(blocks, fromIndex);
+  if (!located) return [...fields];
+
+  const updatedField: RewriteDocumentInputField = { ...moving };
+  delete updatedField.section;
+
+  let removedBlockAt: number | null = null;
+  const sourceBlock = blocks[located.blockIdx]!;
+  if (sourceBlock.kind === "field") {
+    blocks.splice(located.blockIdx, 1);
+    removedBlockAt = located.blockIdx;
+  } else {
+    sourceBlock.items.splice(located.posInSection, 1);
+    if (sourceBlock.items.length === 0) {
+      blocks.splice(located.blockIdx, 1);
+      removedBlockAt = located.blockIdx;
+    }
+  }
+
+  let insertAt = targetBlockIndex;
+  if (removedBlockAt !== null && removedBlockAt < insertAt) {
+    insertAt -= 1;
+  }
+  insertAt = Math.max(0, Math.min(insertAt, blocks.length));
+
+  blocks.splice(insertAt, 0, {
+    kind: "field",
+    id: updatedField.key ? `field:${updatedField.key}` : `field-idx:${fromIndex}`,
+    field: updatedField,
+    index: fromIndex,
+  });
+
+  return flattenBlocks(blocks);
+}
+
+/**
+ * Move a single question to a target section and position (within that section) via drag-and-drop
+ * or section heading edit. Keeps standalone fields and named sections cleanly positioned without
+ * jumping to the bottom.
  */
 export function moveInputFieldToSection(
   fields: readonly RewriteDocumentInputField[],
@@ -883,73 +1019,111 @@ export function moveInputFieldToSection(
   if (!moving) return [...fields];
 
   const normalizedTarget = normalizeSectionName(targetSection);
-  const groups = groupInputFields(fields);
-  let sourceGroupIdx = -1;
-  let sourcePosInGroup = -1;
+  const blocks = buildInputFormBlocks(fields);
+  const located = findFieldInBlocks(blocks, fromIndex);
+  if (!located) return [...fields];
 
-  for (let g = 0; g < groups.length; g += 1) {
-    const pos = groups[g]!.items.findIndex((item) => item.index === fromIndex);
-    if (pos !== -1) {
-      sourceGroupIdx = g;
-      sourcePosInGroup = pos;
-      break;
+  const sourceBlock = blocks[located.blockIdx]!;
+
+  // Clearing a field's section turns it into a standalone field right next to where it lived.
+  if (!normalizedTarget) {
+    if (sourceBlock.kind === "field") {
+      return flattenBlocks(blocks);
+    }
+    const targetBlockIdx = located.posInSection === 0 ? located.blockIdx : located.blockIdx + 1;
+    return moveInputFieldToTopLevel(fields, fromIndex, targetBlockIdx);
+  }
+
+  const updatedField: RewriteDocumentInputField = { ...moving, section: normalizedTarget };
+
+  // Remove from source block.
+  let sourceWasRemoved = false;
+  let sourceWasSameSection = false;
+  if (sourceBlock.kind === "field") {
+    blocks.splice(located.blockIdx, 1);
+    sourceWasRemoved = true;
+  } else {
+    sourceWasSameSection = sourceBlock.section === normalizedTarget;
+    sourceBlock.items.splice(located.posInSection, 1);
+    if (sourceBlock.items.length === 0 && !sourceWasSameSection) {
+      blocks.splice(located.blockIdx, 1);
+      sourceWasRemoved = true;
     }
   }
-  if (sourceGroupIdx === -1) return [...fields];
 
-  const updatedField: RewriteDocumentInputField = { ...moving };
-  if (normalizedTarget) updatedField.section = normalizedTarget;
-  else delete updatedField.section;
+  let targetBlock = blocks.find(
+    (block): block is Extract<InputFormBlock, { kind: "section" }> =>
+      block.kind === "section" && block.section === normalizedTarget,
+  );
 
-  // Remove from original group.
-  const sourceGroup = groups[sourceGroupIdx]!;
-  sourceGroup.items.splice(sourcePosInGroup, 1);
-
-  let targetGroup = groups.find((group) => group.section === normalizedTarget);
-  if (!targetGroup) {
-    targetGroup = { section: normalizedTarget, items: [] };
-    // Preserve relative position when creating a new section:
-    // if it was the first item of its group, place the new section before that group;
-    // otherwise place it immediately after that group (never jumping to the very bottom).
-    const insertGroupAt = sourcePosInGroup === 0 ? sourceGroupIdx : sourceGroupIdx + 1;
-    groups.splice(insertGroupAt, 0, targetGroup);
+  if (!targetBlock) {
+    targetBlock = {
+      kind: "section",
+      id: `section:${normalizedTarget}`,
+      section: normalizedTarget,
+      items: [],
+    };
+    const insertBlockAt =
+      sourceWasRemoved || located.posInSection === 0 ? located.blockIdx : located.blockIdx + 1;
+    blocks.splice(Math.max(0, Math.min(insertBlockAt, blocks.length)), 0, targetBlock);
   }
 
   let rawInsertAt =
-    targetPositionInSection == null ? targetGroup.items.length : targetPositionInSection;
+    targetPositionInSection == null ? targetBlock.items.length : targetPositionInSection;
 
   // If moving down within the exact same section, account for the removed item above it.
   if (
-    targetGroup === sourceGroup &&
+    sourceWasSameSection &&
     targetPositionInSection != null &&
-    sourcePosInGroup < targetPositionInSection
+    located.posInSection < targetPositionInSection
   ) {
     rawInsertAt -= 1;
   }
 
-  const insertAt = Math.max(0, Math.min(rawInsertAt, targetGroup.items.length));
-  targetGroup.items.splice(insertAt, 0, { field: updatedField, index: fromIndex });
-  return flattenGroups(groups.filter((group) => group.items.length > 0));
+  const insertAt = Math.max(0, Math.min(rawInsertAt, targetBlock.items.length));
+  targetBlock.items.splice(insertAt, 0, { field: updatedField, index: fromIndex });
+
+  return flattenBlocks(blocks.filter((b) => b.kind === "field" || b.items.length > 0));
 }
 
-/** Reorder an entire section group before/after another section group. */
+/** Reorder any top-level block (standalone field or named section) to a target slot index (`0..blocks.length`). */
+export function moveInputBlock(
+  fields: readonly RewriteDocumentInputField[],
+  fromBlockIndex: number,
+  targetSlotIndex: number,
+): RewriteDocumentInputField[] {
+  const blocks = buildInputFormBlocks(fields);
+  if (fromBlockIndex < 0 || fromBlockIndex >= blocks.length) return [...fields];
+  let insertAt = targetSlotIndex;
+  if (fromBlockIndex < insertAt) insertAt -= 1;
+  insertAt = Math.max(0, Math.min(insertAt, blocks.length - 1));
+  if (fromBlockIndex === insertAt) return flattenBlocks(blocks);
+  const [moved] = blocks.splice(fromBlockIndex, 1);
+  blocks.splice(insertAt, 0, moved!);
+  return flattenBlocks(blocks);
+}
+
+/** Reorder an entire section group before/after another block. */
 export function moveInputSection(
   fields: readonly RewriteDocumentInputField[],
   fromSection: string,
-  toSectionIndex: number,
+  toBlockIndex: number,
 ): RewriteDocumentInputField[] {
   const normalizedFrom = normalizeSectionName(fromSection);
-  const groups = groupInputFields(fields);
-  const currentIdx = groups.findIndex((group) => group.section === normalizedFrom);
+  if (!normalizedFrom) return [...fields];
+  const blocks = buildInputFormBlocks(fields);
+  const currentIdx = blocks.findIndex(
+    (block) => block.kind === "section" && block.section === normalizedFrom,
+  );
   if (currentIdx === -1) return [...fields];
-  const clamped = Math.max(0, Math.min(toSectionIndex, groups.length - 1));
-  if (currentIdx === clamped) return flattenGroups(groups);
-  const [moved] = groups.splice(currentIdx, 1);
-  groups.splice(clamped, 0, moved!);
-  return flattenGroups(groups);
+  const clamped = Math.max(0, Math.min(toBlockIndex, blocks.length - 1));
+  if (currentIdx === clamped) return flattenBlocks(blocks);
+  const [moved] = blocks.splice(currentIdx, 1);
+  blocks.splice(clamped, 0, moved!);
+  return flattenBlocks(blocks);
 }
 
-/** Rename all questions in a section in place (merges cleanly if target section already exists). */
+/** Rename all questions in a section in place (merges cleanly if target section already exists; clearing ungroups them in place). */
 export function renameInputSection(
   fields: readonly RewriteDocumentInputField[],
   oldSection: string,
@@ -958,25 +1132,49 @@ export function renameInputSection(
   const from = normalizeSectionName(oldSection);
   const to = normalizeSectionName(newSection);
   if (from === to) return [...fields];
-  const groups = groupInputFields(fields);
-  const sourceIdx = groups.findIndex((group) => group.section === from);
+
+  const blocks = buildInputFormBlocks(fields);
+  const sourceIdx = blocks.findIndex(
+    (block) => block.kind === "section" && block.section === from,
+  );
   if (sourceIdx === -1) return [...fields];
 
-  const renamedItems = groups[sourceIdx]!.items.map(({ field, index }) => {
+  const sourceBlock = blocks[sourceIdx] as Extract<InputFormBlock, { kind: "section" }>;
+  const renamedItems = sourceBlock.items.map(({ field, index }) => {
     const next: RewriteDocumentInputField = { ...field };
     if (to) next.section = to;
     else delete next.section;
     return { field: next, index };
   });
 
-  const existingTarget = groups.find((group, idx) => idx !== sourceIdx && group.section === to);
+  if (!to) {
+    // Clearing the section name turns its fields into standalone top-level blocks in place.
+    const standaloneBlocks: InputFormBlock[] = renamedItems.map(({ field, index }) => ({
+      kind: "field",
+      id: field.key ? `field:${field.key}` : `field-idx:${index}`,
+      field,
+      index,
+    }));
+    blocks.splice(sourceIdx, 1, ...standaloneBlocks);
+    return flattenBlocks(blocks);
+  }
+
+  const existingTarget = blocks.find(
+    (block, idx): block is Extract<InputFormBlock, { kind: "section" }> =>
+      idx !== sourceIdx && block.kind === "section" && block.section === to,
+  );
   if (existingTarget) {
     existingTarget.items.push(...renamedItems);
-    groups.splice(sourceIdx, 1);
+    blocks.splice(sourceIdx, 1);
   } else {
-    groups[sourceIdx] = { section: to, items: renamedItems };
+    blocks[sourceIdx] = {
+      kind: "section",
+      id: `section:${to}`,
+      section: to,
+      items: renamedItems,
+    };
   }
-  return flattenGroups(groups);
+  return flattenBlocks(blocks);
 }
 
 export type DocumentFieldKind = "data" | "input" | "blank" | "unassigned";

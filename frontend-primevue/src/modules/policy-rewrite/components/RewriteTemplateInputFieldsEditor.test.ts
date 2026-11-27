@@ -219,4 +219,62 @@ describe("RewriteTemplateInputFieldsEditor", () => {
     await button("Move section Bank down").trigger("click");
     expect(lastEmit().map((f) => f.key)).toEqual(["c", "a", "b"]);
   });
+
+  it("places a single standalone field above a section via drag-and-drop without forcing a section", async () => {
+    const a = input({ key: "a", label: "First", section: "Down payment" });
+    const b = input({ key: "b", label: "Second", section: "Down payment" });
+    mountEditor([a, b]);
+
+    // Drag "Second" out of "Down payment" to top-level slot 0 (above the section)
+    const headers = wrapper.findAll("li > div[draggable='true']");
+    await headers[1]!.trigger("dragstart");
+    const topSlot = wrapper.find("[data-testid='top-drop-slot-0']");
+    await topSlot.trigger("dragover");
+    await topSlot.trigger("drop");
+
+    expect(lastEmit().map((f) => [f.key, f.section ?? ""])).toEqual([
+      ["b", ""],
+      ["a", "Down payment"],
+    ]);
+  });
+
+  it("lets a standalone field move above a section with arrows and pops section edge items out cleanly", async () => {
+    const a = input({ key: "a", label: "Bank", section: "Banking" });
+    const b = input({ key: "b", label: "Transit", section: "Banking" });
+    const c = input({ key: "c", label: "Note" });
+    mountEditor([a, b, c]);
+
+    // Clicking "Move Note up" moves standalone "Note" directly above the entire "Banking" section
+    await button("Move Note up").trigger("click");
+    expect(lastEmit().map((f) => [f.key, f.section ?? ""])).toEqual([
+      ["c", ""],
+      ["a", "Banking"],
+      ["b", "Banking"],
+    ]);
+
+    // Clicking "Move Bank up" on the first item of "Banking" pops it standalone above "Banking"
+    await button("Move Bank up").trigger("click");
+    expect(lastEmit().map((f) => [f.key, f.section ?? ""])).toEqual([
+      ["a", ""],
+      ["b", "Banking"],
+      ["c", ""],
+    ]);
+  });
+
+  it("commits a drop cleanly even when released on the outer container after hovering a drop slot", async () => {
+    const a = input({ key: "a", label: "One", section: "Sec A" });
+    const b = input({ key: "b", label: "Two", section: "Sec B" });
+    mountEditor([a, b]);
+
+    const headers = wrapper.findAll("li > div[draggable='true']");
+    await headers[1]!.trigger("dragstart");
+    await wrapper.find("[data-testid='top-drop-slot-0']").trigger("dragover");
+    // Simulate releasing the mouse slightly off-target on the parent wrapper
+    await wrapper.find("div.relative").trigger("drop");
+
+    expect(lastEmit().map((f) => [f.key, f.section ?? ""])).toEqual([
+      ["b", ""],
+      ["a", "Sec A"],
+    ]);
+  });
 });

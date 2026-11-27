@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import re
+import traceback
 from collections.abc import Mapping, MutableMapping
 from typing import Any
 
@@ -33,9 +35,12 @@ _SENSITIVE_KEY_SUBSTRINGS = (
 
 _SENSITIVE_EXACT_KEYS = frozenset({"sin", "ssn", "pwd", "auth"})
 
-# Redact Bearer credentials and raw 3-segment JWTs embedded in free-text log strings.
+# Redact Bearer credentials, raw 3-segment JWTs, API keys, SIN/SSN & grouped PANs in free text.
 _BEARER_RE = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
+_API_KEY_RE = re.compile(r"\b(?:AIza[0-9A-Za-z_-]{35}|gh[opsu]_[0-9A-Za-z_]{20,})\b")
+_SIN_SSN_RE = re.compile(r"\b\d{3}-\d{3}-\d{3}\b")
+_PAN_RE = re.compile(r"\b(?:\d{4}[- ]){3}\d{4}\b")
 
 
 def _is_sensitive_key(key: Any) -> bool:
@@ -49,7 +54,24 @@ def _is_sensitive_key(key: Any) -> bool:
 
 def _scrub_string(value: str) -> str:
     scrubbed = _BEARER_RE.sub(f"Bearer {REDACTED}", value)
-    return _JWT_RE.sub(REDACTED, scrubbed)
+    scrubbed = _JWT_RE.sub(REDACTED, scrubbed)
+    scrubbed = _API_KEY_RE.sub(REDACTED, scrubbed)
+    scrubbed = _SIN_SSN_RE.sub(REDACTED, scrubbed)
+    return _PAN_RE.sub(REDACTED, scrubbed)
+
+
+def error_location(exc: BaseException) -> str | None:
+    """Return a PII-free ``filename:lineno:func`` diagnostic location for an exception."""
+    tb = exc.__traceback__
+    if tb is None:
+        return None
+    frames = traceback.extract_tb(tb)
+    if not frames:
+        return None
+    # Prefer the innermost application frame under app/ when available
+    app_frames = [f for f in frames if f"{os.sep}app{os.sep}" in f.filename]
+    target = app_frames[-1] if app_frames else frames[-1]
+    return f"{os.path.basename(target.filename)}:{target.lineno}:{target.name}"
 
 
 def redact_sensitive_data(value: Any, *, _depth: int = 0) -> Any:

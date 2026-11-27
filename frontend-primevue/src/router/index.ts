@@ -389,4 +389,27 @@ router.beforeEach(async (to) => {
   }
 });
 
+// Recover gracefully when a lazy-loaded route chunk is missing after a new deployment.
+const CHUNK_RELOAD_KEY = "im_chunk_reload_target";
+router.onError((error, to) => {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  const isChunkLoadError =
+    /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk \d+ failed/i.test(
+      message,
+    );
+  if (isChunkLoadError && to?.fullPath) {
+    try {
+      const lastTarget = sessionStorage.getItem(CHUNK_RELOAD_KEY);
+      if (lastTarget !== to.fullPath) {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, to.fullPath);
+        window.location.assign(to.fullPath);
+        return;
+      }
+    } catch {
+      // sessionStorage unavailable
+    }
+  }
+  console.error("[Router error]", message, error);
+});
+
 export default router;

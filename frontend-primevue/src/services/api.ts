@@ -73,9 +73,6 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     if (csrf) config.headers["X-CSRF-Token"] = csrf;
   }
 
-  const operator = localStorage.getItem("operator") ?? "system";
-  config.headers["X-Operator"] = operator;
-
   if (!(config.data instanceof FormData)) {
     config.headers["Content-Type"] = "application/json";
   }
@@ -115,13 +112,18 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    const requestId =
+      typeof error.response?.headers?.["x-request-id"] === "string"
+        ? error.response.headers["x-request-id"]
+        : undefined;
+
     if (error.response?.status === 409) {
       const url = error.config?.url ?? "";
       const data = error.response.data as Record<string, unknown> | undefined;
       const detail =
         (typeof data?.message === "string" && data.message) ||
         "This record changed. Your unsaved form input is still open; reload and review the latest record before applying it again.";
-      showApiError(409, url, detail, error.response.data);
+      showApiError(409, url, detail, error.response.data, requestId);
       return Promise.reject({ type: "VERSION_CONFLICT", ...error.response.data });
     }
 
@@ -151,9 +153,10 @@ api.interceptors.response.use(
         console.error(
           `[API ${status ?? "network"} error]`,
           url,
+          requestId ? `(request_id=${requestId})` : "",
           error.response?.data ?? error.message,
         );
-        showApiError(status, url, detail, error.response?.data);
+        showApiError(status, url, detail, error.response?.data, requestId);
       }
       return Promise.reject(error);
     }

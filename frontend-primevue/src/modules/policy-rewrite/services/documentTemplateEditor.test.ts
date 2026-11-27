@@ -7,6 +7,7 @@ import type {
 } from "@/services/policyRewriteDocumentsApi";
 import {
   allowedSources,
+  buildInputFormBlocks,
   buildMappedPath,
   importTemplateConfiguration,
   indexCount,
@@ -17,6 +18,8 @@ import {
   mappingSuggestions,
   mappingRows,
   mappingsFromRows,
+  moveInputBlock,
+  moveInputFieldToTopLevel,
   newInputField,
   parseMappedPath,
   rowStatus,
@@ -608,5 +611,37 @@ describe("one-off input fields", () => {
       section: "Bank account",
       width: "third",
     });
+  });
+
+  it("keeps standalone fields above, between, and below sections without forcing them into a single group", () => {
+    const list = inputs([
+      { key: "top", label: "Top standalone" },
+      { key: "a", label: "A", section: "Payment" },
+      { key: "b", label: "B", section: "Payment" },
+      { key: "mid", label: "Middle standalone" },
+      { key: "c", label: "C", section: "Bank" },
+    ]);
+
+    const blocks = buildInputFormBlocks(list);
+    expect(blocks.map((block) => (block.kind === "field" ? block.field.key : `[${block.section}]`))).toEqual([
+      "top",
+      "[Payment]",
+      "mid",
+      "[Bank]",
+    ]);
+
+    // Move "c" out of "Bank" into slot 0 (above "top") as a standalone field
+    const movedTop = moveInputFieldToTopLevel(list, 4, 0);
+    expect(movedTop.map((f) => [f.key, f.section ?? ""])).toEqual([
+      ["c", ""],
+      ["top", ""],
+      ["a", "Payment"],
+      ["b", "Payment"],
+      ["mid", ""],
+    ]);
+
+    // Move the entire "Payment" section above "top"
+    const reorderedSection = moveInputBlock(list, 1, 0);
+    expect(reorderedSection.map((f) => f.key)).toEqual(["a", "b", "top", "mid", "c"]);
   });
 });

@@ -122,7 +122,12 @@ def resolve_user_from_request(request: Request, session: Session) -> models.User
         return None
 
     _enforce_csrf_if_cookie_auth(request, from_cookie=from_cookie, user_id=user.id)
-    bind_actor(user.id, user.email)
+    bind_actor(
+        user.id,
+        user.email,
+        brokerage_id=user.brokerage_id,
+        branch_id=user.branch_id,
+    )
     request.state.user_id = user.id
     request.state.user_email = user.email
     return user

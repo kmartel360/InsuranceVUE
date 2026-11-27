@@ -45,7 +45,6 @@ declare module 'vue' {
     DeskBundlingHealthPanel: typeof import('./components/dashboard/desk/DeskBundlingHealthPanel.vue')['default']
     DeskCommissionWatch: typeof import('./components/dashboard/desk/DeskCommissionWatch.vue')['default']
     DeskCrossSellPanel: typeof import('./components/dashboard/desk/DeskCrossSellPanel.vue')['default']
-    DeskEarningsPanel: typeof import('./components/dashboard/desk/DeskEarningsPanel.vue')['default']
     DeskKpiStrip: typeof import('./components/dashboard/desk/DeskKpiStrip.vue')['default']
     DeskMonthlyEarningsPanel: typeof import('./components/dashboard/desk/DeskMonthlyEarningsPanel.vue')['default']
     DeskProspectPipelinePanel: typeof import('./components/dashboard/desk/DeskProspectPipelinePanel.vue')['default']

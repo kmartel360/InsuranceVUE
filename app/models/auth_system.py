@@ -169,6 +169,11 @@ class RefreshToken(db.Model):
 class AuditLog(db.Model):
     """Audit trail for tracking changes to entities."""
     __tablename__ = "audit_logs"
+    __table_args__ = (
+        db.Index("ix_audit_logs_timestamp", "timestamp"),
+        db.Index("ix_audit_logs_entity_type_entity_id", "entity_type", "entity_id"),
+        db.Index("ix_audit_logs_operator", "operator"),
+    )
     id = db.Column(db.Integer, primary_key=True)
     operator = db.Column(db.String(128), nullable=False)  # User who performed the action
     operation = db.Column(db.String(64), nullable=False)  # create, update, delete, merge

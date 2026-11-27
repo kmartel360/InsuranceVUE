@@ -1,9 +1,11 @@
 <template>
   <RouterView />
+  <ApiErrorDialog />
 </template>
 
 <script setup lang="ts">
 import { onMounted } from "vue";
+import ApiErrorDialog from "@/components/ApiErrorDialog.vue";
 import { useTheme } from "@/composables/useTheme";
 import { setStatusBarLight, setStatusBarDark } from "@/composables/useCapacitor";
 

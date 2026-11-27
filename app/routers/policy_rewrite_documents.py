@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 import models
 from app.fastapi_deps import get_db, require_admin, require_permission
-from app.observability import get_logger
+from app.observability import error_location, get_logger
 from app.routers.base import create_router
 from app.schemas.policy_rewrite_documents import (
     RewriteAutoBinderGenerateRequest,
@@ -669,6 +669,7 @@ def test_preview_document_template_route(
             template_id=template_id,
             quote_id=quote.id,
             error_type=type(error).__name__,
+            error_site=error_location(error),
         )
         return _error_response("The test preview could not be generated.", 500)
 
@@ -799,6 +800,7 @@ def generate_quote_liability_slips_route(
             quote_id=quote_id,
             revision_id=payload.revision_id,
             error_type=type(error).__name__,
+            error_site=error_location(error),
         )
         return _error_response("The liability slips could not be generated.", 500)
     return {
@@ -854,6 +856,7 @@ def generate_quote_auto_binder_route(
             quote_id=quote_id,
             revision_id=payload.revision_id,
             error_type=type(error).__name__,
+            error_site=error_location(error),
         )
         return _error_response("The auto binder could not be generated.", 500)
     return {
@@ -909,6 +912,7 @@ def generate_quote_home_binder_route(
             quote_id=quote_id,
             revision_id=payload.revision_id,
             error_type=type(error).__name__,
+            error_site=error_location(error),
         )
         return _error_response("The home binder could not be generated.", 500)
     return {
@@ -980,6 +984,7 @@ def _generate_document_common(
             revision_id=revision_id,
             cancellation_id=cancellation_id,
             error_type=type(error).__name__,
+            error_site=error_location(error),
         )
         return _error_response("The document could not be generated.", 500)
 

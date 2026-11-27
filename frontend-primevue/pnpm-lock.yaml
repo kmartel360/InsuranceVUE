@@ -35,9 +35,6 @@ importers:
       '@capacitor/android':
         specifier: ^8.6.3
         version: 8.6.3(@capacitor/core@8.6.3)
-      '@capacitor/cli':
-        specifier: ^8.6.3
-        version: 8.6.3(supports-color@10.2.2)
       '@capacitor/core':
         specifier: ^8.6.3
         version: 8.6.3
@@ -56,9 +53,6 @@ importers:
       '@capacitor/status-bar':
         specifier: ^8.0.4
         version: 8.0.4(@capacitor/core@8.6.3)
-      '@fullcalendar/icalendar':
-        specifier: ^7.1.3
-        version: 7.1.3(ical.js@2.2.1)(temporal-polyfill@1.0.6)
       '@fullcalendar/vue3':
         specifier: ^7.1.3
         version: 7.1.3(temporal-polyfill@1.0.6)(vue@3.5.44(typescript@6.0.3))
@@ -68,21 +62,12 @@ importers:
       '@vueuse/core':
         specifier: ^15.1.0
         version: 15.1.0(vue@3.5.44(typescript@6.0.3))
-      '@vueuse/math':
-        specifier: ^15.1.0
-        version: 15.1.0(vue@3.5.44(typescript@6.0.3))
       apexcharts:
         specifier: ^8.9.1
         version: 8.9.1
       axios:
         specifier: ^1.21.1
         version: 1.21.1(supports-color@10.2.2)
-      ical.js:
-        specifier: ^2.2.1
-        version: 2.2.1
-      json5:
-        specifier: ^2.2.3
-        version: 2.2.3
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438
@@ -95,9 +80,6 @@ importers:
       primevue:
         specifier: ^4.5.5
         version: 4.5.5(vue@3.5.44(typescript@6.0.3))
-      tailwind-merge:
-        specifier: ^3.7.0
-        version: 3.7.0
       tailwindcss-primeui:
         specifier: ^0.6.1
         version: 0.6.1(tailwindcss@4.3.3)
@@ -117,6 +99,9 @@ importers:
         specifier: ^1.11.3
         version: 1.11.3(apexcharts@8.9.1)(vue@3.5.44(typescript@6.0.3))
     devDependencies:
+      '@capacitor/cli':
+        specifier: ^8.6.3
+        version: 8.6.3(supports-color@10.2.2)
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.5)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.14)(jiti@2.7.0)(sass@1.105.1)(typescript@6.0.3)(vue-tsc@3.3.14(typescript@6.0.3))(yaml@2.9.0))
@@ -348,12 +333,6 @@ packages:
     resolution: {integrity: sha512-DLGXqX7CnuUQHH679FgE6+jc927wa708ydIcnfVx372IOK/OiDZjqc+IBwuKnu2EyqleCooDoAnUAcvXBhHosA==}
     peerDependencies:
       '@full-ui/headless-calendar': 7.1.3
-      temporal-polyfill: ^1.0.1
-
-  '@fullcalendar/icalendar@7.1.3':
-    resolution: {integrity: sha512-E2f5+8XCsuNWMYkUyx7aHhMawYK3AtC5kzIUmqM8b2Q93zYocFlq0vs3H7YSnSDX4wCBV2v1lSfKOpZe2zqxUQ==}
-    peerDependencies:
-      ical.js: ^2.0.0
       temporal-polyfill: ^1.0.1
 
   '@fullcalendar/vue3@7.1.3':
@@ -1356,12 +1335,6 @@ packages:
     peerDependencies:
       vue: ^3.5.0
 
-  '@vueuse/math@15.1.0':
-    resolution: {integrity: sha512-jPVxt8sONPNmH6uJaDPvJmShyhacsAiXn0nBBBzmrLt13IQeDzVdU5+m1qBCHBT29XlUM6blFHMH00rNMfFu5Q==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      vue: ^3.5.0
-
   '@vueuse/metadata@15.1.0':
     resolution: {integrity: sha512-yHKFelRTdQdp7vdjXXEw68Wh9v8OgyxWm1v1aHbGM6Z4qbqHhB6QgB8MTNB76pZYh22wPeALCdr8qjShlxPBHA==}
     engines: {node: '>=22'}
@@ -1947,9 +1920,6 @@ packages:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
     engines: {node: '>= 14'}
 
-  ical.js@2.2.1:
-    resolution: {integrity: sha512-yK/UlPbEs316igb/tjRgbFA8ZV75rCsBJp/hWOatpyaPNlgw0dGDmU+FoicOcwX4xXkeXOkYiOmCqNPFpNPkQg==}
-
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
@@ -2052,11 +2022,6 @@ packages:
 
   json-schema-typed@8.0.2:
     resolution: {integrity: sha512-fQhoXdcvc3V28x7C7BMs4P5+kNlgUURe2jmUT1T//oBRMDrqy1QPelJimwZGo7Hg9VPV3EQV5Bnq4hbFy2vetA==}
-
-  json5@2.2.3:
-    resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
-    engines: {node: '>=6'}
-    hasBin: true
 
   jsonfile@6.2.1:
     resolution: {integrity: sha512-zwOTdL3rFQ/lRdBnntKVOX6k5cKJwEc1HdilT71BWEu7J41gXIB2MRp+vxduPSwZJPWBxEzv4yH1wYLJGUHX4Q==}
@@ -2697,9 +2662,6 @@ packages:
   supports-color@10.2.2:
     resolution: {integrity: sha512-SS+jx45GF1QjgEXQx4NJZV9ImqmO2NPz5FNsIHrsDjh2YsHnawpan7SNQ1o8NuhrbHZy9AZhIoCUiCeaW/C80g==}
     engines: {node: '>=18'}
-
-  tailwind-merge@3.7.0:
-    resolution: {integrity: sha512-XPPUyAc+cvspz3lHTcR/QgPfW2A0lv/xQNIjX3HGhLR+Nq2lHaLq5MtTesHn8GUr3W3DguT2KT5x3NVgRtYwmA==}
 
   tailwindcss-primeui@0.6.1:
     resolution: {integrity: sha512-T69Rylcrmnt8zy9ik+qZvsLuRIrS9/k6rYJSIgZ1trnbEzGDDQSCIdmfyZknevqiHwpSJHSmQ9XT2C+S/hJY4A==}
@@ -3354,13 +3316,6 @@ snapshots:
   '@fullcalendar/core@7.1.3(@full-ui/headless-calendar@7.1.3(temporal-polyfill@1.0.6))(temporal-polyfill@1.0.6)':
     dependencies:
       '@full-ui/headless-calendar': 7.1.3(temporal-polyfill@1.0.6)
-      temporal-polyfill: 1.0.6
-
-  '@fullcalendar/icalendar@7.1.3(ical.js@2.2.1)(temporal-polyfill@1.0.6)':
-    dependencies:
-      '@full-ui/headless-calendar': 7.1.3(temporal-polyfill@1.0.6)
-      '@fullcalendar/core': 7.1.3(@full-ui/headless-calendar@7.1.3(temporal-polyfill@1.0.6))(temporal-polyfill@1.0.6)
-      ical.js: 2.2.1
       temporal-polyfill: 1.0.6
 
   '@fullcalendar/vue3@7.1.3(temporal-polyfill@1.0.6)(vue@3.5.44(typescript@6.0.3))':
@@ -4215,11 +4170,6 @@ snapshots:
       '@vueuse/shared': 15.1.0(vue@3.5.44(typescript@6.0.3))
       vue: 3.5.44(typescript@6.0.3)
 
-  '@vueuse/math@15.1.0(vue@3.5.44(typescript@6.0.3))':
-    dependencies:
-      '@vueuse/shared': 15.1.0(vue@3.5.44(typescript@6.0.3))
-      vue: 3.5.44(typescript@6.0.3)
-
   '@vueuse/metadata@15.1.0': {}
 
   '@vueuse/shared@15.1.0(vue@3.5.44(typescript@6.0.3))':
@@ -4754,8 +4704,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  ical.js@2.2.1: {}
-
   iconv-lite@0.7.3:
     dependencies:
       safer-buffer: 2.1.2
@@ -4849,8 +4797,6 @@ snapshots:
   json-schema-traverse@1.0.0: {}
 
   json-schema-typed@8.0.2: {}
-
-  json5@2.2.3: {}
 
   jsonfile@6.2.1:
     dependencies:
@@ -5458,8 +5404,6 @@ snapshots:
       copy-anything: 4.1.5
 
   supports-color@10.2.2: {}
-
-  tailwind-merge@3.7.0: {}
 
   tailwindcss-primeui@0.6.1(tailwindcss@4.3.3):
     dependencies:
