@@ -1,25 +1,28 @@
 <template>
-  <div class="flex flex-col gap-5">
+  <div class="space-y-4">
     <!-- ── Header ─────────────────────────────────────────────────────────── -->
-    <div class="flex items-start justify-between gap-3 flex-wrap">
-      <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Google Contacts</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">Google Contacts</h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
           Sync contacts from Google and link them to your clients
         </p>
       </div>
-      <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex items-center gap-2 flex-wrap shrink-0">
         <Button
           v-if="!gcalConnected"
           label="Connect Google Account"
           icon="pi pi-google"
           severity="secondary"
+          outlined
           size="small"
           @click="goConnectGoogle"
         />
         <template v-else>
-          <span class="text-xs text-surface-500 flex items-center gap-1">
-            <i class="pi pi-google text-green-600" />
+          <span
+            class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300"
+          >
+            <span class="h-1.5 w-1.5 shrink-0 rounded-none bg-emerald-600" />
             {{ gcalEmail }}
           </span>
           <Button
@@ -31,188 +34,213 @@
           />
         </template>
       </div>
-    </div>
+    </header>
 
     <!-- ── Not connected banner ───────────────────────────────────────────── -->
-    <div
-      v-if="!gcalConnected"
-      class="flex items-center gap-4 p-4 bg-blue-50 rounded-lg border border-blue-200"
-    >
-      <i class="pi pi-info-circle text-blue-600 text-xl shrink-0" />
-      <div class="flex-1">
-        <p class="text-sm font-semibold text-blue-900 m-0">Google account not connected</p>
-        <p class="text-sm text-blue-700 m-0 mt-0.5">
-          Go to Account Settings → Integrations to connect your Google account. Once connected,
-          come back here to sync contacts.
-        </p>
+    <div v-if="!gcalConnected" class="im-alert-bar">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="h-1.5 w-1.5 shrink-0 rounded-none bg-amber-500" />
+        <span>
+          <strong class="font-semibold">Google account not connected:</strong>
+          Go to Account Settings &rarr; Integrations to connect your Google account, then return
+          here to sync contacts.
+        </span>
       </div>
-      <Button label="Go to Account Settings" size="small" severity="secondary" @click="goConnectGoogle" />
+      <Button
+        label="Go to Account Settings"
+        size="small"
+        severity="secondary"
+        outlined
+        class="shrink-0"
+        @click="goConnectGoogle"
+      />
     </div>
 
-    <!-- ── KPI cards ──────────────────────────────────────────────────────── -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <Card v-for="stat in stats" :key="stat.label" class="shadow-sm!">
-        <template #content>
-          <div class="text-xs uppercase tracking-wide text-surface-400">{{ stat.label }}</div>
-          <div class="text-2xl font-bold mt-1" :class="stat.color">{{ stat.value }}</div>
-        </template>
-      </Card>
-    </div>
+    <!-- ── Joined Hairline KPI Strip ──────────────────────────────────────── -->
+    <section aria-label="Contact sync summary" class="im-kpi-strip grid-cols-2 md:grid-cols-4">
+      <div v-for="stat in stats" :key="stat.label" class="im-kpi-cell">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            {{ stat.label }}
+          </span>
+          <span class="h-1.5 w-1.5 shrink-0 rounded-none" :class="stat.dot" />
+        </div>
+        <div
+          class="mt-1 text-2xl font-bold tracking-tight tabular-nums"
+          :class="stat.color"
+        >
+          {{ stat.value }}
+        </div>
+      </div>
+    </section>
 
-    <!-- ── Filters ────────────────────────────────────────────────────────── -->
-    <Card class="shadow-sm!">
-      <template #content>
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex rounded-lg overflow-hidden border border-surface-200">
-            <button
-              v-for="tab in statusTabs"
-              :key="tab.value"
-              class="px-3 py-1.5 text-sm transition-colors"
+    <!-- ── Unified Contacts Ledger Panel (Filters + Table) ────────────────── -->
+    <section class="im-panel overflow-hidden">
+      <!-- Single-Row Filter Toolbar -->
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
+      >
+        <div
+          class="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filter contact match status"
+        >
+          <button
+            v-for="tab in statusTabs"
+            :key="tab.value"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-xs font-medium transition-colors cursor-pointer"
+            :class="
+              activeStatus === tab.value
+                ? 'border-navy-900 bg-navy-900 text-white font-semibold dark:border-surface-0 dark:bg-surface-0 dark:text-surface-900'
+                : 'border-surface-200 bg-surface-0 text-surface-700 hover:bg-surface-100 hover:text-surface-900'
+            "
+            @click="setStatus(tab.value)"
+          >
+            <span>{{ tab.label }}</span>
+            <span
+              class="rounded-[2px] px-1 py-0.5 text-[10px] leading-none font-semibold tabular-nums"
               :class="
                 activeStatus === tab.value
-                  ? 'bg-primary text-white font-semibold'
-                  : 'bg-white text-surface-600 hover:bg-surface-50'
+                  ? 'bg-white/20 text-white dark:bg-surface-900/20 dark:text-surface-900'
+                  : 'border border-surface-200 bg-surface-50 text-surface-600'
               "
-              @click="setStatus(tab.value)"
             >
-              {{ tab.label }}
-              <span
-                class="ml-1.5 text-xs rounded-full px-1.5 py-0.5"
-                :class="
-                  activeStatus === tab.value
-                    ? 'bg-white/20 text-white'
-                    : 'bg-surface-100 text-surface-500'
-                "
-                >{{ tab.count }}</span
-              >
-            </button>
-          </div>
-          <div class="flex-1 min-w-48">
-            <InputText
-              v-model="searchQuery"
-              placeholder="Search name, email, org…"
-              class="w-full"
-              size="small"
-              @input="onSearchInput"
-            />
-          </div>
+              {{ tab.count }}
+            </span>
+          </button>
         </div>
-      </template>
-    </Card>
 
-    <!-- ── Main table ─────────────────────────────────────────────────────── -->
-    <Card class="shadow-sm!">
-      <template #title>
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-          >Contacts</span
-        >
-        <span class="text-xs text-surface-400 font-normal ml-2">{{ totalContacts }} total</span>
-      </template>
-      <template #content>
-        <DataTable
-          :value="contacts"
-          :loading="loading"
-          size="small"
-          lazy
-          paginator
-          :rows="PER_PAGE"
-          :total-records="totalContacts"
-          row-hover
-          data-key="id"
-          v-model:expanded-rows="expandedRows"
-          @page="onPage"
-        >
-          <template #empty>
-            <div class="text-center py-12 text-surface-400">
-              <i class="pi pi-address-book text-5xl block mb-3 opacity-25" />
-              <p v-if="!gcalConnected" class="text-sm">Connect your Google account first</p>
-              <p v-else-if="allCounts.total === 0" class="text-sm">
-                No contacts synced yet — click <strong>Sync Contacts</strong>
-              </p>
-              <p v-else class="text-sm">No contacts match your filters</p>
+        <div class="flex items-center gap-3 flex-1 sm:flex-initial justify-end">
+          <InputText
+            v-model="searchQuery"
+            placeholder="Search name, email, org…"
+            class="w-full sm:w-64"
+            size="small"
+            aria-label="Search Google contacts"
+            @input="onSearchInput"
+          />
+          <span class="text-xs text-surface-500 tabular-nums shrink-0">
+            {{ totalContacts }} total
+          </span>
+        </div>
+      </div>
+
+      <!-- DataTable -->
+      <DataTable
+        :value="contacts"
+        :loading="loading"
+        size="small"
+        lazy
+        paginator
+        :rows="PER_PAGE"
+        :total-records="totalContacts"
+        row-hover
+        striped-rows
+        data-key="id"
+        v-model:expanded-rows="expandedRows"
+        @page="onPage"
+      >
+        <template #empty>
+          <div class="text-center py-12 text-surface-400">
+            <i class="pi pi-address-book text-3xl block mb-3 opacity-30" />
+            <p v-if="!gcalConnected" class="m-0 text-sm text-surface-500">
+              Connect your Google account first
+            </p>
+            <p v-else-if="allCounts.total === 0" class="m-0 text-sm text-surface-500">
+              No contacts synced yet &mdash; click <strong>Sync Contacts</strong>
+            </p>
+            <p v-else class="m-0 text-sm text-surface-500">No contacts match your filters</p>
+          </div>
+        </template>
+
+        <!-- Expand -->
+        <Column expander style="width: 2.5rem" />
+
+        <!-- Avatar + Name -->
+        <Column header="Contact" style="min-width: 200px">
+          <template #body="{ data }">
+            <div class="flex items-center gap-2.5">
+              <img
+                v-if="data.photo_url"
+                :src="data.photo_url"
+                :alt="data.display_name || 'Contact avatar'"
+                class="h-8 w-8 shrink-0 rounded-[2px] border border-surface-200 object-cover"
+              />
+              <div
+                v-else
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50 text-xs font-bold text-surface-700"
+              >
+                {{ avatarInitials(data) }}
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-surface-900 truncate">
+                  {{ data.display_name || "(no name)" }}
+                </div>
+                <div v-if="data.organization" class="text-xs text-surface-500 truncate">
+                  {{ data.organization }}
+                </div>
+              </div>
             </div>
           </template>
+        </Column>
 
-          <!-- Expand -->
-          <Column expander style="width: 2.5rem" />
-
-          <!-- Avatar + Name -->
-          <Column header="Contact" style="min-width: 200px">
-            <template #body="{ data }">
-              <div class="flex items-center gap-2.5">
-                <Avatar v-if="data.photo_url" :image="data.photo_url" shape="circle" />
-                <Avatar
-                  v-else
-                  :label="avatarInitials(data)"
-                  shape="circle"
-                  class="!bg-primary/10 !text-primary font-bold text-xs shrink-0"
-                />
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold text-surface-900 truncate">
-                    {{ data.display_name || "(no name)" }}
-                  </div>
-                  <div v-if="data.organization" class="text-xs text-surface-500 truncate">
-                    {{ data.organization }}
-                  </div>
-                </div>
+        <!-- Email -->
+        <Column header="Email" style="min-width: 180px">
+          <template #body="{ data }">
+            <div v-if="data.emails.length">
+              <div class="text-sm text-surface-700 truncate">{{ data.emails[0].value }}</div>
+              <div v-if="data.emails.length > 1" class="text-xs text-surface-400 tabular-nums">
+                +{{ data.emails.length - 1 }} more
               </div>
-            </template>
-          </Column>
+            </div>
+            <span v-else class="text-surface-300">—</span>
+          </template>
+        </Column>
 
-          <!-- Email -->
-          <Column header="Email" style="min-width: 180px">
-            <template #body="{ data }">
-              <div v-if="data.emails.length">
-                <div class="text-sm text-surface-700 truncate">{{ data.emails[0].value }}</div>
-                <div v-if="data.emails.length > 1" class="text-xs text-surface-400">
-                  +{{ data.emails.length - 1 }} more
-                </div>
-              </div>
-              <span v-else class="text-surface-300">—</span>
-            </template>
-          </Column>
+        <!-- Phone -->
+        <Column header="Phone" style="min-width: 130px">
+          <template #body="{ data }">
+            <span v-if="data.phone_numbers.length" class="text-sm text-surface-700 tabular-nums">
+              {{ data.phone_numbers[0].value }}
+            </span>
+            <span v-else class="text-surface-300">—</span>
+          </template>
+        </Column>
 
-          <!-- Phone -->
-          <Column header="Phone" style="min-width: 130px">
-            <template #body="{ data }">
-              <span v-if="data.phone_numbers.length" class="text-sm text-surface-700">
-                {{ data.phone_numbers[0].value }}
-              </span>
-              <span v-else class="text-surface-300">—</span>
-            </template>
-          </Column>
+        <!-- Status -->
+        <Column header="Status" style="width: 110px">
+          <template #body="{ data }">
+            <Tag
+              :severity="statusSeverity(data.match_status)"
+              :value="statusLabel(data.match_status)"
+            />
+          </template>
+        </Column>
 
-          <!-- Status -->
-          <Column header="Status" style="width: 110px">
-            <template #body="{ data }">
-              <Tag
-                :severity="statusSeverity(data.match_status)"
-                :value="statusLabel(data.match_status)"
+        <!-- Match score — sortable header -->
+        <Column style="width: 95px" header-class="text-right">
+          <template #header>
+            <button
+              type="button"
+              class="ml-auto flex items-center gap-1 border-none bg-transparent p-0 text-[11px] font-semibold text-surface-500 uppercase tracking-wider hover:text-surface-900 transition-colors cursor-pointer"
+              @click="toggleSort"
+            >
+              Score
+              <i
+                class="pi text-xs"
+                :class="
+                  sortField === 'match_score'
+                    ? sortOrder === 'desc'
+                      ? 'pi-sort-amount-down text-surface-900'
+                      : 'pi-sort-amount-up text-surface-900'
+                    : 'pi-sort-alt text-surface-300'
+                "
               />
-            </template>
-          </Column>
-
-          <!-- Match score — sortable header -->
-          <Column style="width: 90px">
-            <template #header>
-              <button
-                class="flex items-center gap-1 text-xs font-semibold text-surface-500 uppercase tracking-wider hover:text-primary transition-colors"
-                @click="toggleSort"
-              >
-                Score
-                <i
-                  class="pi text-xs"
-                  :class="
-                    sortField === 'match_score'
-                      ? sortOrder === 'desc'
-                        ? 'pi-sort-amount-down text-primary'
-                        : 'pi-sort-amount-up text-primary'
-                      : 'pi-sort-alt text-surface-300'
-                  "
-                />
-              </button>
-            </template>
-            <template #body="{ data }">
+            </button>
+          </template>
+          <template #body="{ data }">
+            <div class="text-right tabular-nums">
               <span
                 v-if="data.match_score !== null"
                 class="text-sm font-semibold"
@@ -221,161 +249,163 @@
                 {{ Math.round(data.match_score * 100) }}%
               </span>
               <span v-else class="text-surface-300">—</span>
-            </template>
-          </Column>
+            </div>
+          </template>
+        </Column>
 
-          <!-- Linked / potential client -->
-          <Column header="Match" style="min-width: 160px">
-            <template #body="{ data }">
-              <!-- Approved: show linked client as link -->
-              <RouterLink
-                v-if="data.matched_client_id"
-                :to="`/accounts/${data.matched_client_id}`"
-                class="text-sm text-primary hover:underline font-semibold"
-              >
-                {{ data.matched_client_name }}
-              </RouterLink>
-              <!-- Pending with best candidate name -->
-              <span
-                v-else-if="data.match_status === 'pending' && data.best_candidate_name"
-                class="text-xs text-surface-500 flex items-center gap-1"
-              >
-                <i class="pi pi-arrow-right text-surface-400" />
-                {{ data.best_candidate_name }}
-              </span>
-              <!-- Pending with score but no candidate name yet -->
-              <span v-else-if="data.match_score !== null" class="text-xs text-surface-400">
-                Score computed
-              </span>
-              <span v-else class="text-surface-300">—</span>
-            </template>
-          </Column>
+        <!-- Linked / potential client -->
+        <Column header="Match" style="min-width: 160px">
+          <template #body="{ data }">
+            <!-- Approved: show linked client as link -->
+            <RouterLink
+              v-if="data.matched_client_id"
+              :to="`/accounts/${data.matched_client_id}`"
+              class="text-sm text-surface-900 hover:text-primary hover:underline font-semibold no-underline"
+            >
+              {{ data.matched_client_name }}
+            </RouterLink>
+            <!-- Pending with best candidate name -->
+            <span
+              v-else-if="data.match_status === 'pending' && data.best_candidate_name"
+              class="text-xs text-surface-500 flex items-center gap-1"
+            >
+              <i class="pi pi-arrow-right text-[10px] text-surface-400" />
+              {{ data.best_candidate_name }}
+            </span>
+            <!-- Pending with score but no candidate name yet -->
+            <span v-else-if="data.match_score !== null" class="text-xs text-surface-400">
+              Score computed
+            </span>
+            <span v-else class="text-surface-300">—</span>
+          </template>
+        </Column>
 
-          <!-- Actions -->
-          <Column header="" style="width: 160px">
-            <template #body="{ data }">
-              <div class="flex gap-0.5">
-                <Button
-                  v-if="data.match_status === 'approved'"
-                  icon="pi pi-sync"
-                  text
-                  rounded
-                  size="small"
-                  severity="success"
-                  v-tooltip.top="'Sync / update contact'"
-                  @click="openSyncDialog(data)"
-                />
-                <Button
-                  icon="pi pi-link"
-                  text
-                  rounded
-                  size="small"
-                  severity="primary"
-                  v-tooltip.top="
-                    data.match_status === 'approved' ? 'Re-link client' : 'Find matching client'
-                  "
-                  @click="openLinkDialog(data)"
-                />
-                <Button
-                  v-if="data.match_status !== 'rejected'"
-                  icon="pi pi-ban"
-                  text
-                  rounded
-                  size="small"
-                  severity="secondary"
-                  v-tooltip.top="'No match — skip'"
-                  @click="rejectContact(data)"
-                />
-                <Button
-                  v-if="data.match_status !== 'pending'"
-                  icon="pi pi-replay"
-                  text
-                  rounded
-                  size="small"
-                  severity="secondary"
-                  v-tooltip.top="'Reset to pending'"
-                  @click="resetContact(data)"
-                />
-                <Button
-                  icon="pi pi-trash"
-                  text
-                  rounded
-                  size="small"
-                  severity="danger"
-                  v-tooltip.top="'Remove from list'"
-                  @click="removeContact(data)"
-                />
+        <!-- Actions -->
+        <Column header="" style="width: 155px">
+          <template #body="{ data }">
+            <div class="flex items-center justify-end gap-0.5">
+              <Button
+                v-if="data.match_status === 'approved'"
+                icon="pi pi-sync"
+                text
+                size="small"
+                severity="success"
+                class="h-7! w-7!"
+                v-tooltip.top="'Sync / update contact'"
+                @click="openSyncDialog(data)"
+              />
+              <Button
+                icon="pi pi-link"
+                text
+                size="small"
+                severity="primary"
+                class="h-7! w-7!"
+                v-tooltip.top="
+                  data.match_status === 'approved' ? 'Re-link client' : 'Find matching client'
+                "
+                @click="openLinkDialog(data)"
+              />
+              <Button
+                v-if="data.match_status !== 'rejected'"
+                icon="pi pi-ban"
+                text
+                size="small"
+                severity="secondary"
+                class="h-7! w-7!"
+                v-tooltip.top="'No match — skip'"
+                @click="rejectContact(data)"
+              />
+              <Button
+                v-if="data.match_status !== 'pending'"
+                icon="pi pi-replay"
+                text
+                size="small"
+                severity="secondary"
+                class="h-7! w-7!"
+                v-tooltip.top="'Reset to pending'"
+                @click="resetContact(data)"
+              />
+              <Button
+                icon="pi pi-trash"
+                text
+                size="small"
+                severity="danger"
+                class="h-7! w-7!"
+                v-tooltip.top="'Remove from list'"
+                @click="removeContact(data)"
+              />
+            </div>
+          </template>
+        </Column>
+
+        <!-- Expanded detail row -->
+        <template #expansion="{ data }">
+          <div class="px-6 py-4 bg-surface-50 border-t border-surface-200">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
+              <div>
+                <p class="m-0 font-semibold text-[11px] text-surface-500 uppercase tracking-wider mb-2">
+                  All Emails
+                </p>
+                <div
+                  v-for="e in data.emails"
+                  :key="e.value"
+                  class="flex items-center gap-2 mb-1.5"
+                >
+                  <span
+                    class="rounded-[2px] border border-surface-200 bg-surface-0 text-surface-600 px-1.5 py-0.5 capitalize text-[11px] font-medium w-16 text-center shrink-0"
+                  >
+                    {{ e.type || "other" }}
+                  </span>
+                  <span class="text-surface-700">{{ e.value }}</span>
+                </div>
+                <p v-if="!data.emails.length" class="m-0 text-surface-400 italic">No emails</p>
               </div>
-            </template>
-          </Column>
-
-          <!-- Expanded detail row -->
-          <template #expansion="{ data }">
-            <div class="px-6 py-4 bg-surface-50 border-t border-surface-200">
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
-                <div>
-                  <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
-                    All Emails
-                  </p>
-                  <div
-                    v-for="e in data.emails"
-                    :key="e.value"
-                    class="flex items-center gap-2 mb-1.5"
+              <div>
+                <p class="m-0 font-semibold text-[11px] text-surface-500 uppercase tracking-wider mb-2">
+                  All Phones
+                </p>
+                <div
+                  v-for="p in data.phone_numbers"
+                  :key="p.value"
+                  class="flex items-center gap-2 mb-1.5"
+                >
+                  <span
+                    class="rounded-[2px] border border-surface-200 bg-surface-0 text-surface-600 px-1.5 py-0.5 capitalize text-[11px] font-medium w-16 text-center shrink-0"
                   >
-                    <span
-                      class="bg-surface-200 text-surface-600 px-1.5 py-0.5 rounded capitalize text-xs w-16 text-center shrink-0"
-                    >
-                      {{ e.type || "other" }}
-                    </span>
-                    <span class="text-surface-700">{{ e.value }}</span>
-                  </div>
-                  <p v-if="!data.emails.length" class="text-surface-300 italic">No emails</p>
+                    {{ p.type || "other" }}
+                  </span>
+                  <span class="text-surface-700 tabular-nums">{{ p.value }}</span>
                 </div>
-                <div>
-                  <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
-                    All Phones
-                  </p>
-                  <div
-                    v-for="p in data.phone_numbers"
-                    :key="p.value"
-                    class="flex items-center gap-2 mb-1.5"
+                <p v-if="!data.phone_numbers.length" class="m-0 text-surface-400 italic">
+                  No phones
+                </p>
+              </div>
+              <div>
+                <p class="m-0 font-semibold text-[11px] text-surface-500 uppercase tracking-wider mb-2">
+                  Details
+                </p>
+                <div v-if="data.organization" class="mb-1.5">
+                  <span class="text-surface-400">Company: </span>
+                  <span class="text-surface-700">{{ data.organization }}</span>
+                </div>
+                <div class="mb-1.5 tabular-nums">
+                  <span class="text-surface-400">Synced: </span>
+                  <span class="text-surface-700">{{
+                    data.synced_at ? formatDate(data.synced_at) : "Never"
+                  }}</span>
+                </div>
+                <div v-if="data.match_score !== null" class="tabular-nums">
+                  <span class="text-surface-400">Best score: </span>
+                  <span class="font-semibold text-surface-700"
+                    >{{ Math.round((data.match_score ?? 0) * 100) }}%</span
                   >
-                    <span
-                      class="bg-surface-200 text-surface-600 px-1.5 py-0.5 rounded capitalize text-xs w-16 text-center shrink-0"
-                    >
-                      {{ p.type || "other" }}
-                    </span>
-                    <span class="text-surface-700">{{ p.value }}</span>
-                  </div>
-                  <p v-if="!data.phone_numbers.length" class="text-surface-300 italic">No phones</p>
-                </div>
-                <div>
-                  <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
-                    Details
-                  </p>
-                  <div v-if="data.organization" class="mb-1.5">
-                    <span class="text-surface-400">Company: </span>
-                    <span class="text-surface-700">{{ data.organization }}</span>
-                  </div>
-                  <div class="mb-1.5">
-                    <span class="text-surface-400">Synced: </span>
-                    <span class="text-surface-700">{{
-                      data.synced_at ? formatDate(data.synced_at) : "Never"
-                    }}</span>
-                  </div>
-                  <div v-if="data.match_score !== null">
-                    <span class="text-surface-400">Best score: </span>
-                    <span class="text-surface-700"
-                      >{{ Math.round((data.match_score ?? 0) * 100) }}%</span
-                    >
-                  </div>
                 </div>
               </div>
             </div>
-          </template>
-        </DataTable>
-      </template>
-    </Card>
+          </div>
+        </template>
+      </DataTable>
+    </section>
 
     <!-- ── Sync / Update Dialog ─────────────────────────────────────────────── -->
     <GoogleContactSyncDialog
@@ -398,7 +428,6 @@ import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
-import Avatar from "primevue/avatar";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 import { isGoogleReauthError } from "@/utils/googleReauth";
@@ -461,8 +490,8 @@ function toggleSort() {
 }
 
 function scoreColor(score: number): string {
-  if (score >= 0.85) return "text-emerald-600";
-  if (score >= 0.65) return "text-amber-600";
+  if (score >= 0.85) return "text-emerald-700 dark:text-emerald-400";
+  if (score >= 0.65) return "text-amber-800 dark:text-amber-400";
   return "text-surface-500";
 }
 
@@ -477,10 +506,30 @@ const statusTabs = computed(() => [
 ]);
 
 const stats = computed(() => [
-  { label: "Total Synced", value: allCounts.value.total, color: "text-primary" },
-  { label: "Pending", value: allCounts.value.pending, color: "text-surface-700" },
-  { label: "Approved", value: allCounts.value.approved, color: "text-emerald-600" },
-  { label: "No Match", value: allCounts.value.rejected, color: "text-surface-400" },
+  {
+    label: "Total Synced",
+    value: allCounts.value.total,
+    color: "text-surface-900",
+    dot: "bg-navy-600",
+  },
+  {
+    label: "Pending",
+    value: allCounts.value.pending,
+    color: "text-amber-800 dark:text-amber-400",
+    dot: "bg-amber-500",
+  },
+  {
+    label: "Approved",
+    value: allCounts.value.approved,
+    color: "text-emerald-700 dark:text-emerald-400",
+    dot: "bg-emerald-600",
+  },
+  {
+    label: "No Match",
+    value: allCounts.value.rejected,
+    color: "text-surface-500",
+    dot: "bg-surface-400",
+  },
 ]);
 
 async function loadCounts() {

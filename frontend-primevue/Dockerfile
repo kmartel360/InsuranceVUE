@@ -1,5 +1,5 @@
 # PrimeVue Frontend Dockerfile
-FROM node:24-alpine AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 
@@ -10,8 +10,8 @@ ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ARG VITE_GOOGLE_MAPS_KEY
 ENV VITE_GOOGLE_MAPS_KEY=$VITE_GOOGLE_MAPS_KEY
 
-# Enable pnpm via corepack (required for catalog: protocol in package.json)
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# Install pnpm directly (Corepack is no longer bundled in Node 25+)
+RUN npm install -g pnpm@11.7.0
 
 # Copy package files and workspace config, then install dependencies
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./

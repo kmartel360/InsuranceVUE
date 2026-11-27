@@ -2,17 +2,17 @@
   <div class="space-y-4">
     <!-- Loading -->
     <div v-if="loading" class="space-y-4">
-      <Skeleton height="4rem" class="rounded-xl" />
+      <Skeleton height="4rem" border-radius="2px" />
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Skeleton height="10rem" class="rounded-xl" />
-        <Skeleton height="10rem" class="rounded-xl" />
+        <Skeleton height="10rem" border-radius="2px" />
+        <Skeleton height="10rem" border-radius="2px" />
       </div>
     </div>
 
     <!-- Not found -->
     <div
       v-else-if="!company"
-      class="flex flex-col items-center justify-center gap-3 rounded-[2px] border border-surface-200 bg-surface-0 py-16 text-surface-400"
+      class="im-panel flex flex-col items-center justify-center gap-3 py-16 text-surface-400"
     >
       <i class="pi pi-building text-3xl opacity-40" />
       <p class="m-0 text-sm">Insurance company not found.</p>
@@ -28,14 +28,15 @@
     <template v-else>
       <!-- Header -->
       <header
-        class="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-surface-200 bg-surface-0 px-4 py-3.5"
+        class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
       >
         <div class="flex min-w-0 items-center gap-3">
           <Button
             icon="pi pi-arrow-left"
             text
-            rounded
+            size="small"
             severity="secondary"
+            class="h-8! w-8!"
             aria-label="Back to insurers"
             @click="router.push('/insurance-companies')"
           />
@@ -68,48 +69,52 @@
       <!-- Detail Panels -->
       <div class="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2">
         <!-- Phone Numbers -->
-        <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4">
-          <h3 class="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-surface-500">
-            Phone Numbers
-          </h3>
-          <div v-if="allPhones.length > 0" class="space-y-2">
-            <div
-              v-for="(ph, idx) in allPhones"
-              :key="idx"
-              class="flex items-center justify-between gap-2 rounded-lg border border-surface-100 bg-surface-50/70 px-3 py-2"
-            >
-              <div class="flex min-w-0 items-center gap-2.5">
-                <span
-                  class="w-24 shrink-0 rounded bg-surface-200/70 px-2 py-0.5 text-center text-[11px] font-semibold capitalize text-surface-600"
-                >
-                  {{ ph.type }}
-                </span>
-                <a
-                  :href="`tel:${ph.number}`"
-                  class="truncate text-sm font-semibold tabular-nums text-surface-900 no-underline hover:text-primary hover:underline"
-                >
-                  {{ ph.number }}
-                </a>
-              </div>
-              <Button
-                icon="pi pi-copy"
-                text
-                rounded
-                size="small"
-                severity="secondary"
-                v-tooltip.top="'Copy number'"
-                :aria-label="`Copy ${ph.type} phone`"
-                @click="copyText(ph.number, `${ph.type} phone`)"
-              />
-            </div>
+        <section class="im-panel overflow-hidden">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Phone Numbers
+            </h3>
           </div>
-          <p v-else class="m-0 text-sm text-surface-400">No phone numbers on file.</p>
+          <div class="p-4">
+            <div v-if="allPhones.length > 0" class="space-y-2">
+              <div
+                v-for="(ph, idx) in allPhones"
+                :key="idx"
+                class="flex items-center justify-between gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2"
+              >
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <span
+                    class="w-24 shrink-0 rounded-[2px] border border-surface-200 bg-surface-0 px-2 py-0.5 text-center text-[11px] font-semibold capitalize text-surface-600"
+                  >
+                    {{ ph.type }}
+                  </span>
+                  <a
+                    :href="`tel:${ph.number}`"
+                    class="truncate text-sm font-semibold tabular-nums text-surface-900 no-underline hover:text-primary hover:underline"
+                  >
+                    {{ ph.number }}
+                  </a>
+                </div>
+                <Button
+                  icon="pi pi-copy"
+                  text
+                  size="small"
+                  severity="secondary"
+                  class="h-7! w-7!"
+                  v-tooltip.top="'Copy number'"
+                  :aria-label="`Copy ${ph.type} phone`"
+                  @click="copyText(ph.number, `${ph.type} phone`)"
+                />
+              </div>
+            </div>
+            <p v-else class="m-0 text-sm text-surface-400">No phone numbers on file.</p>
+          </div>
         </section>
 
         <!-- Mailing Address -->
-        <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4">
-          <div class="mb-3 flex items-center justify-between">
-            <h3 class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-500">
+        <section class="im-panel overflow-hidden">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Mailing Address
             </h3>
             <button
@@ -121,56 +126,62 @@
               Copy
             </button>
           </div>
-          <div v-if="company.address1 || company.city" class="space-y-0.5 text-sm text-surface-700">
-            <p v-if="company.address1" class="m-0 font-medium text-surface-900">
-              {{ company.address1 }}
-            </p>
-            <p v-if="company.address2" class="m-0">{{ company.address2 }}</p>
-            <p class="m-0 text-surface-600">
-              {{ [company.city, company.province, company.postal_code].filter(Boolean).join(", ") }}
-            </p>
+          <div class="p-4">
+            <div v-if="company.address1 || company.city" class="space-y-0.5 text-sm text-surface-700">
+              <p v-if="company.address1" class="m-0 font-medium text-surface-900">
+                {{ company.address1 }}
+              </p>
+              <p v-if="company.address2" class="m-0">{{ company.address2 }}</p>
+              <p class="m-0 text-surface-600">
+                {{ [company.city, company.province, company.postal_code].filter(Boolean).join(", ") }}
+              </p>
+            </div>
+            <p v-else class="m-0 text-sm text-surface-400">No address on file.</p>
           </div>
-          <p v-else class="m-0 text-sm text-surface-400">No address on file.</p>
         </section>
 
         <!-- Email Addresses -->
-        <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 md:col-span-2">
-          <h3 class="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-surface-500">
-            Email Addresses
-          </h3>
-          <div v-if="company.emails && company.emails.length > 0" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div
-              v-for="(em, idx) in company.emails"
-              :key="idx"
-              class="flex items-center justify-between gap-2 rounded-lg border border-surface-100 bg-surface-50/70 px-3 py-2"
-            >
-              <div class="flex min-w-0 items-center gap-2.5">
-                <span
-                  class="w-24 shrink-0 truncate rounded bg-surface-200/70 px-2 py-0.5 text-center text-[11px] font-semibold capitalize text-surface-600"
-                >
-                  {{ em.type }}
-                </span>
-                <a
-                  :href="`mailto:${em.email}`"
-                  class="truncate text-sm font-medium text-surface-900 no-underline hover:text-primary hover:underline"
-                  :title="em.email"
-                >
-                  {{ em.email }}
-                </a>
-              </div>
-              <Button
-                icon="pi pi-copy"
-                text
-                rounded
-                size="small"
-                severity="secondary"
-                v-tooltip.top="'Copy email'"
-                :aria-label="`Copy ${em.type} email`"
-                @click="copyText(em.email, `${em.type} email`)"
-              />
-            </div>
+        <section class="im-panel overflow-hidden md:col-span-2">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Email Addresses
+            </h3>
           </div>
-          <p v-else class="m-0 text-sm text-surface-400">No email addresses on file.</p>
+          <div class="p-4">
+            <div v-if="company.emails && company.emails.length > 0" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div
+                v-for="(em, idx) in company.emails"
+                :key="idx"
+                class="flex items-center justify-between gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2"
+              >
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <span
+                    class="w-24 shrink-0 truncate rounded-[2px] border border-surface-200 bg-surface-0 px-2 py-0.5 text-center text-[11px] font-semibold capitalize text-surface-600"
+                  >
+                    {{ em.type }}
+                  </span>
+                  <a
+                    :href="`mailto:${em.email}`"
+                    class="truncate text-sm font-medium text-surface-900 no-underline hover:text-primary hover:underline"
+                    :title="em.email"
+                  >
+                    {{ em.email }}
+                  </a>
+                </div>
+                <Button
+                  icon="pi pi-copy"
+                  text
+                  size="small"
+                  severity="secondary"
+                  class="h-7! w-7!"
+                  v-tooltip.top="'Copy email'"
+                  :aria-label="`Copy ${em.type} email`"
+                  @click="copyText(em.email, `${em.type} email`)"
+                />
+              </div>
+            </div>
+            <p v-else class="m-0 text-sm text-surface-400">No email addresses on file.</p>
+          </div>
         </section>
       </div>
     </template>

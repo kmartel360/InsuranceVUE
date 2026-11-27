@@ -12,13 +12,13 @@
       <div class="flex flex-wrap items-center gap-2">
         <!-- Cards / List view toggle -->
         <div
-          class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-100 p-0.5"
+          class="inline-flex items-center rounded border border-surface-200 bg-surface-100 p-0.5"
           role="group"
           aria-label="Directory view mode"
         >
           <button
             type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border-none px-2.5 py-1.5 text-xs font-medium transition-colors"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border-none px-2.5 py-1 text-xs font-medium transition-colors"
             :class="
               viewMode === 'cards'
                 ? 'bg-surface-0 font-semibold text-surface-900'
@@ -32,7 +32,7 @@
           </button>
           <button
             type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border-none px-2.5 py-1.5 text-xs font-medium transition-colors"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border-none px-2.5 py-1 text-xs font-medium transition-colors"
             :class="
               viewMode === 'list'
                 ? 'bg-surface-0 font-semibold text-surface-900'
@@ -70,7 +70,7 @@
 
     <!-- Search & Filter Bar -->
     <section
-      class="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-surface-200 bg-surface-0 px-4 py-3"
+      class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
     >
       <div class="relative w-80 max-w-full">
         <i
@@ -107,13 +107,13 @@
       v-if="loading && companies.length === 0"
       class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
     >
-      <Skeleton v-for="i in 6" :key="i" height="11rem" class="rounded-xl" />
+      <Skeleton v-for="i in 6" :key="i" height="11rem" border-radius="2px" />
     </div>
 
     <!-- Empty state -->
     <div
       v-else-if="filteredCompanies.length === 0"
-      class="flex flex-col items-center justify-center gap-2 rounded-[2px] border border-surface-200 bg-surface-0 py-14 text-center text-surface-400"
+      class="im-panel flex flex-col items-center justify-center gap-2 py-14 text-center text-surface-400"
     >
       <i class="pi pi-building text-3xl opacity-40" />
       <p class="m-0 text-sm font-medium text-surface-600">No insurers found</p>
@@ -126,21 +126,21 @@
     <section
       v-else-if="viewMode === 'cards'"
       aria-label="Insurer directory cards"
-      class="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3"
+      class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
     >
       <article
         v-for="company in filteredCompanies"
         :key="company.id"
-        class="flex flex-col rounded-[2px] border border-surface-200 bg-surface-0 transition-colors hover:border-surface-300"
+        class="im-panel flex flex-col overflow-hidden transition-colors hover:border-surface-300"
       >
         <!-- Card Header -->
         <div
-          class="flex cursor-pointer items-center justify-between gap-3 border-b border-surface-100 px-4 py-3 hover:bg-surface-50/70"
+          class="im-panel-header cursor-pointer transition-colors hover:bg-surface-100/70"
           @click="openCompany(company)"
         >
           <div class="flex min-w-0 items-center gap-2.5">
             <div
-              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50 text-xs font-bold text-surface-700"
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-0 text-xs font-bold text-surface-700"
             >
               {{ companyInitials(company.name) }}
             </div>
@@ -167,7 +167,7 @@
             >
               <div class="flex min-w-0 items-center gap-2">
                 <span
-                  class="w-20 shrink-0 truncate rounded bg-surface-100 px-1.5 py-0.5 text-center text-[10px] font-semibold capitalize text-surface-600"
+                  class="w-20 shrink-0 truncate rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-center text-[10px] font-semibold capitalize text-surface-600"
                 >
                   {{ ph.type }}
                 </span>
@@ -199,7 +199,7 @@
             >
               <div class="flex min-w-0 items-center gap-2">
                 <span
-                  class="w-20 shrink-0 truncate rounded bg-surface-100 px-1.5 py-0.5 text-center text-[10px] font-semibold capitalize text-surface-600"
+                  class="w-20 shrink-0 truncate rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-center text-[10px] font-semibold capitalize text-surface-600"
                 >
                   {{ em.type }}
                 </span>
@@ -253,7 +253,7 @@
     </section>
 
     <!-- List View (clean single-click table — no row expander) -->
-    <section v-else class="overflow-hidden rounded-[2px] border border-surface-200 bg-surface-0">
+    <section v-else class="im-panel overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full border-collapse text-sm">
           <thead>
@@ -291,7 +291,7 @@
               <td class="px-4 py-3">
                 <div class="flex items-center gap-2.5">
                   <div
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-surface-200 bg-surface-50 text-[11px] font-bold text-surface-700"
+                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50 text-[11px] font-bold text-surface-700"
                   >
                     {{ companyInitials(company.name) }}
                   </div>
