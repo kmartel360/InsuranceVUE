@@ -38,7 +38,7 @@ from app.schemas.email_templates import (
 )
 from app.services.auth.rbac import account_in_scope
 from app.utils.core.audit import create_audit_log
-from app.utils.email_renderer import get_preview_context, render_email_template
+from app.utils.documents.email_renderer import get_preview_context, render_email_template
 
 logger = structlog.get_logger(__name__)
 

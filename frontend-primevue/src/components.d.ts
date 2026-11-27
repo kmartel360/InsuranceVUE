@@ -29,7 +29,6 @@ declare module 'vue' {
     ClientActivitiesTab: typeof import('./components/accounts/ClientActivitiesTab.vue')['default']
     ClientDocumentsTab: typeof import('./components/accounts/ClientDocumentsTab.vue')['default']
     ClientEditDrawer: typeof import('./components/accounts/ClientEditDrawer.vue')['default']
-    ClientFinancialsTab: typeof import('./components/accounts/ClientFinancialsTab.vue')['default']
     ClientFormDialog: typeof import('./components/accounts/ClientFormDialog.vue')['default']
     ClientQuotesTab: typeof import('./components/accounts/ClientQuotesTab.vue')['default']
     CloseActivityDialog: typeof import('./components/CloseActivityDialog.vue')['default']

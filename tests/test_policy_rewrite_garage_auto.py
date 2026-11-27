@@ -149,6 +149,11 @@ def garage_contract():
             ],
         },
         "endorsements": {
+            "oef_71_included": True,
+            "oef_77_included": True,
+            "oef_77_limit": 250000,
+            "oef_77_deductible": 1000,
+            "oef_77_advance_premium": 325,
             "oef_81_included": True,
             "oef_81_same_as_section_1": True,
             "oef_81_limit": None,
@@ -232,6 +237,49 @@ def test_garage_auto_rejects_unknown_location_reference():
         adapter.load_contract(bad)
 
 
+def test_garage_auto_owns_contract_and_converts_from_commercial():
+    from app.services.policy.rewrite_lines import commercial, garage_auto
+
+    # Owns contract resolves garage_auto even if line has another coverage_type
+    saved = garage_auto.GARAGE_AUTO.load_contract(garage_contract())
+    other_line = SimpleNamespace(
+        coverage_type=None, business_segment="commercial", is_active=True, name="Commercial"
+    )
+    assert rewrite_lines.contract_type(other_line, saved) == "garage_auto"
+
+    # Blank commercial stub is detected accurately
+    blank = commercial.CommercialContractModel(commercial_schema_version=1).to_dict()
+    assert garage_auto.is_blank_commercial_contract(blank) is True
+    non_blank = deepcopy(blank)
+    non_blank["operations"]["description"] = "Auto body & mechanical repairs"
+    assert garage_auto.is_blank_commercial_contract(non_blank) is False
+
+    # Conversion carries over operations description and locations
+    non_blank["locations"] = [
+        {
+            "location_id": "loc-1",
+            "address": {
+                "address1": "55 Garage Way",
+                "address2": None,
+                "city": "London",
+                "province": "ON",
+                "postal_code": "N6A 1A1",
+            },
+            "information": {},
+            "coverages": {"coverages": {}, "laptop_count": None, "laptop_value": None},
+        }
+    ]
+    converted = garage_auto.default_contract_from_commercial(non_blank)
+    assert converted["business"]["description"] == "Auto body & mechanical repairs"
+    assert len(converted["locations"]) == 1
+    assert converted["locations"][0]["address1"] == "55 Garage Way"
+    assert converted["section_5_owned_automobiles"]["location_coverages"][0]["location_id"] == "loc-1"
+    assert (
+        converted["section_6_customers_automobiles"]["specified_perils_locations"][0]["location_id"]
+        == "loc-1"
+    )
+
+
 def test_garage_auto_comparison_and_renewal_copy_resets_premiums():
     line = _garage_line()
     before = rewrite_lines.adapter_for(line).load_contract(garage_contract())
@@ -246,7 +294,10 @@ def test_garage_auto_comparison_and_renewal_copy_resets_premiums():
     assert renewed["section_2_accident_benefits"]["income_replacement"]["premium"] is None
     assert renewed["section_5_owned_automobiles"]["location_coverages"][0]["advance_premium"] is None
     assert renewed["section_6_customers_automobiles"]["specified_perils_locations"][0]["advance_premium"] is None
+    assert renewed["endorsements"]["oef_77_advance_premium"] is None
     assert renewed["endorsements"]["oef_81_advance_premium"] is None
+    assert renewed["endorsements"]["oef_71_included"] is True
+    assert renewed["endorsements"]["oef_77_included"] is True
     assert renewed["premium_summary"]["total_advance_premium"] is None
     # Limits and premises carry forward intact
     assert renewed["section_1_liability"]["inclusive_limit"] == 5000000
@@ -265,11 +316,17 @@ def test_garage_auto_document_context_and_field_catalogue():
     assert context["section_5_owned_automobiles"]["location_coverages"][0]["location_letter"] == "A"
     assert context["section_5_owned_automobiles"]["location_coverages"][0]["subsections_display"] == "5.1.2"
     assert "Garage Floorplan Finance Ltd." in context["lienholder"]["display"]
+    assert "O.E.F. 71 - Excluding Owned Automobiles" in context["endorsements"]["selected_display"]
+    assert "O.E.F. 77 - Liability for Comprehensive Damage to a Customer's Automobile" in context["endorsements"]["selected_display"]
+    assert "O.E.F. 81 - Garage Family Protection Endorsement" in context["endorsements"]["selected_display"]
 
     catalogue = build_field_catalogue(contract_type="garage_auto")
     paths = {field["path"] for field in catalogue["fields"]}
     assert "contract.locations[].letter" in paths
     assert "contract.section_1_liability.inclusive_limit" in paths
+    assert "contract.endorsements.oef_71_included" in paths
+    assert "contract.endorsements.oef_77_included" in paths
+    assert "contract.endorsements.selected_display" in paths
     assert "contract.section_6_customers_automobiles.specified_perils_locations[].location_letter" in paths
 
     loc_catalogue = build_field_catalogue(contract_type="garage_auto", selection_type="location")

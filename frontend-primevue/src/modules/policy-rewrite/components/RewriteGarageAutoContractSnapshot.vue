@@ -477,29 +477,62 @@ const hasLienholder = computed(() =>
         </div>
       </div>
 
-      <!-- O.E.F. 81, Lienholder & Premium Summary -->
+      <!-- Endorsements (O.E.F. 71, 77, 81), Lienholder & Premium Summary -->
       <div class="border-t border-surface-200 pt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-        <div>
+        <div class="space-y-2.5">
           <div class="text-xs font-semibold uppercase tracking-wider text-surface-500">
-            O.E.F. 81 — Garage Family Protection
+            Garage Endorsements
           </div>
-          <div class="mt-1 font-medium text-surface-900 tabular-nums">
-            <template v-if="data.endorsements.oef_81_included">
-              Included ·
-              {{
-                data.endorsements.oef_81_same_as_section_1
-                  ? "Same as Section 1"
-                  : moneyOrDash(data.endorsements.oef_81_limit)
-              }}
-            </template>
-            <template v-else-if="data.endorsements.oef_81_included === false">Declined</template>
-            <template v-else>Not recorded</template>
+          <div>
+            <div class="font-medium text-surface-900">
+              O.E.F. 71 — Excluding Owned Automobiles:
+              <span class="font-normal text-surface-700">
+                {{ data.endorsements.oef_71_included ? "Selected" : "Not selected" }}
+              </span>
+            </div>
           </div>
-          <div
-            v-if="data.endorsements.oef_81_advance_premium != null"
-            class="text-xs text-surface-500 tabular-nums"
-          >
-            Advance: {{ moneyOrDash(data.endorsements.oef_81_advance_premium) }}
+          <div>
+            <div class="font-medium text-surface-900">
+              O.E.F. 77 — Comprehensive (Customer's Auto):
+              <span class="font-normal text-surface-700">
+                {{ data.endorsements.oef_77_included ? "Selected" : "Not selected" }}
+              </span>
+            </div>
+            <div
+              v-if="
+                data.endorsements.oef_77_included &&
+                (data.endorsements.oef_77_limit != null ||
+                  data.endorsements.oef_77_deductible != null ||
+                  data.endorsements.oef_77_advance_premium != null)
+              "
+              class="text-xs text-surface-500 tabular-nums"
+            >
+              Limit {{ moneyOrDash(data.endorsements.oef_77_limit) }} · Ded.
+              {{ moneyOrDash(data.endorsements.oef_77_deductible) }} · Advance
+              {{ moneyOrDash(data.endorsements.oef_77_advance_premium) }}
+            </div>
+          </div>
+          <div>
+            <div class="font-medium text-surface-900 tabular-nums">
+              O.E.F. 81 — Garage Family Protection:
+              <span class="font-normal text-surface-700">
+                <template v-if="data.endorsements.oef_81_included">
+                  Included ({{
+                    data.endorsements.oef_81_same_as_section_1
+                      ? "Same as Section 1"
+                      : moneyOrDash(data.endorsements.oef_81_limit)
+                  }})
+                </template>
+                <template v-else-if="data.endorsements.oef_81_included === false">Declined</template>
+                <template v-else>Not recorded</template>
+              </span>
+            </div>
+            <div
+              v-if="data.endorsements.oef_81_advance_premium != null"
+              class="text-xs text-surface-500 tabular-nums"
+            >
+              Advance: {{ moneyOrDash(data.endorsements.oef_81_advance_premium) }}
+            </div>
           </div>
         </div>
 

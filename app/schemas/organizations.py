@@ -627,32 +627,3 @@ class RemoveUserResponse(LenientModel):
 class OrganizationDeleteResponse(LenientModel):
     success: bool = True
     message: str
-
-
-class BranchPerformanceMetrics(LenientModel):
-    total_policies: int
-    new_business: int
-    renewals: int
-    cancellations: int
-    total_premium: float
-    total_commission: float
-    brokerage_share: float
-    branch_share: float
-    agents_share: float
-
-
-class TopAgentMetric(LenientModel):
-    user_id: int
-    username: str | None
-    full_name: str
-    policies: int
-    premium: float
-    commission: float
-
-
-class BranchPerformanceResponse(LenientModel):
-    success: bool = True
-    branch_id: int
-    period: str
-    metrics: BranchPerformanceMetrics
-    top_agents: list[TopAgentMetric]

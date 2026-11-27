@@ -86,10 +86,10 @@ class MemberDetailAccountResponse(MemberSearchResultAccountResponse):
 
 class MemberPolicyRoleResponse(LenientModel):
     policy_id: int | None
-    policy_kind: Literal["policy_term", "auto_policy"]
+    policy_kind: Literal["policy_rewrite", "policy_term", "auto_policy"]
     auto_policy_id: int | None
     removed_date: str | None
-    policy_number: str
+    policy_number: str | None
     customer_code: str | None
     client_name: str | None
     line_of_business: str | None

@@ -191,6 +191,11 @@ class PolicyRewriteAssetCorrectionRequest(StrictModel):
     contract_data: dict[str, Any]
 
 
+class PolicyRewriteConvertContractTypeRequest(StrictModel):
+    version: PositiveStrictInt
+    target_contract_type: Literal["garage_auto"]
+
+
 class PolicyRewriteFinancialInput(StrictModel):
     statement_month: str = Field(min_length=7, max_length=7)
 

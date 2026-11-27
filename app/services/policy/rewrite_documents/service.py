@@ -30,9 +30,9 @@ from app.services.policy.rewrite_documents.mapping import (
 from app.validation import DomainValidationError
 from app.utils.documents.pdf_forms import inspect_pdf
 from app.utils.core.audit import create_audit_log, get_operator
-from app.utils.document_service import DocumentService
-from app.utils.pdf_conversion import convert_docx_to_pdf
-from app.utils.settings_service import SettingsService
+from app.utils.documents.document_service import DocumentService
+from app.utils.documents.pdf_conversion import convert_docx_to_pdf
+from app.utils.core.settings_service import SettingsService
 
 
 logger = logging.getLogger(__name__)

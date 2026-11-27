@@ -16,7 +16,7 @@ import models
 from app import create_app
 from app.config import Config
 from app.extensions import db as _db
-from app.utils.password import hash_password
+from app.utils.core.password import hash_password
 from tests.auth_support import established_session_headers
 from tests.db_support import (
     create_schema, drop_schema, engine_options, new_schema, schema_sql,

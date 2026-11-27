@@ -196,9 +196,94 @@ def update_line_of_business(
             changes=changes,
             note=f"Updated by {actor.email}",
         )
+    if lob.coverage_type == "garage_auto" and (
+        "coverage_type" in changes or data.get("coverage_type") == "garage_auto"
+    ):
+        _convert_unrecorded_commercial_quotes_to_garage_auto(session, lob, actor=actor)
     session.commit()
     logger.info("catalog.line_of_business.updated", lob_id=lob.id, fields=sorted(changes), actor_user_id=actor.id)
     return serialize_line_of_business(lob)
+
+
+def _convert_unrecorded_commercial_quotes_to_garage_auto(
+    session: Session,
+    lob: models.LineOfBusiness,
+    *,
+    actor: models.User,
+) -> int:
+    """Upgrade empty unrecorded commercial stubs on a Garage Auto LOB to garage_auto."""
+    from copy import deepcopy
+
+    from app.services.policy import rewrite_change_service as changes
+    from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError, json_safe
+    from app.services.policy.rewrite_lines import garage_auto as garage_auto_line
+    from app.utils.core.optimistic_locking import increment_version
+
+    quotes = list(
+        session.execute(
+            sa.select(models.PolicyRewriteQuote)
+            .where(
+                models.PolicyRewriteQuote.line_of_business_id == lob.id,
+                models.PolicyRewriteQuote.assets_unrecorded.is_(True),
+                models.PolicyRewriteQuote.status.in_(("quote", "issued")),
+            )
+            .with_for_update()
+        )
+        .scalars()
+        .all()
+    )
+    converted_count = 0
+    for quote in quotes:
+        if not garage_auto_line.is_blank_commercial_contract(quote.contract_data):
+            continue
+        converted = json_safe(garage_auto_line.default_contract_from_commercial(quote.contract_data))
+        quote.contract_data = converted
+        increment_version(quote)
+        session.flush()
+        if quote.status == "issued":
+            try:
+                tip = changes.active_tip(quote)
+                snapshot = changes.issued_snapshot(quote, tip)
+            except PolicyRewriteQuoteError:
+                snapshot = None
+            if snapshot is not None:
+                snapshot["contract_data"] = deepcopy(converted)
+                change_id = tip.id if tip else None
+                has_prior = (
+                    session.execute(
+                        sa.select(models.PolicyRewriteRevision.id)
+                        .where(
+                            models.PolicyRewriteRevision.quote_id == quote.id,
+                            models.PolicyRewriteRevision.change_id == change_id,
+                            models.PolicyRewriteRevision.revision_type.in_(
+                                ("asset_baseline", "asset_edit")
+                            ),
+                        )
+                        .limit(1)
+                    ).scalar_one_or_none()
+                    is not None
+                )
+                session.add(
+                    models.PolicyRewriteRevision(
+                        quote_id=quote.id,
+                        quote_version=quote.version,
+                        change_id=change_id,
+                        revision_type="asset_edit" if has_prior else "asset_baseline",
+                        contract_snapshot=snapshot,
+                        created_by_user_id=actor.id,
+                    )
+                )
+        converted_count += 1
+    if converted_count:
+        create_audit_log(
+            db,
+            "line_of_business_convert_unrecorded_garage",
+            "LineOfBusiness",
+            lob.id,
+            changes={"converted_quotes": converted_count},
+            note=f"Auto-converted {converted_count} unrecorded commercial stub(s) to garage_auto by {actor.email}",
+        )
+    return converted_count
 
 
 def delete_line_of_business(

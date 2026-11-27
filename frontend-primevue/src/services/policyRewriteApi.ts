@@ -2259,6 +2259,22 @@ export const policyRewriteApi = {
     >(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/assets`, payload);
     return response.data.data;
   },
+  async convertContractType<TContract = Record<string, unknown>>(
+    customerCode: string,
+    quoteId: number,
+    payload: { version: number; target_contract_type: "garage_auto" },
+  ): Promise<{
+    quote: PolicyRewriteQuote<TContract>;
+    revision_id?: number | null;
+  }> {
+    const response = await api.post<
+      ApiEnvelope<{
+        quote: PolicyRewriteQuote<TContract>;
+        revision_id?: number | null;
+      }>
+    >(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/convert-contract-type`, payload);
+    return response.data.data;
+  },
 
   async getRevisions<TContract = Record<string, unknown>>(
     customerCode: string,

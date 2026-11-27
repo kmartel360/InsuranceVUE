@@ -44,8 +44,8 @@ from app.schemas.document_templates import (
 )
 from app.services.auth.rbac import account_in_scope
 from app.utils.core.audit import create_audit_log
-from app.utils.field_resolver import FieldResolver
-from app.utils.template_service import TemplateService
+from app.utils.documents.field_resolver import FieldResolver
+from app.utils.documents.template_service import TemplateService
 from app.utils.uploads import UploadedFile
 
 logger = get_logger(__name__)

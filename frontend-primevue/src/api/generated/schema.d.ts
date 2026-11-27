@@ -139,23 +139,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/accounts/{customer_code}/financials": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Account Financials Route */
-        get: operations["get_account_financials_route_api_accounts__customer_code__financials_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/accounts/{customer_code}/members": {
         parameters: {
             query?: never;
@@ -581,6 +564,26 @@ export interface paths {
         put?: never;
         /** Withdraw Change Route */
         post: operations["withdraw_change_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes__change_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/convert-contract-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert Policy Rewrite Contract Type Route
+         * @description Convert an existing policy/quote to its Line of Business's configured coded form.
+         */
+        post: operations["convert_policy_rewrite_contract_type_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__convert_contract_type_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3449,23 +3452,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/organizations/branches/{branch_id}/performance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Branch Performance Endpoint */
-        get: operations["get_branch_performance_endpoint_api_organizations_branches__branch_id__performance_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/organizations/branches/{branch_id}/users/{user_id}/assign": {
         parameters: {
             query?: never;
@@ -4027,58 +4013,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/policy-types": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Policy Types Alias
-         * @deprecated
-         */
-        get: operations["list_policy_types_alias_api_policy_types_get"];
-        put?: never;
-        /**
-         * Create Policy Type Alias
-         * @deprecated
-         */
-        post: operations["create_policy_type_alias_api_policy_types_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/policy-types/{lob_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Policy Type Alias
-         * @deprecated
-         */
-        get: operations["get_policy_type_alias_api_policy_types__lob_id__get"];
-        /**
-         * Update Policy Type Alias
-         * @deprecated
-         */
-        put: operations["update_policy_type_alias_api_policy_types__lob_id__put"];
-        post?: never;
-        /**
-         * Delete Policy Type Alias
-         * @deprecated
-         */
-        delete: operations["delete_policy_type_alias_api_policy_types__lob_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5004,23 +4938,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/users/{user_id}/commission-summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get User Commission Summary Endpoint */
-        get: operations["get_user_commission_summary_endpoint_api_users__user_id__commission_summary_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/users/{user_id}/organizational": {
         parameters: {
             query?: never;
@@ -5049,23 +4966,6 @@ export interface paths {
         put?: never;
         /** Reset User Password Endpoint */
         post: operations["reset_user_password_endpoint_api_users__user_id__reset_password_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/users/{user_id}/targets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get User Targets Endpoint */
-        get: operations["get_user_targets_endpoint_api_users__user_id__targets_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5148,28 +5048,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AccountFinancialsData */
-        AccountFinancialsData: {
-            /** Lifetime Commission */
-            lifetime_commission: number;
-            /** Lifetime Premium */
-            lifetime_premium: number;
-            /** Policy Summary */
-            policy_summary: components["schemas"]["FinancialPolicySummaryResponse"][];
-            /** Transactions */
-            transactions: components["schemas"]["FinancialTransactionResponse"][];
-            /** Yearly Summary */
-            yearly_summary: components["schemas"]["FinancialYearlySummaryResponse"][];
-        };
-        /** AccountFinancialsResponse */
-        AccountFinancialsResponse: {
-            data: components["schemas"]["AccountFinancialsData"];
-            /**
-             * Success
-             * @default true
-             */
-            success: boolean;
-        };
         /** AccountListResponse */
         AccountListResponse: {
             /** Data */
@@ -6254,42 +6132,6 @@ export interface components {
              * @default true
              */
             success: boolean;
-        };
-        /** BranchPerformanceMetrics */
-        BranchPerformanceMetrics: {
-            /** Agents Share */
-            agents_share: number;
-            /** Branch Share */
-            branch_share: number;
-            /** Brokerage Share */
-            brokerage_share: number;
-            /** Cancellations */
-            cancellations: number;
-            /** New Business */
-            new_business: number;
-            /** Renewals */
-            renewals: number;
-            /** Total Commission */
-            total_commission: number;
-            /** Total Policies */
-            total_policies: number;
-            /** Total Premium */
-            total_premium: number;
-        };
-        /** BranchPerformanceResponse */
-        BranchPerformanceResponse: {
-            /** Branch Id */
-            branch_id: number;
-            metrics: components["schemas"]["BranchPerformanceMetrics"];
-            /** Period */
-            period: string;
-            /**
-             * Success
-             * @default true
-             */
-            success: boolean;
-            /** Top Agents */
-            top_agents: components["schemas"]["TopAgentMetric"][];
         };
         /** BranchRefResponse */
         BranchRefResponse: {
@@ -8180,57 +8022,6 @@ export interface components {
             /** Message */
             message: string;
         };
-        /** FinancialPolicySummaryResponse */
-        FinancialPolicySummaryResponse: {
-            /** First Date */
-            first_date: string | null;
-            /** Insurance Company */
-            insurance_company: string | null;
-            /** Last Date */
-            last_date: string | null;
-            /** Line Of Business */
-            line_of_business: string | null;
-            /** Policy Number */
-            policy_number: string;
-            /** Total Commission */
-            total_commission: number;
-            /** Total Premium */
-            total_premium: number;
-        };
-        /** FinancialTransactionResponse */
-        FinancialTransactionResponse: {
-            /** Commission */
-            commission: number;
-            /** Date */
-            date: string;
-            /** Id */
-            id: number;
-            /** Insurer */
-            insurer: string | null;
-            /** Lob */
-            lob: string | null;
-            /** Policy Number */
-            policy_number: string | null;
-            /** Premium */
-            premium: number;
-            /** Statement Month */
-            statement_month: string | null;
-            /** Type */
-            type: string | null;
-        };
-        /** FinancialYearlySummaryResponse */
-        FinancialYearlySummaryResponse: {
-            /** New Biz Commission */
-            new_biz_commission: number;
-            /** Renewal Commission */
-            renewal_commission: number;
-            /** Total Commission */
-            total_commission: number;
-            /** Total Premium */
-            total_premium: number;
-            /** Year */
-            year: number;
-        };
         /** ForgotPasswordRequest */
         ForgotPasswordRequest: {
             /** Email */
@@ -9501,9 +9292,9 @@ export interface components {
              * Policy Kind
              * @enum {string}
              */
-            policy_kind: "policy_term" | "auto_policy";
+            policy_kind: "policy_rewrite" | "policy_term" | "auto_policy";
             /** Policy Number */
-            policy_number: string;
+            policy_number: string | null;
             /** Removed Date */
             removed_date: string | null;
             /** Role */
@@ -10034,6 +9825,16 @@ export interface components {
             policy_information: components["schemas"]["RewritePolicyInformationInput"];
             /** Premium */
             premium: (number | string) | null;
+            /** Version */
+            version: number;
+        };
+        /** PolicyRewriteConvertContractTypeRequest */
+        PolicyRewriteConvertContractTypeRequest: {
+            /**
+             * Target Contract Type
+             * @constant
+             */
+            target_contract_type: "garage_auto";
             /** Version */
             version: number;
         };
@@ -12835,21 +12636,6 @@ export interface components {
             /** Refresh Token Days */
             refresh_token_days: number;
         };
-        /** TopAgentMetric */
-        TopAgentMetric: {
-            /** Commission */
-            commission: number;
-            /** Full Name */
-            full_name: string;
-            /** Policies */
-            policies: number;
-            /** Premium */
-            premium: number;
-            /** User Id */
-            user_id: number;
-            /** Username */
-            username: string | null;
-        };
         /** UnassignedUserSummary */
         UnassignedUserSummary: {
             /** Email */
@@ -13075,70 +12861,9 @@ export interface components {
              */
             success: boolean;
         };
-        /** UserCommissionSummaryMetrics */
-        UserCommissionSummaryMetrics: {
-            /** Agent Share */
-            agent_share: number;
-            /** Average Commission Per Policy */
-            average_commission_per_policy: number;
-            /** By Transaction Type */
-            by_transaction_type: {
-                [key: string]: number;
-            };
-            /** Total Commission Earned */
-            total_commission_earned: number;
-            /** Total Policies */
-            total_policies: number;
-            /** Total Premium */
-            total_premium: number;
-            /** Ytd Policies */
-            ytd_policies: number;
-            /** Ytd Total */
-            ytd_total: number;
-        };
-        /** UserCommissionSummaryResponse */
-        UserCommissionSummaryResponse: {
-            monthly_target?: components["schemas"]["UserMonthlyTargetAchievement"] | null;
-            /** Period */
-            period: string;
-            /**
-             * Success
-             * @default true
-             */
-            success: boolean;
-            summary: components["schemas"]["UserCommissionSummaryMetrics"];
-            /** User Id */
-            user_id: number;
-        };
         /** UserDetailEnvelope */
         UserDetailEnvelope: {
             data: components["schemas"]["IamUserResponse"];
-        };
-        /** UserMonthlyTargetAchievement */
-        UserMonthlyTargetAchievement: {
-            /** Achievement Policies */
-            achievement_policies?: number | null;
-            /** Achievement Revenue */
-            achievement_revenue?: number | null;
-            /** Target Policies */
-            target_policies?: number | null;
-            /** Target Revenue */
-            target_revenue?: number | null;
-        };
-        /** UserMonthlyTargetPerformance */
-        UserMonthlyTargetPerformance: {
-            /** Achievement Policies */
-            achievement_policies?: number | null;
-            /** Achievement Revenue */
-            achievement_revenue?: number | null;
-            /** Policies */
-            policies: number;
-            /** Revenue */
-            revenue: number;
-            /** Target Policies */
-            target_policies?: number | null;
-            /** Target Revenue */
-            target_revenue?: number | null;
         };
         /** UserMutationResponse */
         UserMutationResponse: {
@@ -13184,46 +12909,6 @@ export interface components {
             data: components["schemas"]["UserSessionResponse"][];
             /** User Id */
             user_id: number;
-        };
-        /** UserTargetsConfig */
-        UserTargetsConfig: {
-            /** Monthly Target Policies */
-            monthly_target_policies?: number | null;
-            /** Monthly Target Revenue */
-            monthly_target_revenue?: number | null;
-        };
-        /** UserTargetsResponse */
-        UserTargetsResponse: {
-            /** Performance */
-            performance: {
-                [key: string]: components["schemas"]["UserMonthlyTargetPerformance"];
-            };
-            /**
-             * Success
-             * @default true
-             */
-            success: boolean;
-            targets: components["schemas"]["UserTargetsConfig"];
-            /** User Id */
-            user_id: number;
-            /** Year */
-            year: number;
-            ytd_summary: components["schemas"]["UserTargetsYtdSummary"];
-        };
-        /** UserTargetsYtdSummary */
-        UserTargetsYtdSummary: {
-            /** Achievement Policies */
-            achievement_policies?: number | null;
-            /** Achievement Revenue */
-            achievement_revenue?: number | null;
-            /** Target Policies */
-            target_policies: number;
-            /** Target Revenue */
-            target_revenue: number;
-            /** Total Policies */
-            total_policies: number;
-            /** Total Revenue */
-            total_revenue: number;
         };
         /** UsersByBranchResponse */
         UsersByBranchResponse: {
@@ -14053,37 +13738,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentScanResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_account_financials_route_api_accounts__customer_code__financials_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                customer_code: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccountFinancialsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -15181,6 +14835,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PolicyRewriteChangeCommandRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    convert_policy_rewrite_contract_type_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__convert_contract_type_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRewriteConvertContractTypeRequest"];
             };
         };
         responses: {
@@ -21981,40 +21671,6 @@ export interface operations {
             };
         };
     };
-    get_branch_performance_endpoint_api_organizations_branches__branch_id__performance_get: {
-        parameters: {
-            query?: {
-                year?: number | null;
-                month?: number | null;
-            };
-            header?: never;
-            path: {
-                branch_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BranchPerformanceResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     assign_user_endpoint_api_organizations_branches__branch_id__users__user_id__assign_post: {
         parameters: {
             query?: never;
@@ -23204,165 +22860,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkQueueEnvelopeResponse"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_policy_types_alias_api_policy_types_get: {
-        parameters: {
-            query?: {
-                include_inactive?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LineOfBusinessResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_policy_type_alias_api_policy_types_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LineOfBusinessCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LineOfBusinessResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_policy_type_alias_api_policy_types__lob_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                lob_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LineOfBusinessResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_policy_type_alias_api_policy_types__lob_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                lob_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LineOfBusinessUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LineOfBusinessResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_policy_type_alias_api_policy_types__lob_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                lob_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -25720,40 +25217,6 @@ export interface operations {
             };
         };
     };
-    get_user_commission_summary_endpoint_api_users__user_id__commission_summary_get: {
-        parameters: {
-            query?: {
-                period?: string | null;
-                year?: number | null;
-            };
-            header?: never;
-            path: {
-                user_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserCommissionSummaryResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     update_user_organizational_endpoint_api_users__user_id__organizational_put: {
         parameters: {
             query?: never;
@@ -25811,39 +25274,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PasswordResetResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_user_targets_endpoint_api_users__user_id__targets_get: {
-        parameters: {
-            query?: {
-                year?: number | null;
-            };
-            header?: never;
-            path: {
-                user_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserTargetsResponse"];
                 };
             };
             /** @description Validation Error */

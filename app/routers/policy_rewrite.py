@@ -24,6 +24,7 @@ from app.observability import get_logger
 from app.routers.base import create_router
 from app.schemas.policy_rewrite import (
     PolicyRewriteAssetCorrectionRequest,
+    PolicyRewriteConvertContractTypeRequest,
     PolicyRewriteFinancialFinalizeRequest,
     PolicyRewriteQuoteCreateRequest,
     PolicyRewriteQuoteIssueRequest,
@@ -778,6 +779,149 @@ def correct_quote_assets_route(
         "data": {
             "quote": serialize_quote(session, quote),
             "revision_type": revision_type,
+        },
+    }
+
+
+@router.post(
+    "/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/convert-contract-type",
+    response_model=RewriteEnvelope,
+)
+def convert_policy_rewrite_contract_type_route(
+    customer_code: str,
+    quote_id: int,
+    payload: PolicyRewriteConvertContractTypeRequest,
+    actor: models.User = Depends(require_permission("policies.write")),
+    session: Session = Depends(get_db),
+) -> Any:
+    """Convert an existing policy/quote to its Line of Business's configured coded form."""
+    from app.services.policy import rewrite_change_service as changes
+    from app.services.policy.rewrite_lines import garage_auto as garage_auto_line
+    from app.utils.core.optimistic_locking import increment_version
+
+    account = get_scoped_account(session, user=actor, customer_code=customer_code)
+    if account is None:
+        return _error_response("Account not found.", 404)
+
+    quote = get_locked_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id
+    )
+    if quote is None:
+        return _error_response("Policy-rewrite quote not found.", 404)
+
+    if quote.status == "issued" and not user_is_admin(actor):
+        return _error_response(
+            "Administrator access is required to switch the coverage form of an issued policy.",
+            403,
+        )
+    if quote.status == "quote" and not user_can_manage_owned(
+        actor, "policies.write", quote.writing_user_id
+    ):
+        return _error_response("You do not have permission to edit this quote.", 403)
+    if quote.status not in ("quote", "issued"):
+        return _error_response(
+            "Only draft quotes or issued policies can switch coverage forms.", 409
+        )
+
+    try:
+        check_version(quote, payload.version)
+        line = session.get(models.LineOfBusiness, quote.line_of_business_id)
+        if line is None or line.coverage_type != payload.target_contract_type:
+            return _error_response(
+                "This policy's line of business is not configured for the requested coverage form.",
+                422,
+            )
+
+        current_type = rewrite_lines.contract_type(line, quote.contract_data)
+        if current_type == payload.target_contract_type:
+            return {
+                "success": True,
+                "data": {"quote": serialize_quote(session, quote)},
+            }
+
+        source_contract = (
+            changes.issued_snapshot(quote, changes.active_tip(quote))["contract_data"]
+            if quote.status == "issued"
+            else quote.contract_data
+        )
+        converted = garage_auto_line.default_contract_from_commercial(source_contract)
+        quote.contract_data = json_safe(converted)
+        increment_version(quote)
+        session.flush()
+
+        revision_id = None
+        if quote.status == "issued":
+            tip = changes.active_tip(quote)
+            change_id = tip.id if tip else None
+            current_snapshot = changes.issued_snapshot(quote, tip)
+            current_snapshot["contract_data"] = json_safe(converted)
+            has_prior_asset_revision = (
+                session.execute(
+                    sa.select(models.PolicyRewriteRevision.id)
+                    .where(
+                        models.PolicyRewriteRevision.quote_id == quote.id,
+                        models.PolicyRewriteRevision.change_id == change_id,
+                        models.PolicyRewriteRevision.revision_type.in_(
+                            ("asset_baseline", "asset_edit")
+                        ),
+                    )
+                    .limit(1)
+                ).scalar_one_or_none()
+                is not None
+            )
+            revision_type = "asset_edit" if has_prior_asset_revision else "asset_baseline"
+            revision = _RevisionModel(
+                quote_id=quote.id,
+                quote_version=quote.version,
+                change_id=change_id,
+                revision_type=revision_type,
+                contract_snapshot=deepcopy(current_snapshot),
+                created_by_user_id=actor.id,
+            )
+            session.add(revision)
+            session.flush()
+            revision_id = revision.id
+
+        create_audit_log(
+            db,
+            operation="update",
+            entity_type="policy_rewrite_quote",
+            entity_id=quote.id,
+            changes={
+                "previous_version": payload.version,
+                "previous_contract_type": current_type,
+                "contract_type": payload.target_contract_type,
+                "revision_id": revision_id,
+            },
+            note=f"Converted policy contract form from {current_type} to {payload.target_contract_type}.",
+        )
+        session.commit()
+    except (VersionMismatchError, StaleDataError):
+        session.rollback()
+        raise
+    except PolicyRewriteQuoteError as err:
+        session.rollback()
+        return _error_response(str(err), err.status_code)
+    except SQLAlchemyError:
+        session.rollback()
+        logger.exception("rewrite.quote.convert_contract_type_failed", quote_id=quote_id)
+        return _error_response(
+            "Could not convert the policy coverage form. No records were changed.", 500
+        )
+
+    logger.info(
+        "rewrite.quote.contract_type_converted",
+        customer_code=customer_code,
+        quote_id=quote.id,
+        previous_contract_type=current_type,
+        contract_type=payload.target_contract_type,
+        actor_id=actor.id,
+    )
+    return {
+        "success": True,
+        "data": {
+            "quote": serialize_quote(session, quote),
+            "revision_id": revision_id,
         },
     }
 

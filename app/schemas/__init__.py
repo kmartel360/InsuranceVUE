@@ -1,8 +1,6 @@
 """Domain-organized Pydantic v2 API contracts (source of truth for FastAPI + OpenAPI)."""
 
 from .accounts import (
-    AccountFinancialsData,
-    AccountFinancialsResponse,
     AccountMergePreviewResponse,
     AccountMergeRequest,
     AccountMergeResultResponse,
@@ -12,9 +10,6 @@ from .accounts import (
     AccountSearchResultResponse,
     ChangeCustomerCodeRequest,
     ChangeCustomerCodeResponse,
-    FinancialPolicySummaryResponse,
-    FinancialTransactionResponse,
-    FinancialYearlySummaryResponse,
     GeneratedCustomerCodeData,
     GeneratedCustomerCodeResponse,
     PendingTestAccountResetItem,
@@ -225,8 +220,6 @@ from .system_settings import (
 )
 
 __all__ = [
-    "AccountFinancialsData",
-    "AccountFinancialsResponse",
     "AccountMergePreviewResponse",
     "AccountMergeRequest",
     "AccountMergeResultResponse",
@@ -290,9 +283,6 @@ __all__ = [
     "EffectiveAccessResponse",
     "EmailEntry",
     "EndCompanyAgreementRequest",
-    "FinancialPolicySummaryResponse",
-    "FinancialTransactionResponse",
-    "FinancialYearlySummaryResponse",
     "ForgotPasswordRequest",
     "GeneratedCustomerCodeData",
     "GeneratedCustomerCodeResponse",

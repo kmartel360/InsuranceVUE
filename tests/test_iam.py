@@ -222,12 +222,8 @@ def test_authorization_enforced_on_iam_and_extended_user_endpoints(
     for path in ("/api/iam/overview", "/api/iam/permissions", "/api/iam/roles", "/api/iam/audit-logs"):
         assert asgi_client.get(path, headers=auth_headers).status_code == 403
 
-    # Non-admin blocked from reading another user's branch-access, commission-summary, targets
+    # Non-admin blocked from reading another user's branch-access
     assert asgi_client.get(f"/api/users/{admin_user.id}/branch-access", headers=auth_headers).status_code == 403
-    assert (
-        asgi_client.get(f"/api/users/{admin_user.id}/commission-summary", headers=auth_headers).status_code == 403
-    )
-    assert asgi_client.get(f"/api/users/{admin_user.id}/targets", headers=auth_headers).status_code == 403
 
     # Self access is allowed
     own_branch = asgi_client.get(f"/api/users/{test_user.id}/branch-access", headers=auth_headers)

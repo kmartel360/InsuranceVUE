@@ -1,16 +1,14 @@
-"""Typed service layer for Accounts CRUD, Search, Merge, Customer Code Change, Enrollment & Financials.
+"""Typed service layer for Accounts CRUD, Search, Merge, Customer Code Change & Enrollment.
 
 Replaces the legacy Flask ``app/api/account.py`` handlers while fixing:
-- Missing ``account_in_scope`` check on ``GET /api/accounts/{customer_code}/financials``
 - Incomplete child FK re-pointing on ``POST /api/accounts/{old_code}/change-code``
   (now updates ALL tables in ``merge_service.ACCOUNT_REFERENCES`` + ``AccountMemberLink`` + ``GoogleContactClient``)
-- Legacy-only policy search in ``GET /api/accounts/search`` (now matches ``PolicyRewriteQuote`` AND legacy ``PolicyTerm``)
+- Policy search in ``GET /api/accounts/search`` backed by ``PolicyRewriteQuote``
 - ``filter[active_eq]=false`` bug where default ``active == True`` was still appended
 """
 
 from __future__ import annotations
 
-import logging
 import re
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
@@ -19,7 +17,7 @@ from typing import Any, cast
 
 import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 import models
 from app.extensions import db
@@ -29,15 +27,13 @@ from app.services.crm.additional_interest_service import CrmServiceError
 from app.services.crm.query_filters import apply_query_filters
 from app.utils.core.audit import create_audit_log
 from app.utils.core.optimistic_locking import check_version, required_version
-from app.utils.document_service import DocumentService
-from app.utils.query_optimization import load_commercial_coverage_flags, optimize_client_query
+from app.utils.documents.document_service import DocumentService
 from app.validation import DomainValidationError
 
 logger = get_logger(__name__)
 
 _AccountModel: Any = models.Account
 _QuoteModel: Any = models.PolicyRewriteQuote
-_PolicyTxModel: Any = models.PolicyTransaction
 
 ACCOUNT_FILTER_FIELDS = (
     "name",
@@ -168,10 +164,6 @@ def list_accounts(
     include_events = bool({"events", "event"} & include_set)
 
     query: Any = apply_account_visibility(models.Account.query, user)
-    if include_policies:
-        query = optimize_client_query(
-            query, include_policies=True, include_events=include_events
-        )
 
     # Apply standard filter[field_op]=value query filters
     for key, value in query_params.items():
@@ -201,7 +193,7 @@ def list_accounts(
     if not has_active_filter:
         query = query.filter(models.Account.active.is_(True))
 
-    # Custom filter: renewal_window (policies expiring in next N days)
+    # Custom filter: renewal_window (rewrite policies expiring in next N days)
     today = _today_utc()
     renewal_window = query_params.get("filter[renewal_window]")
     if renewal_window:
@@ -214,17 +206,7 @@ def list_accounts(
                 _QuoteModel.expiry_date >= today,
                 _QuoteModel.expiry_date <= cutoff,
             )
-            expiring_legacy = sa.select(models.PolicyTerm.client_customer_code).where(
-                models.PolicyTerm.expiry_date.is_not(None),
-                models.PolicyTerm.expiry_date >= today,
-                models.PolicyTerm.expiry_date <= cutoff,
-            )
-            query = query.filter(
-                sa.or_(
-                    models.Account.customer_code.in_(expiring_rewrite),
-                    models.Account.customer_code.in_(expiring_legacy),
-                )
-            )
+            query = query.filter(models.Account.customer_code.in_(expiring_rewrite))
         except (ValueError, TypeError):
             pass
 
@@ -235,18 +217,11 @@ def list_accounts(
             min_premium = float(total_premium_gte)
             prem_subq = (
                 sa.select(
-                    models.PolicyTerm.client_customer_code.label("code"),
-                    sa.func.sum(
-                        sa.case(
-                            (
-                                models.PolicyTerm.latest_premium.is_not(None),
-                                models.PolicyTerm.latest_premium,
-                            ),
-                            else_=sa.func.coalesce(models.PolicyTerm.premium, 0),
-                        )
-                    ).label("total_premium"),
+                    _QuoteModel.client_customer_code.label("code"),
+                    sa.func.sum(sa.func.coalesce(_QuoteModel.premium, 0)).label("total_premium"),
                 )
-                .group_by(models.PolicyTerm.client_customer_code)
+                .where(_QuoteModel.status == "issued")
+                .group_by(_QuoteModel.client_customer_code)
                 .subquery()
             )
             query = query.join(
@@ -267,11 +242,13 @@ def list_accounts(
                 ["home", "homeowners", "tenant", "condo"]
             )
         )
-        has_auto = sa.select(models.PolicyTerm.client_customer_code).where(
-            models.PolicyTerm.line_of_business_id.in_(auto_lob_ids)
+        has_auto = sa.select(_QuoteModel.client_customer_code).where(
+            _QuoteModel.status == "issued",
+            _QuoteModel.line_of_business_id.in_(auto_lob_ids),
         )
-        has_home = sa.select(models.PolicyTerm.client_customer_code).where(
-            models.PolicyTerm.line_of_business_id.in_(home_lob_ids)
+        has_home = sa.select(_QuoteModel.client_customer_code).where(
+            _QuoteModel.status == "issued",
+            _QuoteModel.line_of_business_id.in_(home_lob_ids),
         )
         query = query.filter(
             sa.or_(
@@ -296,10 +273,6 @@ def list_accounts(
         safe_limit = max(1, min(raw_limit, 500))
         total = int(query.count())
         items = query.offset((safe_page - 1) * safe_limit).limit(safe_limit).all()
-        if include_policies:
-            load_commercial_coverage_flags(
-                [term for client in items for term in client.policy_terms]
-            )
         serialized = _dump_accounts(
             items,
             many=True,
@@ -321,10 +294,6 @@ def list_accounts(
         }
 
     items = query.all()
-    if include_policies:
-        load_commercial_coverage_flags(
-            [term for client in items for term in client.policy_terms]
-        )
     serialized = _dump_accounts(
         items,
         many=True,
@@ -377,16 +346,11 @@ def search_accounts(
         _QuoteModel.policy_number.is_not(None),
         _QuoteModel.policy_number.ilike(search_term),
     )
-    legacy_policy_codes = sa.select(models.PolicyTerm.client_customer_code).where(
-        models.PolicyTerm.policy_number.is_not(None),
-        models.PolicyTerm.policy_number.ilike(search_term),
-    )
 
     stmt = apply_account_visibility(sa.select(models.Account), user).where(
         sa.or_(
             *direct_predicates,
             models.Account.customer_code.in_(rewrite_policy_codes),
-            models.Account.customer_code.in_(legacy_policy_codes),
         )
     )
     if not include_inactive:
@@ -401,7 +365,7 @@ def search_accounts(
         return []
 
     codes = [acct.customer_code for acct in accounts]
-    # Batch-fetch matching rewrite & legacy policy numbers to avoid N+1
+    # Batch-fetch matching rewrite policy numbers to avoid N+1
     matching_by_code: dict[str, str] = {}
     rewrite_hits = session.execute(
         sa.select(_QuoteModel.client_customer_code, _QuoteModel.policy_number).where(
@@ -411,17 +375,6 @@ def search_accounts(
         )
     ).all()
     for code, pnum in rewrite_hits:
-        if code not in matching_by_code and pnum:
-            matching_by_code[code] = str(pnum)
-
-    legacy_hits = session.execute(
-        sa.select(models.PolicyTerm.client_customer_code, models.PolicyTerm.policy_number).where(
-            models.PolicyTerm.client_customer_code.in_(codes),
-            models.PolicyTerm.policy_number.is_not(None),
-            models.PolicyTerm.policy_number.ilike(search_term),
-        )
-    ).all()
-    for code, pnum in legacy_hits:
         if code not in matching_by_code and pnum:
             matching_by_code[code] = str(pnum)
 
@@ -454,17 +407,9 @@ def get_account_detail(
     include_events = bool({"events", "event"} & include_set)
     include_quotes = bool({"quotes", "quote"} & include_set)
 
-    query: Any = optimize_client_query(
-        models.Account.query,
-        include_policies=include_policies,
-        include_events=include_events,
-    )
-    client = query.filter_by(customer_code=customer_code).first()
+    client = session.get(models.Account, customer_code)
     if client is None or not account_in_scope(user, client):
         raise CrmServiceError("Client not found.", status_code=404)
-
-    if include_policies:
-        load_commercial_coverage_flags(client.policy_terms)
 
     return cast(
         dict[str, Any],
@@ -989,157 +934,4 @@ def change_account_customer_code(
         "old_code": old_customer_code,
         "new_code": new_customer_code,
         "affected_records": affected_records,
-    }
-
-
-def get_account_financials(
-    session: Session,
-    *,
-    user: models.User,
-    customer_code: str,
-) -> dict[str, Any]:
-    NONFINANCIAL_TYPES = frozenset({"NRW", "LAP"})
-
-    account = session.get(models.Account, customer_code)
-    if account is None or not account_in_scope(user, account):
-        raise CrmServiceError("Client not found.", status_code=404)
-
-    events = (
-        session.execute(
-            sa.select(models.PolicyTransaction)
-            .join(models.PolicyTerm, models.PolicyTransaction.policy_id == models.PolicyTerm.id)
-            .where(
-                models.PolicyTransaction.client_customer_code == customer_code,
-                models.PolicyTransaction.deleted_at.is_(None),
-                models.PolicyTerm.issued_at.is_not(None),
-                models.PolicyTransaction.status.in_(("confirmed", "paid")),
-                models.PolicyTransaction.transaction_type.notin_(NONFINANCIAL_TYPES),
-            )
-            .options(
-                joinedload(cast(Any, _PolicyTxModel.line_of_business_rel)),
-                joinedload(cast(Any, _PolicyTxModel.insurance_company_rel)),
-                joinedload(cast(Any, _PolicyTxModel.policy)),
-            )
-            .order_by(models.PolicyTransaction.transaction_date.desc().nullslast())
-        )
-        .scalars()
-        .all()
-    )
-
-    incomplete = [
-        ev.id for ev in events if ev.actual_commission is None or ev.premium is None
-    ]
-    if incomplete:
-        logging.getLogger(__name__).error(
-            "Incomplete financial history for account %s: missing actual_commission or premium on transactions %s",
-            customer_code,
-            incomplete,
-        )
-        logger.error(
-            "crm.account.financials_incomplete",
-            customer_code=customer_code,
-            transaction_ids=incomplete,
-        )
-        raise CrmServiceError(
-            "Recorded agent commission or premium is missing for confirmed financial "
-            f"transactions: {', '.join(map(str, incomplete))}. "
-            "Correct the transaction history before viewing financial totals; "
-            "insurer gross commission is not substituted.",
-            status_code=422,
-            error="Incomplete financial history",
-        )
-
-    yearly: dict[int, dict[str, Any]] = {}
-    for ev in events:
-        ref_date = ev.transaction_date or ev.start_date
-        if ref_date is None:
-            continue
-        yr = ref_date.year
-        if yr not in yearly:
-            yearly[yr] = {
-                "year": yr,
-                "new_biz_commission": 0.0,
-                "renewal_commission": 0.0,
-                "total_commission": 0.0,
-                "total_premium": 0.0,
-            }
-        comm = float(ev.actual_commission)
-        prem = float(ev.premium)
-        yearly[yr]["total_commission"] += comm
-        yearly[yr]["total_premium"] += prem
-        tt = (ev.transaction_type or "").upper()
-        if tt == "RWL":
-            yearly[yr]["renewal_commission"] += comm
-        elif tt == "NBS":
-            yearly[yr]["new_biz_commission"] += comm
-        else:
-            policy = ev.policy
-            origin = (policy.term_type if policy else None) or (
-                "RWL" if policy and policy.is_renewal else "NBS"
-            )
-            if origin == "RWL":
-                yearly[yr]["renewal_commission"] += comm
-            else:
-                yearly[yr]["new_biz_commission"] += comm
-
-    for yr_entry in yearly.values():
-        for k in ("new_biz_commission", "renewal_commission", "total_commission", "total_premium"):
-            yr_entry[k] = round(yr_entry[k], 2)
-
-    yearly_list = sorted(yearly.values(), key=lambda x: x["year"], reverse=True)
-
-    policy_map: dict[str, dict[str, Any]] = {}
-    for ev in events:
-        pnum = ev.policy_number or ""
-        if pnum not in policy_map:
-            policy_map[pnum] = {
-                "policy_number": pnum,
-                "line_of_business": (
-                    ev.line_of_business_rel.name if ev.line_of_business_rel else None
-                ),
-                "insurance_company": (
-                    ev.insurance_company_rel.name if ev.insurance_company_rel else None
-                ),
-                "total_premium": 0.0,
-                "total_commission": 0.0,
-                "first_date": None,
-                "last_date": None,
-            }
-        entry = policy_map[pnum]
-        entry["total_premium"] += float(ev.premium)
-        entry["total_commission"] += float(ev.actual_commission)
-        ref_str = str(ev.transaction_date or ev.start_date or "")
-        if ref_str:
-            if entry["first_date"] is None or ref_str < entry["first_date"]:
-                entry["first_date"] = ref_str
-            if entry["last_date"] is None or ref_str > entry["last_date"]:
-                entry["last_date"] = ref_str
-
-    for p_entry in policy_map.values():
-        p_entry["total_premium"] = round(p_entry["total_premium"], 2)
-        p_entry["total_commission"] = round(p_entry["total_commission"], 2)
-
-    policy_list = sorted(policy_map.values(), key=lambda x: x["total_commission"], reverse=True)
-
-    transactions = [
-        {
-            "id": ev.id,
-            "date": str(ev.transaction_date or ev.start_date or ""),
-            "policy_number": ev.policy_number,
-            "type": ev.transaction_type,
-            "lob": ev.line_of_business_rel.name if ev.line_of_business_rel else None,
-            "insurer": ev.insurance_company_rel.name if ev.insurance_company_rel else None,
-            "premium": round(float(ev.premium), 2),
-            "commission": round(float(ev.actual_commission), 2),
-            "statement_month": ev.statement_month,
-        }
-        for ev in events
-    ]
-
-    return {
-        "yearly_summary": yearly_list,
-        "policy_summary": policy_list,
-        "transactions": transactions,
-        "lifetime_commission": round(sum(t["commission"] for t in transactions), 2),
-        "lifetime_premium": round(sum(t["premium"] for t in transactions), 2),
     }

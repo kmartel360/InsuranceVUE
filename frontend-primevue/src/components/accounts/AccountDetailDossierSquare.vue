@@ -180,6 +180,11 @@ const newQuoteMenuItems = computed<MenuItem[]>(() => {
       icon: "pi pi-building",
       command: () => navigateNewQuote("policy-rewrite-commercial-quote-new"),
     },
+    {
+      label: "Garage Auto Quote",
+      icon: "pi pi-car",
+      command: () => navigateNewQuote("policy-rewrite-garage-auto-quote-new"),
+    },
   ];
 });
 

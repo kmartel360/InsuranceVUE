@@ -139,26 +139,3 @@ def test_generate_customer_code_unique_and_six_digits(asgi_client, auth_headers,
     code = resp.json()["data"]["customer_code"]
     assert len(code) == 6 and code.isdigit()
     assert db.session.get(models.Account, code) is None
-
-
-def test_financials_attributes_non_nbs_rwl_commission_to_origin_term(asgi_client, auth_headers, db):
-    """ACCOUNTS_MODULE_AUDIT.md finding #6 — a PCH (endorsement) event on a
-    renewal-term policy must count toward renewal_commission, not be dropped
-    from both new_biz/renewal buckets while still inflating total_commission."""
-    account = make_account(db, name="Has Endorsement")
-    renewal_policy = make_policy(
-        db, account=account, term_type="RWL", is_renewal=True, issued_at=datetime(2026, 1, 1),
-    )
-    make_policy_event(
-        db, renewal_policy,
-        transaction_type="PCH", actual_commission=50,
-        transaction_date=renewal_policy.start_date,
-    )
-
-    resp = asgi_client.get(f"/api/accounts/{account.customer_code}/financials", headers=auth_headers)
-    assert resp.status_code == 200
-    yearly = resp.json()["data"]["yearly_summary"]
-    assert len(yearly) == 1
-    assert yearly[0]["renewal_commission"] == 50.0
-    assert yearly[0]["new_biz_commission"] == 0.0
-    assert yearly[0]["total_commission"] == 50.0

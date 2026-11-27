@@ -8,7 +8,7 @@ import json
 import sqlalchemy as sa
 
 from app.extensions import db
-from app.utils.audit import create_audit_log, log_merge
+from app.utils.core.audit import create_audit_log, log_merge
 from app.validation import DomainValidationError as ValidationError
 import models
 

@@ -132,52 +132,72 @@ def test_duplicate_creation_cannot_mutate_an_existing_account(asgi_client, auth_
 
 
 @pytest.mark.parametrize("bound,removed", [(False, False), (True, False), (True, True)])
-def test_member_driver_roles_use_correct_model_and_identifier(asgi_client, auth_headers, db, bound, removed):
+def test_member_driver_roles_use_correct_model_and_identifier(asgi_client, auth_headers, db, test_user, bound, removed):
+    from tests.factories import make_rewrite_quote
+
     account = make_account(db)
     member = make_member(db, account)
-    shell = make_auto_policy(db, client_customer_code=account.customer_code)
-    term = None
-    if bound:
-        make_policy(db, account=account)
-        term = make_policy(db, account=account, auto_policy_id=shell.id)
-        shell.linked_policy_id = term.id
-        db.session.add(models.PolicyInsured(policy_id=term.id, member_id=member.id))
-    db.session.add(models.AutoDriver(
-        auto_policy_id=shell.id, member_id=member.id, first_name="Jane", last_name="Doe",
-        added_date=date(2026, 1, 1), removed_date=date(2026, 2, 1) if removed else None,
-        role=None,
-    ))
-    db.session.commit()
-    term_id = term.id if term else None
-    shell_id = shell.id
+    quote = make_rewrite_quote(
+        db,
+        account,
+        test_user,
+        status="issued" if bound else "quote",
+        named_insureds=[{"member_id": member.id}] if bound else [],
+        contract_data={
+            "vehicles": [],
+            "drivers": [
+                {
+                    "member_id": member.id,
+                    "first_name": "Jane",
+                    "last_name": "Doe",
+                    "removed_date": "2026-02-01" if removed else None,
+                    "role": None,
+                }
+            ],
+        },
+    )
+    quote_id = quote.id
     account_name = account.name
     response = asgi_client.get(f"/api/members/{member.id}", headers=auth_headers)
     assert response.status_code == 200
     roles = response.json()["data"]["policy_roles"]
     driver = next(role for role in roles if role["role_type"] == "driver")
-    assert driver["policy_id"] == term_id
-    assert driver["auto_policy_id"] == shell_id
-    assert driver["policy_kind"] == ("policy_term" if term_id else "auto_policy")
+    assert driver["policy_id"] == quote_id
+    assert driver["auto_policy_id"] is None
+    assert driver["policy_kind"] == "policy_rewrite"
     assert driver["role"] == "driver"
     assert driver["is_active"] == (bound and not removed)
     assert driver["client_name"] == account_name
     assert driver["removed_date"] == ("2026-02-01" if removed else None)
 
 
-def test_standalone_driver_member_without_account_is_serialized(asgi_client, auth_headers, db):
+def test_standalone_driver_member_without_account_is_serialized(asgi_client, auth_headers, db, test_user):
+    from tests.factories import make_rewrite_quote
+
+    account = make_account(db)
     member = models.AccountMember(first_name="Driver", last_name="Only")
-    shell = make_auto_policy(db)
     db.session.add(member)
     db.session.flush()
-    db.session.add(models.AutoDriver(
-        auto_policy_id=shell.id, member_id=member.id, first_name="Driver", last_name="Only",
-        added_date=date(2026, 1, 1), role="principal",
-    ))
-    db.session.commit()
-    shell_id = shell.id
+    quote = make_rewrite_quote(
+        db,
+        account,
+        test_user,
+        contract_data={
+            "vehicles": [],
+            "drivers": [
+                {
+                    "member_id": member.id,
+                    "first_name": "Driver",
+                    "last_name": "Only",
+                    "role": "principal",
+                }
+            ],
+        },
+    )
+    quote_id = quote.id
     response = asgi_client.get(f"/api/members/{member.id}", headers=auth_headers)
     assert response.status_code == 200
     data = response.json()["data"]
     assert data["accounts"] == []
-    assert data["policy_roles"][0]["customer_code"] is None
-    assert data["policy_roles"][0]["auto_policy_id"] == shell_id
+    assert data["policy_roles"][0]["policy_id"] == quote_id
+    assert data["policy_roles"][0]["policy_kind"] == "policy_rewrite"

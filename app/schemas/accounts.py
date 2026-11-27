@@ -179,54 +179,6 @@ class ChangeCustomerCodeResponse(LenientModel):
 
 
 # ---------------------------------------------------------------------------
-# Account Financials
-# ---------------------------------------------------------------------------
-
-
-class FinancialYearlySummaryResponse(LenientModel):
-    year: int
-    new_biz_commission: float
-    renewal_commission: float
-    total_commission: float
-    total_premium: float
-
-
-class FinancialPolicySummaryResponse(LenientModel):
-    policy_number: str
-    line_of_business: str | None
-    insurance_company: str | None
-    total_premium: float
-    total_commission: float
-    first_date: str | None
-    last_date: str | None
-
-
-class FinancialTransactionResponse(LenientModel):
-    id: int
-    date: str
-    policy_number: str | None
-    type: str | None
-    lob: str | None
-    insurer: str | None
-    premium: float
-    commission: float
-    statement_month: str | None
-
-
-class AccountFinancialsData(LenientModel):
-    yearly_summary: list[FinancialYearlySummaryResponse]
-    policy_summary: list[FinancialPolicySummaryResponse]
-    transactions: list[FinancialTransactionResponse]
-    lifetime_commission: float
-    lifetime_premium: float
-
-
-class AccountFinancialsResponse(LenientModel):
-    success: bool = True
-    data: AccountFinancialsData
-
-
-# ---------------------------------------------------------------------------
 # Test Account Reset (/api/accounts/{code}/test-reset & /api/test-account-resets/*)
 # ---------------------------------------------------------------------------
 

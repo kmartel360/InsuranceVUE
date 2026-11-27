@@ -44,14 +44,12 @@ from app.schemas.iam import (
     UpdateRoleRequest,
     UpdateSelfProfileRequest,
     UpdateUserOrganizationalRequest,
-    UserCommissionSummaryResponse,
     UserDetailEnvelope,
     UserMutationResponse,
     UserOrganizationalResponse,
     UsersByBranchResponse,
     UserSessionsEnvelope,
     UsersListResponse,
-    UserTargetsResponse,
 )
 from app.services.auth.iam_service import (
     IamError,
@@ -471,45 +469,6 @@ def update_user_branch_access_endpoint(
         "message": "Branch access updated successfully",
         **result,
     }
-
-
-@router.get("/users/{user_id}/commission-summary", response_model=UserCommissionSummaryResponse)
-def get_user_commission_summary_endpoint(
-    user_id: int,
-    period: str | None = Query(default=None),
-    year: int | None = Query(default=None),
-    current_user: models.User = Depends(get_current_user),
-    _session: Session = Depends(get_db),
-) -> Any:
-    _ensure_admin_or_self(current_user, user_id)
-    from app.services.user_performance_service import UserPerformanceService
-
-    try:
-        result = UserPerformanceService.commission_summary(
-            user_id=user_id,
-            period=period,
-            year=year,
-        )
-    except LookupError as exc:
-        return JSONResponse(status_code=404, content={"success": False, "error": str(exc)})
-    return {"success": True, "user_id": user_id, **result}
-
-
-@router.get("/users/{user_id}/targets", response_model=UserTargetsResponse)
-def get_user_targets_endpoint(
-    user_id: int,
-    year: int | None = Query(default=None),
-    current_user: models.User = Depends(get_current_user),
-    _session: Session = Depends(get_db),
-) -> Any:
-    _ensure_admin_or_self(current_user, user_id)
-    from app.services.user_performance_service import UserPerformanceService
-
-    try:
-        result = UserPerformanceService.monthly_targets(user_id=user_id, year=year)
-    except LookupError as exc:
-        return JSONResponse(status_code=404, content={"success": False, "error": str(exc)})
-    return {"success": True, "user_id": user_id, **result}
 
 
 # ===========================================================================

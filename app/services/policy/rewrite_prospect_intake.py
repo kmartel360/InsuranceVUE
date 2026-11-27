@@ -14,7 +14,7 @@ from app.services.policy.rewrite_auto_quote_service import (
 )
 from app.services.policy.rewrite_rollout import is_policy_rewrite_globally_enabled
 from app.utils.core.audit import create_audit_log
-from app.utils.optimistic_locking import check_version
+from app.utils.core.optimistic_locking import check_version
 
 
 def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):

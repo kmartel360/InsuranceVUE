@@ -7,7 +7,7 @@ from datetime import date
 import models
 from app.extensions import db
 from app.services.policy.rewrite_rollout import is_policy_rewrite_globally_enabled
-from app.utils.optimistic_locking import increment_version
+from app.utils.core.optimistic_locking import increment_version
 
 
 CENT = Decimal("0.01")

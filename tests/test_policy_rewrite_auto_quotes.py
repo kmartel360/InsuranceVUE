@@ -614,44 +614,61 @@ def test_rewrite_reference_reads_require_authentication(compat_asgi_client, path
 
 
 def test_rewrite_member_history_bridge_is_read_only_and_preserves_ambiguity(
-    compat_asgi_client, db, admin_headers
+    compat_asgi_client, db, admin_headers, test_user
 ):
+    from tests.factories import make_rewrite_quote
+
     account = make_account(db)
     member = make_member(db, account)
-    policy = make_auto_policy(db, client_customer_code=account.customer_code)
-    source = models.AutoDriver(
-        auto_policy_id=policy.id, member_id=member.id,
-        first_name="Jane", last_name="Doe",
-        licence_number="A123", added_date=date(2026, 1, 1),
-        suspensions=[{"date": "2025-01-01", "duration_months": 0}],
-        vehicle_assignments=[],
+    suspensions = [{"date": "2025-01-01", "duration_months": 0}]
+    source = make_rewrite_quote(
+        db,
+        account,
+        test_user,
+        contract_data={
+            "vehicles": [],
+            "drivers": [
+                {
+                    "member_id": member.id,
+                    "first_name": "Jane",
+                    "last_name": "Doe",
+                    "licence_number": "A123",
+                    "suspensions": suspensions,
+                    "vehicle_assignments": [],
+                }
+            ],
+        },
     )
-    db.session.add(source)
-    db.session.commit()
     client = compat_asgi_client
     path = f"/api/policy-rewrite/auto/members/{member.id}/driver-history"
     response = client.get(path, headers=admin_headers)
     assert response.status_code == 200
     assert response.json["data"]["licence_number"] == "A123"
-    assert response.json["data"]["suspensions"] == source.suspensions
+    assert response.json["data"]["suspensions"] == suspensions
     assert response.json["data"]["vehicle_assignments"] == []
     assert client.get(path + "?exclude_id=invalid", headers=admin_headers).status_code == 422
     assert client.get(path + f"?exclude_id={source.id}", headers=admin_headers).json["data"] is None
 
-    other = models.AutoDriver(
-        auto_policy_id=policy.id, member_id=member.id,
-        first_name="Jane", last_name="Doe",
-        licence_number="B456", added_date=date(2026, 1, 1),
+    make_rewrite_quote(
+        db,
+        account,
+        test_user,
+        contract_data={
+            "vehicles": [],
+            "drivers": [
+                {
+                    "member_id": member.id,
+                    "first_name": "Jane",
+                    "last_name": "Doe",
+                    "licence_number": "B456",
+                }
+            ],
+        },
     )
-    db.session.add(other)
-    db.session.commit()
     response = client.get(path, headers=admin_headers)
     assert response.json["data"] is None
     assert {row["licence_number"] for row in response.json["candidates"]} == {"A123", "B456"}
-    db.session.refresh(source)
-    assert source.licence_number == "A123"
-    assert models.AutoDriver.query.count() == 2
-    assert models.PolicyRewriteQuote.query.count() == 0
+    assert models.PolicyRewriteQuote.query.count() == 2
 
 
 def _rewrite_auto_setup(db, make_user, *, enrolled=True):

@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import models
 from app.extensions import db
-from app.utils.optimistic_locking import increment_version
+from app.utils.core.optimistic_locking import increment_version
 from .rewrite_auto_quote_service import (
     PolicyRewriteQuoteError, saved_financial_amounts, snapshot_named_insureds,
     financial_basis_matches, has_financial_correction,

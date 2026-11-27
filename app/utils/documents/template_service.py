@@ -15,8 +15,8 @@ from typing import Dict, List, Optional, Any, Callable
 from docxtpl import DocxTemplate
 
 from app.extensions import db
-from app.utils.document_service import DocumentService
-from app.utils.pdf_conversion import convert_docx_to_pdf
+from app.utils.documents.document_service import DocumentService
+from app.utils.documents.pdf_conversion import convert_docx_to_pdf
 from app.utils.uploads import UploadedFile, secure_filename
 from models import DocumentTemplate, DocumentGenerationLog, Document, DocumentCategory
 
@@ -37,7 +37,7 @@ class TemplateService:
         Handles both absolute and relative stored values.
         """
         try:
-            from app.utils.settings_service import SettingsService
+            from app.utils.core.settings_service import SettingsService
             val = SettingsService.get('documents.template_storage_path',
                                        default=cls.TEMPLATE_STORAGE_PATH)
             from pathlib import Path as _Path
@@ -54,7 +54,7 @@ class TemplateService:
     def _get_max_file_size(cls) -> int:
         """Return the max upload size in bytes from SystemSettings (with fallback)."""
         try:
-            from app.utils.settings_service import SettingsService
+            from app.utils.core.settings_service import SettingsService
             mb = SettingsService.get('documents.max_upload_size_mb', default=10)
             return int(mb) * 1024 * 1024
         except Exception:
@@ -385,7 +385,7 @@ class TemplateService:
         Raises:
             ValueError: If required fields are missing or invalid
         """
-        from app.utils.field_resolver import FieldResolver
+        from app.utils.documents.field_resolver import FieldResolver
         
         context = {}
         
@@ -463,21 +463,6 @@ class TemplateService:
             # If custom fields parsing fails, fall back to direct values
             logger.warning("Failed to process custom fields: %s", e)
             context.update(custom_values)
-
-        # Raw list context variables for native Jinja2 table loops — any vehicle/
-        # driver count works via {%tr for v in vehicles %}...{%tr endfor %}, no slot
-        # cap. Docx-only (PDF AcroForms have no loop concept).
-        if policy_id and not is_pdf_form:
-            from app.utils.field_resolver import (
-                vehicles_for_policy_enriched, drivers_for_policy,
-                cpc_repeater_components, commercial_repeater_for_policy,
-                commercial_locations_for_policy,
-            )
-            context['vehicles'] = vehicles_for_policy_enriched(policy_id)
-            context['drivers'] = drivers_for_policy(policy_id)
-            context['locations'] = commercial_locations_for_policy(policy_id)
-            for component in cpc_repeater_components():
-                context[component.code] = commercial_repeater_for_policy(policy_id, component.code)
 
         # Add automatic system fields
         from app.utils.core.settings_service import app_now
@@ -666,10 +651,10 @@ class TemplateService:
 
             policy_number = None
             if policy_id:
-                from models import PolicyTerm
-                policy = PolicyTerm.query.get(policy_id)
-                if policy and policy.policy_number:
-                    policy_number = policy.policy_number.replace(' ', '_').replace('/', '_')
+                from models import PolicyRewriteQuote
+                quote = PolicyRewriteQuote.query.get(policy_id)
+                if quote and quote.policy_number:
+                    policy_number = quote.policy_number.replace(' ', '_').replace('/', '_')
 
             filename_parts = [template_name_clean]
             if client_name:
@@ -694,7 +679,7 @@ class TemplateService:
                 # No client: use generated_output_path setting
                 template_folder = template_name_clean[:50]
                 try:
-                    from app.utils.settings_service import SettingsService
+                    from app.utils.core.settings_service import SettingsService
                     output_base = SettingsService.get('documents.generated_output_path',
                                                       default='docs/templates')
                     from pathlib import Path as _PPath

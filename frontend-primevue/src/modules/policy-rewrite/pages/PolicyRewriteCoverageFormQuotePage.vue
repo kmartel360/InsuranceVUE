@@ -104,8 +104,16 @@ const policyInformationDraft = ref<RewritePolicyInformationDraft>({
 const notes = ref("");
 const loading = ref(true);
 const saving = ref(false);
+const converting = ref(false);
 const error = ref("");
 const formError = ref("");
+const canConvertToGarageAuto = computed(
+  () =>
+    Boolean(props.commercial) &&
+    quote.value?.status === "quote" &&
+    quote.value?.contract_type === "commercial" &&
+    quote.value?.coverage_type === "garage_auto",
+);
 let completed = false;
 let formRequest = 0;
 
@@ -474,6 +482,31 @@ async function returnToAccount() {
   await router.push(returnTo);
   tabs.close(pageKey);
 }
+async function switchToGarageAutoForm() {
+  if (!quote.value || converting.value) return;
+  converting.value = true;
+  formError.value = "";
+  try {
+    await policyRewriteApi.convertContractType(props.customerCode, quote.value.id, {
+      version: quote.value.version,
+      target_contract_type: "garage_auto",
+    });
+    await router.replace({
+      name: "policy-rewrite-garage-auto-quote-edit",
+      params: { customerCode: props.customerCode, quoteId: String(quote.value.id) },
+      query: route.query,
+    });
+  } catch (cause: unknown) {
+    const response = cause as { response?: { data?: { message?: string } } };
+    formError.value =
+      response.response?.data?.message ??
+      (cause instanceof Error
+        ? cause.message
+        : "Could not switch this quote to the Garage Auto form.");
+  } finally {
+    converting.value = false;
+  }
+}
 
 onMounted(() => void load());
 onActivated(() => {
@@ -534,6 +567,23 @@ onActivated(() => {
       />
 
       <Message v-if="formError" severity="error" :closable="false">{{ formError }}</Message>
+      <Message v-if="canConvertToGarageAuto" severity="info" :closable="false">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            This quote's line of business is configured for the
+            <strong>Garage Auto (OAF 4)</strong> coverage form, while this draft still uses the
+            Commercial contract format.
+          </span>
+          <Button
+            label="Switch to Garage Auto Form"
+            icon="pi pi-arrow-right-arrow-left"
+            size="small"
+            :loading="converting"
+            :disabled="saving"
+            @click="switchToGarageAutoForm"
+          />
+        </div>
+      </Message>
 
       <Tabs v-model:value="activeTab">
         <TabList class="overflow-x-auto">

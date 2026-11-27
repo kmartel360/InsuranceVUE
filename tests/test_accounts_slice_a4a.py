@@ -32,26 +32,6 @@ def _assign_role(db, user: models.User, role_name: str, permissions: list[str]) 
     db.session.commit()
 
 
-def test_account_financials_enforces_account_scope(asgi_client, db, make_user):
-    brokerage = make_brokerage(db)
-    branch_a = make_branch(db, brokerage=brokerage)
-    branch_b = make_branch(db, brokerage=brokerage)
-    agent_a = make_user(
-        email="fin-agent-a@example.com",
-        user_level="agent",
-        branch_id=branch_a.id,
-        brokerage_id=brokerage.id,
-    )
-    headers_a = established_session_headers(agent_a)
-
-    acct_b = make_account(db, name="Branch B Secret", branch_id=branch_b.id, brokerage_id=brokerage.id)
-    term_b = make_policy(db, account=acct_b, branch_id=branch_b.id)
-    make_policy_event(db, term_b, premium=1000, actual_commission=150)
-
-    resp = asgi_client.get(f"/api/accounts/{acct_b.customer_code}/financials", headers=headers_a)
-    assert resp.status_code == 404
-
-
 def test_change_customer_code_repoints_rewrite_quotes_and_all_children(
     asgi_client, db, admin_headers, test_user
 ):

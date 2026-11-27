@@ -23,9 +23,6 @@ from pydantic import (
     StrictStr,
     model_validator,
 )
-from pydantic import (
-    ValidationError as PydanticValidationError,
-)
 
 from app.validation import (
     DomainValidationError,
@@ -33,7 +30,6 @@ from app.validation import (
     LenientModel,
     PositiveStrictInt,
     StrictModel,
-    pydantic_errors_to_dict,
     validate_payload,
 )
 
@@ -378,314 +374,6 @@ def validate_account_ownership(payload: Any) -> dict[str, int]:
     }
 
 
-def calculate_account_total_premium(account: Any) -> float:
-    """Calculate total premium from active issued policies (preserving explicit zero)."""
-    terms = getattr(account, "policy_terms", None)
-    if not terms:
-        return 0.0
-    total = sum(
-        float(
-            p.latest_premium
-            if p.latest_premium is not None
-            else p.premium
-            if p.premium is not None
-            else 0
-        )
-        for p in terms
-        if p.is_active and p.issued_at is not None
-    )
-    return round(total, 2)
-
-
-def calculate_account_total_commission(account: Any) -> float:
-    """Calculate total commission from active issued policies (excludes quotes)."""
-    terms = getattr(account, "policy_terms", None)
-    if not terms:
-        return 0.0
-    total = sum(
-        float(p.actual_commission or 0)
-        for p in terms
-        if p.is_active and p.actual_commission and p.issued_at is not None
-    )
-    return round(total, 2)
-
-
-def _dump_policy_insured(pi: Any) -> dict[str, Any]:
-    return {
-        "id": pi.id,
-        "policy_id": pi.policy_id,
-        "member_id": pi.member_id,
-        "role": pi.role,
-        "member": dump_member(pi.member) if pi.member is not None else None,
-    }
-
-
-def dump_policy_event(tx: Any) -> dict[str, Any]:
-    """Serialize a ``PolicyTransaction`` row matching ``PolicyEventSchema``."""
-    return {
-        "id": tx.id,
-        "policy_version": tx.policy.version if tx.policy is not None else None,
-        "policy_id": tx.policy_id,
-        "client_customer_code": tx.client_customer_code,
-        "policy_number": tx.policy_number,
-        "transaction_type": tx.transaction_type,
-        "transaction_category": tx.transaction_category,
-        "status": tx.status,
-        "start_date": _fmt_date(tx.start_date),
-        "expiry_date": _fmt_date(tx.expiry_date),
-        "transaction_date": _fmt_date(tx.transaction_date),
-        "premium": _fmt_decimal(tx.premium, places=2),
-        "commission_rate": _fmt_decimal(tx.commission_rate, places=4),
-        "actual_commission": _fmt_decimal(tx.actual_commission, places=2),
-        "statement_month": tx.statement_month,
-        "commission_agreement_id": tx.commission_agreement_id,
-        "line_of_business_id": tx.line_of_business_id,
-        "insurance_company_id": tx.insurance_company_id,
-        "branch_id": tx.branch_id,
-        "writing_user_id": tx.writing_user_id,
-        "notes": tx.notes,
-        "created_at": _fmt_date(tx.created_at),
-        "updated_at": _fmt_date(tx.updated_at),
-    }
-
-
-def _named_insureds_display(term: Any) -> str:
-    insureds = getattr(term, "policy_insureds", None) or []
-    names: list[str] = []
-    for pi in insureds:
-        member = pi.member
-        if not member:
-            continue
-        if member.company_name:
-            name = (member.company_name or "").strip()
-        else:
-            first = (member.first_name or "").strip()
-            last = (member.last_name or "").strip()
-            name = f"{first}{' ' + last if last else ''}".strip()
-        if name:
-            names.append(name)
-    return " & ".join(names)
-
-
-_POLICY_TERM_DEFAULT_FIELDS: tuple[str, ...] = (
-    "id",
-    "version",
-    "client_customer_code",
-    "policy_number",
-    "line_of_business_id",
-    "line_of_business",
-    "start_date",
-    "expiry_date",
-    "is_renewal",
-    "term_type",
-    "premium",
-    "latest_premium",
-    "is_active",
-    "commission_rate",
-    "last_statement_date",
-    "policy_status",
-    "renewal_status",
-    "cancellation_date",
-    "issued_at",
-    "insurance_company_id",
-    "insurance_company",
-    "actual_commission",
-    "has_commercial_coverage",
-    "lob_coverage_type",
-    "coverage_template_id",
-    "created_at",
-    "updated_at",
-    "branch_id",
-    "writing_user_id",
-    "servicing_user_id",
-    "commission_agreement_id",
-    "mailing_same_as_account",
-    "mailing_address1",
-    "mailing_address2",
-    "mailing_city",
-    "mailing_province",
-    "mailing_postal_code",
-    "risk_same_as_mailing",
-    "risk_address1",
-    "risk_address2",
-    "risk_city",
-    "risk_province",
-    "risk_postal_code",
-    "auto_policy_id",
-    "home_policy_id",
-    "policy_insureds",
-    "named_insureds_display",
-)
-
-
-def dump_policy_term_summary(
-    term: Any,
-    *,
-    only: Iterable[str] | None = None,
-    include_events: bool = False,
-    include_client: bool = False,
-) -> dict[str, Any]:
-    """Serialize a ``PolicyTerm`` row without touching unrequested relationships."""
-    if only is None:
-        fields = list(_POLICY_TERM_DEFAULT_FIELDS)
-        if include_events:
-            fields.append("events")
-        if include_client:
-            fields.append("client_name")
-    else:
-        fields = list(only)
-
-    out: dict[str, Any] = {}
-    for field in fields:
-        if field == "id":
-            out["id"] = term.id
-        elif field == "version":
-            out["version"] = getattr(term, "_version", None)
-        elif field == "client_customer_code":
-            out["client_customer_code"] = term.client_customer_code
-        elif field == "policy_number":
-            out["policy_number"] = term.policy_number
-        elif field == "line_of_business_id":
-            out["line_of_business_id"] = term.line_of_business_id
-        elif field == "line_of_business":
-            lob = term.line_of_business_rel
-            out["line_of_business"] = lob.name if lob else None
-        elif field == "start_date":
-            out["start_date"] = _fmt_date(term.start_date)
-        elif field == "expiry_date":
-            out["expiry_date"] = _fmt_date(term.expiry_date)
-        elif field == "is_renewal":
-            out["is_renewal"] = term.is_renewal
-        elif field == "term_type":
-            out["term_type"] = term.term_type
-        elif field == "premium":
-            out["premium"] = _fmt_decimal(term.premium, places=2)
-        elif field == "latest_premium":
-            out["latest_premium"] = _fmt_decimal(term.latest_premium, places=2)
-        elif field == "is_active":
-            out["is_active"] = term.is_active
-        elif field == "commission_rate":
-            out["commission_rate"] = _fmt_decimal(term.commission_rate, places=4)
-        elif field == "last_statement_date":
-            out["last_statement_date"] = _fmt_date(term.last_statement_date)
-        elif field == "policy_status":
-            out["policy_status"] = term.policy_status
-        elif field == "renewal_status":
-            out["renewal_status"] = term.renewal_status
-        elif field == "cancellation_date":
-            out["cancellation_date"] = _fmt_date(term.cancellation_date)
-        elif field == "issued_at":
-            out["issued_at"] = _fmt_date(term.issued_at)
-        elif field == "insurance_company_id":
-            out["insurance_company_id"] = term.insurance_company_id
-        elif field == "insurance_company":
-            ins = term.insurance_company_rel
-            out["insurance_company"] = ins.name if ins else None
-        elif field == "actual_commission":
-            out["actual_commission"] = _fmt_decimal(term.actual_commission, places=2)
-        elif field == "has_commercial_coverage":
-            out["has_commercial_coverage"] = term.has_commercial_coverage
-        elif field == "lob_coverage_type":
-            lob = term.line_of_business_rel
-            out["lob_coverage_type"] = lob.coverage_type if lob else None
-        elif field == "coverage_template_id":
-            lob = term.line_of_business_rel
-            out["coverage_template_id"] = lob.coverage_template_id if lob else None
-        elif field == "created_at":
-            out["created_at"] = _fmt_date(term.created_at)
-        elif field == "updated_at":
-            out["updated_at"] = _fmt_date(term.updated_at)
-        elif field in (
-            "branch_id",
-            "writing_user_id",
-            "servicing_user_id",
-            "commission_agreement_id",
-            "mailing_same_as_account",
-            "mailing_address1",
-            "mailing_address2",
-            "mailing_city",
-            "mailing_province",
-            "mailing_postal_code",
-            "risk_same_as_mailing",
-            "risk_address1",
-            "risk_address2",
-            "risk_city",
-            "risk_province",
-            "risk_postal_code",
-            "auto_policy_id",
-            "home_policy_id",
-        ):
-            out[field] = getattr(term, field)
-        elif field == "events":
-            if include_events:
-                out["events"] = [dump_policy_event(tx) for tx in term.transactions]
-        elif field == "policy_insureds":
-            out["policy_insureds"] = [_dump_policy_insured(pi) for pi in (term.policy_insureds or [])]
-        elif field == "named_insureds_display":
-            out["named_insureds_display"] = _named_insureds_display(term)
-        elif field == "client_name" and include_client:
-            out["client_name"] = term.account_rel.name if term.account_rel else None
-    return out
-
-
-def dump_policy_term_summaries(
-    terms: Iterable[Any],
-    *,
-    only: Iterable[str] | None = None,
-    include_events: bool = False,
-    include_client: bool = False,
-) -> list[dict[str, Any]]:
-    return [
-        dump_policy_term_summary(
-            term,
-            only=only,
-            include_events=include_events,
-            include_client=include_client,
-        )
-        for term in terms
-    ]
-
-
-class PolicyTermInputModel(StrictModel):
-    """Strict input contract for legacy ``PolicyTerm`` fields (excludes derived financial state)."""
-
-    client_customer_code: StrictStr = Field(min_length=6, max_length=6)
-    policy_number: StrictStr = Field(min_length=1, max_length=64)
-    line_of_business_id: NonBoolInt | None = None
-    start_date: StrictIsoDate
-    expiry_date: StrictIsoDate | None = None
-    premium: FiniteDecimal | None = None
-    commission_rate: CommissionRateDecimal | None = None
-    renewal_status: Literal[
-        "pending", "contacted", "quoted", "renewed", "lost", "non_renewed"
-    ] = "pending"
-    insurance_company_id: NonBoolInt | None = None
-    branch_id: NonBoolInt | None = None
-    writing_user_id: NonBoolInt | None = None
-    servicing_user_id: NonBoolInt | None = None
-    commission_agreement_id: NonBoolInt | None = None
-    mailing_same_as_account: bool = True
-    mailing_address1: StrictStr | None = Field(default=None, max_length=256)
-    mailing_address2: StrictStr | None = Field(default=None, max_length=256)
-    mailing_city: StrictStr | None = Field(default=None, max_length=128)
-    mailing_province: StrictStr | None = Field(default=None, max_length=64)
-    mailing_postal_code: StrictStr | None = Field(default=None, max_length=32)
-    risk_same_as_mailing: bool = True
-    risk_address1: StrictStr | None = Field(default=None, max_length=256)
-    risk_address2: StrictStr | None = Field(default=None, max_length=256)
-    risk_city: StrictStr | None = Field(default=None, max_length=128)
-    risk_province: StrictStr | None = Field(default=None, max_length=64)
-    risk_postal_code: StrictStr | None = Field(default=None, max_length=32)
-
-    @model_validator(mode="after")
-    def validate_term_dates(self) -> PolicyTermInputModel:
-        if self.expiry_date is not None and self.expiry_date <= self.start_date:
-            raise DomainValidationError(
-                {"expiry_date": ["Expiry must be after the effective date."]}
-            )
-        return self
-
-
 _ACCOUNT_DEFAULT_FIELDS: tuple[str, ...] = (
     "version",
     "customer_code",
@@ -720,12 +408,7 @@ _ACCOUNT_DEFAULT_FIELDS: tuple[str, ...] = (
     "brokerage_id",
     "branch_id",
     "writing_user_id",
-    "policies",
     "account_members",
-    "total_premium",
-    "total_premium_formatted",
-    "total_commission",
-    "total_commission_formatted",
 )
 
 
@@ -736,10 +419,9 @@ def dump_account(
     include_events: bool = False,
 ) -> dict[str, Any]:
     """Serialize an ``Account`` ORM row matching ``AccountSchema.dump``."""
+    del include_events  # legacy parameter retained for signature compatibility
     fields = list(only) if only is not None else list(_ACCOUNT_DEFAULT_FIELDS)
     out: dict[str, Any] = {}
-    cached_premium: float | None = None
-    cached_commission: float | None = None
 
     for field in fields:
         if field == "version":
@@ -793,39 +475,11 @@ def dump_account(
             from app.services.policy.rewrite_rollout import is_policy_rewrite_globally_enabled
 
             out["policy_rewrite_global_enabled"] = is_policy_rewrite_globally_enabled()
-        elif field == "policies":
-            terms = getattr(account, "policy_terms", None)
-            if terms is None:
-                out["policies"] = None
-            else:
-                from app.utils.query_optimization import load_commercial_coverage_flags
-
-                load_commercial_coverage_flags(terms)
-                out["policies"] = dump_policy_term_summaries(
-                    terms,
-                    include_events=include_events,
-                )
         elif field == "account_members":
             members = getattr(account, "account_members", None)
             out["account_members"] = (
                 [dump_member(m) for m in members] if members is not None else None
             )
-        elif field == "total_premium":
-            if cached_premium is None:
-                cached_premium = calculate_account_total_premium(account)
-            out["total_premium"] = cached_premium
-        elif field == "total_premium_formatted":
-            if cached_premium is None:
-                cached_premium = calculate_account_total_premium(account)
-            out["total_premium_formatted"] = f"${cached_premium:,.2f}"
-        elif field == "total_commission":
-            if cached_commission is None:
-                cached_commission = calculate_account_total_commission(account)
-            out["total_commission"] = cached_commission
-        elif field == "total_commission_formatted":
-            if cached_commission is None:
-                cached_commission = calculate_account_total_commission(account)
-            out["total_commission_formatted"] = f"${cached_commission:,.2f}"
 
     return out
 
@@ -1102,12 +756,3 @@ def validate_rewrite_prospect_quote_intake(payload: Any) -> dict[str, Any]:
         "coverage_type": model.coverage_type,
         "quote": validated_quote,
     }
-
-
-def validate_policy_term_input(payload: Any) -> dict[str, Any]:
-    """Validate legacy ``PolicyTerm`` input fields via Pydantic v2."""
-    try:
-        model = PolicyTermInputModel.model_validate(payload)
-    except PydanticValidationError as exc:
-        raise DomainValidationError(pydantic_errors_to_dict(exc)) from exc
-    return model.model_dump(exclude_unset=True)

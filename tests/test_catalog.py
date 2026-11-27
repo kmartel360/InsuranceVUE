@@ -134,18 +134,18 @@ def test_lines_of_business_alias_inactive_filter_and_dependency_safe_delete(
     assert create_resp.status_code == 201, create_resp.text
     lob_id = create_resp.json()["id"]
 
-    # Case-insensitive duplicate via legacy alias /api/policy-types returns 409
+    # Case-insensitive duplicate returns 409
     dup = asgi_client.post(
-        "/api/policy-types",
+        "/api/line-of-business",
         headers=admin_headers,
         json={"name": "cyber liability"},
     )
     assert dup.status_code == 409
 
-    # Legacy alias GET /api/policy-types returns the new LOB
-    alias_list = asgi_client.get("/api/policy-types", headers=auth_headers)
-    assert alias_list.status_code == 200
-    assert any(item["id"] == lob_id for item in alias_list.json())
+    # GET /api/line-of-business returns the new LOB
+    lob_list = asgi_client.get("/api/line-of-business", headers=auth_headers)
+    assert lob_list.status_code == 200
+    assert any(item["id"] == lob_id for item in lob_list.json())
 
     # Soft-deactivate and verify default list hides it while include_inactive=true shows it
     deact = asgi_client.put(

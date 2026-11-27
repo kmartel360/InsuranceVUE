@@ -380,42 +380,108 @@ def list_account_quotes(
     ]
 
 
+_DRIVER_HISTORY_FIELDS = (
+    "first_name",
+    "last_name",
+    "date_of_birth",
+    "gender",
+    "marital_status",
+    "licence_number",
+    "licence_province",
+    "licence_class",
+    "g1_date",
+    "g2_date",
+    "g_date",
+    "drivers_training",
+    "years_licensed",
+    "role",
+)
+
+
+def _serialize_rewrite_driver_candidate(quote: Any, driver: dict[str, Any], member_id: int) -> dict[str, Any]:
+    first_name = driver.get("first_name") or ""
+    last_name = driver.get("last_name") or ""
+    return {
+        "id": quote.id,
+        "member_id": member_id,
+        "first_name": first_name,
+        "last_name": last_name,
+        "full_name": f"{first_name} {last_name}".strip(),
+        "date_of_birth": driver.get("date_of_birth"),
+        "gender": driver.get("gender"),
+        "marital_status": driver.get("marital_status"),
+        "licence_number": driver.get("licence_number"),
+        "licence_province": driver.get("licence_province"),
+        "licence_class": driver.get("licence_class"),
+        "g1_date": driver.get("g1_date"),
+        "g2_date": driver.get("g2_date"),
+        "g_date": driver.get("g_date"),
+        "drivers_training": driver.get("drivers_training"),
+        "years_licensed": driver.get("years_licensed"),
+        "role": driver.get("role"),
+        "principal_vehicle_id": None,
+        "added_date": driver.get("added_date"),
+        "removed_date": driver.get("removed_date"),
+        "occupation": driver.get("occupation"),
+        "relationship": driver.get("relationship"),
+        "retired": driver.get("retired"),
+        "continuously_insured_since": driver.get("continuously_insured_since"),
+        "current_company_since": driver.get("current_company_since"),
+        "current_carrier": driver.get("current_carrier"),
+        "convictions": list(driver.get("convictions") or []),
+        "claims": list(driver.get("claims") or []),
+        "lapses": list(driver.get("lapses") or []),
+        "suspensions": list(driver.get("suspensions") or []),
+        "vehicle_assignments": list(driver.get("vehicle_assignments") or []),
+    }
+
+
 def get_driver_history(
     session: Session,
     *,
     member_id: int,
     exclude_id: int | None = None,
 ) -> dict[str, Any]:
-    from app.services.policy.rewrite_auto.driver_history import (
-        DRIVER_FIELD_LABELS,
-        serialize_source_driver,
-    )
-
-    stmt = sa.select(models.AutoDriver).where(models.AutoDriver.member_id == member_id)
-    if exclude_id is not None:
-        stmt = stmt.where(models.AutoDriver.id != exclude_id)
-    candidates = list(
-        session.execute(
-            stmt.order_by(models.AutoDriver.updated_at.desc(), models.AutoDriver.id.desc())
+    """Read driver history for ``member_id`` from Policy Rewrite Auto quotes."""
+    stmt = (
+        sa.select(models.PolicyRewriteQuote)
+        .join(
+            models.LineOfBusiness,
+            models.LineOfBusiness.id == models.PolicyRewriteQuote.line_of_business_id,
         )
-        .scalars()
-        .all()
+        .where(models.LineOfBusiness.coverage_type == "auto")
+        .order_by(models.PolicyRewriteQuote.updated_at.desc(), models.PolicyRewriteQuote.id.desc())
     )
+    if exclude_id is not None:
+        stmt = stmt.where(models.PolicyRewriteQuote.id != exclude_id)
+
+    candidates: list[dict[str, Any]] = []
+    for quote in session.execute(stmt).scalars().all():
+        contract = quote.contract_data if isinstance(quote.contract_data, dict) else {}
+        drivers = contract.get("drivers") or []
+        if not isinstance(drivers, list):
+            continue
+        for driver in drivers:
+            if not isinstance(driver, dict):
+                continue
+            if driver.get("member_id") == member_id:
+                candidates.append(_serialize_rewrite_driver_candidate(quote, driver, member_id))
+
     if not candidates:
         return {"success": True, "data": None}
     top = candidates[0]
     disagrees = any(
-        (getattr(candidate, field) or None) != (getattr(top, field) or None)
+        (candidate.get(field) or None) != (top.get(field) or None)
         for candidate in candidates[1:]
-        for field in DRIVER_FIELD_LABELS
+        for field in _DRIVER_HISTORY_FIELDS
     )
     if disagrees:
         return {
             "success": True,
             "data": None,
-            "candidates": [serialize_source_driver(row) for row in candidates],
+            "candidates": candidates,
         }
-    return {"success": True, "data": serialize_source_driver(top)}
+    return {"success": True, "data": top}
 
 
 def parse_uploaded_quote_pdf(file_stream: Any, *, prefix: str, parser: Any) -> dict[str, Any]:

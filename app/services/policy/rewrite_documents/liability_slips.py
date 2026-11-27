@@ -11,7 +11,7 @@ import models
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_documents import service
 from app.utils.documents.template_service import TemplateService
-from app.utils.settings_service import SettingsService
+from app.utils.core.settings_service import SettingsService
 
 
 MASTER_PATH = Path(__file__).with_name("assets") / "liability_slip.pdf"

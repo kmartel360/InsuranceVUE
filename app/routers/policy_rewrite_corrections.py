@@ -31,7 +31,7 @@ from app.services.policy.rewrite_quote_api_service import (
     get_locked_account_quote,
     get_scoped_account,
 )
-from app.utils.optimistic_locking import VersionMismatchError, check_version
+from app.utils.core.optimistic_locking import VersionMismatchError, check_version
 
 logger = structlog.get_logger(__name__)
 

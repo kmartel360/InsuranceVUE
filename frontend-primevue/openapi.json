@@ -1,65 +1,6 @@
 {
   "components": {
     "schemas": {
-      "AccountFinancialsData": {
-        "properties": {
-          "lifetime_commission": {
-            "title": "Lifetime Commission",
-            "type": "number"
-          },
-          "lifetime_premium": {
-            "title": "Lifetime Premium",
-            "type": "number"
-          },
-          "policy_summary": {
-            "items": {
-              "$ref": "#/components/schemas/FinancialPolicySummaryResponse"
-            },
-            "title": "Policy Summary",
-            "type": "array"
-          },
-          "transactions": {
-            "items": {
-              "$ref": "#/components/schemas/FinancialTransactionResponse"
-            },
-            "title": "Transactions",
-            "type": "array"
-          },
-          "yearly_summary": {
-            "items": {
-              "$ref": "#/components/schemas/FinancialYearlySummaryResponse"
-            },
-            "title": "Yearly Summary",
-            "type": "array"
-          }
-        },
-        "required": [
-          "yearly_summary",
-          "policy_summary",
-          "transactions",
-          "lifetime_commission",
-          "lifetime_premium"
-        ],
-        "title": "AccountFinancialsData",
-        "type": "object"
-      },
-      "AccountFinancialsResponse": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/AccountFinancialsData"
-          },
-          "success": {
-            "default": true,
-            "title": "Success",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "AccountFinancialsResponse",
-        "type": "object"
-      },
       "AccountListResponse": {
         "properties": {
           "data": {
@@ -4140,94 +4081,6 @@
           "message"
         ],
         "title": "BranchMutationResponse",
-        "type": "object"
-      },
-      "BranchPerformanceMetrics": {
-        "properties": {
-          "agents_share": {
-            "title": "Agents Share",
-            "type": "number"
-          },
-          "branch_share": {
-            "title": "Branch Share",
-            "type": "number"
-          },
-          "brokerage_share": {
-            "title": "Brokerage Share",
-            "type": "number"
-          },
-          "cancellations": {
-            "title": "Cancellations",
-            "type": "integer"
-          },
-          "new_business": {
-            "title": "New Business",
-            "type": "integer"
-          },
-          "renewals": {
-            "title": "Renewals",
-            "type": "integer"
-          },
-          "total_commission": {
-            "title": "Total Commission",
-            "type": "number"
-          },
-          "total_policies": {
-            "title": "Total Policies",
-            "type": "integer"
-          },
-          "total_premium": {
-            "title": "Total Premium",
-            "type": "number"
-          }
-        },
-        "required": [
-          "total_policies",
-          "new_business",
-          "renewals",
-          "cancellations",
-          "total_premium",
-          "total_commission",
-          "brokerage_share",
-          "branch_share",
-          "agents_share"
-        ],
-        "title": "BranchPerformanceMetrics",
-        "type": "object"
-      },
-      "BranchPerformanceResponse": {
-        "properties": {
-          "branch_id": {
-            "title": "Branch Id",
-            "type": "integer"
-          },
-          "metrics": {
-            "$ref": "#/components/schemas/BranchPerformanceMetrics"
-          },
-          "period": {
-            "title": "Period",
-            "type": "string"
-          },
-          "success": {
-            "default": true,
-            "title": "Success",
-            "type": "boolean"
-          },
-          "top_agents": {
-            "items": {
-              "$ref": "#/components/schemas/TopAgentMetric"
-            },
-            "title": "Top Agents",
-            "type": "array"
-          }
-        },
-        "required": [
-          "branch_id",
-          "period",
-          "metrics",
-          "top_agents"
-        ],
-        "title": "BranchPerformanceResponse",
         "type": "object"
       },
       "BranchRefResponse": {
@@ -10812,198 +10665,6 @@
         "title": "FinanceMessageResponse",
         "type": "object"
       },
-      "FinancialPolicySummaryResponse": {
-        "properties": {
-          "first_date": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Date"
-          },
-          "insurance_company": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Insurance Company"
-          },
-          "last_date": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Date"
-          },
-          "line_of_business": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Line Of Business"
-          },
-          "policy_number": {
-            "title": "Policy Number",
-            "type": "string"
-          },
-          "total_commission": {
-            "title": "Total Commission",
-            "type": "number"
-          },
-          "total_premium": {
-            "title": "Total Premium",
-            "type": "number"
-          }
-        },
-        "required": [
-          "policy_number",
-          "line_of_business",
-          "insurance_company",
-          "total_premium",
-          "total_commission",
-          "first_date",
-          "last_date"
-        ],
-        "title": "FinancialPolicySummaryResponse",
-        "type": "object"
-      },
-      "FinancialTransactionResponse": {
-        "properties": {
-          "commission": {
-            "title": "Commission",
-            "type": "number"
-          },
-          "date": {
-            "title": "Date",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "insurer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Insurer"
-          },
-          "lob": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lob"
-          },
-          "policy_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Policy Number"
-          },
-          "premium": {
-            "title": "Premium",
-            "type": "number"
-          },
-          "statement_month": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Statement Month"
-          },
-          "type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Type"
-          }
-        },
-        "required": [
-          "id",
-          "date",
-          "policy_number",
-          "type",
-          "lob",
-          "insurer",
-          "premium",
-          "commission",
-          "statement_month"
-        ],
-        "title": "FinancialTransactionResponse",
-        "type": "object"
-      },
-      "FinancialYearlySummaryResponse": {
-        "properties": {
-          "new_biz_commission": {
-            "title": "New Biz Commission",
-            "type": "number"
-          },
-          "renewal_commission": {
-            "title": "Renewal Commission",
-            "type": "number"
-          },
-          "total_commission": {
-            "title": "Total Commission",
-            "type": "number"
-          },
-          "total_premium": {
-            "title": "Total Premium",
-            "type": "number"
-          },
-          "year": {
-            "title": "Year",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "year",
-          "new_biz_commission",
-          "renewal_commission",
-          "total_commission",
-          "total_premium"
-        ],
-        "title": "FinancialYearlySummaryResponse",
-        "type": "object"
-      },
       "ForgotPasswordRequest": {
         "properties": {
           "email": {
@@ -15179,6 +14840,7 @@
           },
           "policy_kind": {
             "enum": [
+              "policy_rewrite",
               "policy_term",
               "auto_policy"
             ],
@@ -15186,8 +14848,15 @@
             "type": "string"
           },
           "policy_number": {
-            "title": "Policy Number",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
           },
           "removed_date": {
             "anyOf": [
@@ -16848,6 +16517,27 @@
           "premium"
         ],
         "title": "PolicyRewriteChangeUpdateRequest",
+        "type": "object"
+      },
+      "PolicyRewriteConvertContractTypeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "target_contract_type": {
+            "const": "garage_auto",
+            "title": "Target Contract Type",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "target_contract_type"
+        ],
+        "title": "PolicyRewriteConvertContractTypeRequest",
         "type": "object"
       },
       "PolicyRewriteDraftRenewalSelection": {
@@ -25816,51 +25506,6 @@
         "title": "TokenPolicyResponse",
         "type": "object"
       },
-      "TopAgentMetric": {
-        "properties": {
-          "commission": {
-            "title": "Commission",
-            "type": "number"
-          },
-          "full_name": {
-            "title": "Full Name",
-            "type": "string"
-          },
-          "policies": {
-            "title": "Policies",
-            "type": "integer"
-          },
-          "premium": {
-            "title": "Premium",
-            "type": "number"
-          },
-          "user_id": {
-            "title": "User Id",
-            "type": "integer"
-          },
-          "username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Username"
-          }
-        },
-        "required": [
-          "user_id",
-          "username",
-          "full_name",
-          "policies",
-          "premium",
-          "commission"
-        ],
-        "title": "TopAgentMetric",
-        "type": "object"
-      },
       "UnassignedUserSummary": {
         "properties": {
           "email": {
@@ -26739,94 +26384,6 @@
         "title": "UserAgreementsListResponse",
         "type": "object"
       },
-      "UserCommissionSummaryMetrics": {
-        "properties": {
-          "agent_share": {
-            "title": "Agent Share",
-            "type": "number"
-          },
-          "average_commission_per_policy": {
-            "title": "Average Commission Per Policy",
-            "type": "number"
-          },
-          "by_transaction_type": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "By Transaction Type",
-            "type": "object"
-          },
-          "total_commission_earned": {
-            "title": "Total Commission Earned",
-            "type": "number"
-          },
-          "total_policies": {
-            "title": "Total Policies",
-            "type": "integer"
-          },
-          "total_premium": {
-            "title": "Total Premium",
-            "type": "number"
-          },
-          "ytd_policies": {
-            "title": "Ytd Policies",
-            "type": "integer"
-          },
-          "ytd_total": {
-            "title": "Ytd Total",
-            "type": "number"
-          }
-        },
-        "required": [
-          "total_policies",
-          "by_transaction_type",
-          "total_premium",
-          "total_commission_earned",
-          "agent_share",
-          "average_commission_per_policy",
-          "ytd_total",
-          "ytd_policies"
-        ],
-        "title": "UserCommissionSummaryMetrics",
-        "type": "object"
-      },
-      "UserCommissionSummaryResponse": {
-        "properties": {
-          "monthly_target": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UserMonthlyTargetAchievement"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "period": {
-            "title": "Period",
-            "type": "string"
-          },
-          "success": {
-            "default": true,
-            "title": "Success",
-            "type": "boolean"
-          },
-          "summary": {
-            "$ref": "#/components/schemas/UserCommissionSummaryMetrics"
-          },
-          "user_id": {
-            "title": "User Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "user_id",
-          "period",
-          "summary"
-        ],
-        "title": "UserCommissionSummaryResponse",
-        "type": "object"
-      },
       "UserDetailEnvelope": {
         "properties": {
           "data": {
@@ -26837,118 +26394,6 @@
           "data"
         ],
         "title": "UserDetailEnvelope",
-        "type": "object"
-      },
-      "UserMonthlyTargetAchievement": {
-        "properties": {
-          "achievement_policies": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Achievement Policies"
-          },
-          "achievement_revenue": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Achievement Revenue"
-          },
-          "target_policies": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Policies"
-          },
-          "target_revenue": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Revenue"
-          }
-        },
-        "title": "UserMonthlyTargetAchievement",
-        "type": "object"
-      },
-      "UserMonthlyTargetPerformance": {
-        "properties": {
-          "achievement_policies": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Achievement Policies"
-          },
-          "achievement_revenue": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Achievement Revenue"
-          },
-          "policies": {
-            "title": "Policies",
-            "type": "integer"
-          },
-          "revenue": {
-            "title": "Revenue",
-            "type": "number"
-          },
-          "target_policies": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Policies"
-          },
-          "target_revenue": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Revenue"
-          }
-        },
-        "required": [
-          "policies",
-          "revenue"
-        ],
-        "title": "UserMonthlyTargetPerformance",
         "type": "object"
       },
       "UserMutationResponse": {
@@ -27059,123 +26504,6 @@
           "data"
         ],
         "title": "UserSessionsEnvelope",
-        "type": "object"
-      },
-      "UserTargetsConfig": {
-        "properties": {
-          "monthly_target_policies": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Monthly Target Policies"
-          },
-          "monthly_target_revenue": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Monthly Target Revenue"
-          }
-        },
-        "title": "UserTargetsConfig",
-        "type": "object"
-      },
-      "UserTargetsResponse": {
-        "properties": {
-          "performance": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/UserMonthlyTargetPerformance"
-            },
-            "title": "Performance",
-            "type": "object"
-          },
-          "success": {
-            "default": true,
-            "title": "Success",
-            "type": "boolean"
-          },
-          "targets": {
-            "$ref": "#/components/schemas/UserTargetsConfig"
-          },
-          "user_id": {
-            "title": "User Id",
-            "type": "integer"
-          },
-          "year": {
-            "title": "Year",
-            "type": "integer"
-          },
-          "ytd_summary": {
-            "$ref": "#/components/schemas/UserTargetsYtdSummary"
-          }
-        },
-        "required": [
-          "user_id",
-          "year",
-          "targets",
-          "performance",
-          "ytd_summary"
-        ],
-        "title": "UserTargetsResponse",
-        "type": "object"
-      },
-      "UserTargetsYtdSummary": {
-        "properties": {
-          "achievement_policies": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Achievement Policies"
-          },
-          "achievement_revenue": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Achievement Revenue"
-          },
-          "target_policies": {
-            "title": "Target Policies",
-            "type": "integer"
-          },
-          "target_revenue": {
-            "title": "Target Revenue",
-            "type": "number"
-          },
-          "total_policies": {
-            "title": "Total Policies",
-            "type": "integer"
-          },
-          "total_revenue": {
-            "title": "Total Revenue",
-            "type": "number"
-          }
-        },
-        "required": [
-          "total_policies",
-          "total_revenue",
-          "target_policies",
-          "target_revenue"
-        ],
-        "title": "UserTargetsYtdSummary",
         "type": "object"
       },
       "UsersByBranchResponse": {
@@ -29145,48 +28473,6 @@
         "summary": "Scan Client Documents",
         "tags": [
           "documents"
-        ]
-      }
-    },
-    "/api/accounts/{customer_code}/financials": {
-      "get": {
-        "operationId": "get_account_financials_route_api_accounts__customer_code__financials_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "customer_code",
-            "required": true,
-            "schema": {
-              "title": "Customer Code",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountFinancialsResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Account Financials Route",
-        "tags": [
-          "Accounts"
         ]
       }
     },
@@ -31232,6 +30518,68 @@
         "summary": "Withdraw Change Route",
         "tags": [
           "policy-rewrite-changes"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/convert-contract-type": {
+      "post": {
+        "description": "Convert an existing policy/quote to its Line of Business's configured coded form.",
+        "operationId": "convert_policy_rewrite_contract_type_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__convert_contract_type_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRewriteConvertContractTypeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Convert Policy Rewrite Contract Type Route",
+        "tags": [
+          "Policy Rewrite"
         ]
       }
     },
@@ -41506,84 +40854,6 @@
         ]
       }
     },
-    "/api/organizations/branches/{branch_id}/performance": {
-      "get": {
-        "operationId": "get_branch_performance_endpoint_api_organizations_branches__branch_id__performance_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "branch_id",
-            "required": true,
-            "schema": {
-              "title": "Branch Id",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "year",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 2100,
-                  "minimum": 2000,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Year"
-            }
-          },
-          {
-            "in": "query",
-            "name": "month",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 12,
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Month"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BranchPerformanceResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Branch Performance Endpoint",
-        "tags": [
-          "Organizations"
-        ]
-      }
-    },
     "/api/organizations/branches/{branch_id}/users/{user_id}/assign": {
       "post": {
         "operationId": "assign_user_endpoint_api_organizations_branches__branch_id__users__user_id__assign_post",
@@ -43538,222 +42808,6 @@
         "summary": "Get Work Queue Route",
         "tags": [
           "Policy Rewrite Work Queue"
-        ]
-      }
-    },
-    "/api/policy-types": {
-      "get": {
-        "deprecated": true,
-        "operationId": "list_policy_types_alias_api_policy_types_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "include_inactive",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Include Inactive",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LineOfBusinessResponse"
-                  },
-                  "title": "Response List Policy Types Alias Api Policy Types Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Policy Types Alias",
-        "tags": [
-          "Reference Catalogues"
-        ]
-      },
-      "post": {
-        "deprecated": true,
-        "operationId": "create_policy_type_alias_api_policy_types_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LineOfBusinessCreateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LineOfBusinessResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Create Policy Type Alias",
-        "tags": [
-          "Reference Catalogues"
-        ]
-      }
-    },
-    "/api/policy-types/{lob_id}": {
-      "delete": {
-        "deprecated": true,
-        "operationId": "delete_policy_type_alias_api_policy_types__lob_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "lob_id",
-            "required": true,
-            "schema": {
-              "title": "Lob Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Delete Policy Type Alias",
-        "tags": [
-          "Reference Catalogues"
-        ]
-      },
-      "get": {
-        "deprecated": true,
-        "operationId": "get_policy_type_alias_api_policy_types__lob_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "lob_id",
-            "required": true,
-            "schema": {
-              "title": "Lob Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LineOfBusinessResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Policy Type Alias",
-        "tags": [
-          "Reference Catalogues"
-        ]
-      },
-      "put": {
-        "deprecated": true,
-        "operationId": "update_policy_type_alias_api_policy_types__lob_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "lob_id",
-            "required": true,
-            "schema": {
-              "title": "Lob Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LineOfBusinessUpdateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LineOfBusinessResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Policy Type Alias",
-        "tags": [
-          "Reference Catalogues"
         ]
       }
     },
@@ -47382,80 +46436,6 @@
         ]
       }
     },
-    "/api/users/{user_id}/commission-summary": {
-      "get": {
-        "operationId": "get_user_commission_summary_endpoint_api_users__user_id__commission_summary_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "user_id",
-            "required": true,
-            "schema": {
-              "title": "User Id",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "period",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Period"
-            }
-          },
-          {
-            "in": "query",
-            "name": "year",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Year"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserCommissionSummaryResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get User Commission Summary Endpoint",
-        "tags": [
-          "IAM & Users"
-        ]
-      }
-    },
     "/api/users/{user_id}/organizational": {
       "put": {
         "operationId": "update_user_organizational_endpoint_api_users__user_id__organizational_put",
@@ -47555,64 +46535,6 @@
           }
         },
         "summary": "Reset User Password Endpoint",
-        "tags": [
-          "IAM & Users"
-        ]
-      }
-    },
-    "/api/users/{user_id}/targets": {
-      "get": {
-        "operationId": "get_user_targets_endpoint_api_users__user_id__targets_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "user_id",
-            "required": true,
-            "schema": {
-              "title": "User Id",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "year",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Year"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserTargetsResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get User Targets Endpoint",
         "tags": [
           "IAM & Users"
         ]

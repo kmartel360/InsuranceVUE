@@ -148,6 +148,11 @@ export interface GarageSection6CustomersAutos {
 }
 
 export interface GarageEndorsements {
+  oef_71_included: boolean;
+  oef_77_included: boolean;
+  oef_77_limit: number | null;
+  oef_77_deductible: number | null;
+  oef_77_advance_premium: number | null;
   oef_81_included: boolean | null;
   oef_81_same_as_section_1: boolean;
   oef_81_limit: number | null;
@@ -467,6 +472,11 @@ export function defaultGarageAutoContract(): RewriteGarageAutoContract {
       specified_perils_locations: [defaultSection6LocationCoverage(firstLoc.location_id)],
     },
     endorsements: {
+      oef_71_included: false,
+      oef_77_included: false,
+      oef_77_limit: null,
+      oef_77_deductible: null,
+      oef_77_advance_premium: null,
       oef_81_included: true,
       oef_81_same_as_section_1: true,
       oef_81_limit: null,
@@ -670,6 +680,7 @@ export function computeGarageAdvancePremiumSum(contract: RewriteGarageAutoContra
     ...contract.section_6_customers_automobiles.specified_perils_locations.map(
       (row) => row.advance_premium,
     ),
+    contract.endorsements.oef_77_advance_premium,
     contract.endorsements.oef_81_advance_premium,
   ];
   const present = values.filter((val): val is number => typeof val === "number" && Number.isFinite(val));

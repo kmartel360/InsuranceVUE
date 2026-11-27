@@ -354,38 +354,6 @@ export interface AccountsPage {
 /** @deprecated renamed to AccountsPage */
 export type ClientsPage = AccountsPage;
 
-// ─── Account Financials ───────────────────────────────────────────────────────
-
-export type FinancialYearlySummary = components["schemas"]["FinancialYearlySummaryResponse"];
-export type FinancialPolicySummary = components["schemas"]["FinancialPolicySummaryResponse"];
-export type FinancialTransaction = components["schemas"]["FinancialTransactionResponse"];
-export type AccountFinancials = components["schemas"]["AccountFinancialsData"];
-
-/** @deprecated renamed to AccountFinancials */
-export type ClientFinancials = AccountFinancials;
-
-// ─── Quote import ─────────────────────────────────────────────────────────────
-
-export interface ImportedQuotePreview {
-  auto_preview?: import("@/modules/policy-rewrite/services/autoEditor").AppliedQuoteResult;
-  quote_type: "auto" | "home";
-  summary: Record<string, unknown>;
-  premium: number | null;
-  policy_number: string;
-  extracted: Record<string, unknown>;
-  suggested_insurance_company_id: number | null;
-  suggested_insurance_company_name: string | null;
-  suggested_line_of_business_id: number | null;
-  suggested_line_of_business_name: string | null;
-  suggested_start_date: string | null;
-  /** Present when quote_type === "auto" — pre-mapped onto AutoVehicle shape (minus id/vehicle_uuid). */
-  mapped_vehicles?: Record<string, unknown>[];
-  /** Present when quote_type === "auto" — pre-mapped onto AutoDriver shape (minus id). */
-  mapped_drivers?: Record<string, unknown>[];
-  /** Present when quote_type === "home" — pre-mapped onto HomePolicyDetail shape. */
-  mapped_detail?: Record<string, unknown>;
-}
-
 export type AccountSearchResult = components["schemas"]["AccountSearchResultResponse"];
 
 // ─── API ──────────────────────────────────────────────────────────────────────
@@ -457,49 +425,9 @@ export const accountsApi = {
     return api.post<Account>("/accounts", data).then((r) => r.data);
   },
 
-  getFinancials(customerCode: string): Promise<AccountFinancials> {
-    return api
-      .get<{ success: boolean; data: AccountFinancials }>(`/accounts/${customerCode}/financials`)
-      .then((r) => r.data.data);
-  },
-
   generateCode(): Promise<string> {
     return api
       .get<{ success: boolean; data: { customer_code: string } }>("/accounts/generate-code")
       .then((r) => r.data.data.customer_code);
-  },
-
-  importQuotePreview(customerCode: string, file: File, quoteType: "auto" | "home") {
-    const form = new FormData();
-    form.append("file", file);
-    form.append("quote_type", quoteType);
-    return api
-      .post<{ success: boolean; data: ImportedQuotePreview }>(
-        `/accounts/${customerCode}/quotes/import-pdf`,
-        form,
-        { headers: { "Content-Type": "multipart/form-data" } },
-      )
-      .then((r) => r.data.data);
-  },
-
-  createImportedQuote(
-    customerCode: string,
-    payload: {
-      quote_type: "auto" | "home";
-      extracted: Record<string, unknown>;
-      policy_number?: string;
-      start_date?: string | null;
-      expiry_date?: string | null;
-      premium?: number | null;
-      insurance_company_id?: number | null;
-      line_of_business_id?: number | null;
-    },
-  ) {
-    return api
-      .post<{
-        success: boolean;
-        data: { policy: Policy; quote_type: "auto" | "home"; premium: number | null };
-      }>(`/accounts/${customerCode}/quotes/import`, payload)
-      .then((r) => r.data.data);
   },
 };

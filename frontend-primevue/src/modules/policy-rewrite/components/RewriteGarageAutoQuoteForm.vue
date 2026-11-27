@@ -2096,71 +2096,177 @@ onMounted(() => void loadOptions());
               </div>
             </section>
 
-            <!-- O.E.F. 81, Lienholder & Premium Summary -->
+            <!-- Endorsements (O.E.F. 71, 77, 81), Lienholder & Premium Summary -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-4">
-                <h3 class="m-0 text-sm font-semibold text-surface-900">
-                  O.E.F. 81 — Garage Family Protection Endorsement
-                </h3>
-                <div class="flex flex-wrap items-center gap-5">
-                  <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
-                    <RadioButton
-                      v-model="form.contract.endorsements.oef_81_included"
-                      input-id="oef81-yes"
-                      :value="true"
+                <div>
+                  <h3 class="m-0 text-sm font-semibold text-surface-900">
+                    Garage Endorsements (O.E.F. 71 · 77 · 81)
+                  </h3>
+                  <p class="m-0 mt-0.5 text-xs text-surface-500">
+                    Select applicable Ontario Garage Automobile Policy endorsements.
+                  </p>
+                </div>
+
+                <!-- O.E.F. 71 -->
+                <div class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 space-y-1.5">
+                  <label class="flex items-start gap-2 text-sm text-surface-900 cursor-pointer">
+                    <Checkbox
+                      v-model="form.contract.endorsements.oef_71_included"
+                      binary
+                      input-id="oef71-included"
+                      class="mt-0.5"
                     />
-                    <span>Yes</span>
-                  </label>
-                  <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
-                    <RadioButton
-                      v-model="form.contract.endorsements.oef_81_included"
-                      input-id="oef81-no"
-                      :value="false"
-                    />
-                    <span>No</span>
+                    <div>
+                      <div class="font-medium">O.E.F. 71 — Excluding Owned Automobiles</div>
+                      <div class="text-xs text-surface-500">
+                        Excludes coverage for automobiles owned by the insured under this policy.
+                      </div>
+                    </div>
                   </label>
                 </div>
 
-                <div v-if="form.contract.endorsements.oef_81_included" class="space-y-3">
-                  <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
+                <!-- O.E.F. 77 -->
+                <div class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 space-y-3">
+                  <label class="flex items-start gap-2 text-sm text-surface-900 cursor-pointer">
                     <Checkbox
-                      v-model="form.contract.endorsements.oef_81_same_as_section_1"
+                      v-model="form.contract.endorsements.oef_77_included"
                       binary
-                      input-id="oef81-same-sec1"
+                      input-id="oef77-included"
+                      class="mt-0.5"
                     />
-                    <span>Limits are the same as in Section 1</span>
+                    <div>
+                      <div class="font-medium">
+                        O.E.F. 77 — Liability for Comprehensive Damage to a Customer's Automobile
+                      </div>
+                      <div class="text-xs text-surface-500">
+                        Extends Section 6 customer's automobile liability to Comprehensive perils.
+                      </div>
+                    </div>
                   </label>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div
-                      v-if="!form.contract.endorsements.oef_81_same_as_section_1"
-                      class="flex flex-col gap-1"
-                    >
+                  <div
+                    v-if="form.contract.endorsements.oef_77_included"
+                    class="grid grid-cols-1 sm:grid-cols-3 gap-3"
+                  >
+                    <div class="flex flex-col gap-1">
                       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                        O.E.F. 81 Limit
+                        Limit
                       </label>
                       <InputNumber
-                        v-model="form.contract.endorsements.oef_81_limit"
+                        v-model="form.contract.endorsements.oef_77_limit"
                         mode="currency"
                         currency="CAD"
                         locale="en-CA"
                         :min="0"
                         :min-fraction-digits="0"
                         class="w-full tabular-nums"
+                        size="small"
                       />
                     </div>
                     <div class="flex flex-col gap-1">
                       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                        O.E.F. 81 Advance Premium
+                        Deductible
                       </label>
                       <InputNumber
-                        v-model="form.contract.endorsements.oef_81_advance_premium"
+                        v-model="form.contract.endorsements.oef_77_deductible"
+                        mode="currency"
+                        currency="CAD"
+                        locale="en-CA"
+                        :min="0"
+                        :min-fraction-digits="0"
+                        class="w-full tabular-nums"
+                        size="small"
+                      />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                        Advance Premium
+                      </label>
+                      <InputNumber
+                        v-model="form.contract.endorsements.oef_77_advance_premium"
                         mode="currency"
                         currency="CAD"
                         locale="en-CA"
                         :min="0"
                         :min-fraction-digits="2"
                         class="w-full tabular-nums"
+                        size="small"
                       />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- O.E.F. 81 -->
+                <div class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 space-y-3">
+                  <div class="text-sm font-medium text-surface-900">
+                    O.E.F. 81 — Garage Family Protection Endorsement
+                  </div>
+                  <div class="flex flex-wrap items-center gap-5">
+                    <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
+                      <RadioButton
+                        v-model="form.contract.endorsements.oef_81_included"
+                        input-id="oef81-yes"
+                        :value="true"
+                      />
+                      <span>Yes</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
+                      <RadioButton
+                        v-model="form.contract.endorsements.oef_81_included"
+                        input-id="oef81-no"
+                        :value="false"
+                      />
+                      <span>No</span>
+                    </label>
+                  </div>
+
+                  <div v-if="form.contract.endorsements.oef_81_included" class="space-y-3">
+                    <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
+                      <Checkbox
+                        v-model="form.contract.endorsements.oef_81_same_as_section_1"
+                        binary
+                        input-id="oef81-same-sec1"
+                      />
+                      <span>Limits are the same as in Section 1</span>
+                    </label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div
+                        v-if="!form.contract.endorsements.oef_81_same_as_section_1"
+                        class="flex flex-col gap-1"
+                      >
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                        >
+                          O.E.F. 81 Limit
+                        </label>
+                        <InputNumber
+                          v-model="form.contract.endorsements.oef_81_limit"
+                          mode="currency"
+                          currency="CAD"
+                          locale="en-CA"
+                          :min="0"
+                          :min-fraction-digits="0"
+                          class="w-full tabular-nums"
+                          size="small"
+                        />
+                      </div>
+                      <div class="flex flex-col gap-1">
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                        >
+                          O.E.F. 81 Advance Premium
+                        </label>
+                        <InputNumber
+                          v-model="form.contract.endorsements.oef_81_advance_premium"
+                          mode="currency"
+                          currency="CAD"
+                          locale="en-CA"
+                          :min="0"
+                          :min-fraction-digits="2"
+                          class="w-full tabular-nums"
+                          size="small"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>

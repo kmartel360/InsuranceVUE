@@ -52,7 +52,14 @@ const activeTab = ref("policy-information");
 const documentsRefresh = ref(0);
 const selectedLocation = ref<string | null>(null);
 const loading = ref(true);
+const converting = ref(false);
 const error = ref("");
+const canConvertToGarageAuto = computed(
+  () =>
+    Boolean(props.commercial) &&
+    quote.value?.contract_type === "commercial" &&
+    quote.value?.coverage_type === "garage_auto",
+);
 const pageKey = window.location.pathname;
 const snapshot = computed(
   () =>
@@ -130,6 +137,30 @@ function openChanges() {
 }
 function back() {
   void router.push(`/accounts/${encodeURIComponent(props.customerCode)}?tab=policies`);
+}
+async function switchToGarageAutoForm() {
+  if (!quote.value || converting.value) return;
+  converting.value = true;
+  error.value = "";
+  try {
+    await policyRewriteApi.convertContractType(props.customerCode, quote.value.id, {
+      version: quote.value.version,
+      target_contract_type: "garage_auto",
+    });
+    await router.replace({
+      name: "policy-rewrite-garage-auto-detail",
+      params: { customerCode: props.customerCode, quoteId: String(quote.value.id) },
+    });
+  } catch (cause: unknown) {
+    const response = cause as { response?: { data?: { message?: string } } };
+    error.value =
+      response.response?.data?.message ??
+      (cause instanceof Error
+        ? cause.message
+        : "Could not switch this policy to the Garage Auto form.");
+  } finally {
+    converting.value = false;
+  }
 }
 
 onMounted(() => void load());
@@ -211,6 +242,24 @@ onActivated(() => {
           />
         </div>
       </header>
+
+      <Message v-if="canConvertToGarageAuto" severity="info" :closable="false">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            The <strong>{{ quote.line_of_business_name }}</strong> line of business is configured
+            for the <strong>Garage Auto (OAF 4)</strong> coverage form, while this saved policy
+            still uses the Commercial contract format.
+          </span>
+          <Button
+            v-if="auth.isAdmin"
+            label="Switch to Garage Auto Form"
+            icon="pi pi-arrow-right-arrow-left"
+            size="small"
+            :loading="converting"
+            @click="switchToGarageAutoForm"
+          />
+        </div>
+      </Message>
 
       <Tabs v-model:value="activeTab">
         <TabList class="overflow-x-auto">

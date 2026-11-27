@@ -251,8 +251,18 @@ def audit_members(
         )
     )
     driver_role_exists = sa.exists(
-        sa.select(models.AutoDriver.id).where(
-            models.AutoDriver.member_id == models.AccountMember.id
+        sa.select(models.PolicyRewriteQuote.id)
+        .join(
+            models.LineOfBusiness,
+            models.LineOfBusiness.id == models.PolicyRewriteQuote.line_of_business_id,
+        )
+        .where(
+            models.LineOfBusiness.coverage_type == "auto",
+            sa.func.jsonb_path_exists(
+                sa.cast(models.PolicyRewriteQuote.contract_data, JSONB),
+                "$.drivers[*] ? (@.member_id == $mid)",
+                sa.func.jsonb_build_object("mid", models.AccountMember.id),
+            ),
         )
     )
 
@@ -371,19 +381,29 @@ def audit_members(
         if member_ids
         else {}
     )
-    driver_member_ids: set[int] = (
-        set(
+    driver_member_ids: set[int] = set()
+    if member_ids:
+        member_id_set = set(member_ids)
+        auto_contracts = (
             session.execute(
-                sa.select(models.AutoDriver.member_id)
-                .where(models.AutoDriver.member_id.in_(member_ids))
-                .distinct()
+                sa.select(models.PolicyRewriteQuote.contract_data)
+                .join(
+                    models.LineOfBusiness,
+                    models.LineOfBusiness.id == models.PolicyRewriteQuote.line_of_business_id,
+                )
+                .where(models.LineOfBusiness.coverage_type == "auto")
             )
             .scalars()
             .all()
         )
-        if member_ids
-        else set()
-    )
+        for contract in auto_contracts:
+            if not isinstance(contract, dict):
+                continue
+            for driver in contract.get("drivers") or []:
+                if isinstance(driver, dict):
+                    mid = driver.get("member_id")
+                    if isinstance(mid, int) and mid in member_id_set:
+                        driver_member_ids.add(mid)
 
     def _gc(member: Any) -> Any:
         return gc_map.get(member.google_contact_id) if member.google_contact_id else None
@@ -488,69 +508,81 @@ def get_member_detail(
     data["accounts"] = accounts
 
     policy_roles: list[dict[str, Any]] = []
-    for pi in member.policy_insureds:
-        policy = pi.policy
-        if policy is None:
+    rewrite_quotes = (
+        session.execute(
+            sa.select(models.PolicyRewriteQuote).order_by(
+                models.PolicyRewriteQuote.updated_at.desc(),
+                models.PolicyRewriteQuote.id.desc(),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for quote in rewrite_quotes:
+        raw_named = quote.named_insureds if isinstance(quote.named_insureds, list) else []
+        named_ids: list[int] = []
+        for entry in raw_named:
+            if isinstance(entry, int):
+                named_ids.append(entry)
+            elif isinstance(entry, dict) and isinstance(entry.get("member_id"), int):
+                named_ids.append(int(entry["member_id"]))
+        is_named = member_id in named_ids
+        lob = (
+            session.get(models.LineOfBusiness, quote.line_of_business_id)
+            if quote.line_of_business_id
+            else None
+        )
+        coverage_type = (lob.coverage_type or "").lower() if lob else ""
+        contract = quote.contract_data if isinstance(quote.contract_data, dict) else {}
+        matched_drivers = (
+            [
+                d
+                for d in (contract.get("drivers") or [])
+                if isinstance(d, dict) and d.get("member_id") == member_id
+            ]
+            if coverage_type == "auto"
+            else []
+        )
+        if not is_named and not matched_drivers:
             continue
-        acct = policy.account_rel
+        acct = session.get(models.Account, quote.client_customer_code)
         if acct is not None and not account_in_scope(user, acct):
             continue
-        policy_roles.append(
-            {
-                "policy_id": policy.id,
-                "policy_kind": "policy_term",
-                "auto_policy_id": None,
-                "removed_date": None,
-                "policy_number": policy.policy_number,
-                "customer_code": policy.client_customer_code,
-                "client_name": acct.name if acct else None,
-                "line_of_business": (
-                    policy.line_of_business_rel.name if policy.line_of_business_rel else None
-                ),
-                "role_type": "insured",
-                "role": pi.role,
-                "is_active": policy.is_active,
-            }
-        )
-    for pd_row in member.policy_drivers:
-        shell = pd_row.policy
-        if shell is None:
-            continue
-        term: Any = (
-            session.get(models.PolicyTerm, shell.linked_policy_id)
-            if shell.linked_policy_id is not None
-            else shell.issued_policy
-        )
-        customer_code = term.client_customer_code if term else shell.client_customer_code
-        acct = (
-            term.account_rel
-            if term
-            else (session.get(models.Account, customer_code) if customer_code else None)
-        )
-        if acct is not None and not account_in_scope(user, acct):
-            continue
-        policy_roles.append(
-            {
-                "policy_id": term.id if term else None,
-                "policy_kind": "policy_term" if term else "auto_policy",
-                "auto_policy_id": shell.id,
-                "policy_number": term.policy_number if term else shell.policy_number,
-                "customer_code": customer_code,
-                "client_name": acct.name if acct else None,
-                "line_of_business": (
-                    term.line_of_business_rel.name
-                    if term and term.line_of_business_rel
-                    else "Auto"
-                ),
-                "role_type": "driver",
-                "role": pd_row.role or "driver",
-                "is_active": bool(
-                    pd_row.removed_date is None
-                    and (term.is_active if term else shell.policy_status == "active")
-                ),
-                "removed_date": pd_row.removed_date.isoformat() if pd_row.removed_date else None,
-            }
-        )
+        lob_name = lob.name if lob else (coverage_type.title() if coverage_type else None)
+        is_active = quote.status == "issued"
+        if is_named:
+            policy_roles.append(
+                {
+                    "policy_id": quote.id,
+                    "policy_kind": "policy_rewrite",
+                    "auto_policy_id": None,
+                    "removed_date": None,
+                    "policy_number": quote.policy_number,
+                    "customer_code": quote.client_customer_code,
+                    "client_name": acct.name if acct else None,
+                    "line_of_business": lob_name,
+                    "role_type": "insured",
+                    "role": "primary" if named_ids and named_ids[0] == member_id else "named_insured",
+                    "is_active": is_active,
+                }
+            )
+        for drv in matched_drivers:
+            removed_date = drv.get("removed_date")
+            policy_roles.append(
+                {
+                    "policy_id": quote.id,
+                    "policy_kind": "policy_rewrite",
+                    "auto_policy_id": None,
+                    "policy_number": quote.policy_number,
+                    "customer_code": quote.client_customer_code,
+                    "client_name": acct.name if acct else None,
+                    "line_of_business": lob_name or "Auto",
+                    "role_type": "driver",
+                    "role": drv.get("role") or "driver",
+                    "is_active": bool(not removed_date and is_active),
+                    "removed_date": removed_date,
+                }
+            )
     data["policy_roles"] = policy_roles
     return data
 

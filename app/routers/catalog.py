@@ -141,7 +141,7 @@ def delete_insurance_company_endpoint(
 
 
 # ===========================================================================
-# Lines of Business (/api/line-of-business + legacy /api/policy-types alias)
+# Lines of Business (/api/line-of-business)
 # ===========================================================================
 
 
@@ -154,29 +154,8 @@ def list_lobs_endpoint(
     return list_lines_of_business(session, include_inactive=include_inactive)
 
 
-@router.get("/policy-types", response_model=list[LineOfBusinessResponse], deprecated=True)
-def list_policy_types_alias(
-    include_inactive: bool = Query(default=False),
-    _user: models.User = Depends(get_current_user),
-    session: Session = Depends(get_db),
-) -> Any:
-    return list_lines_of_business(session, include_inactive=include_inactive)
-
-
 @router.get("/line-of-business/{lob_id}", response_model=LineOfBusinessResponse)
 def get_lob_endpoint(
-    lob_id: int,
-    _user: models.User = Depends(get_current_user),
-    session: Session = Depends(get_db),
-) -> Any:
-    try:
-        return get_line_of_business(session, lob_id)
-    except CatalogError as exc:
-        return _handle_catalog_error(exc)
-
-
-@router.get("/policy-types/{lob_id}", response_model=LineOfBusinessResponse, deprecated=True)
-def get_policy_type_alias(
     lob_id: int,
     _user: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
@@ -203,23 +182,6 @@ def create_lob_endpoint(
         return _handle_catalog_error(exc)
 
 
-@router.post(
-    "/policy-types",
-    response_model=LineOfBusinessResponse,
-    status_code=status.HTTP_201_CREATED,
-    deprecated=True,
-)
-def create_policy_type_alias(
-    payload: LineOfBusinessCreateRequest,
-    actor: models.User = Depends(_require_insurers_manage),
-    session: Session = Depends(get_db),
-) -> Any:
-    try:
-        return create_line_of_business(session, payload.model_dump(), actor=actor)
-    except CatalogError as exc:
-        return _handle_catalog_error(exc)
-
-
 @router.put("/line-of-business/{lob_id}", response_model=LineOfBusinessResponse)
 def update_lob_endpoint(
     lob_id: int,
@@ -233,34 +195,8 @@ def update_lob_endpoint(
         return _handle_catalog_error(exc)
 
 
-@router.put("/policy-types/{lob_id}", response_model=LineOfBusinessResponse, deprecated=True)
-def update_policy_type_alias(
-    lob_id: int,
-    payload: LineOfBusinessUpdateRequest,
-    actor: models.User = Depends(_require_insurers_manage),
-    session: Session = Depends(get_db),
-) -> Any:
-    try:
-        return update_line_of_business(session, lob_id, payload.model_dump(exclude_unset=True), actor=actor)
-    except CatalogError as exc:
-        return _handle_catalog_error(exc)
-
-
 @router.delete("/line-of-business/{lob_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_lob_endpoint(
-    lob_id: int,
-    actor: models.User = Depends(_require_insurers_manage),
-    session: Session = Depends(get_db),
-) -> Response:
-    try:
-        delete_line_of_business(session, lob_id, actor=actor)
-    except CatalogError as exc:
-        return _handle_catalog_error(exc)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.delete("/policy-types/{lob_id}", status_code=status.HTTP_204_NO_CONTENT, deprecated=True)
-def delete_policy_type_alias(
     lob_id: int,
     actor: models.User = Depends(_require_insurers_manage),
     session: Session = Depends(get_db),

@@ -57,12 +57,7 @@ def create_app(config_object: Any = Config) -> AppRuntime:
     # Ensure all ORM models are registered on db.metadata
     import models  # noqa: F401
 
-    runtime = AppRuntime(config=config, instance_path=instance_path)
-
-    from app.services.policy.rewrite_legacy_import.cli import register_cli as register_legacy_import_cli
-
-    register_legacy_import_cli(runtime)
-    return runtime
+    return AppRuntime(config=config, instance_path=instance_path)
 
 
 __all__ = ["AppRuntime", "create_app", "db"]

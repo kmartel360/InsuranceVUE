@@ -6,7 +6,7 @@ from decimal import Decimal
 import models
 from app.extensions import db
 from app.utils.core.audit import create_audit_log
-from app.utils.optimistic_locking import check_version, increment_version
+from app.utils.core.optimistic_locking import check_version, increment_version
 from .rewrite_auto_quote_service import (
     PolicyRewriteQuoteError, commission_amounts, json_safe, validate_financial_basis,
 )

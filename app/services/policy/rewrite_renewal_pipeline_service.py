@@ -10,7 +10,7 @@ import models
 from app.extensions import db
 from app.services.policy import rewrite_lines
 from app.services.policy.rewrite_auto_quote_service import commission_amounts
-from app.utils.optimistic_locking import increment_version
+from app.utils.core.optimistic_locking import increment_version
 
 RENEWAL_STATUSES = ("pending", "contacted", "quoted", "renewed", "lost", "non_renewed")
 

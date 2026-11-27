@@ -9,7 +9,7 @@ from app.validation import DomainValidationError as ValidationError
 
 import models
 from app.extensions import db
-from app.utils.audit import create_audit_log
+from app.utils.core.audit import create_audit_log
 from app.utils.core.optimistic_locking import VersionMismatchError
 
 

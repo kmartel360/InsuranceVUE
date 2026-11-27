@@ -43,7 +43,7 @@ from app.services import coverage_builder_rewrite_forms as forms_service
 from app.services import coverage_builder_rewrite_pages as pages_service
 from app.services import coverage_builder_rewrite_source as source_service
 from app.services.auth.rbac import account_in_scope
-from app.utils.audit import get_operator
+from app.utils.core.audit import get_operator
 from app.validation import DomainValidationError
 
 logger = structlog.get_logger(__name__)

@@ -23,20 +23,15 @@ from sqlalchemy.orm import Session
 import models
 from app.extensions import db
 from app.schemas.crm_internal import (
-    calculate_account_total_premium,
-    dump_account,
-    dump_policy_term_summaries,
     validate_account_create,
     validate_member_profile,
-    validate_policy_term_input,
 )
 from app.services.auth.rbac import account_in_scope
 from app.services import member_service
 from app.services.crm import account_crm_service, member_crm_service
 from app.services.crm.additional_interest_service import CrmServiceError
 from app.utils.core.optimistic_locking import check_version, increment_version
-from app.utils.document_service import DocumentService
-from app.utils.query_optimization import load_commercial_coverage_flags
+from app.utils.documents.document_service import DocumentService
 
 
 @pytest.fixture
@@ -205,30 +200,6 @@ def test_same_version_cannot_be_committed_twice(application):
     assert db.session.get(models.Account, owner.customer_code).notes == 'first user'
 
 
-def test_policy_schema_does_not_load_derived_financial_state(application):
-    term = make_term(make_account())
-    with pytest.raises(ValidationError):
-        validate_policy_term_input({
-            'client_customer_code': term.client_customer_code,
-            'policy_number': term.policy_number,
-            'start_date': '2026-01-01',
-            'latest_premium': 1,
-            'is_active': False,
-            'policy_status': 'cancelled',
-        })
-    assert (term.latest_premium, term.is_active, term.policy_status) == (
-        Decimal('1000'), True, 'active',
-    )
-
-
-def test_account_premium_projection_keeps_explicit_zero(application):
-    term = make_term(make_account())
-    term.latest_premium = Decimal('0')
-    db.session.flush()
-    owner = db.session.get(models.Account, term.client_customer_code)
-    assert calculate_account_total_premium(owner) == 0
-
-
 def test_member_contact_arrays_reject_invalid_shapes(application):
     with pytest.raises(ValidationError) as err1:
         validate_member_profile({"phones": "not-an-array"})
@@ -285,12 +256,6 @@ def test_account_and_policy_schema_limits_match_model_contract(application):
             "customer_code": "123456", "name": "x" * 129,
         })
     assert "name" in account_err.value.messages
-    with pytest.raises(ValidationError) as policy_err:
-        validate_policy_term_input({
-            "client_customer_code": "123456", "policy_number": "P" * 65,
-            "start_date": "2026-01-01",
-        })
-    assert "policy_number" in policy_err.value.messages
 
 
 def test_control_metadata_lists_all_account_ownership_edges(application):
@@ -303,64 +268,6 @@ def test_control_metadata_lists_all_account_ownership_edges(application):
     }
     assert {'policy', 'policy_term', 'documents', 'client_document',
             'account_member_links', 'google_contact_clients', 'referral'} <= references
-
-
-@pytest.mark.parametrize("term_count", [1, 25, 100])
-def test_policy_coverage_flag_loads_in_one_batch(application, term_count):
-    owner = make_account()
-    terms = [
-        make_term(
-            owner,
-            start=date(2026, (index % 12) + 1, 1),
-            number=f'REVIEW-LIST-{term_count}-{index}',
-        )
-        for index in range(term_count)
-    ]
-    db.session.add(models.CommercialPolicyCoverage(policy_id=terms[0].id))
-    db.session.flush()
-    statements = []
-
-    def capture(conn, cursor, statement, params, context, many):
-        statements.append(statement)
-
-    sa_event.listen(db.engine, 'before_cursor_execute', capture)
-    try:
-        load_commercial_coverage_flags(terms)
-        dumped = dump_policy_term_summaries(
-            terms, only=['id', 'has_commercial_coverage'],
-        )
-    finally:
-        sa_event.remove(db.engine, 'before_cursor_execute', capture)
-    assert len(statements) == 1, f'{len(statements)} SQL statements for {len(terms)} terms'
-    assert dumped[0]['has_commercial_coverage'] is True
-    assert all(not row['has_commercial_coverage'] for row in dumped[1:])
-
-
-def test_account_policy_summaries_gate_transaction_history(application):
-    owner = make_account()
-    term = make_term(owner)
-    db.session.add(models.PolicyTransaction(
-        policy_id=term.id, transaction_type='NBS',
-    ))
-    db.session.commit()
-
-    statements = []
-
-    def capture(conn, cursor, statement, params, context, many):
-        statements.append(statement)
-
-    sa_event.listen(db.engine, 'before_cursor_execute', capture)
-    try:
-        summary = dump_account(owner, only=['policies'])
-    finally:
-        sa_event.remove(db.engine, 'before_cursor_execute', capture)
-    assert 'events' not in summary['policies'][0]
-    assert not any('FROM policy_transactions' in statement for statement in statements)
-
-    with_events = dump_account(
-        owner, only=['policies'], include_events=True,
-    )
-    assert len(with_events['policies'][0]['events']) == 1
 
 
 def test_member_audit_filters_contact_json_before_pagination(

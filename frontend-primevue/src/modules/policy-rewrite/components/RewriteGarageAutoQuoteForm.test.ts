@@ -94,7 +94,8 @@ describe("garageAutoContract helpers", () => {
     contract.section_1_liability.advance_premium = 2500;
     contract.section_2_accident_benefits.standard_advance_premium = 400;
     contract.section_5_owned_automobiles.location_coverages[0]!.advance_premium = 600.5;
-    expect(computeGarageAdvancePremiumSum(contract)).toBe(3500.5);
+    contract.endorsements.oef_77_advance_premium = 250;
+    expect(computeGarageAdvancePremiumSum(contract)).toBe(3750.5);
   });
 });
 
@@ -144,6 +145,9 @@ describe("RewriteGarageAutoQuoteForm", () => {
     expect(text).toContain("Liability & Accident Benefits");
     expect(text).toContain("Owned & Customers' Autos");
     expect(text).toContain("History & Remarks");
+    expect(text).toContain("O.E.F. 71 — Excluding Owned Automobiles");
+    expect(text).toContain("O.E.F. 77 — Liability for Comprehensive Damage to a Customer's Automobile");
+    expect(text).toContain("O.E.F. 81 — Garage Family Protection Endorsement");
 
     const addLocationBtn = wrapper
       .findAll("button")
@@ -163,6 +167,9 @@ describe("RewriteGarageAutoContractSnapshot", () => {
     contract.business.business_types = ["repair_garage"];
     contract.business.estimated_total_payroll = 350000;
     contract.section_1_liability.inclusive_limit = 5_000_000;
+    contract.endorsements.oef_71_included = true;
+    contract.endorsements.oef_77_included = true;
+    contract.endorsements.oef_77_deductible = 1_000;
     contract.remarks = [{ id: "r1", item_no: "5", text: "OPCF 77" }];
 
     wrapper = mount(RewriteGarageAutoContractSnapshot, {
@@ -174,6 +181,8 @@ describe("RewriteGarageAutoContractSnapshot", () => {
     expect(text).toContain("100 Service Rd");
     expect(text).toContain("Repair Garage");
     expect(text).toContain("$5,000,000");
+    expect(text).toContain("O.E.F. 71");
+    expect(text).toContain("O.E.F. 77");
     expect(text).toContain("OPCF 77");
   });
 });

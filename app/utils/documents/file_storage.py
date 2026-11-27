@@ -44,7 +44,7 @@ class FileStorageService:
         are resolved against PROJECT_ROOT.
         """
         try:
-            from app.utils.settings_service import SettingsService
+            from app.utils.core.settings_service import SettingsService
             val = SettingsService.get('documents.client_storage_path',
                                       default='docs/clientdocuments')
             p = Path(val)

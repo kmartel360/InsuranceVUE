@@ -58,7 +58,7 @@ def _log_fastapi_mutation(request: Request, status_code: int) -> None:
     if request.method in _SAFE_METHODS or not request.url.path.startswith("/api/"):
         return
     try:
-        from app.utils.audit import create_audit_log
+        from app.utils.core.audit import create_audit_log
 
         with db.session_scope() as session:
             create_audit_log(

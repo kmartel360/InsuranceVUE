@@ -42,7 +42,7 @@ from app.services.policy.rewrite_quote_api_service import (
     serialize_transaction,
 )
 from app.utils.core.audit import create_audit_log
-from app.utils.optimistic_locking import VersionMismatchError, check_version
+from app.utils.core.optimistic_locking import VersionMismatchError, check_version
 
 logger = structlog.get_logger(__name__)
 

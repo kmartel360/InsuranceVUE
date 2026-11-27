@@ -266,6 +266,11 @@ class GarageSection6CustomersAutosModel(StrictModel):
 
 
 class GarageEndorsementsModel(StrictModel):
+    oef_71_included: bool = False
+    oef_77_included: bool = False
+    oef_77_limit: NonNegativeFloat | None = None
+    oef_77_deductible: NonNegativeFloat | None = None
+    oef_77_advance_premium: NonNegativeFloat | None = None
     oef_81_included: bool | None = True
     oef_81_same_as_section_1: bool = True
     oef_81_limit: NonNegativeFloat | None = None
@@ -465,6 +470,18 @@ def _document_context(contract):
     for row in sec6.get("specified_perils_locations") or []:
         row["location_letter"] = letter_by_id.get(row.get("location_id", ""), "")
 
+    endorsements = result.get("endorsements") or {}
+    selected_endorsements: list[str] = []
+    if endorsements.get("oef_71_included"):
+        selected_endorsements.append("O.E.F. 71 - Excluding Owned Automobiles")
+    if endorsements.get("oef_77_included"):
+        selected_endorsements.append(
+            "O.E.F. 77 - Liability for Comprehensive Damage to a Customer's Automobile"
+        )
+    if endorsements.get("oef_81_included"):
+        selected_endorsements.append("O.E.F. 81 - Garage Family Protection Endorsement")
+    endorsements["selected_display"] = "\n".join(selected_endorsements)
+
     lienholder = result.get("lienholder") or {}
     lienholder_address = _format_address(lienholder, line1_key="address")
     lienholder["display"] = "\n".join(
@@ -509,11 +526,98 @@ def _document_field_definitions(contract):
             "type": "string",
         },
         {
+            "path": "contract.endorsements.selected_display",
+            "label": "Selected Endorsements (helper)",
+            "type": "string",
+        },
+        {
             "path": "contract.lienholder.display",
             "label": "Lienholder Name and Address (helper)",
             "type": "string",
         },
     ]
+
+
+def _is_garage_auto_contract(contract: Any) -> bool:
+    return (
+        isinstance(contract, dict)
+        and "section_5_owned_automobiles" in contract
+        and "section_6_customers_automobiles" in contract
+    )
+
+
+def is_blank_commercial_contract(contract: Any) -> bool:
+    """Return True when *contract* is a commercial shell with no user-entered answers."""
+    if not isinstance(contract, dict) or "commercial_schema_version" not in contract:
+        return False
+    from .commercial import CommercialContractModel
+
+    blank = CommercialContractModel(commercial_schema_version=1).to_dict()
+    candidate = deepcopy(contract)
+    blank.pop("postal_address", None)
+    candidate.pop("postal_address", None)
+    return candidate == blank
+
+
+def default_contract_from_commercial(source: Any = None) -> dict[str, Any]:
+    """Build a valid Garage Auto (OAF 4) contract, carrying over any commercial locations/ops."""
+    locations: list[dict[str, Any]] = []
+    description: str | None = None
+
+    if isinstance(source, dict):
+        ops = source.get("operations")
+        if isinstance(ops, dict) and isinstance(ops.get("description"), str):
+            trimmed = ops["description"].strip()
+            if trimmed:
+                description = trimmed
+        for loc in source.get("locations") or []:
+            if not isinstance(loc, dict):
+                continue
+            addr = loc.get("address") if isinstance(loc.get("address"), dict) else {}
+            loc_id = str(loc.get("location_id") or "").strip() or f"loc-{len(locations) + 1}"
+            locations.append(
+                {
+                    "location_id": loc_id,
+                    "address1": addr.get("address1"),
+                    "address2": addr.get("address2"),
+                    "city": addr.get("city"),
+                    "province": addr.get("province") or "ON",
+                    "postal_code": addr.get("postal_code"),
+                    "building": False,
+                    "lot": False,
+                }
+            )
+
+    if not locations:
+        locations = [
+            {
+                "location_id": "loc-a",
+                "address1": None,
+                "address2": None,
+                "city": None,
+                "province": "ON",
+                "postal_code": None,
+                "building": False,
+                "lot": False,
+            }
+        ]
+
+    raw = {
+        "schema_version": 1,
+        "locations": locations,
+        "business": {"description": description},
+        "section_5_owned_automobiles": {
+            "location_coverages": [
+                {"location_id": loc["location_id"]} for loc in locations
+            ],
+        },
+        "section_6_customers_automobiles": {
+            "specified_perils_locations": [
+                {"location_id": loc["location_id"]} for loc in locations
+            ],
+        },
+    }
+    return _load(raw)
 
 
 GARAGE_AUTO = register(
@@ -523,6 +627,7 @@ GARAGE_AUTO = register(
         load_contract=_load,
         term_policy=lambda line, contract: ANNUAL_OR_CUSTOM,
         validate_contract=_validate,
+        owns_contract=_is_garage_auto_contract,
         list_identities={
             "locations": "location_id",
             "section_5_owned_automobiles.location_coverages": "location_id",
@@ -568,6 +673,7 @@ GARAGE_AUTO = register(
             "section_5_owned_automobiles.location_coverages.advance_premium": None,
             "section_6_customers_automobiles.collision_upset.advance_premium": None,
             "section_6_customers_automobiles.specified_perils_locations.advance_premium": None,
+            "endorsements.oef_77_advance_premium": None,
             "endorsements.oef_81_advance_premium": None,
             "premium_summary.minimum_retained_premium": None,
             "premium_summary.total_advance_premium": None,

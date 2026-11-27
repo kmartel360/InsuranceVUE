@@ -5,8 +5,8 @@ Handles upload validation, client document storage, business receipt storage,
 document retrieval, metadata updates, and on-the-fly PDF generation.
 
 Storage concerns (path building, directory creation, permissions, renames) are
-inherited from :class:`~app.utils.file_storage.FileStorageService`.
-PDF conversion is delegated to :mod:`~app.utils.pdf_conversion`.
+inherited from :class:`~app.utils.documents.file_storage.FileStorageService`.
+PDF conversion is delegated to :mod:`~app.utils.documents.pdf_conversion`.
 
 Callers that previously used ``DocumentService.ensure_directory()``,
 ``DocumentService.sanitize_client_name()``, etc. continue to work unchanged
@@ -22,8 +22,8 @@ from datetime import date
 from pathlib import Path
 
 from app.extensions import db
-from app.utils.file_storage import FileStorageService
-from app.utils.pdf_conversion import convert_docx_to_pdf, convert_image_to_pdf
+from app.utils.documents.file_storage import FileStorageService
+from app.utils.documents.pdf_conversion import convert_docx_to_pdf, convert_image_to_pdf
 from app.utils.uploads import UploadedFile, secure_filename
 from models import Document, DocumentCategory
 
@@ -41,7 +41,7 @@ except (ImportError, OSError):
 class DocumentService(FileStorageService):
     """Upload, retrieve, and manage client/business documents.
 
-    Inherits all filesystem helpers from :class:`~app.utils.file_storage.FileStorageService`.
+    Inherits all filesystem helpers from :class:`~app.utils.documents.file_storage.FileStorageService`.
     """
 
     # ------------------------------------------------------------------
@@ -87,7 +87,7 @@ class DocumentService(FileStorageService):
     def _get_max_file_size(cls) -> int:
         """Return max upload size in bytes (from SystemSettings when available)."""
         try:
-            from app.utils.settings_service import SettingsService
+            from app.utils.core.settings_service import SettingsService
             mb = SettingsService.get('documents.max_upload_size_mb', default=10)
             return int(mb) * 1024 * 1024
         except Exception:

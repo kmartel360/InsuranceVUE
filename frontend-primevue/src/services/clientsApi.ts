@@ -15,10 +15,7 @@ export const clientsApi = {
   get: accountsApi.get.bind(accountsApi),
   update: accountsApi.update.bind(accountsApi),
   create: accountsApi.create.bind(accountsApi),
-  getFinancials: accountsApi.getFinancials.bind(accountsApi),
   generateCode: accountsApi.generateCode.bind(accountsApi),
-  importQuotePreview: accountsApi.importQuotePreview.bind(accountsApi),
-  createImportedQuote: accountsApi.createImportedQuote.bind(accountsApi),
 
   // ─── Member methods (old names for backward compat) ────────────
   searchMembers: membersApi.search.bind(membersApi),

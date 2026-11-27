@@ -20,7 +20,6 @@ from app.fastapi_deps import get_db, require_admin, require_permission
 from app.observability import get_logger
 from app.routers.base import create_router
 from app.schemas.accounts import (
-    AccountFinancialsResponse,
     AccountListResponse,
     AccountMergePreviewResponse,
     AccountMergeRequest,
@@ -48,7 +47,6 @@ from app.services.crm import (
     execute_test_reset,
     generate_unique_customer_code,
     get_account_detail,
-    get_account_financials,
     inspect_test_reset,
     list_accounts,
     list_pending_test_resets,
@@ -327,26 +325,6 @@ def change_account_code_route(
             status_code=409,
             content={"success": False, "error": "Conflict", "message": "Database integrity error"},
         )
-
-
-@router.get(
-    "/accounts/{customer_code}/financials",
-    response_model=AccountFinancialsResponse,
-)
-def get_account_financials_route(
-    customer_code: str,
-    user: models.User = Depends(require_permission("clients.read")),
-    session: Session = Depends(get_db),
-) -> Any:
-    try:
-        data = get_account_financials(
-            session,
-            user=user,
-            customer_code=customer_code,
-        )
-    except CrmServiceError as exc:
-        return _crm_error_response(exc)
-    return {"success": True, "data": data}
 
 
 # ---------------------------------------------------------------------------

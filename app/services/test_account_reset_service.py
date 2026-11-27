@@ -10,9 +10,9 @@ import sqlalchemy as sa
 
 import models
 from app.extensions import db
-from app.utils.audit import create_audit_log
+from app.utils.core.audit import create_audit_log
 from app.utils.documents.file_storage import FileStorageService
-from app.utils.settings_service import SettingsService
+from app.utils.core.settings_service import SettingsService
 
 SETTING = "testing.account_reset_enabled"
 

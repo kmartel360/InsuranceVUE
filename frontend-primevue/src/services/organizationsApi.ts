@@ -22,7 +22,6 @@ export type UserAgreementUpdatePayload = components["schemas"]["UserAgreementUpd
 export type UnassignedUser = components["schemas"]["UnassignedUserSummary"];
 export type BranchStats = components["schemas"]["BranchStatsResponse"];
 export type BranchDetailResponse = components["schemas"]["BranchDetailResponse"];
-export type BranchPerformanceResponse = components["schemas"]["BranchPerformanceResponse"];
 
 // ─── LOB ─────────────────────────────────────────────────────────────────────
 

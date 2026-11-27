@@ -5,7 +5,6 @@ Replaces the legacy Flask ``app/api/organizations.py`` blueprint.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import Depends, HTTPException, Query, status
@@ -21,7 +20,6 @@ from app.schemas.organizations import (
     BranchDetailResponse,
     BranchesListResponse,
     BranchMutationResponse,
-    BranchPerformanceResponse,
     BranchUpdateRequest,
     BrokerageAgreementCreateRequest,
     BrokerageAgreementMutationResponse,
@@ -54,7 +52,6 @@ from app.services.organizations import (
     delete_branch,
     delete_brokerage,
     get_branch_detail,
-    get_branch_performance,
     get_brokerage_detail,
     get_user_commission_agreements,
     list_branches,
@@ -312,28 +309,6 @@ def delete_branch_endpoint(
     except OrganizationError as exc:
         return _handle_error(exc)
     return {"success": True, "message": "Branch deleted successfully"}
-
-
-@router.get("/branches/{branch_id}/performance", response_model=BranchPerformanceResponse)
-def get_branch_performance_endpoint(
-    branch_id: int,
-    year: int | None = Query(default=None, ge=2000, le=2100),
-    month: int | None = Query(default=None, ge=1, le=12),
-    current_user: models.User = Depends(get_current_user),
-    session: Session = Depends(get_db),
-) -> Any:
-    _ensure_branch_read_access(session, current_user, branch_id)
-    now = datetime.now(UTC)
-    try:
-        perf = get_branch_performance(
-            session,
-            branch_id,
-            year=year or now.year,
-            month=month or now.month,
-        )
-    except OrganizationError as exc:
-        return _handle_error(exc)
-    return {"success": True, **perf}
 
 
 # ===========================================================================
