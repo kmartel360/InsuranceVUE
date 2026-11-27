@@ -13,6 +13,7 @@ import { downloadNative } from "@/utils/native";
 import type { RewriteDocumentContext } from "../services/documentGeneration";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 import RewriteLiabilitySlipsDialog from "./RewriteLiabilitySlipsDialog.vue";
+import RewriteAutoBinderDialog from "./RewriteAutoBinderDialog.vue";
 import RewriteAutoQuoteEmailDialog from "./RewriteAutoQuoteEmailDialog.vue";
 
 const props = defineProps<{
@@ -22,6 +23,7 @@ const props = defineProps<{
   compact?: boolean;
   menuMode?: boolean;
   liabilitySlips?: boolean;
+  autoBinder?: boolean;
   quoteProposal?: boolean;
   initialSourceKey?: string;
   disabled?: boolean;
@@ -29,6 +31,7 @@ const props = defineProps<{
 const emit = defineEmits<{ generated: [document: RewriteGeneratedDocument] }>();
 const showDocument = ref(false);
 const showSlips = ref(false);
+const showBinder = ref(false);
 const showQuoteEmail = ref(false);
 const downloadingProposal = ref(false);
 const docsMenuRef = ref();
@@ -48,6 +51,9 @@ const proposalContractType = computed<"auto" | "home" | null>(() => {
   return null;
 });
 const showQuoteProposal = computed(() => proposalContractType.value !== null);
+const showAutoBinder = computed(
+  () => Boolean(props.autoBinder) && props.context?.contractType === "auto",
+);
 
 function proposalSource(): RewriteAutoQuoteProposalSource {
   const key = props.initialSourceKey ?? "";
@@ -106,6 +112,16 @@ async function downloadProposal() {
 
 const docsMenuItems = computed<MenuItem[]>(() => {
   const policyDocItems: MenuItem[] = [];
+  if (showAutoBinder.value) {
+    policyDocItems.push({
+      label: "Auto Binder",
+      icon: "pi pi-file-check",
+      disabled: Boolean(props.disabled),
+      command: () => {
+        showBinder.value = true;
+      },
+    });
+  }
   if (props.liabilitySlips) {
     policyDocItems.push({
       label: "Pink Slips / Liability Slips",
@@ -165,6 +181,7 @@ watch(
   () => {
     showDocument.value = false;
     showSlips.value = false;
+    showBinder.value = false;
     showQuoteEmail.value = false;
   },
 );
@@ -218,6 +235,20 @@ watch(
         @click.stop="showQuoteEmail = true"
       />
       <Button
+        v-if="showAutoBinder"
+        :label="compact ? undefined : 'Auto binder'"
+        icon="pi pi-file-check"
+        aria-label="Auto binder"
+        title="Generate auto insurance binder"
+        severity="secondary"
+        :disabled="disabled"
+        :text="compact"
+        :rounded="compact"
+        :outlined="!compact"
+        :size="compact ? 'small' : undefined"
+        @click.stop="showBinder = true"
+      />
+      <Button
         v-if="liabilitySlips"
         :label="compact ? undefined : 'Liability slips'"
         icon="pi pi-id-card"
@@ -258,6 +289,14 @@ watch(
     <RewriteLiabilitySlipsDialog
       v-if="showSlips"
       v-model="showSlips"
+      :customer-code="customerCode"
+      :quote-id="quoteId"
+      :initial-source-key="initialSourceKey"
+      @generated="emit('generated', $event)"
+    />
+    <RewriteAutoBinderDialog
+      v-if="showBinder"
+      v-model="showBinder"
       :customer-code="customerCode"
       :quote-id="quoteId"
       :initial-source-key="initialSourceKey"

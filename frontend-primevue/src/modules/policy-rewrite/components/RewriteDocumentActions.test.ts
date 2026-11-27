@@ -5,6 +5,7 @@ import { policyRewriteApi } from "@/services/policyRewriteApi";
 import RewriteDocumentActions from "./RewriteDocumentActions.vue";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 import RewriteLiabilitySlipsDialog from "./RewriteLiabilitySlipsDialog.vue";
+import RewriteAutoBinderDialog from "./RewriteAutoBinderDialog.vue";
 import RewriteAutoQuoteEmailDialog from "./RewriteAutoQuoteEmailDialog.vue";
 import { documentContextForQuote } from "../services/documentGeneration";
 
@@ -26,7 +27,12 @@ function open(
     contractType: "auto",
     lineOfBusinessId: 2,
   },
-  extra: { quoteProposal?: boolean; initialSourceKey?: string } = {},
+  extra: {
+    quoteProposal?: boolean;
+    autoBinder?: boolean;
+    menuMode?: boolean;
+    initialSourceKey?: string;
+  } = {},
 ) {
   wrapper = mount(RewriteDocumentActions, {
     props: {
@@ -34,6 +40,8 @@ function open(
       quoteId: 9,
       context,
       liabilitySlips: !compact,
+      autoBinder: extra.autoBinder ?? false,
+      menuMode: extra.menuMode ?? false,
       quoteProposal: extra.quoteProposal ?? false,
       compact,
       initialSourceKey: extra.initialSourceKey ?? "revision:11",
@@ -43,6 +51,7 @@ function open(
       stubs: {
         RewriteGenerateDocumentDialog: true,
         RewriteLiabilitySlipsDialog: true,
+        RewriteAutoBinderDialog: true,
         RewriteAutoQuoteEmailDialog: true,
       },
     },
@@ -148,4 +157,17 @@ it("downloads and emails quote proposals for Auto and Home contracts only", asyn
   await wrapper.setProps({ context: { contractType: "commercial", lineOfBusinessId: 4 } });
   expect(wrapper.find('button[aria-label="Quote proposal"]').exists()).toBe(false);
   expect(wrapper.find('button[aria-label="Email quote proposal"]').exists()).toBe(false);
+});
+it("opens the auto binder dialog for Auto contracts only and forwards generated documents", async () => {
+  open(false, { contractType: "auto", lineOfBusinessId: 2 }, { autoBinder: true });
+  await wrapper.get('button[aria-label="Auto binder"]').trigger("click");
+  const dialog = wrapper.findComponent(RewriteAutoBinderDialog);
+  expect(
+    propsOf<{ quoteId: number; initialSourceKey: string }>(dialog),
+  ).toMatchObject({ quoteId: 9, initialSourceKey: "revision:11" });
+  dialog.vm.$emit("generated", { id: 88 });
+  expect(wrapper.emitted("generated")).toEqual([[{ id: 88 }]]);
+
+  await wrapper.setProps({ context: { contractType: "home", lineOfBusinessId: 3 } });
+  expect(wrapper.find('button[aria-label="Auto binder"]').exists()).toBe(false);
 });

@@ -1,47 +1,52 @@
 <template>
-  <div class="mx-auto max-w-6xl p-4 md:p-6">
-    <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
+  <div class="mx-auto max-w-6xl space-y-4">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
         <RouterLink
           to="/prospects"
-          class="mb-3 inline-flex items-center gap-2 text-sm text-primary hover:underline"
+          class="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-surface-600 no-underline hover:text-surface-900 hover:underline"
         >
-          <i class="pi pi-arrow-left" /> Prospects
+          <i class="pi pi-arrow-left text-[11px]" /> Prospects
         </RouterLink>
-        <h2 class="text-2xl font-bold text-surface-900 m-0">Import a quote PDF</h2>
-        <p class="text-sm text-surface-500 m-0 mt-1">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
+          Import a quote PDF
+        </h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
           Create or select an account, resolve the named insured and any Auto drivers, then save a
           rewrite quote.
         </p>
       </div>
-    </div>
+    </header>
 
-    <Message v-if="errorMessage" severity="error" :closable="false" class="mb-5">
+    <Message v-if="errorMessage" severity="error" :closable="false">
       {{ errorMessage }}
     </Message>
 
-    <section v-if="!hasPreview" class="max-w-3xl">
-      <label
-        for="quote-import-type"
-        class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-        >Quote type</label
-      >
-      <Select
-        id="quote-import-type"
-        v-model="coverageType"
-        :options="quoteTypes"
-        option-label="label"
-        option-value="value"
-        :disabled="parsing"
-        class="w-full mb-4"
-      />
+    <section v-if="!hasPreview" class="im-panel max-w-3xl space-y-4 p-4">
+      <div>
+        <label
+          for="quote-import-type"
+          class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+          >Quote type</label
+        >
+        <Select
+          id="quote-import-type"
+          v-model="coverageType"
+          :options="quoteTypes"
+          option-label="label"
+          option-value="value"
+          :disabled="parsing"
+          size="small"
+          class="w-full"
+        />
+      </div>
       <label
         for="auto-quote-pdf"
-        class="rounded-xl border-2 border-dashed p-8 text-center transition-colors"
+        class="block cursor-pointer rounded-[2px] border-2 border-dashed p-8 text-center transition-colors"
         :class="
           isDragging
-            ? 'border-primary bg-primary/5'
-            : 'border-surface-300 bg-surface-50 hover:border-primary/50'
+            ? 'border-primary bg-surface-100'
+            : 'border-surface-300 bg-surface-50 hover:border-primary/60'
         "
         @dragover.prevent="isDragging = true"
         @dragleave.prevent="isDragging = false"
@@ -59,7 +64,7 @@
           class="pi mb-3 block text-4xl"
           :class="isDragging ? 'pi-cloud-upload text-primary' : 'pi-file-pdf text-surface-400'"
         />
-        <p class="m-0 text-sm font-semibold text-surface-800">
+        <p class="m-0 text-sm font-semibold text-surface-900">
           {{
             isDragging
               ? "Drop the PDF to continue"
@@ -73,13 +78,13 @@
       </label>
       <div
         v-if="parsing"
-        class="mt-4 flex items-center justify-center gap-2 text-sm text-surface-600"
+        class="flex items-center justify-center gap-2 text-sm text-surface-600"
       >
         <i class="pi pi-spin pi-spinner" /> Reading quote details…
       </div>
     </section>
 
-    <div v-else class="space-y-6">
+    <div v-else class="space-y-4">
       <Message v-if="previewWarnings.length" severity="warn" :closable="false">
         <p class="mb-2 mt-0 font-semibold">Review the extracted information carefully.</p>
         <ul class="m-0 list-disc space-y-1 pl-5">
@@ -87,605 +92,651 @@
         </ul>
       </Message>
 
-      <section class="rounded-xl border border-surface-200 bg-white p-4 md:p-6">
-        <div class="mb-4">
-          <h3 class="m-0 text-base font-semibold text-surface-900">Account</h3>
-          <p class="m-0 mt-1 text-sm text-surface-600">
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Account
+          </h3>
+        </div>
+        <div class="p-4">
+          <p class="m-0 mb-3 text-xs text-surface-500">
             Search before creating a new prospect to avoid duplicate accounts.
           </p>
-        </div>
 
-        <div class="flex flex-col gap-3 sm:flex-row">
-          <InputText
-            v-model="accountQuery"
-            aria-label="Search accounts"
-            class="w-full"
-            placeholder="Search by account name, phone, email, or customer code"
-            @keydown.enter.prevent="searchAccounts"
-          />
-          <Button
-            label="Search accounts"
-            icon="pi pi-search"
-            severity="secondary"
-            outlined
-            :loading="accountSearchLoading"
-            :disabled="accountQuery.trim().length < 2"
-            class="shrink-0"
-            @click="searchAccounts"
-          />
-        </div>
-        <p v-if="accountSearchError" class="mb-0 mt-2 text-sm text-red-700" role="alert">
-          {{ accountSearchError }}
-        </p>
-
-        <div
-          v-if="accountResults.length"
-          class="mt-4 divide-y divide-surface-200 rounded-lg border border-surface-200"
-        >
-          <button
-            v-for="account in accountResults"
-            :key="account.customer_code"
-            type="button"
-            class="flex w-full items-start justify-between gap-4 p-3 text-left hover:bg-surface-50"
-            :class="selectedAccount?.customer_code === account.customer_code ? 'bg-primary/5' : ''"
-            @click="selectAccount(account)"
-          >
-            <span class="min-w-0">
-              <span class="block truncate text-sm font-semibold text-surface-900">{{
-                account.name
-              }}</span>
-              <span class="mt-0.5 block text-sm text-surface-600">
-                {{ account.customer_code }}<span v-if="account.city"> · {{ account.city }}</span>
-                <span v-if="account.phone"> · {{ account.phone }}</span>
-              </span>
-            </span>
-            <i
-              class="pi mt-1 shrink-0"
-              :class="
-                selectedAccount?.customer_code === account.customer_code
-                  ? 'pi-check-circle text-primary'
-                  : 'pi-angle-right text-surface-400'
-              "
-            />
-          </button>
-        </div>
-        <p
-          v-else-if="accountSearchDone && !accountSearchError"
-          class="mb-0 mt-3 text-sm text-surface-600"
-        >
-          No matching accounts found. You can create a new prospect below.
-        </p>
-
-        <div v-if="accountMode === 'unselected'" class="mt-4">
-          <Button
-            label="Create a new prospect"
-            icon="pi pi-user-plus"
-            severity="secondary"
-            outlined
-            @click="accountMode = 'new'"
-          />
-        </div>
-        <div class="mt-5 border-t border-surface-200 pt-4">
-          <div
-            v-if="accountMode === 'existing' && selectedAccount"
-            class="flex flex-wrap items-center justify-between gap-3"
-          >
-            <div>
-              <p class="m-0 text-xs font-semibold uppercase tracking-wide text-surface-500">
-                Selected account
-              </p>
-              <p class="m-0 mt-1 text-sm font-semibold text-surface-900">
-                {{ selectedAccount.name }}
-                <span class="font-normal text-surface-600"
-                  >({{ selectedAccount.customer_code }})</span
-                >
-              </p>
-            </div>
-            <Button
-              label="Use a new prospect instead"
-              severity="secondary"
-              text
-              @click="switchToNewProspect"
-            />
-          </div>
-          <div v-else-if="accountMode === 'new'" class="max-w-xl">
-            <label
-              for="prospect-account-name"
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
-            >
-              New prospect name
-            </label>
+          <div class="flex flex-col gap-2.5 sm:flex-row">
             <InputText
-              v-model="accountName"
-              id="prospect-account-name"
+              v-model="accountQuery"
+              aria-label="Search accounts"
+              size="small"
               class="w-full"
-              placeholder="Name from the quote"
-              autocomplete="organization"
+              placeholder="Search by account name, phone, email, or customer code"
+              @keydown.enter.prevent="searchAccounts"
             />
-            <p class="mb-0 mt-1 text-xs text-surface-600">
-              The prospect and quote will be created together when you save.
-            </p>
+            <Button
+              label="Search accounts"
+              icon="pi pi-search"
+              severity="secondary"
+              outlined
+              size="small"
+              :loading="accountSearchLoading"
+              :disabled="accountQuery.trim().length < 2"
+              class="shrink-0"
+              @click="searchAccounts"
+            />
           </div>
-        </div>
-      </section>
-
-      <section class="rounded-xl border border-surface-200 bg-white p-4 md:p-6">
-        <div class="mb-4">
-          <h3 class="m-0 text-base font-semibold text-surface-900">Named insured and drivers</h3>
-          <p class="m-0 mt-1 text-sm text-surface-600">
-            Link each person to an existing Member or create a new Member. Every driver must be
-            resolved.
+          <p v-if="accountSearchError" class="mb-0 mt-2 text-xs text-red-600" role="alert">
+            {{ accountSearchError }}
           </p>
-        </div>
 
-        <div class="space-y-4">
-          <article
-            v-for="person in people"
-            :key="person.key"
-            class="rounded-lg border border-surface-200 p-4"
+          <div
+            v-if="accountResults.length"
+            class="mt-3 divide-y divide-surface-200 overflow-hidden rounded-[2px] border border-surface-200"
           >
-            <div class="flex flex-wrap items-start justify-between gap-3">
+            <button
+              v-for="account in accountResults"
+              :key="account.customer_code"
+              type="button"
+              class="flex w-full cursor-pointer items-start justify-between gap-4 border-none bg-surface-0 p-3 text-left transition-colors hover:bg-surface-50"
+              :class="
+                selectedAccount?.customer_code === account.customer_code ? 'bg-surface-100!' : ''
+              "
+              @click="selectAccount(account)"
+            >
+              <span class="min-w-0">
+                <span class="block truncate text-sm font-semibold text-surface-900">{{
+                  account.name
+                }}</span>
+                <span class="mt-0.5 block text-xs tabular-nums text-surface-600">
+                  {{ account.customer_code }}<span v-if="account.city"> · {{ account.city }}</span>
+                  <span v-if="account.phone"> · {{ account.phone }}</span>
+                </span>
+              </span>
+              <i
+                class="pi mt-1 shrink-0"
+                :class="
+                  selectedAccount?.customer_code === account.customer_code
+                    ? 'pi-check-circle text-emerald-600'
+                    : 'pi-angle-right text-surface-400'
+                "
+              />
+            </button>
+          </div>
+          <p
+            v-else-if="accountSearchDone && !accountSearchError"
+            class="mb-0 mt-3 text-xs text-surface-600"
+          >
+            No matching accounts found. You can create a new prospect below.
+          </p>
+
+          <div v-if="accountMode === 'unselected'" class="mt-3">
+            <Button
+              label="Create a new prospect"
+              icon="pi pi-user-plus"
+              severity="secondary"
+              outlined
+              size="small"
+              @click="accountMode = 'new'"
+            />
+          </div>
+          <div class="mt-4 border-t border-surface-200 pt-4">
+            <div
+              v-if="accountMode === 'existing' && selectedAccount"
+              class="flex flex-wrap items-center justify-between gap-3"
+            >
               <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <h4 class="m-0 text-sm font-semibold text-surface-900">
-                    {{ personTitle(person) }}
-                  </h4>
-                  <Tag v-if="person.isNamedInsured" severity="info" value="Named insured" />
-                  <Tag
-                    v-if="person.driverIndexes.length"
-                    severity="secondary"
-                    :value="driverLabel(person)"
-                  />
-                  <Tag
-                    v-if="person.mode === 'existing' || person.mode === 'new'"
-                    :severity="person.mode === 'existing' ? 'success' : 'info'"
-                    :value="person.mode === 'existing' ? 'Existing Member' : 'New Member'"
-                  />
-                </div>
-                <p class="m-0 mt-1 text-sm text-surface-600">
-                  {{
-                    person.mode === "existing"
-                      ? memberDisplayName(person.selectedMember!)
-                      : extractedName(person)
-                  }}
-                  <span v-if="person.dob" class="ml-1">· DOB {{ person.dob }}</span>
+                <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                  Selected account
+                </p>
+                <p class="m-0 mt-1 text-sm font-semibold text-surface-900">
+                  {{ selectedAccount.name }}
+                  <span class="font-normal tabular-nums text-surface-600"
+                    >({{ selectedAccount.customer_code }})</span
+                  >
                 </p>
               </div>
               <Button
-                v-if="person.mode !== 'unresolved'"
-                label="Change resolution"
+                label="Use a new prospect instead"
                 severity="secondary"
                 text
                 size="small"
-                @click="resetPerson(person)"
+                @click="switchToNewProspect"
               />
             </div>
-
-            <div v-if="person.mode === 'unresolved'" class="mt-4">
-              <div class="flex flex-col gap-2 sm:flex-row">
-                <InputText
-                  v-model="person.searchQuery"
-                  :aria-label="`Search Members for ${personTitle(person)}`"
-                  class="w-full"
-                  placeholder="Search Members by name, email, or phone"
-                  @keydown.enter.prevent="searchMembers(person)"
-                />
-                <Button
-                  label="Find Member"
-                  icon="pi pi-search"
-                  severity="secondary"
-                  outlined
-                  :loading="person.searching"
-                  :disabled="person.searchQuery.trim().length < 2"
-                  class="shrink-0"
-                  @click="searchMembers(person)"
-                />
-                <Button
-                  label="Create new"
-                  icon="pi pi-user-plus"
-                  severity="secondary"
-                  outlined
-                  class="shrink-0"
-                  @click="startNewMember(person)"
-                />
-              </div>
-              <p v-if="person.searchError" class="mb-0 mt-2 text-sm text-red-700" role="alert">
-                {{ person.searchError }}
-              </p>
-              <div
-                v-if="person.matches.length"
-                class="mt-3 divide-y divide-surface-200 rounded-lg border border-surface-200"
+            <div v-else-if="accountMode === 'new'" class="max-w-xl">
+              <label
+                for="prospect-account-name"
+                class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
               >
-                <button
-                  v-for="member in person.matches"
-                  :key="member.id"
-                  type="button"
-                  class="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-surface-50"
-                  @click="selectMember(person, member)"
-                >
-                  <span>
-                    <span class="block text-sm font-semibold text-surface-900">{{
-                      memberDisplayName(member)
-                    }}</span>
-                    <span class="mt-0.5 block text-xs text-surface-600">
-                      {{ member.member_type
-                      }}<span v-if="member.dob"> · DOB {{ member.dob }}</span> ·
-                      {{ member.accounts.length }} linked account{{
-                        member.accounts.length === 1 ? "" : "s"
-                      }}
-                    </span>
-                  </span>
-                  <i class="pi pi-angle-right text-surface-400" />
-                </button>
-              </div>
-              <p
-                v-else-if="person.searchDone && !person.searchError"
-                class="mb-0 mt-2 text-sm text-surface-600"
-              >
-                No matching Members found. Create a new Member if this person is not already in the
-                system.
+                New prospect name
+              </label>
+              <InputText
+                v-model="accountName"
+                id="prospect-account-name"
+                size="small"
+                class="w-full"
+                placeholder="Name from the quote"
+                autocomplete="organization"
+              />
+              <p class="mb-0 mt-1 text-xs text-surface-500">
+                The prospect and quote will be created together when you save.
               </p>
             </div>
+          </div>
+        </div>
+      </section>
 
-            <div v-else-if="person.mode === 'new'" class="mt-4 grid gap-3 sm:grid-cols-3">
-              <div>
-                <label
-                  :for="`${person.key}-first-name`"
-                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
-                  >First name</label
-                >
-                <InputText
-                  :id="`${person.key}-first-name`"
-                  v-model="person.firstName"
-                  class="w-full"
-                  autocomplete="given-name"
-                />
-              </div>
-              <div>
-                <label
-                  :for="`${person.key}-last-name`"
-                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
-                  >Last name</label
-                >
-                <InputText
-                  :id="`${person.key}-last-name`"
-                  v-model="person.lastName"
-                  class="w-full"
-                  autocomplete="family-name"
-                />
-              </div>
-              <div>
-                <label
-                  :for="`${person.key}-dob`"
-                  class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
-                  >Date of birth</label
-                >
-                <InputText
-                  :id="`${person.key}-dob`"
-                  v-model="person.dob"
-                  type="date"
-                  class="w-full"
-                />
-              </div>
-            </div>
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Named insured and drivers
+          </h3>
+        </div>
+        <div class="p-4">
+          <p class="m-0 mb-4 text-xs text-surface-500">
+            Link each person to an existing Member or create a new Member. Every driver must be
+            resolved.
+          </p>
 
-            <section
-              v-if="person.mode !== 'unresolved'"
-              class="mt-4 border-t border-surface-200 pt-4"
+          <div class="space-y-4">
+            <article
+              v-for="person in people"
+              :key="person.key"
+              class="rounded-[2px] border border-surface-200 bg-surface-0 p-4"
             >
-              <h4 class="m-0 text-sm font-semibold text-surface-900">Member contact details</h4>
-              <p v-if="person.isNamedInsured" class="mt-1 text-sm text-surface-700">
-                Applicant details from the PDF are assigned only to the named insured. Review or
-                correct them before saving.
-              </p>
-              <template v-if="person.mode === 'existing' && person.selectedMember">
-                <p class="mb-1 text-sm font-semibold text-surface-900">Currently on file</p>
-                <ul class="mt-1 pl-5 text-sm text-surface-700">
-                  <li v-for="phone in person.selectedMember.phones" :key="phone.number">
-                    {{ phone.type }}: {{ phone.number }}
-                  </li>
-                  <li v-for="email in person.selectedMember.emails" :key="email.email">
-                    {{ email.type }}: {{ email.email }}
-                  </li>
-                  <li v-for="(address, index) in person.selectedMember.addresses" :key="index">
-                    {{ formatAddress(address) }}
-                  </li>
-                </ul>
-                <p v-if="!hasContacts(person.selectedMember)" class="text-sm text-surface-700">
-                  No contact details on file.
-                </p>
-                <div class="my-3 flex items-center gap-2">
-                  <Checkbox
-                    v-model="person.mergeContacts"
-                    binary
-                    :input-id="`${person.key}-merge-contacts`"
-                    :disabled="
-                      person.contactConflict ||
-                      person.reloadingProfile ||
-                      !person.selectedMember.version
-                    "
-                  />
-                  <label :for="`${person.key}-merge-contacts`" class="text-sm text-surface-700">
-                    Add the reviewed contact details to this existing Member when saving
-                  </label>
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h4 class="m-0 text-sm font-semibold text-surface-900">
+                      {{ personTitle(person) }}
+                    </h4>
+                    <Tag v-if="person.isNamedInsured" severity="info" value="Named insured" />
+                    <Tag
+                      v-if="person.driverIndexes.length"
+                      severity="secondary"
+                      :value="driverLabel(person)"
+                    />
+                    <Tag
+                      v-if="person.mode === 'existing' || person.mode === 'new'"
+                      :severity="person.mode === 'existing' ? 'success' : 'info'"
+                      :value="person.mode === 'existing' ? 'Existing Member' : 'New Member'"
+                    />
+                  </div>
+                  <p class="m-0 mt-1 text-sm text-surface-600">
+                    {{
+                      person.mode === "existing"
+                        ? memberDisplayName(person.selectedMember!)
+                        : extractedName(person)
+                    }}
+                    <span v-if="person.dob" class="ml-1 tabular-nums">· DOB {{ person.dob }}</span>
+                  </p>
                 </div>
-                <p class="text-sm text-surface-700">
-                  Existing values and primary selections will be kept. Duplicates are skipped. This
-                  is a shared profile used by all linked accounts.
-                </p>
-                <Message
-                  v-if="person.contactConflict"
-                  severity="warn"
-                  :closable="false"
-                  class="mb-3"
-                >
-                  The Member changed. Reload their profile, review it and opt in again. Your
-                  imported contact edits have been kept; nothing was saved.
-                </Message>
                 <Button
-                  label="Reload Member profile"
-                  icon="pi pi-refresh"
+                  v-if="person.mode !== 'unresolved'"
+                  label="Change resolution"
                   severity="secondary"
                   text
-                  :loading="person.reloadingProfile"
-                  :disabled="saving"
-                  @click="reloadMemberProfile(person)"
+                  size="small"
+                  @click="resetPerson(person)"
                 />
-                <p v-if="person.profileError" class="text-sm text-red-700" role="alert">
-                  {{ person.profileError }}
+              </div>
+
+              <div v-if="person.mode === 'unresolved'" class="mt-4">
+                <div class="flex flex-col gap-2 sm:flex-row">
+                  <InputText
+                    v-model="person.searchQuery"
+                    :aria-label="`Search Members for ${personTitle(person)}`"
+                    size="small"
+                    class="w-full"
+                    placeholder="Search Members by name, email, or phone"
+                    @keydown.enter.prevent="searchMembers(person)"
+                  />
+                  <Button
+                    label="Find Member"
+                    icon="pi pi-search"
+                    severity="secondary"
+                    outlined
+                    size="small"
+                    :loading="person.searching"
+                    :disabled="person.searchQuery.trim().length < 2"
+                    class="shrink-0"
+                    @click="searchMembers(person)"
+                  />
+                  <Button
+                    label="Create new"
+                    icon="pi pi-user-plus"
+                    severity="secondary"
+                    outlined
+                    size="small"
+                    class="shrink-0"
+                    @click="startNewMember(person)"
+                  />
+                </div>
+                <p v-if="person.searchError" class="mb-0 mt-2 text-xs text-red-600" role="alert">
+                  {{ person.searchError }}
                 </p>
                 <div
-                  v-if="!person.mergeContacts && hasContacts(person)"
-                  class="text-sm text-surface-700"
+                  v-if="person.matches.length"
+                  class="mt-3 divide-y divide-surface-200 overflow-hidden rounded-[2px] border border-surface-200"
                 >
-                  <p class="mb-1 font-semibold">
-                    Available from the PDF / draft (not selected for merge)
-                  </p>
-                  <ul class="mt-1 pl-5">
-                    <li v-for="phone in person.phones" :key="phone.number">{{ phone.number }}</li>
-                    <li v-for="email in person.emails" :key="email.email">{{ email.email }}</li>
-                    <li v-for="(address, index) in person.addresses" :key="index">
+                  <button
+                    v-for="member in person.matches"
+                    :key="member.id"
+                    type="button"
+                    class="flex w-full cursor-pointer items-center justify-between gap-3 border-none bg-surface-0 p-3 text-left transition-colors hover:bg-surface-50"
+                    @click="selectMember(person, member)"
+                  >
+                    <span>
+                      <span class="block text-sm font-semibold text-surface-900">{{
+                        memberDisplayName(member)
+                      }}</span>
+                      <span class="mt-0.5 block text-xs tabular-nums text-surface-600">
+                        {{ member.member_type
+                        }}<span v-if="member.dob"> · DOB {{ member.dob }}</span> ·
+                        {{ member.accounts.length }} linked account{{
+                          member.accounts.length === 1 ? "" : "s"
+                        }}
+                      </span>
+                    </span>
+                    <i class="pi pi-angle-right text-surface-400" />
+                  </button>
+                </div>
+                <p
+                  v-else-if="person.searchDone && !person.searchError"
+                  class="mb-0 mt-2 text-xs text-surface-600"
+                >
+                  No matching Members found. Create a new Member if this person is not already in the
+                  system.
+                </p>
+              </div>
+
+              <div v-else-if="person.mode === 'new'" class="mt-4 grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label
+                    :for="`${person.key}-first-name`"
+                    class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >First name</label
+                  >
+                  <InputText
+                    :id="`${person.key}-first-name`"
+                    v-model="person.firstName"
+                    size="small"
+                    class="w-full"
+                    autocomplete="given-name"
+                  />
+                </div>
+                <div>
+                  <label
+                    :for="`${person.key}-last-name`"
+                    class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >Last name</label
+                  >
+                  <InputText
+                    :id="`${person.key}-last-name`"
+                    v-model="person.lastName"
+                    size="small"
+                    class="w-full"
+                    autocomplete="family-name"
+                  />
+                </div>
+                <div>
+                  <label
+                    :for="`${person.key}-dob`"
+                    class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >Date of birth</label
+                  >
+                  <InputText
+                    :id="`${person.key}-dob`"
+                    v-model="person.dob"
+                    type="date"
+                    size="small"
+                    class="w-full"
+                  />
+                </div>
+              </div>
+
+              <section
+                v-if="person.mode !== 'unresolved'"
+                class="mt-4 border-t border-surface-200 pt-4"
+              >
+                <h4 class="m-0 text-sm font-semibold text-surface-900">Member contact details</h4>
+                <p v-if="person.isNamedInsured" class="mt-1 text-xs text-surface-600">
+                  Applicant details from the PDF are assigned only to the named insured. Review or
+                  correct them before saving.
+                </p>
+                <template v-if="person.mode === 'existing' && person.selectedMember">
+                  <p class="mb-1 text-xs font-semibold text-surface-900">Currently on file</p>
+                  <ul class="mt-1 pl-5 text-sm text-surface-700">
+                    <li
+                      v-for="phone in person.selectedMember.phones"
+                      :key="phone.number"
+                      class="tabular-nums"
+                    >
+                      {{ phone.type }}: {{ phone.number }}
+                    </li>
+                    <li v-for="email in person.selectedMember.emails" :key="email.email">
+                      {{ email.type }}: {{ email.email }}
+                    </li>
+                    <li v-for="(address, index) in person.selectedMember.addresses" :key="index">
                       {{ formatAddress(address) }}
                     </li>
                   </ul>
-                </div>
-              </template>
-              <div v-if="person.mode === 'new' || person.mergeContacts" class="mt-3 space-y-4">
-                <PhoneEmailEditor v-model:phones="person.phones" v-model:emails="person.emails" />
-                <div>
-                  <div class="flex items-center justify-between gap-2">
-                    <h5 class="m-0 text-sm font-semibold text-surface-900">Mailing addresses</h5>
-                    <Button
-                      label="Add address"
-                      icon="pi pi-plus"
-                      text
-                      size="small"
-                      @click="addAddress(person)"
+                  <p v-if="!hasContacts(person.selectedMember)" class="text-sm text-surface-500">
+                    No contact details on file.
+                  </p>
+                  <div class="my-3 flex items-center gap-2">
+                    <Checkbox
+                      v-model="person.mergeContacts"
+                      binary
+                      :input-id="`${person.key}-merge-contacts`"
+                      :disabled="
+                        person.contactConflict ||
+                        person.reloadingProfile ||
+                        !person.selectedMember.version
+                      "
                     />
+                    <label
+                      :for="`${person.key}-merge-contacts`"
+                      class="cursor-pointer text-sm text-surface-700"
+                    >
+                      Add the reviewed contact details to this existing Member when saving
+                    </label>
                   </div>
-                  <p v-if="!person.addresses.length" class="text-sm text-surface-700">
-                    No address imported. Add one if available.
+                  <p class="text-xs text-surface-600">
+                    Existing values and primary selections will be kept. Duplicates are skipped. This
+                    is a shared profile used by all linked accounts.
+                  </p>
+                  <Message
+                    v-if="person.contactConflict"
+                    severity="warn"
+                    :closable="false"
+                    class="mb-3"
+                  >
+                    The Member changed. Reload their profile, review it and opt in again. Your
+                    imported contact edits have been kept; nothing was saved.
+                  </Message>
+                  <Button
+                    label="Reload Member profile"
+                    icon="pi pi-refresh"
+                    severity="secondary"
+                    text
+                    size="small"
+                    :loading="person.reloadingProfile"
+                    :disabled="saving"
+                    @click="reloadMemberProfile(person)"
+                  />
+                  <p v-if="person.profileError" class="text-xs text-red-600" role="alert">
+                    {{ person.profileError }}
                   </p>
                   <div
-                    v-for="(address, index) in person.addresses"
-                    :key="index"
-                    class="mt-3 grid gap-3 sm:grid-cols-2"
+                    v-if="!person.mergeContacts && hasContacts(person)"
+                    class="text-sm text-surface-700"
                   >
-                    <div
-                      v-for="field in addressFields"
-                      :key="field.key"
-                      class="flex flex-col gap-1"
-                    >
-                      <label
-                        :for="`${person.key}-address-${index}-${field.key}`"
-                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                    <p class="mb-1 text-xs font-semibold">
+                      Available from the PDF / draft (not selected for merge)
+                    </p>
+                    <ul class="mt-1 pl-5">
+                      <li
+                        v-for="phone in person.phones"
+                        :key="phone.number"
+                        class="tabular-nums"
                       >
-                        {{ field.label }}
-                      </label>
-                      <InputText
-                        :id="`${person.key}-address-${index}-${field.key}`"
-                        v-model="address[field.key]"
-                        class="w-full"
+                        {{ phone.number }}
+                      </li>
+                      <li v-for="email in person.emails" :key="email.email">{{ email.email }}</li>
+                      <li v-for="(address, index) in person.addresses" :key="index">
+                        {{ formatAddress(address) }}
+                      </li>
+                    </ul>
+                  </div>
+                </template>
+                <div v-if="person.mode === 'new' || person.mergeContacts" class="mt-3 space-y-4">
+                  <PhoneEmailEditor v-model:phones="person.phones" v-model:emails="person.emails" />
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <h5 class="m-0 text-sm font-semibold text-surface-900">Mailing addresses</h5>
+                      <Button
+                        label="Add address"
+                        icon="pi pi-plus"
+                        text
+                        size="small"
+                        @click="addAddress(person)"
                       />
                     </div>
-                    <Button
-                      label="Remove address"
-                      icon="pi pi-trash"
-                      severity="danger"
-                      text
-                      size="small"
-                      @click="person.addresses.splice(index, 1)"
-                    />
+                    <p v-if="!person.addresses.length" class="text-xs text-surface-600">
+                      No address imported. Add one if available.
+                    </p>
+                    <div
+                      v-for="(address, index) in person.addresses"
+                      :key="index"
+                      class="mt-3 grid gap-3 sm:grid-cols-2"
+                    >
+                      <div
+                        v-for="field in addressFields"
+                        :key="field.key"
+                        class="flex flex-col gap-1"
+                      >
+                        <label
+                          :for="`${person.key}-address-${index}-${field.key}`"
+                          class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
+                          {{ field.label }}
+                        </label>
+                        <InputText
+                          :id="`${person.key}-address-${index}-${field.key}`"
+                          v-model="address[field.key]"
+                          size="small"
+                          class="w-full"
+                        />
+                      </div>
+                      <Button
+                        label="Remove address"
+                        icon="pi pi-trash"
+                        severity="danger"
+                        text
+                        size="small"
+                        @click="person.addresses.splice(index, 1)"
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
-            </section>
-          </article>
+              </section>
+            </article>
+          </div>
         </div>
       </section>
 
-      <section class="rounded-xl border border-surface-200 bg-white p-4 md:p-6">
-        <div class="mb-4">
-          <h3 class="m-0 text-base font-semibold text-surface-900">
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             {{ coverageType === "auto" ? "Auto" : "Home" }} quote details
           </h3>
-          <p class="m-0 mt-1 text-sm text-surface-600">
+        </div>
+        <div class="p-4">
+          <p class="m-0 mb-4 text-xs text-surface-500">
             Confirm the dates, premium, and insurer before creating the quote.
           </p>
-        </div>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label
-              for="auto-quote-effective-date"
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
-              >Effective date</label
-            >
-            <InputText
-              id="auto-quote-effective-date"
-              v-model="startDate"
-              type="date"
-              class="w-full"
-            />
-          </div>
-          <div>
-            <label
-              for="auto-quote-expiry-date"
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
-              >Expiry date</label
-            >
-            <InputText
-              id="auto-quote-expiry-date"
-              v-model="expiryDate"
-              type="date"
-              class="w-full"
-            />
-          </div>
-          <div>
-            <label
-              for="auto-quote-premium"
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
-              >Term premium</label
-            >
-            <InputText
-              id="auto-quote-premium"
-              v-model="premium"
-              type="number"
-              min="0"
-              step="0.01"
-              class="w-full"
-            />
-          </div>
-          <div>
-            <label
-              for="auto-quote-insurer"
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-600"
-              >Insurer</label
-            >
-            <p class="m-0 text-sm text-surface-700">
-              {{ insurerName || "Not extracted; select an agreement below." }}
-            </p>
-          </div>
-        </div>
-
-        <div class="mt-4">
-          <label
-            for="quote-import-agreement"
-            class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-            >Insurer, line of business and commission agreement</label
-          >
-          <Select
-            id="quote-import-agreement"
-            v-model="selectedAgreementId"
-            :options="agreementOptions"
-            option-label="label"
-            option-value="value"
-            option-disabled="disabled"
-            :loading="optionsLoading"
-            :disabled="optionsLoading || saving"
-            placeholder="Select an eligible agreement"
-            class="w-full"
-          />
-          <Message v-if="optionsError" severity="error" :closable="false" class="mt-3">{{
-            optionsError
-          }}</Message>
-          <Button
-            v-if="optionsError"
-            label="Retry quote options"
-            severity="secondary"
-            class="mt-2"
-            @click="loadOptions"
-          />
-          <p
-            v-if="options && !options.agreements.some((row) => row.eligible)"
-            class="text-sm text-surface-700 mt-2"
-          >
-            No eligible agreement is available. Check account ownership and insurer, branch and
-            agent agreements before importing.
-          </p>
-        </div>
-
-        <div v-if="homeExtracted" class="mt-4 space-y-3">
-          <label
-            for="home-import-policy-type"
-            class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-            >Home policy type</label
-          >
-          <Select
-            id="home-import-policy-type"
-            v-model="homePolicyType"
-            :options="homePolicyTypes"
-            option-label="label"
-            option-value="value"
-            placeholder="Select Home policy type"
-            class="w-full"
-          />
-          <p class="text-sm text-surface-700 m-0">
-            {{
-              [
-                homeExtracted.property.risk_address,
-                homeExtracted.property.risk_city,
-                homeExtracted.property.risk_province,
-                homeExtracted.property.risk_postal_code,
-              ]
-                .filter(Boolean)
-                .join(", ") ||
-              "Risk address was not extracted. Complete it in the Home quote workspace."
-            }}
-          </p>
-          <p class="text-sm text-surface-700 m-0">
-            Imported coverages:
-            {{ homeExtracted.coverages.map((row) => row.label).join(", ") || "None found" }}
-          </p>
-          <p class="text-sm text-surface-500 m-0">
-            Resolve the named insured above. You can review and edit all property details and
-            coverages in the saved Home quote.
-          </p>
-        </div>
-
-        <details v-if="extracted" class="mt-5 border-t border-surface-200 pt-4">
-          <summary class="cursor-pointer text-sm font-semibold text-primary">
-            Review imported vehicles, drivers, and coverages
-          </summary>
-          <div class="mt-4 space-y-4">
-            <div
-              v-for="(vehicle, index) in extracted.vehicles"
-              :key="index"
-              class="rounded-lg bg-surface-50 p-4"
-            >
-              <p class="m-0 text-sm font-semibold text-surface-900">
-                {{
-                  [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") ||
-                  `Vehicle ${index + 1}`
-                }}
-                <span v-if="vehicle.vin" class="font-normal text-surface-600"
-                  >· VIN {{ vehicle.vin }}</span
-                >
-              </p>
-              <p v-if="vehicle.coverages.length" class="m-0 mt-2 text-sm text-surface-700">
-                {{ vehicle.coverages.map((coverage) => coverage.coverage_code).join(", ") }}
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label
+                for="auto-quote-effective-date"
+                class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                >Effective date</label
+              >
+              <InputText
+                id="auto-quote-effective-date"
+                v-model="startDate"
+                type="date"
+                size="small"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label
+                for="auto-quote-expiry-date"
+                class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                >Expiry date</label
+              >
+              <InputText
+                id="auto-quote-expiry-date"
+                v-model="expiryDate"
+                type="date"
+                size="small"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label
+                for="auto-quote-premium"
+                class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                >Term premium</label
+              >
+              <InputText
+                id="auto-quote-premium"
+                v-model="premium"
+                type="number"
+                min="0"
+                step="0.01"
+                size="small"
+                class="w-full tabular-nums"
+              />
+            </div>
+            <div>
+              <label
+                for="auto-quote-insurer"
+                class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                >Insurer</label
+              >
+              <p class="m-0 text-sm text-surface-700">
+                {{ insurerName || "Not extracted; select an agreement below." }}
               </p>
             </div>
-            <p v-if="!extracted.vehicles.length" class="m-0 text-sm text-surface-600">
-              No vehicles were extracted. The quote can still be saved, but review the PDF before
-              proceeding.
+          </div>
+
+          <div class="mt-4">
+            <label
+              for="quote-import-agreement"
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >Insurer, line of business and commission agreement</label
+            >
+            <Select
+              id="quote-import-agreement"
+              v-model="selectedAgreementId"
+              :options="agreementOptions"
+              option-label="label"
+              option-value="value"
+              option-disabled="disabled"
+              :loading="optionsLoading"
+              :disabled="optionsLoading || saving"
+              placeholder="Select an eligible agreement"
+              size="small"
+              class="w-full"
+            />
+            <Message v-if="optionsError" severity="error" :closable="false" class="mt-3">{{
+              optionsError
+            }}</Message>
+            <Button
+              v-if="optionsError"
+              label="Retry quote options"
+              severity="secondary"
+              outlined
+              size="small"
+              class="mt-2"
+              @click="loadOptions"
+            />
+            <p
+              v-if="options && !options.agreements.some((row) => row.eligible)"
+              class="mt-2 text-xs text-surface-600"
+            >
+              No eligible agreement is available. Check account ownership and insurer, branch and
+              agent agreements before importing.
             </p>
           </div>
-        </details>
+
+          <div v-if="homeExtracted" class="mt-4 space-y-3">
+            <label
+              for="home-import-policy-type"
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >Home policy type</label
+            >
+            <Select
+              id="home-import-policy-type"
+              v-model="homePolicyType"
+              :options="homePolicyTypes"
+              option-label="label"
+              option-value="value"
+              placeholder="Select Home policy type"
+              size="small"
+              class="w-full"
+            />
+            <p class="m-0 text-sm text-surface-700">
+              {{
+                [
+                  homeExtracted.property.risk_address,
+                  homeExtracted.property.risk_city,
+                  homeExtracted.property.risk_province,
+                  homeExtracted.property.risk_postal_code,
+                ]
+                  .filter(Boolean)
+                  .join(", ") ||
+                "Risk address was not extracted. Complete it in the Home quote workspace."
+              }}
+            </p>
+            <p class="m-0 text-sm text-surface-700">
+              Imported coverages:
+              {{ homeExtracted.coverages.map((row) => row.label).join(", ") || "None found" }}
+            </p>
+            <p class="m-0 text-xs text-surface-500">
+              Resolve the named insured above. You can review and edit all property details and
+              coverages in the saved Home quote.
+            </p>
+          </div>
+
+          <details v-if="extracted" class="mt-5 border-t border-surface-200 pt-4">
+            <summary class="cursor-pointer text-sm font-semibold text-surface-800 hover:text-primary">
+              Review imported vehicles, drivers, and coverages
+            </summary>
+            <div class="mt-4 space-y-3">
+              <div
+                v-for="(vehicle, index) in extracted.vehicles"
+                :key="index"
+                class="rounded-[2px] border border-surface-200 bg-surface-50 p-3.5"
+              >
+                <p class="m-0 text-sm font-semibold text-surface-900">
+                  {{
+                    [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") ||
+                    `Vehicle ${index + 1}`
+                  }}
+                  <span v-if="vehicle.vin" class="font-normal tabular-nums text-surface-600"
+                    >· VIN {{ vehicle.vin }}</span
+                  >
+                </p>
+                <p v-if="vehicle.coverages.length" class="m-0 mt-2 text-xs text-surface-700">
+                  {{ vehicle.coverages.map((coverage) => coverage.coverage_code).join(", ") }}
+                </p>
+              </div>
+              <p v-if="!extracted.vehicles.length" class="m-0 text-xs text-surface-600">
+                No vehicles were extracted. The quote can still be saved, but review the PDF before
+                proceeding.
+              </p>
+            </div>
+          </details>
+        </div>
       </section>
 
       <div
-        class="flex flex-wrap items-center justify-between gap-3 border-t border-surface-200 pt-4"
+        class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3"
       >
         <Button
           label="Choose a different PDF"
           icon="pi pi-file-import"
           severity="secondary"
           text
+          size="small"
           :disabled="saving"
           @click="resetIntake"
         />
         <div class="flex flex-wrap items-center gap-3">
-          <p v-if="!canSave" class="m-0 text-sm text-surface-600">
+          <p v-if="!canSave" class="m-0 text-xs text-surface-600">
             Select an account, resolve every person and choose an eligible agreement to continue.
           </p>
           <Button
@@ -693,6 +744,7 @@
               accountMode === 'existing' ? 'Create quote on account' : 'Create prospect and quote'
             "
             icon="pi pi-check"
+            size="small"
             :loading="saving"
             :disabled="!canSave"
             @click="saveIntake"

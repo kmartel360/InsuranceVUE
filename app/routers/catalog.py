@@ -22,6 +22,9 @@ from app.fastapi_deps import get_current_user, get_db, require_permission
 from app.routers.base import create_router
 from app.schemas.auth import MessageResponse
 from app.schemas.catalog import (
+    AutoCarrierOfferingEnvelope,
+    AutoCarrierOfferingUpsertRequest,
+    AutoOfferingCatalogueEnvelope,
     InsuranceCompaniesListResponse,
     InsuranceCompanyCreateRequest,
     InsuranceCompanyResponse,
@@ -38,6 +41,7 @@ from app.schemas.catalog import (
 )
 from app.services.catalog import (
     CatalogError,
+    apply_carrier_auto_offerings_preset,
     calculate_short_rate,
     create_insurance_company,
     create_line_of_business,
@@ -45,6 +49,8 @@ from app.services.catalog import (
     deactivate_short_rate_table,
     delete_insurance_company,
     delete_line_of_business,
+    get_auto_offerings_catalogue,
+    get_carrier_auto_offerings,
     get_insurance_company,
     get_line_of_business,
     get_short_rate_table,
@@ -54,6 +60,7 @@ from app.services.catalog import (
     update_insurance_company,
     update_line_of_business,
     update_short_rate_table,
+    upsert_carrier_auto_offerings,
 )
 
 router = create_router(prefix="/api", tags=["Reference Catalogues"])
@@ -309,3 +316,68 @@ def calculate_short_rate_endpoint(
     except CatalogError as exc:
         return _handle_catalog_error(exc)
     return {"data": result}
+
+
+# ===========================================================================
+# Per-Insurer Auto Offerings Matrix (/api/auto-offerings/*, /api/insurance-companies/{id}/auto-offerings)
+# ===========================================================================
+
+
+@router.get("/auto-offerings/catalogue", response_model=AutoOfferingCatalogueEnvelope)
+def get_auto_offerings_catalogue_endpoint(
+    _user: models.User = Depends(get_current_user),
+) -> Any:
+    return {"data": get_auto_offerings_catalogue()}
+
+
+@router.get(
+    "/insurance-companies/{company_id}/auto-offerings",
+    response_model=AutoCarrierOfferingEnvelope,
+)
+def get_carrier_auto_offerings_endpoint(
+    company_id: int,
+    _user: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    try:
+        return {"data": get_carrier_auto_offerings(session, company_id)}
+    except CatalogError as exc:
+        return _handle_catalog_error(exc)
+
+
+@router.put(
+    "/insurance-companies/{company_id}/auto-offerings",
+    response_model=AutoCarrierOfferingEnvelope,
+)
+def upsert_carrier_auto_offerings_endpoint(
+    company_id: int,
+    payload: AutoCarrierOfferingUpsertRequest,
+    actor: models.User = Depends(_require_insurers_manage),
+    session: Session = Depends(get_db),
+) -> Any:
+    try:
+        saved = upsert_carrier_auto_offerings(
+            session,
+            company_id,
+            payload.model_dump(),
+            actor=actor,
+        )
+    except CatalogError as exc:
+        return _handle_catalog_error(exc)
+    return {"data": saved}
+
+
+@router.post(
+    "/insurance-companies/{company_id}/auto-offerings/apply-preset",
+    response_model=AutoCarrierOfferingEnvelope,
+)
+def apply_carrier_auto_offerings_preset_endpoint(
+    company_id: int,
+    actor: models.User = Depends(_require_insurers_manage),
+    session: Session = Depends(get_db),
+) -> Any:
+    try:
+        saved = apply_carrier_auto_offerings_preset(session, company_id, actor=actor)
+    except CatalogError as exc:
+        return _handle_catalog_error(exc)
+    return {"data": saved}

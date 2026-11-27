@@ -17,7 +17,7 @@
         </span>
       </div>
 
-      <div class="rounded-lg border border-surface-200 overflow-hidden">
+      <div class="rounded-[2px] border border-surface-200 overflow-hidden">
         <div
           class="grid grid-cols-12 bg-surface-50 border-b border-surface-200 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >

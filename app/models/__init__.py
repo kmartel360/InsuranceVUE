@@ -93,6 +93,7 @@ from .legacy_lines import (
 )
 from .policies import (
     AdditionalInterest,
+    AutoCarrierOffering,
     BillingLedger,
     InsuranceCompany,
     LineOfBusiness,
@@ -152,6 +153,7 @@ __all__ = [
     "Policy_Type",
     "InsuranceCompany",
     "ShortRateCancellationTable",
+    "AutoCarrierOffering",
     "Policy",
     "PolicyTerm",
     "PolicyInsured",

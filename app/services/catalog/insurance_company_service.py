@@ -31,6 +31,7 @@ def serialize_insurance_company(
     *,
     active_agreements_count: int = 0,
     short_rate_tables_count: int = 0,
+    auto_offerings_configured: bool = False,
 ) -> dict[str, Any]:
     return {
         "id": company.id,
@@ -47,14 +48,15 @@ def serialize_insurance_company(
         "google_contact_id": company.google_contact_id,
         "active_agreements_count": active_agreements_count,
         "short_rate_tables_count": short_rate_tables_count,
+        "auto_offerings_configured": auto_offerings_configured,
     }
 
 
 def _company_setup_counts(
     session: Session, company_ids: list[int]
-) -> tuple[dict[int, int], dict[int, int]]:
+) -> tuple[dict[int, int], dict[int, int], set[int]]:
     if not company_ids:
-        return {}, {}
+        return {}, {}, set()
     today = date.today()
     agreement_rows = session.execute(
         sa.select(
@@ -79,9 +81,15 @@ def _company_setup_counts(
         .where(models.ShortRateCancellationTable.insurance_company_id.in_(company_ids))
         .group_by(models.ShortRateCancellationTable.insurance_company_id)
     ).all()
+    auto_offering_rows = session.execute(
+        sa.select(models.AutoCarrierOffering.insurance_company_id).where(
+            models.AutoCarrierOffering.insurance_company_id.in_(company_ids)
+        )
+    ).scalars().all()
     return (
         {int(cid): int(cnt) for cid, cnt in agreement_rows if cid is not None},
         {int(cid): int(cnt) for cid, cnt in short_rate_rows if cid is not None},
+        {int(cid) for cid in auto_offering_rows if cid is not None},
     )
 
 
@@ -114,7 +122,7 @@ def list_insurance_companies(
         .scalars()
         .all()
     )
-    agreement_counts, short_rate_counts = _company_setup_counts(
+    agreement_counts, short_rate_counts, configured_auto_ids = _company_setup_counts(
         session, [c.id for c in rows]
     )
     return {
@@ -123,6 +131,7 @@ def list_insurance_companies(
                 c,
                 active_agreements_count=agreement_counts.get(c.id, 0),
                 short_rate_tables_count=short_rate_counts.get(c.id, 0),
+                auto_offerings_configured=c.id in configured_auto_ids,
             )
             for c in rows
         ],
@@ -136,11 +145,14 @@ def get_insurance_company(session: Session, company_id: int) -> dict[str, Any]:
     company = session.get(models.InsuranceCompany, company_id)
     if company is None:
         raise CatalogError("Insurance company not found", 404)
-    agreement_counts, short_rate_counts = _company_setup_counts(session, [company.id])
+    agreement_counts, short_rate_counts, configured_auto_ids = _company_setup_counts(
+        session, [company.id]
+    )
     return serialize_insurance_company(
         company,
         active_agreements_count=agreement_counts.get(company.id, 0),
         short_rate_tables_count=short_rate_counts.get(company.id, 0),
+        auto_offerings_configured=company.id in configured_auto_ids,
     )
 
 

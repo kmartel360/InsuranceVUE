@@ -210,7 +210,7 @@
             </p>
             <div
               v-if="activePolicyCount > 0"
-              class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3"
+              class="rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-4 py-3"
             >
               <p class="text-sm font-semibold text-amber-800 m-0">
                 <i class="pi pi-exclamation-triangle mr-1.5" />{{ activePolicyCount }} active

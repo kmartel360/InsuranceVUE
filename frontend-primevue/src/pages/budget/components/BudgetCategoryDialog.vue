@@ -9,7 +9,7 @@
     <div class="space-y-4 pt-1">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          <label class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
             Type
           </label>
           <div class="grid grid-cols-2 gap-2">
@@ -17,7 +17,7 @@
               v-for="t in ['expense', 'income'] as const"
               :key="t"
               type="button"
-              class="rounded-lg border px-3 py-2 text-sm font-semibold capitalize transition-colors cursor-pointer"
+              class="rounded border px-3 py-2 text-sm font-semibold capitalize transition-colors cursor-pointer"
               :class="
                 form.budget_type === t
                   ? 'border-primary bg-primary/10 text-primary'
@@ -32,7 +32,7 @@
         <div>
           <label
             for="budget-category-name"
-            class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
           >
             Category Name *
           </label>
@@ -48,7 +48,7 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          <label class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
             Group
           </label>
           <Select
@@ -62,7 +62,7 @@
           />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          <label class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
             {{ budget ? "Year" : "Monthly Baseline ($)" }}
           </label>
           <InputNumber
@@ -90,7 +90,7 @@
       </div>
 
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+        <label class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
           Notes / Description
         </label>
         <InputText
@@ -103,7 +103,7 @@
 
       <div
         v-if="form.budget_type === 'expense'"
-        class="rounded-lg border border-surface-200 bg-surface-50 p-3 space-y-3"
+        class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 space-y-3"
       >
         <div class="flex items-center justify-between gap-3">
           <div>
@@ -117,7 +117,7 @@
           <ToggleSwitch v-model="form.is_deductible" input-id="budget-deductible" />
         </div>
         <div v-if="form.is_deductible">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          <label class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
             T2125 Tax Category
           </label>
           <Select

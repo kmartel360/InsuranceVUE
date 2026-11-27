@@ -54,6 +54,11 @@
           </Tab>
           <Tab v-if="isAdmin" value="auto-offerings">
             <i class="pi pi-car mr-2" />Auto Offerings
+            <span
+              v-if="company.auto_offerings_configured"
+              class="ml-2 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+              >Configured</span
+            >
           </Tab>
         </TabList>
 

@@ -500,6 +500,7 @@ onActivated(() => {
             :initial-source-key="documentSourceKey"
             menu-mode
             quote-proposal
+            auto-binder
             liability-slips
             @generated="documentsRefresh++"
           />

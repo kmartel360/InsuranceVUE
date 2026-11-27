@@ -20,6 +20,7 @@ from app.fastapi_deps import get_db, require_admin, require_permission
 from app.observability import get_logger
 from app.routers.base import create_router
 from app.schemas.policy_rewrite_documents import (
+    RewriteAutoBinderGenerateRequest,
     RewriteAutoRemarksPrintQuery,
     RewriteDocumentFieldCatalogueEnvelope,
     RewriteDocumentFieldCatalogueQuery,
@@ -44,6 +45,7 @@ from app.schemas.policy_rewrite_documents import (
 from app.services.auth.rbac import account_in_scope, user_is_admin
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_documents import service
+from app.services.policy.rewrite_documents.auto_binder import generate_auto_binder
 from app.services.policy.rewrite_documents.auto_quote_proposal import (
     get_auto_quote_proposal_email_draft,
     print_auto_quote_proposal,
@@ -797,6 +799,61 @@ def generate_quote_liability_slips_route(
             error_type=type(error).__name__,
         )
         return _error_response("The liability slips could not be generated.", 500)
+    return {
+        "success": True,
+        "data": {
+            "document": document.to_dict(),
+            "download_url": f"/api/documents/{document.id}/download",
+        },
+    }
+
+
+@router.post(
+    _QUOTE_BASE + "/auto-binder",
+    response_model=RewriteGeneratedDocumentEnvelope,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_quote_auto_binder_route(
+    customer_code: str,
+    quote_id: int,
+    payload: RewriteAutoBinderGenerateRequest,
+    actor: models.User = Depends(require_permission("documents.generate")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+
+    revision = None
+    if not payload.saved_quote:
+        revision, _cancellation, err = _resolve_revision_or_cancellation(
+            session, quote=quote, revision_id=payload.revision_id, cancellation_id=None
+        )
+        if err is not None:
+            return err
+
+    try:
+        document = generate_auto_binder(
+            quote,
+            payload.vehicle_keys,
+            revision=revision,
+            saved_quote=payload.saved_quote,
+            version=payload.version,
+        )
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
+    except Exception as error:
+        session.rollback()
+        logger.error(
+            "rewrite.documents.auto_binder_failed",
+            quote_id=quote_id,
+            revision_id=payload.revision_id,
+            error_type=type(error).__name__,
+        )
+        return _error_response("The auto binder could not be generated.", 500)
     return {
         "success": True,
         "data": {

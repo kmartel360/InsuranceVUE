@@ -5,11 +5,15 @@ import type { components } from "@/api/generated/schema";
 
 export type PhoneEntry = components["schemas"]["PhoneEntry"];
 export type EmailEntry = components["schemas"]["EmailEntry"];
-export type InsuranceCompany = components["schemas"]["InsuranceCompanyResponse"] & {
+export type InsuranceCompany = Omit<
+  components["schemas"]["InsuranceCompanyResponse"],
+  "phones" | "emails" | "active_agreements_count" | "short_rate_tables_count" | "auto_offerings_configured"
+> & {
   phones: PhoneEntry[];
   emails: EmailEntry[];
   active_agreements_count?: number;
   short_rate_tables_count?: number;
+  auto_offerings_configured?: boolean;
 };
 export type InsuranceCompanyForm = components["schemas"]["InsuranceCompanyCreateRequest"];
 

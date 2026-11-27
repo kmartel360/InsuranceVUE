@@ -112,6 +112,7 @@ class InsuranceCompanyResponse(LenientModel):
     google_contact_id: int | None = None
     active_agreements_count: int = 0
     short_rate_tables_count: int = 0
+    auto_offerings_configured: bool = False
 
 
 class InsuranceCompaniesListResponse(LenientModel):
@@ -309,3 +310,136 @@ class ShortRateCalculateResultResponse(LenientModel):
 
 class ShortRateCalculateEnvelope(LenientModel):
     data: ShortRateCalculateResultResponse
+
+
+# ---------------------------------------------------------------------------
+# Per-Insurer Auto Offerings Matrix
+# ---------------------------------------------------------------------------
+
+AutoMarketSegmentLiteral = Literal["standard", "non_standard"]
+AutoAbScopeLiteral = Literal["vehicle", "policy", "hybrid", "unverified"]
+AutoOfferingAvailabilityLiteral = Literal[
+    "available",
+    "bundled_only",
+    "built_in",
+    "grandfathered",
+    "unavailable",
+    "unverified",
+]
+AutoOfferingGroupLiteral = Literal["core", "physical_damage", "endorsement", "protection"]
+AutoOfferingScopeLiteral = Literal["vehicle", "policy", "operator"]
+AutoLimitUnitLiteral = Literal["cad", "days"]
+AutoBundleKindLiteral = Literal["mandatory_bundle", "fixed_package", "discount_bundle"]
+
+
+class NumericRange(LenientModel):
+    min: int | None = None
+    max: int | None = None
+    increment: int | None = None
+
+
+class AutoOfferingCatalogueDefinition(LenientModel):
+    code: str
+    label: str
+    group: AutoOfferingGroupLiteral
+    default_scope: AutoOfferingScopeLiteral
+    supports_limits: bool = False
+    limit_unit: AutoLimitUnitLiteral = "cad"
+    limit_presets: list[int] = Field(default_factory=list)
+    supports_day_limits: bool = False
+    day_limit_presets: list[int] = Field(default_factory=list)
+    supports_deductibles: bool = False
+    deductible_presets: list[int] = Field(default_factory=list)
+    supports_durations: bool = False
+    duration_month_presets: list[int] = Field(default_factory=list)
+    aliases: list[str] = Field(default_factory=list)
+
+
+class AutoOfferingCatalogueResponse(LenientModel):
+    schema_version: int
+    jurisdiction: str
+    product: str
+    market_segments: list[AutoMarketSegmentLiteral]
+    policy_term_options: list[int]
+    ab_scopes: list[AutoAbScopeLiteral]
+    availability_statuses: list[AutoOfferingAvailabilityLiteral]
+    groups: list[AutoOfferingGroupLiteral]
+    scopes: list[AutoOfferingScopeLiteral]
+    limit_units: list[AutoLimitUnitLiteral]
+    bundle_kinds: list[AutoBundleKindLiteral]
+    pak_codes: list[str]
+    definitions: list[AutoOfferingCatalogueDefinition]
+
+
+class AutoOfferingCatalogueEnvelope(LenientModel):
+    data: AutoOfferingCatalogueResponse
+
+
+class AutoCarrierOfferingItem(LenientModel):
+    code: str
+    availability: AutoOfferingAvailabilityLiteral = "unverified"
+    scope: AutoOfferingScopeLiteral = "vehicle"
+    carrier_form_code: str | None = None
+    carrier_label: str | None = None
+    limit_unit: AutoLimitUnitLiteral = "cad"
+    allowed_limits: list[int] = Field(default_factory=list)
+    limit_range: NumericRange | None = None
+    allowed_deductibles: list[int] = Field(default_factory=list)
+    deductible_range: NumericRange | None = None
+    allowed_durations_months: list[int] = Field(default_factory=list)
+    notes: str | None = None
+
+
+class AutoCarrierBundleItem(LenientModel):
+    coverage_code: str
+    fixed_limit: int | None = None
+    allowed_limits: list[int] = Field(default_factory=list)
+    limit_unit: AutoLimitUnitLiteral | None = None
+    fixed_duration_months: int | None = None
+    allowed_durations_months: list[int] = Field(default_factory=list)
+    notes: str | None = None
+
+
+class AutoCarrierBundle(LenientModel):
+    code: Annotated[str, Field(min_length=1, max_length=64)]
+    carrier_form_code: str | None = None
+    label: Annotated[str, Field(min_length=1, max_length=160)]
+    bundle_kind: AutoBundleKindLiteral = "fixed_package"
+    applied_pak_codes: list[str] = Field(default_factory=list)
+    included_items: list[AutoCarrierBundleItem] = Field(default_factory=list)
+    notes: str | None = None
+
+
+class AutoCarrierOfferingUpsertRequest(LenientModel):
+    market_segment: AutoMarketSegmentLiteral = "standard"
+    policy_terms_months: list[int] = Field(default_factory=lambda: [12])
+    ab_scope: AutoAbScopeLiteral = "unverified"
+    ab_death_funeral_coupled: bool = False
+    offerings: list[AutoCarrierOfferingItem] = Field(default_factory=list)
+    bundles: list[AutoCarrierBundle] = Field(default_factory=list)
+    notes: str | None = None
+
+
+class AutoCarrierOfferingResponse(LenientModel):
+    insurance_company_id: int
+    insurance_company_name: str
+    is_configured: bool
+    has_preset: bool
+    preset_key: str | None = None
+    schema_version: int
+    jurisdiction: str
+    product: str
+    market_segment: AutoMarketSegmentLiteral
+    policy_terms_months: list[int]
+    ab_scope: AutoAbScopeLiteral
+    ab_death_funeral_coupled: bool
+    offerings: list[AutoCarrierOfferingItem] = Field(default_factory=list)
+    bundles: list[AutoCarrierBundle] = Field(default_factory=list)
+    notes: str | None = None
+    updated_by: str | None = None
+    created_at: str | None = None
+    updated_at: str | None = None
+
+
+class AutoCarrierOfferingEnvelope(LenientModel):
+    data: AutoCarrierOfferingResponse

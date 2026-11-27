@@ -1195,6 +1195,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auto-offerings/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Auto Offerings Catalogue Endpoint */
+        get: operations["get_auto_offerings_catalogue_endpoint_api_auto_offerings_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/budgets": {
         parameters: {
             query?: never;
@@ -2845,6 +2862,41 @@ export interface paths {
         post?: never;
         /** Delete Insurance Company Endpoint */
         delete: operations["delete_insurance_company_endpoint_api_insurance_companies__company_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insurance-companies/{company_id}/auto-offerings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Carrier Auto Offerings Endpoint */
+        get: operations["get_carrier_auto_offerings_endpoint_api_insurance_companies__company_id__auto_offerings_get"];
+        /** Upsert Carrier Auto Offerings Endpoint */
+        put: operations["upsert_carrier_auto_offerings_endpoint_api_insurance_companies__company_id__auto_offerings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insurance-companies/{company_id}/auto-offerings/apply-preset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Carrier Auto Offerings Preset Endpoint */
+        post: operations["apply_carrier_auto_offerings_preset_endpoint_api_insurance_companies__company_id__auto_offerings_apply_preset_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5430,6 +5482,244 @@ export interface components {
             roles: components["schemas"]["AuthRoleResponse"][];
             /** Username */
             username: string | null;
+        };
+        /** AutoCarrierBundle */
+        AutoCarrierBundle: {
+            /** Applied Pak Codes */
+            applied_pak_codes?: string[];
+            /**
+             * Bundle Kind
+             * @default fixed_package
+             * @enum {string}
+             */
+            bundle_kind: "mandatory_bundle" | "fixed_package" | "discount_bundle";
+            /** Carrier Form Code */
+            carrier_form_code?: string | null;
+            /** Code */
+            code: string;
+            /** Included Items */
+            included_items?: components["schemas"]["AutoCarrierBundleItem"][];
+            /** Label */
+            label: string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** AutoCarrierBundleItem */
+        AutoCarrierBundleItem: {
+            /** Allowed Durations Months */
+            allowed_durations_months?: number[];
+            /** Allowed Limits */
+            allowed_limits?: number[];
+            /** Coverage Code */
+            coverage_code: string;
+            /** Fixed Duration Months */
+            fixed_duration_months?: number | null;
+            /** Fixed Limit */
+            fixed_limit?: number | null;
+            /** Limit Unit */
+            limit_unit?: ("cad" | "days") | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** AutoCarrierOfferingEnvelope */
+        AutoCarrierOfferingEnvelope: {
+            data: components["schemas"]["AutoCarrierOfferingResponse"];
+        };
+        /** AutoCarrierOfferingItem */
+        AutoCarrierOfferingItem: {
+            /** Allowed Deductibles */
+            allowed_deductibles?: number[];
+            /** Allowed Durations Months */
+            allowed_durations_months?: number[];
+            /** Allowed Limits */
+            allowed_limits?: number[];
+            /**
+             * Availability
+             * @default unverified
+             * @enum {string}
+             */
+            availability: "available" | "bundled_only" | "built_in" | "grandfathered" | "unavailable" | "unverified";
+            /** Carrier Form Code */
+            carrier_form_code?: string | null;
+            /** Carrier Label */
+            carrier_label?: string | null;
+            /** Code */
+            code: string;
+            deductible_range?: components["schemas"]["NumericRange"] | null;
+            limit_range?: components["schemas"]["NumericRange"] | null;
+            /**
+             * Limit Unit
+             * @default cad
+             * @enum {string}
+             */
+            limit_unit: "cad" | "days";
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Scope
+             * @default vehicle
+             * @enum {string}
+             */
+            scope: "vehicle" | "policy" | "operator";
+        };
+        /** AutoCarrierOfferingResponse */
+        AutoCarrierOfferingResponse: {
+            /** Ab Death Funeral Coupled */
+            ab_death_funeral_coupled: boolean;
+            /**
+             * Ab Scope
+             * @enum {string}
+             */
+            ab_scope: "vehicle" | "policy" | "hybrid" | "unverified";
+            /** Bundles */
+            bundles?: components["schemas"]["AutoCarrierBundle"][];
+            /** Created At */
+            created_at?: string | null;
+            /** Has Preset */
+            has_preset: boolean;
+            /** Insurance Company Id */
+            insurance_company_id: number;
+            /** Insurance Company Name */
+            insurance_company_name: string;
+            /** Is Configured */
+            is_configured: boolean;
+            /** Jurisdiction */
+            jurisdiction: string;
+            /**
+             * Market Segment
+             * @enum {string}
+             */
+            market_segment: "standard" | "non_standard";
+            /** Notes */
+            notes?: string | null;
+            /** Offerings */
+            offerings?: components["schemas"]["AutoCarrierOfferingItem"][];
+            /** Policy Terms Months */
+            policy_terms_months: number[];
+            /** Preset Key */
+            preset_key?: string | null;
+            /** Product */
+            product: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: string | null;
+        };
+        /** AutoCarrierOfferingUpsertRequest */
+        AutoCarrierOfferingUpsertRequest: {
+            /**
+             * Ab Death Funeral Coupled
+             * @default false
+             */
+            ab_death_funeral_coupled: boolean;
+            /**
+             * Ab Scope
+             * @default unverified
+             * @enum {string}
+             */
+            ab_scope: "vehicle" | "policy" | "hybrid" | "unverified";
+            /** Bundles */
+            bundles?: components["schemas"]["AutoCarrierBundle"][];
+            /**
+             * Market Segment
+             * @default standard
+             * @enum {string}
+             */
+            market_segment: "standard" | "non_standard";
+            /** Notes */
+            notes?: string | null;
+            /** Offerings */
+            offerings?: components["schemas"]["AutoCarrierOfferingItem"][];
+            /** Policy Terms Months */
+            policy_terms_months?: number[];
+        };
+        /** AutoOfferingCatalogueDefinition */
+        AutoOfferingCatalogueDefinition: {
+            /** Aliases */
+            aliases?: string[];
+            /** Code */
+            code: string;
+            /** Day Limit Presets */
+            day_limit_presets?: number[];
+            /** Deductible Presets */
+            deductible_presets?: number[];
+            /**
+             * Default Scope
+             * @enum {string}
+             */
+            default_scope: "vehicle" | "policy" | "operator";
+            /** Duration Month Presets */
+            duration_month_presets?: number[];
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "core" | "physical_damage" | "endorsement" | "protection";
+            /** Label */
+            label: string;
+            /** Limit Presets */
+            limit_presets?: number[];
+            /**
+             * Limit Unit
+             * @default cad
+             * @enum {string}
+             */
+            limit_unit: "cad" | "days";
+            /**
+             * Supports Day Limits
+             * @default false
+             */
+            supports_day_limits: boolean;
+            /**
+             * Supports Deductibles
+             * @default false
+             */
+            supports_deductibles: boolean;
+            /**
+             * Supports Durations
+             * @default false
+             */
+            supports_durations: boolean;
+            /**
+             * Supports Limits
+             * @default false
+             */
+            supports_limits: boolean;
+        };
+        /** AutoOfferingCatalogueEnvelope */
+        AutoOfferingCatalogueEnvelope: {
+            data: components["schemas"]["AutoOfferingCatalogueResponse"];
+        };
+        /** AutoOfferingCatalogueResponse */
+        AutoOfferingCatalogueResponse: {
+            /** Ab Scopes */
+            ab_scopes: ("vehicle" | "policy" | "hybrid" | "unverified")[];
+            /** Availability Statuses */
+            availability_statuses: ("available" | "bundled_only" | "built_in" | "grandfathered" | "unavailable" | "unverified")[];
+            /** Bundle Kinds */
+            bundle_kinds: ("mandatory_bundle" | "fixed_package" | "discount_bundle")[];
+            /** Definitions */
+            definitions: components["schemas"]["AutoOfferingCatalogueDefinition"][];
+            /** Groups */
+            groups: ("core" | "physical_damage" | "endorsement" | "protection")[];
+            /** Jurisdiction */
+            jurisdiction: string;
+            /** Limit Units */
+            limit_units: ("cad" | "days")[];
+            /** Market Segments */
+            market_segments: ("standard" | "non_standard")[];
+            /** Pak Codes */
+            pak_codes: string[];
+            /** Policy Term Options */
+            policy_term_options: number[];
+            /** Product */
+            product: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Scopes */
+            scopes: ("vehicle" | "policy" | "operator")[];
         };
         /** AvailableVariablesEnvelope */
         AvailableVariablesEnvelope: {
@@ -8183,6 +8473,11 @@ export interface components {
             address1?: string | null;
             /** Address2 */
             address2?: string | null;
+            /**
+             * Auto Offerings Configured
+             * @default false
+             */
+            auto_offerings_configured: boolean;
             /** City */
             city?: string | null;
             /** Created At */
@@ -8796,6 +9091,15 @@ export interface components {
         MessageResponse: {
             /** Message */
             message: string;
+        };
+        /** NumericRange */
+        NumericRange: {
+            /** Increment */
+            increment?: number | null;
+            /** Max */
+            max?: number | null;
+            /** Min */
+            min?: number | null;
         };
         /** OrganizationDeleteResponse */
         OrganizationDeleteResponse: {
@@ -15235,6 +15539,26 @@ export interface operations {
             };
         };
     };
+    get_auto_offerings_catalogue_endpoint_api_auto_offerings_catalogue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoOfferingCatalogueEnvelope"];
+                };
+            };
+        };
+    };
     get_budgets_api_budgets_get: {
         parameters: {
             query?: {
@@ -18989,6 +19313,103 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_carrier_auto_offerings_endpoint_api_insurance_companies__company_id__auto_offerings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoCarrierOfferingEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_carrier_auto_offerings_endpoint_api_insurance_companies__company_id__auto_offerings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoCarrierOfferingUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoCarrierOfferingEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_carrier_auto_offerings_preset_endpoint_api_insurance_companies__company_id__auto_offerings_apply_preset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoCarrierOfferingEnvelope"];
+                };
             };
             /** @description Validation Error */
             422: {

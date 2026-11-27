@@ -1,113 +1,126 @@
 <template>
-  <div>
+  <div class="space-y-4">
     <!-- Page header -->
-    <div class="flex items-center justify-between mb-6">
-      <h2 class="text-xl font-semibold text-surface-900 m-0">Additional Interests</h2>
-      <Button label="New Additional Interest" icon="pi pi-plus" size="small" @click="openNew" />
-    </div>
-
-    <Card>
-      <template #content>
-        <!-- Search -->
-        <div class="mb-4">
-          <IconField>
-            <InputIcon class="pi pi-search" />
-            <InputText
-              v-model="search"
-              placeholder="Search by name, city or province…"
-              class="w-full"
-            />
-          </IconField>
-        </div>
-
-        <!-- Table -->
-        <DataTable
-          :value="filteredContacts"
-          :loading="loading"
-          paginator
-          :rows="15"
-          :rows-per-page-options="[15, 30, 50]"
-          size="small"
-          striped-rows
-          sort-field="name"
-          :sort-order="1"
-        >
-          <template #empty>
-            <span v-if="search">No contacts match "{{ search }}"</span>
-            <span v-else>No contacts found.</span>
-          </template>
-          <template #loading>Loading contacts…</template>
-
-          <Column field="name" header="Name" sortable style="min-width: 180px">
-            <template #body="{ data: row }: { data: AdditionalInterest }">
-              <span class="text-sm font-semibold text-surface-900">{{ row.name }}</span>
-            </template>
-          </Column>
-
-          <Column header="Address" style="min-width: 200px">
-            <template #body="{ data: row }: { data: AdditionalInterest }">
-              <span class="text-sm text-surface-700">{{ formatAddress(row) }}</span>
-            </template>
-          </Column>
-
-          <Column field="city" header="City" sortable style="min-width: 120px">
-            <template #body="{ data: row }: { data: AdditionalInterest }">
-              <span class="text-sm text-surface-700">{{ row.city ?? "—" }}</span>
-            </template>
-          </Column>
-
-          <Column field="province" header="Prov." sortable style="width: 80px">
-            <template #body="{ data: row }: { data: AdditionalInterest }">
-              <span class="text-sm text-surface-500">{{ row.province ?? "—" }}</span>
-            </template>
-          </Column>
-
-          <Column field="postal_code" header="Postal" style="width: 100px">
-            <template #body="{ data: row }: { data: AdditionalInterest }">
-              <span class="text-sm text-surface-700">{{ row.postal_code ?? "—" }}</span>
-            </template>
-          </Column>
-
-          <Column header="Created" style="width: 110px">
-            <template #body="{ data: row }: { data: AdditionalInterest }">
-              <span class="text-sm text-surface-700">{{
-                row.created_at ? formatDate(row.created_at) : "—"
-              }}</span>
-            </template>
-          </Column>
-
-          <!-- Actions -->
-          <Column header="" style="width: 90px">
-            <template #body="{ data: row }: { data: AdditionalInterest }">
-              <div class="flex gap-1">
-                <Button
-                  icon="pi pi-pencil"
-                  size="small"
-                  severity="secondary"
-                  text
-                  rounded
-                  v-tooltip.top="'Edit'"
-                  @click="openEdit(row)"
-                />
-                <Button
-                  icon="pi pi-trash"
-                  size="small"
-                  severity="danger"
-                  text
-                  rounded
-                  v-tooltip.top="'Delete'"
-                  @click="confirmDelete(row)"
-                />
-              </div>
-            </template>
-          </Column>
-        </DataTable>
-
-        <p v-if="totalOverflow" class="text-xs text-surface-400 mt-2 m-0">
-          Showing first 100 contacts. Use search to narrow results.
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
+          Additional Interests
+        </h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
+          Mortgagees, lienholders, and additional insured contacts
         </p>
-      </template>
-    </Card>
+      </div>
+      <Button label="New Additional Interest" icon="pi pi-plus" size="small" @click="openNew" />
+    </header>
+
+    <!-- Search toolbar -->
+    <section class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+      <IconField class="w-80 max-w-full">
+        <InputIcon class="pi pi-search" />
+        <InputText
+          v-model="search"
+          placeholder="Search by name, city or province…"
+          size="small"
+          class="w-full"
+        />
+      </IconField>
+      <span class="text-xs font-medium tabular-nums text-surface-500">
+        {{ filteredContacts.length }}
+        {{ filteredContacts.length === 1 ? "contact" : "contacts" }}
+      </span>
+    </section>
+
+    <!-- Table -->
+    <section class="im-panel overflow-hidden">
+      <DataTable
+        :value="filteredContacts"
+        :loading="loading"
+        paginator
+        :rows="15"
+        :rows-per-page-options="[15, 30, 50]"
+        size="small"
+        striped-rows
+        sort-field="name"
+        :sort-order="1"
+      >
+        <template #empty>
+          <span v-if="search">No contacts match "{{ search }}"</span>
+          <span v-else>No contacts found.</span>
+        </template>
+        <template #loading>Loading contacts…</template>
+
+        <Column field="name" header="Name" sortable style="min-width: 180px">
+          <template #body="{ data: row }: { data: AdditionalInterest }">
+            <span class="text-sm font-semibold text-surface-900">{{ row.name }}</span>
+          </template>
+        </Column>
+
+        <Column header="Address" style="min-width: 200px">
+          <template #body="{ data: row }: { data: AdditionalInterest }">
+            <span class="text-sm text-surface-700">{{ formatAddress(row) }}</span>
+          </template>
+        </Column>
+
+        <Column field="city" header="City" sortable style="min-width: 120px">
+          <template #body="{ data: row }: { data: AdditionalInterest }">
+            <span class="text-sm text-surface-700">{{ row.city ?? "—" }}</span>
+          </template>
+        </Column>
+
+        <Column field="province" header="Prov." sortable style="width: 80px">
+          <template #body="{ data: row }: { data: AdditionalInterest }">
+            <span class="text-sm text-surface-500">{{ row.province ?? "—" }}</span>
+          </template>
+        </Column>
+
+        <Column field="postal_code" header="Postal" style="width: 100px">
+          <template #body="{ data: row }: { data: AdditionalInterest }">
+            <span class="text-sm tabular-nums text-surface-700">{{
+              row.postal_code ?? "—"
+            }}</span>
+          </template>
+        </Column>
+
+        <Column header="Created" style="width: 110px">
+          <template #body="{ data: row }: { data: AdditionalInterest }">
+            <span class="text-sm tabular-nums text-surface-700">{{
+              row.created_at ? formatDate(row.created_at) : "—"
+            }}</span>
+          </template>
+        </Column>
+
+        <!-- Actions -->
+        <Column header="" style="width: 90px">
+          <template #body="{ data: row }: { data: AdditionalInterest }">
+            <div class="flex gap-1">
+              <Button
+                icon="pi pi-pencil"
+                size="small"
+                severity="secondary"
+                text
+                v-tooltip.top="'Edit'"
+                @click="openEdit(row)"
+              />
+              <Button
+                icon="pi pi-trash"
+                size="small"
+                severity="danger"
+                text
+                v-tooltip.top="'Delete'"
+                @click="confirmDelete(row)"
+              />
+            </div>
+          </template>
+        </Column>
+      </DataTable>
+
+      <div
+        v-if="totalOverflow"
+        class="border-t border-surface-200 bg-surface-50 px-4 py-2 text-xs text-surface-500"
+      >
+        Showing first 100 contacts. Use search to narrow results.
+      </div>
+    </section>
 
     <!-- Add / Edit dialog -->
     <ContactFormDialog
@@ -124,7 +137,6 @@ import { ref, computed, onMounted, onActivated } from "vue";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import Button from "primevue/button";
-import Card from "primevue/card";
 import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import InputText from "primevue/inputtext";

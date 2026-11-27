@@ -136,6 +136,7 @@ onActivated(() => {
             :context="{ contractType: 'auto', lineOfBusinessId: quote.line_of_business_id }"
             initial-source-key="quote"
             quote-proposal
+            auto-binder
             liability-slips
             class="ml-auto"
             :disabled="saving"

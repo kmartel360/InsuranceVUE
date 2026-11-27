@@ -3147,6 +3147,744 @@
         "title": "AuthUserResponse",
         "type": "object"
       },
+      "AutoCarrierBundle": {
+        "properties": {
+          "applied_pak_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Applied Pak Codes",
+            "type": "array"
+          },
+          "bundle_kind": {
+            "default": "fixed_package",
+            "enum": [
+              "mandatory_bundle",
+              "fixed_package",
+              "discount_bundle"
+            ],
+            "title": "Bundle Kind",
+            "type": "string"
+          },
+          "carrier_form_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Form Code"
+          },
+          "code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "included_items": {
+            "items": {
+              "$ref": "#/components/schemas/AutoCarrierBundleItem"
+            },
+            "title": "Included Items",
+            "type": "array"
+          },
+          "label": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "code",
+          "label"
+        ],
+        "title": "AutoCarrierBundle",
+        "type": "object"
+      },
+      "AutoCarrierBundleItem": {
+        "properties": {
+          "allowed_durations_months": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Allowed Durations Months",
+            "type": "array"
+          },
+          "allowed_limits": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Allowed Limits",
+            "type": "array"
+          },
+          "coverage_code": {
+            "title": "Coverage Code",
+            "type": "string"
+          },
+          "fixed_duration_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Duration Months"
+          },
+          "fixed_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Limit"
+          },
+          "limit_unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cad",
+                  "days"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Unit"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "coverage_code"
+        ],
+        "title": "AutoCarrierBundleItem",
+        "type": "object"
+      },
+      "AutoCarrierOfferingEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AutoCarrierOfferingResponse"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "AutoCarrierOfferingEnvelope",
+        "type": "object"
+      },
+      "AutoCarrierOfferingItem": {
+        "properties": {
+          "allowed_deductibles": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Allowed Deductibles",
+            "type": "array"
+          },
+          "allowed_durations_months": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Allowed Durations Months",
+            "type": "array"
+          },
+          "allowed_limits": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Allowed Limits",
+            "type": "array"
+          },
+          "availability": {
+            "default": "unverified",
+            "enum": [
+              "available",
+              "bundled_only",
+              "built_in",
+              "grandfathered",
+              "unavailable",
+              "unverified"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "carrier_form_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Form Code"
+          },
+          "carrier_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Label"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "deductible_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NumericRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NumericRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit_unit": {
+            "default": "cad",
+            "enum": [
+              "cad",
+              "days"
+            ],
+            "title": "Limit Unit",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "scope": {
+            "default": "vehicle",
+            "enum": [
+              "vehicle",
+              "policy",
+              "operator"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "AutoCarrierOfferingItem",
+        "type": "object"
+      },
+      "AutoCarrierOfferingResponse": {
+        "properties": {
+          "ab_death_funeral_coupled": {
+            "title": "Ab Death Funeral Coupled",
+            "type": "boolean"
+          },
+          "ab_scope": {
+            "enum": [
+              "vehicle",
+              "policy",
+              "hybrid",
+              "unverified"
+            ],
+            "title": "Ab Scope",
+            "type": "string"
+          },
+          "bundles": {
+            "items": {
+              "$ref": "#/components/schemas/AutoCarrierBundle"
+            },
+            "title": "Bundles",
+            "type": "array"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "has_preset": {
+            "title": "Has Preset",
+            "type": "boolean"
+          },
+          "insurance_company_id": {
+            "title": "Insurance Company Id",
+            "type": "integer"
+          },
+          "insurance_company_name": {
+            "title": "Insurance Company Name",
+            "type": "string"
+          },
+          "is_configured": {
+            "title": "Is Configured",
+            "type": "boolean"
+          },
+          "jurisdiction": {
+            "title": "Jurisdiction",
+            "type": "string"
+          },
+          "market_segment": {
+            "enum": [
+              "standard",
+              "non_standard"
+            ],
+            "title": "Market Segment",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "offerings": {
+            "items": {
+              "$ref": "#/components/schemas/AutoCarrierOfferingItem"
+            },
+            "title": "Offerings",
+            "type": "array"
+          },
+          "policy_terms_months": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Policy Terms Months",
+            "type": "array"
+          },
+          "preset_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Key"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "insurance_company_id",
+          "insurance_company_name",
+          "is_configured",
+          "has_preset",
+          "schema_version",
+          "jurisdiction",
+          "product",
+          "market_segment",
+          "policy_terms_months",
+          "ab_scope",
+          "ab_death_funeral_coupled"
+        ],
+        "title": "AutoCarrierOfferingResponse",
+        "type": "object"
+      },
+      "AutoCarrierOfferingUpsertRequest": {
+        "properties": {
+          "ab_death_funeral_coupled": {
+            "default": false,
+            "title": "Ab Death Funeral Coupled",
+            "type": "boolean"
+          },
+          "ab_scope": {
+            "default": "unverified",
+            "enum": [
+              "vehicle",
+              "policy",
+              "hybrid",
+              "unverified"
+            ],
+            "title": "Ab Scope",
+            "type": "string"
+          },
+          "bundles": {
+            "items": {
+              "$ref": "#/components/schemas/AutoCarrierBundle"
+            },
+            "title": "Bundles",
+            "type": "array"
+          },
+          "market_segment": {
+            "default": "standard",
+            "enum": [
+              "standard",
+              "non_standard"
+            ],
+            "title": "Market Segment",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "offerings": {
+            "items": {
+              "$ref": "#/components/schemas/AutoCarrierOfferingItem"
+            },
+            "title": "Offerings",
+            "type": "array"
+          },
+          "policy_terms_months": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Policy Terms Months",
+            "type": "array"
+          }
+        },
+        "title": "AutoCarrierOfferingUpsertRequest",
+        "type": "object"
+      },
+      "AutoOfferingCatalogueDefinition": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "day_limit_presets": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Day Limit Presets",
+            "type": "array"
+          },
+          "deductible_presets": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Deductible Presets",
+            "type": "array"
+          },
+          "default_scope": {
+            "enum": [
+              "vehicle",
+              "policy",
+              "operator"
+            ],
+            "title": "Default Scope",
+            "type": "string"
+          },
+          "duration_month_presets": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Duration Month Presets",
+            "type": "array"
+          },
+          "group": {
+            "enum": [
+              "core",
+              "physical_damage",
+              "endorsement",
+              "protection"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limit_presets": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Limit Presets",
+            "type": "array"
+          },
+          "limit_unit": {
+            "default": "cad",
+            "enum": [
+              "cad",
+              "days"
+            ],
+            "title": "Limit Unit",
+            "type": "string"
+          },
+          "supports_day_limits": {
+            "default": false,
+            "title": "Supports Day Limits",
+            "type": "boolean"
+          },
+          "supports_deductibles": {
+            "default": false,
+            "title": "Supports Deductibles",
+            "type": "boolean"
+          },
+          "supports_durations": {
+            "default": false,
+            "title": "Supports Durations",
+            "type": "boolean"
+          },
+          "supports_limits": {
+            "default": false,
+            "title": "Supports Limits",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "group",
+          "default_scope"
+        ],
+        "title": "AutoOfferingCatalogueDefinition",
+        "type": "object"
+      },
+      "AutoOfferingCatalogueEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AutoOfferingCatalogueResponse"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "AutoOfferingCatalogueEnvelope",
+        "type": "object"
+      },
+      "AutoOfferingCatalogueResponse": {
+        "properties": {
+          "ab_scopes": {
+            "items": {
+              "enum": [
+                "vehicle",
+                "policy",
+                "hybrid",
+                "unverified"
+              ],
+              "type": "string"
+            },
+            "title": "Ab Scopes",
+            "type": "array"
+          },
+          "availability_statuses": {
+            "items": {
+              "enum": [
+                "available",
+                "bundled_only",
+                "built_in",
+                "grandfathered",
+                "unavailable",
+                "unverified"
+              ],
+              "type": "string"
+            },
+            "title": "Availability Statuses",
+            "type": "array"
+          },
+          "bundle_kinds": {
+            "items": {
+              "enum": [
+                "mandatory_bundle",
+                "fixed_package",
+                "discount_bundle"
+              ],
+              "type": "string"
+            },
+            "title": "Bundle Kinds",
+            "type": "array"
+          },
+          "definitions": {
+            "items": {
+              "$ref": "#/components/schemas/AutoOfferingCatalogueDefinition"
+            },
+            "title": "Definitions",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "enum": [
+                "core",
+                "physical_damage",
+                "endorsement",
+                "protection"
+              ],
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "jurisdiction": {
+            "title": "Jurisdiction",
+            "type": "string"
+          },
+          "limit_units": {
+            "items": {
+              "enum": [
+                "cad",
+                "days"
+              ],
+              "type": "string"
+            },
+            "title": "Limit Units",
+            "type": "array"
+          },
+          "market_segments": {
+            "items": {
+              "enum": [
+                "standard",
+                "non_standard"
+              ],
+              "type": "string"
+            },
+            "title": "Market Segments",
+            "type": "array"
+          },
+          "pak_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pak Codes",
+            "type": "array"
+          },
+          "policy_term_options": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Policy Term Options",
+            "type": "array"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "scopes": {
+            "items": {
+              "enum": [
+                "vehicle",
+                "policy",
+                "operator"
+              ],
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "jurisdiction",
+          "product",
+          "market_segments",
+          "policy_term_options",
+          "ab_scopes",
+          "availability_statuses",
+          "groups",
+          "scopes",
+          "limit_units",
+          "bundle_kinds",
+          "pak_codes",
+          "definitions"
+        ],
+        "title": "AutoOfferingCatalogueResponse",
+        "type": "object"
+      },
       "AvailableVariablesEnvelope": {
         "properties": {
           "data": {
@@ -12531,6 +13269,11 @@
             ],
             "title": "Address2"
           },
+          "auto_offerings_configured": {
+            "default": false,
+            "title": "Auto Offerings Configured",
+            "type": "boolean"
+          },
           "city": {
             "anyOf": [
               {
@@ -14607,6 +15350,45 @@
           "message"
         ],
         "title": "MessageResponse",
+        "type": "object"
+      },
+      "NumericRange": {
+        "properties": {
+          "increment": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Increment"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          }
+        },
+        "title": "NumericRange",
         "type": "object"
       },
       "OrganizationDeleteResponse": {
@@ -31016,6 +31798,27 @@
         ]
       }
     },
+    "/api/auto-offerings/catalogue": {
+      "get": {
+        "operationId": "get_auto_offerings_catalogue_endpoint_api_auto_offerings_catalogue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoOfferingCatalogueEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Auto Offerings Catalogue Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      }
+    },
     "/api/budgets": {
       "get": {
         "description": "List personal budget items for the current user with optional filtering/pagination.",
@@ -36589,6 +37392,140 @@
           }
         },
         "summary": "Update Insurance Company Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      }
+    },
+    "/api/insurance-companies/{company_id}/auto-offerings": {
+      "get": {
+        "operationId": "get_carrier_auto_offerings_endpoint_api_insurance_companies__company_id__auto_offerings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCarrierOfferingEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Carrier Auto Offerings Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      },
+      "put": {
+        "operationId": "upsert_carrier_auto_offerings_endpoint_api_insurance_companies__company_id__auto_offerings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoCarrierOfferingUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCarrierOfferingEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsert Carrier Auto Offerings Endpoint",
+        "tags": [
+          "Reference Catalogues"
+        ]
+      }
+    },
+    "/api/insurance-companies/{company_id}/auto-offerings/apply-preset": {
+      "post": {
+        "operationId": "apply_carrier_auto_offerings_preset_endpoint_api_insurance_companies__company_id__auto_offerings_apply_preset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "title": "Company Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCarrierOfferingEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Carrier Auto Offerings Preset Endpoint",
         "tags": [
           "Reference Catalogues"
         ]

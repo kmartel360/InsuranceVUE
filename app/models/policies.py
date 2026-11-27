@@ -3,6 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
+import sqlalchemy as sa
 from sqlalchemy import CheckConstraint
 from sqlalchemy.orm import backref as sa_backref
 
@@ -122,6 +123,68 @@ class ShortRateCancellationTable(db.Model):
 
     def __repr__(self):
         return f"<ShortRateCancellationTable {self.name} ({self.table_type})>"
+
+
+class AutoCarrierOffering(db.Model):
+    """Per-insurer Ontario Private Passenger Auto coverage, endorsement, and bundle matrix."""
+
+    __tablename__ = "auto_carrier_offering"
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    insurance_company_id = db.Column(
+        db.Integer,
+        db.ForeignKey("insurance_company.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    schema_version = db.Column(db.Integer, nullable=False, default=1, server_default="1")
+    jurisdiction = db.Column(db.String(8), nullable=False, default="ON", server_default="ON")
+    product = db.Column(
+        db.String(64),
+        nullable=False,
+        default="private_passenger_auto",
+        server_default="private_passenger_auto",
+    )
+    market_segment = db.Column(
+        db.String(32),
+        nullable=False,
+        default="standard",
+        server_default="standard",
+    )
+    policy_terms_months = db.Column(db.JSON, nullable=False, default=lambda: [12])
+    ab_scope = db.Column(
+        db.String(32),
+        nullable=False,
+        default="unverified",
+        server_default="unverified",
+    )
+    ab_death_funeral_coupled = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False,
+        server_default=sa.false(),
+    )
+    offerings = db.Column(db.JSON, nullable=False, default=list)
+    bundles = db.Column(db.JSON, nullable=False, default=list)
+    notes = db.Column(db.Text, nullable=True)
+    updated_by = db.Column(db.String(255), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now, server_default=sa.func.now())
+    updated_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+        server_default=sa.func.now(),
+    )
+
+    insurance_company = db.relationship(
+        "InsuranceCompany",
+        backref=db.backref("auto_offering", uselist=False, cascade="all, delete-orphan"),
+    )
+
+    def __repr__(self):
+        return f"<AutoCarrierOffering company={self.insurance_company_id} ({self.jurisdiction})>"
 
 
 class Policy(db.Model):

@@ -82,143 +82,144 @@
     />
 
     <!-- ── Filters (Calendar & List views) ───────────────────────────────── -->
-    <Card v-if="viewMode !== 'queue'">
-      <template #content>
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <div>
-            <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >Status</label
-            >
-            <Select
-              v-model="filters.status"
-              :options="statusOptions"
-              option-label="label"
-              option-value="value"
-              class="w-full"
-              @change="applyFilters"
-            />
-          </div>
-          <div>
-            <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >Type</label
-            >
-            <Select
-              v-model="filters.activity_type"
-              :options="typeOptions"
-              option-label="label"
-              option-value="value"
-              class="w-full"
-              @change="applyFilters"
-            />
-          </div>
-          <div>
-            <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >Priority</label
-            >
-            <Select
-              v-model="filters.priority"
-              :options="priorityOptions"
-              option-label="label"
-              option-value="value"
-              class="w-full"
-              @change="applyFilters"
-            />
-          </div>
-          <div>
-            <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >Client Code</label
-            >
+    <section v-if="viewMode !== 'queue'" class="im-panel p-4">
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div>
+          <label
+            class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >Status</label
+          >
+          <Select
+            v-model="filters.status"
+            :options="statusOptions"
+            option-label="label"
+            option-value="value"
+            size="small"
+            class="w-full"
+            @change="applyFilters"
+          />
+        </div>
+        <div>
+          <label
+            class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >Type</label
+          >
+          <Select
+            v-model="filters.activity_type"
+            :options="typeOptions"
+            option-label="label"
+            option-value="value"
+            size="small"
+            class="w-full"
+            @change="applyFilters"
+          />
+        </div>
+        <div>
+          <label
+            class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >Priority</label
+          >
+          <Select
+            v-model="filters.priority"
+            :options="priorityOptions"
+            option-label="label"
+            option-value="value"
+            size="small"
+            class="w-full"
+            @change="applyFilters"
+          />
+        </div>
+        <div>
+          <label
+            class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >Client Code</label
+          >
+          <InputText
+            v-model="filters.client_customer_code"
+            placeholder="e.g. ABC001"
+            size="small"
+            class="w-full tabular-nums"
+            @keyup.enter="applyFilters"
+          />
+        </div>
+        <div>
+          <label
+            class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >Search Title</label
+          >
+          <IconField>
+            <InputIcon class="pi pi-search" />
             <InputText
-              v-model="filters.client_customer_code"
-              placeholder="e.g. ABC001"
+              v-model="filters.search"
+              placeholder="Search…"
+              size="small"
               class="w-full"
               @keyup.enter="applyFilters"
             />
-          </div>
-          <div>
-            <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >Search Title</label
-            >
-            <IconField>
-              <InputIcon class="pi pi-search" />
-              <InputText
-                v-model="filters.search"
-                placeholder="Search…"
-                class="w-full"
-                @keyup.enter="applyFilters"
-              />
-            </IconField>
-          </div>
+          </IconField>
         </div>
+      </div>
 
-        <!-- Google Calendar indicator -->
-        <div
-          v-if="gcalConnected"
-          class="mt-3 flex flex-wrap items-center gap-3 px-3 py-2 bg-emerald-50 rounded-[2px] border border-emerald-200 border-l-[3px] border-l-emerald-600 dark:border-emerald-800/60 dark:bg-emerald-950/40"
+      <!-- Google Calendar indicator -->
+      <div
+        v-if="gcalConnected"
+        class="mt-3 flex flex-wrap items-center gap-3 rounded-[2px] border border-emerald-200 border-l-[3px] border-l-emerald-600 bg-emerald-50 px-3 py-2 dark:border-emerald-800/60 dark:bg-emerald-950/40"
+      >
+        <i class="pi pi-google text-xs text-emerald-700 dark:text-emerald-400" />
+        <span class="flex-1 text-xs text-emerald-800 dark:text-emerald-200">
+          Google Calendar connected
+          <span v-if="gcalEmail" class="ml-1 font-semibold">{{ gcalEmail }}</span>
+          <span class="ml-1 text-xs text-emerald-700/80 dark:text-emerald-300/80"
+            >(green events)</span
+          >
+        </span>
+        <span v-if="gcalLastSynced" class="shrink-0 text-xs text-emerald-700 dark:text-emerald-300">
+          Synced {{ gcalLastSyncedLabel }}
+        </span>
+        <span class="shrink-0 text-xs text-emerald-700/80 dark:text-emerald-300/80"
+          >&middot; auto-syncs every 5 min</span
         >
-          <i class="pi pi-google text-emerald-700 dark:text-emerald-400 text-xs" />
-          <span class="text-xs text-emerald-800 dark:text-emerald-200 flex-1">
-            Google Calendar connected
-            <span v-if="gcalEmail" class="font-semibold ml-1">{{ gcalEmail }}</span>
-            <span class="text-xs text-emerald-700/80 dark:text-emerald-300/80 ml-1"
-              >(green events)</span
-            >
-          </span>
-          <span v-if="gcalLastSynced" class="text-xs text-emerald-700 dark:text-emerald-300 shrink-0">
-            Synced {{ gcalLastSyncedLabel }}
-          </span>
-          <span class="text-xs text-emerald-700/80 dark:text-emerald-300/80 shrink-0"
-            >&middot; auto-syncs every 5 min</span
-          >
-          <RouterLink
-            to="/account-settings?tab=integrations"
-            class="text-xs font-semibold text-emerald-800 dark:text-emerald-300 underline shrink-0"
-          >
-            Manage connection
-          </RouterLink>
-        </div>
+        <RouterLink
+          to="/account-settings?tab=integrations"
+          class="shrink-0 text-xs font-semibold text-emerald-800 underline dark:text-emerald-300"
+        >
+          Manage connection
+        </RouterLink>
+      </div>
 
-        <!-- List mode bulk actions -->
-        <div
-          v-if="viewMode === 'list' && selected.length"
-          class="mt-3 flex items-center gap-3 px-3 py-2 bg-surface-50 rounded-[2px] border border-surface-200"
-        >
-          <span class="text-xs text-surface-700 tabular-nums">
-            <span class="font-semibold text-surface-900">{{ selected.length }}</span> selected
-          </span>
-          <Button
-            v-if="canBulkClose"
-            label="Close Selected"
-            icon="pi pi-check"
-            size="small"
-            severity="success"
-            @click="bulkClose"
-          />
-          <Button
-            v-if="canBulkOpen"
-            label="Reopen Selected"
-            icon="pi pi-refresh"
-            size="small"
-            severity="warn"
-            @click="bulkOpen"
-          />
-          <Button label="Clear" size="small" severity="secondary" text @click="selected = []" />
-        </div>
-      </template>
-    </Card>
+      <!-- List mode bulk actions -->
+      <div
+        v-if="viewMode === 'list' && selected.length"
+        class="mt-3 flex items-center gap-3 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2"
+      >
+        <span class="text-xs tabular-nums text-surface-700">
+          <span class="font-semibold text-surface-900">{{ selected.length }}</span> selected
+        </span>
+        <Button
+          v-if="canBulkClose"
+          label="Close Selected"
+          icon="pi pi-check"
+          size="small"
+          severity="success"
+          @click="bulkClose"
+        />
+        <Button
+          v-if="canBulkOpen"
+          label="Reopen Selected"
+          icon="pi pi-refresh"
+          size="small"
+          severity="warn"
+          @click="bulkOpen"
+        />
+        <Button label="Clear" size="small" severity="secondary" text @click="selected = []" />
+      </div>
+    </section>
 
     <!-- ── Calendar View ─────────────────────────────────────────────────── -->
     <template v-if="viewMode === 'calendar'">
-      <Card>
-        <template #content>
-          <FullCalendar ref="calendarRef" :options="calendarOptions" class="icm-calendar" />
-        </template>
-      </Card>
+      <section class="im-panel p-4">
+        <FullCalendar ref="calendarRef" :options="calendarOptions" class="icm-calendar" />
+      </section>
 
       <!-- Unscheduled activities -->
       <section v-if="unscheduledActivities.length > 0" class="im-panel overflow-hidden">
@@ -230,15 +231,15 @@
             <span class="text-xs text-surface-400">(open, no follow-up date set)</span>
           </div>
         </div>
-        <div class="p-4 flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-2 p-4">
           <button
             v-for="a in unscheduledActivities"
             :key="a.id"
             type="button"
-            class="flex items-center gap-2 px-2.5 py-1.5 rounded-[2px] border border-surface-200 bg-surface-50 cursor-pointer hover:bg-surface-100 transition-colors text-left"
+            class="flex cursor-pointer items-center gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-2.5 py-1.5 text-left transition-colors hover:bg-surface-100"
             @click="openEdit(a)"
           >
-            <span :class="['h-1.5 w-1.5 rounded-none shrink-0', priorityDotClass(a.priority)]" />
+            <span :class="['h-1.5 w-1.5 shrink-0 rounded-none', priorityDotClass(a.priority)]" />
             <span class="text-xs font-semibold text-surface-900">{{ a.title }}</span>
             <span v-if="a.client_name" class="text-xs text-surface-500">{{ a.client_name }}</span>
           </button>
@@ -248,134 +249,137 @@
 
     <!-- ── List View ─────────────────────────────────────────────────────── -->
     <template v-else-if="viewMode === 'list'">
-      <Card>
-        <template #content>
-          <DataTable
-            v-model:selection="selected"
-            :value="activities"
-            :loading="loading"
-            size="small"
-            data-key="id"
-            :row-class="() => 'cursor-pointer'"
-            @row-click="onRowClick"
-          >
-            <template #empty>
-              <div class="text-sm text-surface-400 py-8 text-center">No activities found</div>
+      <section class="im-panel overflow-hidden">
+        <DataTable
+          v-model:selection="selected"
+          :value="activities"
+          :loading="loading"
+          size="small"
+          data-key="id"
+          :row-class="() => 'cursor-pointer'"
+          @row-click="onRowClick"
+        >
+          <template #empty>
+            <div class="py-8 text-center text-sm text-surface-400">No activities found</div>
+          </template>
+
+          <Column selection-mode="multiple" style="width: 44px" />
+
+          <Column field="created_at" header="Created" style="width: 140px">
+            <template #body="{ data }">
+              <span class="text-sm tabular-nums text-surface-700">{{
+                fmtDateTime(data.created_at)
+              }}</span>
             </template>
+          </Column>
 
-            <Column selection-mode="multiple" style="width: 44px" />
+          <Column field="activity_type" header="Type" style="width: 160px">
+            <template #body="{ data }">
+              <span class="text-sm text-surface-700">
+                {{ data.related_document_category || typeLabel(data.activity_type) }}
+              </span>
+            </template>
+          </Column>
 
-            <Column field="created_at" header="Created" style="width: 140px">
-              <template #body="{ data }">
-                <span class="text-sm text-surface-700">{{ fmtDateTime(data.created_at) }}</span>
-              </template>
-            </Column>
+          <Column header="Client" style="min-width: 140px">
+            <template #body="{ data }">
+              <RouterLink
+                v-if="data.client_customer_code"
+                :to="`/accounts/${data.client_customer_code}`"
+                class="text-sm font-semibold text-surface-900 no-underline hover:text-primary hover:underline"
+                @click.stop
+              >
+                {{ data.client_name || data.client_customer_code }}
+              </RouterLink>
+              <span v-else class="text-surface-300">—</span>
+            </template>
+          </Column>
 
-            <Column field="activity_type" header="Type" style="width: 160px">
-              <template #body="{ data }">
-                <span class="text-sm text-surface-700">
-                  {{ data.related_document_category || typeLabel(data.activity_type) }}
-                </span>
-              </template>
-            </Column>
+          <Column field="title" header="Title" style="min-width: 200px">
+            <template #body="{ data }">
+              <span class="text-sm font-semibold text-surface-900">{{ data.title }}</span>
+            </template>
+          </Column>
 
-            <Column header="Client" style="min-width: 140px">
-              <template #body="{ data }">
-                <RouterLink
-                  v-if="data.client_customer_code"
-                  :to="`/accounts/${data.client_customer_code}`"
-                  class="text-sm font-semibold text-primary hover:underline"
-                  @click.stop
-                >
-                  {{ data.client_name || data.client_customer_code }}
-                </RouterLink>
-                <span v-else class="text-surface-300">—</span>
-              </template>
-            </Column>
+          <Column header="Policy" style="width: 140px">
+            <template #body="{ data }">
+              <span v-if="data.related_policy_number" class="text-sm tabular-nums text-surface-700">
+                {{ data.related_policy_number }}
+              </span>
+              <span v-else class="text-surface-300">—</span>
+            </template>
+          </Column>
 
-            <Column field="title" header="Title" style="min-width: 200px">
-              <template #body="{ data }">
-                <span class="text-sm font-semibold text-surface-900">{{ data.title }}</span>
-              </template>
-            </Column>
+          <Column field="priority" header="Priority" style="width: 100px">
+            <template #body="{ data }">
+              <Tag
+                :value="data.priority?.toUpperCase()"
+                :severity="prioritySeverity(data.priority)"
+              />
+            </template>
+          </Column>
 
-            <Column header="Policy" style="width: 140px">
-              <template #body="{ data }">
-                <span v-if="data.related_policy_number" class="text-sm text-surface-700">
-                  {{ data.related_policy_number }}
-                </span>
-                <span v-else class="text-surface-300">—</span>
-              </template>
-            </Column>
+          <Column field="status" header="Status" style="width: 100px">
+            <template #body="{ data }">
+              <Tag
+                :value="data.status === 'open' ? 'Open' : 'Closed'"
+                :severity="data.status === 'open' ? 'success' : 'secondary'"
+                class="cursor-pointer"
+                @click.stop="toggleStatus(data)"
+              />
+            </template>
+          </Column>
 
-            <Column field="priority" header="Priority" style="width: 100px">
-              <template #body="{ data }">
-                <Tag
-                  :value="data.priority?.toUpperCase()"
-                  :severity="prioritySeverity(data.priority)"
+          <Column field="follow_up_date" header="Follow Up" style="width: 120px">
+            <template #body="{ data }">
+              <span
+                v-if="data.follow_up_date"
+                :class="
+                  isOverdue(data.follow_up_date) && data.status === 'open'
+                    ? 'text-sm font-semibold tabular-nums text-red-600'
+                    : 'text-sm tabular-nums text-surface-700'
+                "
+              >
+                {{ fmtDate(data.follow_up_date) }}
+              </span>
+              <span v-else class="text-surface-300">—</span>
+            </template>
+          </Column>
+
+          <Column header="" style="width: 80px">
+            <template #body="{ data }">
+              <div class="flex items-center gap-1" @click.stop>
+                <Button
+                  icon="pi pi-pencil"
+                  text
+                  size="small"
+                  severity="secondary"
+                  class="h-7! w-7!"
+                  v-tooltip.top="'Edit'"
+                  @click="openEdit(data)"
                 />
-              </template>
-            </Column>
+              </div>
+            </template>
+          </Column>
+        </DataTable>
 
-            <Column field="status" header="Status" style="width: 100px">
-              <template #body="{ data }">
-                <Tag
-                  :value="data.status === 'open' ? 'Open' : 'Closed'"
-                  :severity="data.status === 'open' ? 'success' : 'secondary'"
-                  class="cursor-pointer"
-                  @click.stop="toggleStatus(data)"
-                />
-              </template>
-            </Column>
-
-            <Column field="follow_up_date" header="Follow Up" style="width: 120px">
-              <template #body="{ data }">
-                <span
-                  v-if="data.follow_up_date"
-                  :class="
-                    isOverdue(data.follow_up_date) && data.status === 'open'
-                      ? 'text-sm font-semibold text-red-600'
-                      : 'text-sm text-surface-700'
-                  "
-                >
-                  {{ fmtDate(data.follow_up_date) }}
-                </span>
-                <span v-else class="text-surface-300">—</span>
-              </template>
-            </Column>
-
-            <Column header="" style="width: 80px">
-              <template #body="{ data }">
-                <div class="flex items-center gap-1" @click.stop>
-                  <Button
-                    icon="pi pi-pencil"
-                    text
-                    size="small"
-                    severity="secondary"
-                    class="h-7! w-7!"
-                    v-tooltip.top="'Edit'"
-                    @click="openEdit(data)"
-                  />
-                </div>
-              </template>
-            </Column>
-          </DataTable>
-
-          <!-- Pagination -->
-          <div v-if="total > perPage" class="flex items-center justify-between mt-4">
-            <span class="text-sm text-surface-500">
-              Showing {{ (page - 1) * perPage + 1 }}–{{ Math.min(page * perPage, total) }} of
-              <span class="font-semibold text-surface-900">{{ total }}</span>
-            </span>
-            <Paginator
-              :rows="perPage"
-              :total-records="total"
-              :first="(page - 1) * perPage"
-              @page="onPageChange"
-            />
-          </div>
-        </template>
-      </Card>
+        <!-- Pagination -->
+        <div
+          v-if="total > perPage"
+          class="flex items-center justify-between border-t border-surface-200 bg-surface-50 px-4 py-2.5"
+        >
+          <span class="text-xs tabular-nums text-surface-500">
+            Showing {{ (page - 1) * perPage + 1 }}–{{ Math.min(page * perPage, total) }} of
+            <span class="font-semibold text-surface-900">{{ total }}</span>
+          </span>
+          <Paginator
+            :rows="perPage"
+            :total-records="total"
+            :first="(page - 1) * perPage"
+            @page="onPageChange"
+          />
+        </div>
+      </section>
     </template>
 
     <!-- ── Dialogs ───────────────────────────────────────────────────────── -->
@@ -401,7 +405,6 @@
 import { ref, computed, watch, onMounted, onUnmounted, onActivated, onDeactivated } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
-import Card from "primevue/card";
 import Button from "primevue/button";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
@@ -604,15 +607,15 @@ const priorityOptions = [
 // ─── Calendar helpers ─────────────────────────────────────────────────────────
 
 const PRIORITY_COLORS: Record<string, string> = {
-  urgent: "#ef4444",
-  high: "#f97316",
-  medium: "#3b82f6",
-  low: "#64748b",
+  urgent: "#dc2626",
+  high: "#d97706",
+  medium: "#273f57",
+  low: "#6b7280",
 };
 
 function priorityColor(priority: string, closed = false): string {
   if (closed) return "#9ca3af";
-  return PRIORITY_COLORS[priority] ?? "#3b82f6";
+  return PRIORITY_COLORS[priority] ?? "#273f57";
 }
 
 function mapToCalendarEvent(a: ClientActivity) {
@@ -941,13 +944,13 @@ function prioritySeverity(priority: string | undefined): string {
 function priorityDotClass(priority: string): string {
   switch (priority) {
     case "urgent":
-      return "bg-red-500";
+      return "bg-red-600";
     case "high":
-      return "bg-orange-500";
+      return "bg-amber-500";
     case "medium":
-      return "bg-blue-500";
+      return "bg-navy-700";
     case "low":
-      return "bg-slate-400";
+      return "bg-surface-400";
     default:
       return "bg-surface-400";
   }
@@ -1117,10 +1120,10 @@ onUnmounted(() => {
 </script>
 
 <style>
-/* ── FullCalendar v7 (Breezy theme, indigo palette) — brand-match override ── */
+/* ── FullCalendar v7 (Breezy theme) — InsureManager v2.0 Brokerage Navy override ── */
 .icm-calendar {
-  --fc-breezy-primary: #6366f1;
-  --fc-breezy-primary-over: #4f46e5;
+  --fc-breezy-primary: #273f57;
+  --fc-breezy-primary-over: #152638;
   font-family: Inter, system-ui, sans-serif;
 }
 

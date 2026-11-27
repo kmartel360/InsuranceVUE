@@ -4,7 +4,6 @@ import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 
 import Button from "primevue/button";
-import Card from "primevue/card";
 import Column from "primevue/column";
 import DataTable from "primevue/datatable";
 import Divider from "primevue/divider";
@@ -835,12 +834,12 @@ onMounted(() => {
 </script>
 
 <template>
-  <div>
+  <div class="space-y-4">
     <!-- Page Header -->
-    <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
-      <div>
-        <h2 class="text-2xl font-bold text-surface-900 m-0">My Profile</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">My Profile</h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
           View your brokerage profile, manage your phone numbers, security, and connected accounts
         </p>
       </div>
@@ -853,7 +852,7 @@ onMounted(() => {
         size="small"
         @click="router.push(`/admin/users/${profile.id}/edit`)"
       />
-    </div>
+    </header>
 
     <Tabs v-model:value="activeTab">
       <TabList>
@@ -874,107 +873,109 @@ onMounted(() => {
       <TabPanels>
         <!-- ── Profile Tab ─────────────────────────────────────────────────── -->
         <TabPanel value="profile">
-          <div class="pt-4 space-y-4">
+          <div class="space-y-4 pt-2">
             <div v-if="profileLoading" class="space-y-4">
-              <Skeleton height="110px" />
-              <Skeleton height="160px" />
-              <Skeleton height="240px" />
+              <Skeleton height="110px" border-radius="2px" />
+              <Skeleton height="160px" border-radius="2px" />
+              <Skeleton height="240px" border-radius="2px" />
             </div>
 
             <template v-else-if="profile">
-              <!-- Identity Summary Card -->
-              <Card>
-                <template #content>
-                  <div class="flex flex-wrap items-center justify-between gap-4">
-                    <div class="flex items-center gap-4">
-                      <div
-                        class="w-14 h-14 rounded-full bg-primary/10 text-primary flex items-center justify-center text-lg font-bold shrink-0"
-                      >
-                        {{ avatarInitials }}
+              <!-- Identity Summary Panel -->
+              <section class="im-panel p-4">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                  <div class="flex items-center gap-3.5">
+                    <div
+                      class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50 text-base font-bold text-surface-700"
+                    >
+                      {{ avatarInitials }}
+                    </div>
+                    <div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="m-0 text-lg font-semibold tracking-tight text-surface-900">
+                          {{ displayName }}
+                        </h3>
+                        <Tag
+                          :value="profile.active ? 'Active' : 'Inactive'"
+                          :severity="profile.active ? 'success' : 'danger'"
+                        />
+                        <Tag
+                          v-if="profile.is_admin"
+                          value="Administrator"
+                          severity="info"
+                          icon="pi pi-shield"
+                        />
                       </div>
-                      <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                          <h3 class="text-lg font-semibold text-surface-900 m-0">
-                            {{ displayName }}
-                          </h3>
-                          <Tag
-                            :value="profile.active ? 'Active' : 'Inactive'"
-                            :severity="profile.active ? 'success' : 'danger'"
-                          />
-                          <Tag
-                            v-if="profile.is_admin"
-                            value="Administrator"
-                            severity="info"
-                            icon="pi pi-shield"
-                          />
-                        </div>
-                        <p class="text-sm text-surface-600 m-0 mt-1">
-                          {{ profile.email }}
-                          <span v-if="profile.username" class="text-surface-400">
-                            · @{{ profile.username }}
-                          </span>
-                        </p>
-                        <p class="text-xs text-surface-500 m-0 mt-1">
-                          {{ profile.brokerage_name || "No brokerage assigned" }}
-                          <span v-if="profile.branch_name"> · {{ profile.branch_name }}</span>
-                          <span v-if="profile.department"> · {{ profile.department }}</span>
-                        </p>
-                      </div>
-                    </div>
-
-                    <div class="flex items-center gap-2 text-xs text-surface-500">
-                      <i class="pi pi-lock text-surface-400" />
-                      <span>Identity managed by administrator</span>
-                    </div>
-                  </div>
-                </template>
-              </Card>
-
-              <!-- Phone Numbers Card (Self-Service, Locked by Default) -->
-              <Card>
-                <template #content>
-                  <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                    <div class="flex items-center gap-2">
-                      <i class="pi pi-phone text-primary text-sm" />
-                      <span class="text-sm font-semibold text-surface-900">Phone Numbers</span>
-                      <Tag value="Self-Service" severity="secondary" />
-                    </div>
-                    <div v-if="!editingPhones">
-                      <Button
-                        label="Edit Phone Numbers"
-                        icon="pi pi-pencil"
-                        severity="secondary"
-                        outlined
-                        size="small"
-                        @click="startEditPhones"
-                      />
-                    </div>
-                    <div v-else class="flex items-center gap-2">
-                      <Button
-                        label="Cancel"
-                        severity="secondary"
-                        outlined
-                        size="small"
-                        :disabled="savingPhones"
-                        @click="cancelEditPhones"
-                      />
-                      <Button
-                        label="Save"
-                        icon="pi pi-check"
-                        size="small"
-                        :loading="savingPhones"
-                        @click="savePhones"
-                      />
+                      <p class="m-0 mt-1 text-sm text-surface-600">
+                        {{ profile.email }}
+                        <span v-if="profile.username" class="text-surface-400">
+                          · @{{ profile.username }}
+                        </span>
+                      </p>
+                      <p class="m-0 mt-0.5 text-xs text-surface-500">
+                        {{ profile.brokerage_name || "No brokerage assigned" }}
+                        <span v-if="profile.branch_name"> · {{ profile.branch_name }}</span>
+                        <span v-if="profile.department"> · {{ profile.department }}</span>
+                      </p>
                     </div>
                   </div>
 
+                  <div class="flex items-center gap-2 text-xs text-surface-500">
+                    <i class="pi pi-lock text-surface-400" />
+                    <span>Identity managed by administrator</span>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Phone Numbers Panel (Self-Service, Locked by Default) -->
+              <section class="im-panel overflow-hidden">
+                <div class="im-panel-header">
+                  <div class="flex items-center gap-2">
+                    <i class="pi pi-phone text-xs text-surface-500" />
+                    <h3
+                      class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Phone Numbers
+                    </h3>
+                    <Tag value="Self-Service" severity="secondary" />
+                  </div>
+                  <div v-if="!editingPhones">
+                    <Button
+                      label="Edit Phone Numbers"
+                      icon="pi pi-pencil"
+                      severity="secondary"
+                      outlined
+                      size="small"
+                      @click="startEditPhones"
+                    />
+                  </div>
+                  <div v-else class="flex items-center gap-2">
+                    <Button
+                      label="Cancel"
+                      severity="secondary"
+                      outlined
+                      size="small"
+                      :disabled="savingPhones"
+                      @click="cancelEditPhones"
+                    />
+                    <Button
+                      label="Save"
+                      icon="pi pi-check"
+                      size="small"
+                      :loading="savingPhones"
+                      @click="savePhones"
+                    />
+                  </div>
+                </div>
+
+                <div class="p-4">
                   <!-- Read-Only Locked Display -->
                   <template v-if="!editingPhones">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div class="p-3.5 rounded-lg border border-surface-200 bg-surface-50/60">
-                        <div class="flex items-center justify-between gap-2 mb-1">
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div class="rounded-[2px] border border-surface-200 bg-surface-50 p-3.5">
+                        <div class="mb-1 flex items-center justify-between gap-2">
                           <span
-                            class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                            class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                           >
                             Office Phone
                           </span>
@@ -984,15 +985,15 @@ onMounted(() => {
                             severity="success"
                           />
                         </div>
-                        <p class="text-sm font-medium text-surface-900 m-0">
+                        <p class="m-0 text-sm font-medium tabular-nums text-surface-900">
                           {{ resolvedOfficePhone || "Not set" }}
                         </p>
                       </div>
 
-                      <div class="p-3.5 rounded-lg border border-surface-200 bg-surface-50/60">
-                        <div class="flex items-center justify-between gap-2 mb-1">
+                      <div class="rounded-[2px] border border-surface-200 bg-surface-50 p-3.5">
+                        <div class="mb-1 flex items-center justify-between gap-2">
                           <span
-                            class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                            class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                           >
                             Mobile / Cell Phone
                           </span>
@@ -1002,42 +1003,44 @@ onMounted(() => {
                             severity="success"
                           />
                         </div>
-                        <p class="text-sm font-medium text-surface-900 m-0">
+                        <p class="m-0 text-sm font-medium tabular-nums text-surface-900">
                           {{ resolvedMobilePhone || "Not set" }}
                         </p>
                       </div>
                     </div>
-                    <p class="text-xs text-surface-500 m-0 mt-3">
+                    <p class="m-0 mt-3 text-xs text-surface-500">
                       Your primary phone number is used as your default broker contact number.
                     </p>
                   </template>
 
                   <!-- Unlocked Edit Mode -->
                   <template v-else>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                       <div>
                         <label
-                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                          class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                         >
                           Office Phone
                         </label>
                         <InputText
                           v-model="phoneForm.office_phone"
                           placeholder="e.g. (416) 555-0100"
-                          class="w-full"
+                          size="small"
+                          class="w-full tabular-nums"
                           @input="onPhoneInputChange"
                         />
                       </div>
                       <div>
                         <label
-                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                          class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                         >
                           Mobile / Cell Phone
                         </label>
                         <InputText
                           v-model="phoneForm.mobile_phone"
                           placeholder="e.g. (416) 555-0199"
-                          class="w-full"
+                          size="small"
+                          class="w-full tabular-nums"
                           @input="onPhoneInputChange"
                         />
                       </div>
@@ -1048,7 +1051,7 @@ onMounted(() => {
                       class="mb-2"
                     >
                       <label
-                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1.5 block"
+                        class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                       >
                         Primary Contact Phone
                       </label>
@@ -1058,34 +1061,43 @@ onMounted(() => {
                         option-label="label"
                         option-value="value"
                         option-disabled="disabled"
+                        size="small"
                         :allow-empty="false"
                       />
                     </div>
                   </template>
-                </template>
-              </Card>
+                </div>
+              </section>
 
               <!-- Admin-Managed Read-Only Details Grid -->
-              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <!-- Organization & Licensing -->
-                <Card>
-                  <template #content>
-                    <div class="flex items-center justify-between gap-2 mb-4">
-                      <span class="text-sm font-semibold text-surface-900">
-                        Organization &amp; Licensing
-                      </span>
-                      <Tag value="Admin-Managed" severity="secondary" icon="pi pi-lock" />
-                    </div>
+                <section class="im-panel overflow-hidden">
+                  <div class="im-panel-header">
+                    <h3
+                      class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Organization &amp; Licensing
+                    </h3>
+                    <Tag value="Admin-Managed" severity="secondary" icon="pi pi-lock" />
+                  </div>
 
-                    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm m-0">
+                  <div class="p-4">
+                    <dl class="m-0 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                       <div>
-                        <dt class="text-xs text-surface-500 uppercase tracking-wider">Brokerage</dt>
+                        <dt
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
+                          Brokerage
+                        </dt>
                         <dd class="m-0 mt-0.5 font-medium text-surface-900">
                           {{ profile.brokerage_name || "—" }}
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                        <dt
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
                           Primary Branch
                         </dt>
                         <dd class="m-0 mt-0.5 font-medium text-surface-900">
@@ -1093,7 +1105,9 @@ onMounted(() => {
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                        <dt
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
                           User Level
                         </dt>
                         <dd class="m-0 mt-0.5 font-medium text-surface-900">
@@ -1101,7 +1115,9 @@ onMounted(() => {
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                        <dt
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
                           Department
                         </dt>
                         <dd class="m-0 mt-0.5 font-medium text-surface-900">
@@ -1109,7 +1125,9 @@ onMounted(() => {
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                        <dt
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
                           Employment Type
                         </dt>
                         <dd class="m-0 mt-0.5 font-medium text-surface-900">
@@ -1117,16 +1135,22 @@ onMounted(() => {
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                        <dt
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
                           Employee #
                         </dt>
-                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                        <dd class="m-0 mt-0.5 font-medium tabular-nums text-surface-900">
                           {{ profile.employee_number || "—" }}
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-xs text-surface-500 uppercase tracking-wider">Hire Date</dt>
-                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                        <dt
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
+                          Hire Date
+                        </dt>
+                        <dd class="m-0 mt-0.5 font-medium tabular-nums text-surface-900">
                           {{ profile.hire_date ? fmtDate(profile.hire_date) : "—" }}
                         </dd>
                       </div>
@@ -1134,26 +1158,36 @@ onMounted(() => {
 
                     <Divider class="my-4" />
 
-                    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm m-0">
+                    <dl class="m-0 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                       <div>
-                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                        <dt
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
                           License Number
                         </dt>
-                        <dd class="m-0 mt-0.5 font-medium text-surface-900">
+                        <dd class="m-0 mt-0.5 font-medium tabular-nums text-surface-900">
                           {{ profile.license_number || "—" }}
                         </dd>
                       </div>
                       <div>
-                        <dt class="text-xs text-surface-500 uppercase tracking-wider">Province</dt>
+                        <dt
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
+                          Province
+                        </dt>
                         <dd class="m-0 mt-0.5 font-medium text-surface-900">
                           {{ profile.license_province || "—" }}
                         </dd>
                       </div>
                       <div class="col-span-2">
-                        <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                        <dt
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
                           License Expiry
                         </dt>
-                        <dd class="m-0 mt-0.5 flex items-center gap-2 font-medium text-surface-900">
+                        <dd
+                          class="m-0 mt-0.5 flex items-center gap-2 font-medium tabular-nums text-surface-900"
+                        >
                           <span>{{
                             profile.license_expiry ? fmtDate(profile.license_expiry) : "—"
                           }}</span>
@@ -1166,13 +1200,13 @@ onMounted(() => {
                       </div>
                     </dl>
 
-                    <template
-                      v-if="profile.personal_info?.business_name || formattedAddress"
-                    >
+                    <template v-if="profile.personal_info?.business_name || formattedAddress">
                       <Divider class="my-4" />
-                      <dl class="space-y-2 text-sm m-0">
+                      <dl class="m-0 space-y-2 text-sm">
                         <div v-if="profile.personal_info?.business_name">
-                          <dt class="text-xs text-surface-500 uppercase tracking-wider">
+                          <dt
+                            class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                          >
                             Business / Producer Name
                           </dt>
                           <dd class="m-0 mt-0.5 font-medium text-surface-900">
@@ -1180,29 +1214,37 @@ onMounted(() => {
                           </dd>
                         </div>
                         <div v-if="formattedAddress">
-                          <dt class="text-xs text-surface-500 uppercase tracking-wider">Address</dt>
+                          <dt
+                            class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                          >
+                            Address
+                          </dt>
                           <dd class="m-0 mt-0.5 font-medium text-surface-900">
                             {{ formattedAddress }}
                           </dd>
                         </div>
                       </dl>
                     </template>
-                  </template>
-                </Card>
+                  </div>
+                </section>
 
                 <!-- Access & Permissions -->
-                <Card>
-                  <template #content>
-                    <div class="flex items-center justify-between gap-2 mb-4">
-                      <span class="text-sm font-semibold text-surface-900">
-                        Access &amp; Permissions
-                      </span>
-                      <Tag value="Admin-Managed" severity="secondary" icon="pi pi-lock" />
-                    </div>
+                <section class="im-panel overflow-hidden">
+                  <div class="im-panel-header">
+                    <h3
+                      class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Access &amp; Permissions
+                    </h3>
+                    <Tag value="Admin-Managed" severity="secondary" icon="pi pi-lock" />
+                  </div>
 
+                  <div class="p-4">
                     <div class="space-y-4 text-sm">
                       <div>
-                        <p class="text-xs text-surface-500 uppercase tracking-wider m-0 mb-1.5">
+                        <p
+                          class="m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
                           Effective Client Scope
                         </p>
                         <Tag
@@ -1221,7 +1263,9 @@ onMounted(() => {
                       </div>
 
                       <div>
-                        <p class="text-xs text-surface-500 uppercase tracking-wider m-0 mb-1.5">
+                        <p
+                          class="m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
                           Assigned Roles
                         </p>
                         <div class="flex flex-wrap gap-1.5">
@@ -1238,7 +1282,9 @@ onMounted(() => {
                       </div>
 
                       <div v-if="profile.accessible_branches?.length">
-                        <p class="text-xs text-surface-500 uppercase tracking-wider m-0 mb-1.5">
+                        <p
+                          class="m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
                           Additional Accessible Branches
                         </p>
                         <div class="flex flex-wrap gap-1.5">
@@ -1252,10 +1298,12 @@ onMounted(() => {
                       </div>
 
                       <div>
-                        <p class="text-xs text-surface-500 uppercase tracking-wider m-0 mb-1.5">
+                        <p
+                          class="m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
                           Effective Permissions
                         </p>
-                        <p v-if="profile.is_admin" class="text-surface-700 m-0">
+                        <p v-if="profile.is_admin" class="m-0 text-surface-700">
                           Full administrative permissions across all modules.
                         </p>
                         <div
@@ -1274,12 +1322,12 @@ onMounted(() => {
                     </div>
 
                     <Divider class="my-4" />
-                    <p class="text-xs text-surface-500 m-0">
+                    <p class="m-0 text-xs text-surface-500">
                       Need to update your name, email, branch, license, or permissions? Contact your
                       administrator.
                     </p>
-                  </template>
-                </Card>
+                  </div>
+                </section>
               </div>
             </template>
           </div>
@@ -1287,20 +1335,20 @@ onMounted(() => {
 
         <!-- ── Security Tab ────────────────────────────────────────────────── -->
         <TabPanel value="security">
-          <div class="pt-4 space-y-4">
-            <Card>
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+          <div class="space-y-4 pt-2">
+            <section class="im-panel overflow-hidden">
+              <div class="im-panel-header">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   Change Password
-                </span>
-              </template>
-              <template #content>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+                </h3>
+              </div>
+              <div class="p-4">
+                <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
-                      Current Password <span class="text-red-500">*</span>
+                      Current Password <span class="text-red-600">*</span>
                     </label>
                     <IconField>
                       <InputIcon>
@@ -1315,18 +1363,19 @@ onMounted(() => {
                         :type="showCurrentPw ? 'text' : 'password'"
                         placeholder="············"
                         autocomplete="current-password"
+                        size="small"
                         class="w-full"
                       />
                     </IconField>
                   </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+                <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
-                      New Password <span class="text-red-500">*</span>
+                      New Password <span class="text-red-600">*</span>
                     </label>
                     <IconField>
                       <InputIcon>
@@ -1341,15 +1390,16 @@ onMounted(() => {
                         :type="showNewPw ? 'text' : 'password'"
                         placeholder="············"
                         autocomplete="new-password"
+                        size="small"
                         class="w-full"
                       />
                     </IconField>
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
-                      Confirm New Password <span class="text-red-500">*</span>
+                      Confirm New Password <span class="text-red-600">*</span>
                     </label>
                     <IconField>
                       <InputIcon>
@@ -1364,20 +1414,25 @@ onMounted(() => {
                         :type="showConfirmPw ? 'text' : 'password'"
                         placeholder="············"
                         autocomplete="new-password"
+                        size="small"
                         :class="['w-full', !pwMatch ? 'p-invalid' : '']"
                       />
                     </IconField>
-                    <p v-if="!pwMatch" class="text-xs text-red-500 mt-1">Passwords do not match</p>
+                    <p v-if="!pwMatch" class="m-0 mt-1 text-xs text-red-600">
+                      Passwords do not match
+                    </p>
                   </div>
                 </div>
 
-                <div>
-                  <p class="text-sm font-semibold text-surface-900 mb-2">Password Requirements</p>
-                  <ul class="list-none m-0 p-0 flex flex-col gap-1.5">
+                <div class="rounded-[2px] border border-surface-200 bg-surface-50 p-3">
+                  <p class="m-0 mb-2 text-xs font-semibold text-surface-900">
+                    Password Requirements
+                  </p>
+                  <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
                     <li
                       v-for="check in pwChecks"
                       :key="check.label"
-                      class="flex items-center gap-2 text-sm"
+                      class="flex items-center gap-2 text-xs"
                       :class="check.met ? 'text-emerald-700' : 'text-surface-600'"
                     >
                       <i
@@ -1386,135 +1441,136 @@ onMounted(() => {
                             ? 'pi pi-check-circle text-emerald-600'
                             : 'pi pi-circle text-surface-300'
                         "
-                        style="font-size: 0.8rem"
+                        style="font-size: 0.75rem"
                       />
                       {{ check.label }}
                     </li>
                   </ul>
-                  <p class="text-xs text-surface-500 mt-3 mb-0">
+                  <p class="m-0 mt-2.5 text-xs text-surface-500">
                     Changing your password keeps this device signed in and signs out all other
                     devices.
                   </p>
                 </div>
-              </template>
+              </div>
 
-              <template #footer>
-                <div class="flex items-center gap-3 pt-2">
+              <div
+                class="flex items-center gap-2 border-t border-surface-200 bg-surface-50 px-4 py-3"
+              >
+                <Button
+                  label="Update Password"
+                  icon="pi pi-key"
+                  size="small"
+                  :loading="securityLoading"
+                  :disabled="!pwValid"
+                  @click="savePassword"
+                />
+                <Button
+                  label="Reset"
+                  icon="pi pi-refresh"
+                  severity="secondary"
+                  outlined
+                  size="small"
+                  :disabled="securityLoading"
+                  @click="resetSecurityForm"
+                />
+              </div>
+            </section>
+
+            <!-- Active Sessions Panel -->
+            <section class="im-panel overflow-hidden">
+              <div class="im-panel-header">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                  Active Sessions
+                </h3>
+                <div class="flex items-center gap-2">
                   <Button
-                    label="Update Password"
-                    icon="pi pi-key"
-                    :loading="securityLoading"
-                    :disabled="!pwValid"
-                    @click="savePassword"
-                  />
-                  <Button
-                    label="Reset"
                     icon="pi pi-refresh"
                     severity="secondary"
                     outlined
-                    :disabled="securityLoading"
-                    @click="resetSecurityForm"
+                    size="small"
+                    :loading="sessionsLoading"
+                    @click="loadMySessions"
+                  />
+                  <Button
+                    label="Sign Out Other Devices"
+                    icon="pi pi-sign-out"
+                    severity="danger"
+                    outlined
+                    size="small"
+                    :disabled="otherSessionsCount === 0"
+                    :loading="revokingOthers"
+                    @click="revokeOtherSessions"
                   />
                 </div>
-              </template>
-            </Card>
+              </div>
 
-            <!-- Active Sessions Card -->
-            <Card>
-              <template #content>
-                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                  <div>
-                    <h3 class="text-sm font-semibold text-surface-900 m-0">Active Sessions</h3>
-                    <p class="text-xs text-surface-500 m-0 mt-0.5">
-                      Devices currently signed in to your account
-                    </p>
+              <DataTable
+                :value="mySessions"
+                :loading="sessionsLoading"
+                size="small"
+                striped-rows
+                class="w-full"
+              >
+                <template #empty>
+                  <div class="py-6 text-center text-sm text-surface-400">
+                    No active refresh sessions found
                   </div>
-                  <div class="flex items-center gap-2">
-                    <Button
-                      icon="pi pi-refresh"
-                      severity="secondary"
-                      outlined
-                      size="small"
-                      :loading="sessionsLoading"
-                      @click="loadMySessions"
-                    />
-                    <Button
-                      label="Sign Out Other Devices"
-                      icon="pi pi-sign-out"
-                      severity="danger"
-                      outlined
-                      size="small"
-                      :disabled="otherSessionsCount === 0"
-                      :loading="revokingOthers"
-                      @click="revokeOtherSessions"
-                    />
-                  </div>
-                </div>
-
-                <DataTable
-                  :value="mySessions"
-                  :loading="sessionsLoading"
-                  size="small"
-                  striped-rows
-                  class="w-full"
-                >
-                  <template #empty>
-                    <div class="text-center py-4 text-surface-400 text-sm">
-                      No active refresh sessions found
+                </template>
+                <Column header="Session">
+                  <template #body="{ data }">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-medium tabular-nums text-surface-700">{{
+                        data.jti_prefix
+                      }}</span>
+                      <Tag v-if="data.is_current" value="Current Device" severity="success" />
                     </div>
                   </template>
-                  <Column header="Session">
-                    <template #body="{ data }">
-                      <div class="flex items-center gap-2">
-                        <span class="font-mono text-xs text-surface-700">{{
-                          data.jti_prefix
-                        }}</span>
-                        <Tag v-if="data.is_current" value="Current Device" severity="success" />
-                      </div>
-                    </template>
-                  </Column>
-                  <Column header="Signed In">
-                    <template #body="{ data }">{{ fmtDateTime(data.issued_at) }}</template>
-                  </Column>
-                  <Column header="Expires">
-                    <template #body="{ data }">{{ fmtDateTime(data.expires_at) }}</template>
-                  </Column>
-                  <Column header="" class="w-28 text-right">
-                    <template #body="{ data }">
-                      <Button
-                        v-if="!data.is_current"
-                        label="Revoke"
-                        severity="danger"
-                        text
-                        size="small"
-                        :loading="revokingSessionId === data.id"
-                        @click="revokeSingleSession(data.id)"
-                      />
-                    </template>
-                  </Column>
-                </DataTable>
-              </template>
-            </Card>
+                </Column>
+                <Column header="Signed In">
+                  <template #body="{ data }">
+                    <span class="text-xs tabular-nums">{{ fmtDateTime(data.issued_at) }}</span>
+                  </template>
+                </Column>
+                <Column header="Expires">
+                  <template #body="{ data }">
+                    <span class="text-xs tabular-nums">{{ fmtDateTime(data.expires_at) }}</span>
+                  </template>
+                </Column>
+                <Column header="" class="w-28 text-right">
+                  <template #body="{ data }">
+                    <Button
+                      v-if="!data.is_current"
+                      label="Revoke"
+                      severity="danger"
+                      text
+                      size="small"
+                      :loading="revokingSessionId === data.id"
+                      @click="revokeSingleSession(data.id)"
+                    />
+                  </template>
+                </Column>
+              </DataTable>
+            </section>
           </div>
         </TabPanel>
 
         <!-- ── Integrations Tab ────────────────────────────────────────── -->
         <TabPanel value="integrations">
-          <div class="pt-4">
-            <Card>
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+          <div class="space-y-4 pt-2">
+            <!-- Google Calendar & Contacts -->
+            <section class="im-panel overflow-hidden">
+              <div class="im-panel-header">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   Connected Accounts
-                </span>
-              </template>
-              <template #content>
-                <!-- Google Calendar & Contacts -->
-                <div class="flex items-center justify-between py-4">
-                  <div class="flex items-center gap-4">
+                </h3>
+              </div>
+              <div class="p-4">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                  <div class="flex items-center gap-3.5">
                     <div
-                      class="w-10 h-10 rounded-full flex items-center justify-center bg-surface-50 border border-surface-200"
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50"
                     >
-                      <svg viewBox="0 0 24 24" class="w-5 h-5" xmlns="http://www.w3.org/2000/svg">
+                      <svg viewBox="0 0 24 24" class="h-5 w-5" xmlns="http://www.w3.org/2000/svg">
                         <path
                           d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
                           fill="#4285F4"
@@ -1534,23 +1590,23 @@ onMounted(() => {
                       </svg>
                     </div>
                     <div>
-                      <p class="text-sm font-semibold text-surface-900 m-0">Google</p>
-                      <p class="text-xs text-surface-500 m-0 mt-0.5">
+                      <p class="m-0 text-sm font-semibold text-surface-900">Google</p>
+                      <p class="m-0 mt-0.5 text-xs text-surface-500">
                         Calendar sync &amp; Contacts import
                       </p>
                       <div v-if="googleLoading" class="mt-1">
-                        <Skeleton width="140px" height="14px" />
+                        <Skeleton width="140px" height="14px" border-radius="2px" />
                       </div>
                       <div
                         v-else-if="googleStatus.connected"
-                        class="flex items-center gap-1.5 mt-1"
+                        class="mt-1 flex items-center gap-1.5"
                       >
                         <i class="pi pi-check-circle text-emerald-600" style="font-size: 0.75rem" />
-                        <span class="text-xs text-emerald-600">
+                        <span class="text-xs text-emerald-700">
                           Connected{{ googleStatus.email ? ` as ${googleStatus.email}` : "" }}
                         </span>
                       </div>
-                      <div v-else class="flex items-center gap-1.5 mt-1">
+                      <div v-else class="mt-1 flex items-center gap-1.5">
                         <i class="pi pi-times-circle text-surface-400" style="font-size: 0.75rem" />
                         <span class="text-xs text-surface-400">Not connected</span>
                       </div>
@@ -1562,6 +1618,7 @@ onMounted(() => {
                       v-if="!googleStatus.connected && !googleLoading"
                       label="Connect"
                       icon="pi pi-link"
+                      size="small"
                       :loading="googleConnecting"
                       @click="connectGoogle"
                     />
@@ -1588,50 +1645,51 @@ onMounted(() => {
                   </div>
                 </div>
 
-                <Divider class="my-1" />
+                <Divider class="my-3" />
 
-                <p class="text-xs text-surface-400 mt-3">
+                <p class="m-0 text-xs text-surface-500">
                   Connecting your Google account grants access to Google Calendar (read &amp; write)
                   and Contacts (read-only) for this application only. You can disconnect at any
                   time.
                 </p>
-              </template>
-            </Card>
+              </div>
+            </section>
 
-            <Card class="mt-4">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+            <!-- Sign In With Google -->
+            <section class="im-panel overflow-hidden">
+              <div class="im-panel-header">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   Sign In With Google
-                </span>
-              </template>
-              <template #content>
-                <div class="flex items-center justify-between py-4">
-                  <div class="flex items-center gap-4">
+                </h3>
+              </div>
+              <div class="p-4">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                  <div class="flex items-center gap-3.5">
                     <div
-                      class="w-10 h-10 rounded-full flex items-center justify-center bg-surface-50 border border-surface-200"
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50"
                     >
-                      <i class="pi pi-google text-xl" />
+                      <i class="pi pi-google text-base text-surface-700" />
                     </div>
                     <div>
-                      <p class="text-sm font-semibold text-surface-900 m-0">
+                      <p class="m-0 text-sm font-semibold text-surface-900">
                         Password-less sign-in
                       </p>
-                      <p class="text-xs text-surface-500 m-0 mt-0.5">
+                      <p class="m-0 mt-0.5 text-xs text-surface-500">
                         Use your Google account to sign in instead of a password
                       </p>
                       <div v-if="signInLoading" class="mt-1">
-                        <Skeleton width="140px" height="14px" />
+                        <Skeleton width="140px" height="14px" border-radius="2px" />
                       </div>
                       <div
                         v-else-if="signInStatus.linked"
-                        class="flex items-center gap-1.5 mt-1"
+                        class="mt-1 flex items-center gap-1.5"
                       >
                         <i class="pi pi-check-circle text-emerald-600" style="font-size: 0.75rem" />
-                        <span class="text-xs text-emerald-600">
+                        <span class="text-xs text-emerald-700">
                           Linked{{ signInStatus.email ? ` to ${signInStatus.email}` : "" }}
                         </span>
                       </div>
-                      <div v-else class="flex items-center gap-1.5 mt-1">
+                      <div v-else class="mt-1 flex items-center gap-1.5">
                         <i class="pi pi-times-circle text-surface-400" style="font-size: 0.75rem" />
                         <span class="text-xs text-surface-400">Not linked</span>
                       </div>
@@ -1643,6 +1701,7 @@ onMounted(() => {
                       v-if="!signInStatus.linked && !signInLoading"
                       label="Connect"
                       icon="pi pi-link"
+                      size="small"
                       :loading="signInLinking"
                       @click="linkGoogleSignIn"
                     />
@@ -1659,26 +1718,27 @@ onMounted(() => {
                   </div>
                 </div>
 
-                <p class="text-xs text-surface-400 mt-3">
+                <p class="m-0 mt-3 text-xs text-surface-500">
                   You must already be signed in with your password to link a Google account. Once
                   linked, you can use either your password or Google to sign in.
                 </p>
-              </template>
-            </Card>
+              </div>
+            </section>
 
-            <Card class="mt-4">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+            <!-- Buffer Social Publishing -->
+            <section class="im-panel overflow-hidden">
+              <div class="im-panel-header">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   Buffer Social Publishing
-                </span>
-              </template>
-              <template #content>
-                <div class="flex flex-wrap items-start justify-between gap-4 py-3">
-                  <div class="flex items-start gap-4">
+                </h3>
+              </div>
+              <div class="p-4">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                  <div class="flex items-start gap-3.5">
                     <div
-                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-surface-200 bg-surface-50"
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50"
                     >
-                      <i class="pi pi-send text-lg text-surface-700" />
+                      <i class="pi pi-send text-base text-surface-700" />
                     </div>
                     <div>
                       <p class="m-0 text-sm font-semibold text-surface-900">Buffer API key</p>
@@ -1687,7 +1747,7 @@ onMounted(() => {
                         drafts, queue, or schedule.
                       </p>
                       <div v-if="bufferLoading" class="mt-1.5">
-                        <Skeleton width="180px" height="14px" />
+                        <Skeleton width="180px" height="14px" border-radius="2px" />
                       </div>
                       <div
                         v-else-if="bufferStatus.connected"
@@ -1713,7 +1773,7 @@ onMounted(() => {
                         </div>
                         <span
                           v-else-if="bufferStatus.channel_error"
-                          class="text-xs text-amber-600"
+                          class="text-xs text-amber-700"
                         >
                           {{ bufferStatus.channel_error }}
                         </span>
@@ -1763,7 +1823,7 @@ onMounted(() => {
                   <div class="min-w-64 flex-1">
                     <label
                       for="buffer-api-key-input"
-                      class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       {{ bufferStatus.connected ? "Replace Buffer API key" : "Buffer API key" }}
                     </label>
@@ -1772,6 +1832,7 @@ onMounted(() => {
                       v-model="bufferApiKeyInput"
                       type="password"
                       autocomplete="off"
+                      size="small"
                       class="w-full"
                       placeholder="Paste your key from publish.buffer.com/settings/api"
                     />
@@ -1779,6 +1840,7 @@ onMounted(() => {
                   <Button
                     :label="bufferStatus.connected ? 'Update Key' : 'Connect Buffer'"
                     icon="pi pi-link"
+                    size="small"
                     :loading="bufferSaving"
                     :disabled="bufferApiKeyInput.trim().length < 8"
                     @click="connectBuffer"
@@ -1791,28 +1853,29 @@ onMounted(() => {
                     href="https://publish.buffer.com/settings/api"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="text-primary underline"
+                    class="text-surface-700 underline hover:text-surface-900"
                   >
                     publish.buffer.com/settings/api </a
                   >. Your key is encrypted at rest and never shown again. Immediate publishing
                   (Publish Now) is disabled for safety while testing.
                 </p>
-              </template>
-            </Card>
+              </div>
+            </section>
 
-            <Card class="mt-4">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+            <!-- Google Gemini -->
+            <section class="im-panel overflow-hidden">
+              <div class="im-panel-header">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   Google Gemini (Social Content AI)
-                </span>
-              </template>
-              <template #content>
-                <div class="flex flex-wrap items-start justify-between gap-4 py-3">
-                  <div class="flex items-start gap-4">
+                </h3>
+              </div>
+              <div class="p-4">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                  <div class="flex items-start gap-3.5">
                     <div
-                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-surface-200 bg-surface-50"
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50"
                     >
-                      <i class="pi pi-sparkles text-lg text-surface-700" />
+                      <i class="pi pi-sparkles text-base text-surface-700" />
                     </div>
                     <div>
                       <p class="m-0 text-sm font-semibold text-surface-900">Google Gemini API</p>
@@ -1821,7 +1884,7 @@ onMounted(() => {
                         artwork previews ({{ geminiStatus.image_model }}) in Social Content.
                       </p>
                       <div v-if="geminiLoading" class="mt-1.5">
-                        <Skeleton width="180px" height="14px" />
+                        <Skeleton width="180px" height="14px" border-radius="2px" />
                       </div>
                       <div
                         v-else-if="geminiStatus.connected"
@@ -1869,7 +1932,7 @@ onMounted(() => {
                   <div class="min-w-64 flex-1">
                     <label
                       for="gemini-api-key-input"
-                      class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       {{
                         geminiStatus.source === "user"
@@ -1882,6 +1945,7 @@ onMounted(() => {
                       v-model="geminiApiKeyInput"
                       type="password"
                       autocomplete="off"
+                      size="small"
                       class="w-full"
                       placeholder="Paste your key from aistudio.google.com/apikey"
                     />
@@ -1889,6 +1953,7 @@ onMounted(() => {
                   <Button
                     :label="geminiStatus.source === 'user' ? 'Update Key' : 'Connect Gemini'"
                     icon="pi pi-link"
+                    size="small"
                     :loading="geminiSaving"
                     :disabled="geminiApiKeyInput.trim().length < 10"
                     @click="connectGemini"
@@ -1901,28 +1966,29 @@ onMounted(() => {
                     href="https://aistudio.google.com/apikey"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="text-primary underline"
+                    class="text-surface-700 underline hover:text-surface-900"
                   >
                     Google AI Studio </a
                   >. Your key is encrypted at rest. Generated drafts and images are never saved or
                   published automatically.
                 </p>
-              </template>
-            </Card>
+              </div>
+            </section>
 
-            <Card class="mt-4">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+            <!-- GitHub Copilot -->
+            <section class="im-panel overflow-hidden">
+              <div class="im-panel-header">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   GitHub Copilot
-                </span>
-              </template>
-              <template #content>
-                <div class="flex flex-wrap items-center justify-between gap-4 py-4">
-                  <div class="flex items-center gap-4">
+                </h3>
+              </div>
+              <div class="p-4">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                  <div class="flex items-center gap-3.5">
                     <div
-                      class="flex h-10 w-10 items-center justify-center rounded-full border border-surface-200 bg-surface-50"
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50"
                     >
-                      <i class="pi pi-github text-xl" />
+                      <i class="pi pi-github text-base text-surface-700" />
                     </div>
                     <div>
                       <p class="m-0 text-sm font-semibold text-surface-900">GitHub account</p>
@@ -1930,7 +1996,7 @@ onMounted(() => {
                         Connect the GitHub account that has your Copilot subscription.
                       </p>
                       <div v-if="copilotLoading" class="mt-1">
-                        <Skeleton width="140px" height="14px" />
+                        <Skeleton width="140px" height="14px" border-radius="2px" />
                       </div>
                       <div
                         v-else-if="copilotStatus.connected"
@@ -1969,6 +2035,7 @@ onMounted(() => {
                     v-else-if="copilotStatus.configured && !copilotLoading"
                     label="Connect GitHub"
                     icon="pi pi-link"
+                    size="small"
                     :loading="copilotConnecting"
                     @click="connectCopilot"
                   />
@@ -1979,8 +2046,8 @@ onMounted(() => {
                   you save them; nothing is published automatically. Disconnecting removes the
                   encrypted credentials from InsureManager.
                 </p>
-              </template>
-            </Card>
+              </div>
+            </section>
           </div>
         </TabPanel>
       </TabPanels>

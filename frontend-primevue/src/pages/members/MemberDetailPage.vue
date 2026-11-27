@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="space-y-4">
     <PageLoadState
       v-if="loading || loadError"
       :loading="loading"
@@ -9,18 +9,21 @@
 
     <template v-else-if="member">
       <!-- Header -->
-      <div class="flex items-center justify-between mb-6">
-        <div class="flex items-center gap-3">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-2.5">
           <Button
             icon="pi pi-arrow-left"
-            text
-            rounded
             severity="secondary"
+            outlined
+            size="small"
+            aria-label="Back"
             @click="router.back()"
           />
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 class="text-2xl font-bold text-surface-900 m-0">{{ displayName }}</h2>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="m-0 truncate text-xl font-semibold tracking-tight text-surface-900">
+                {{ displayName }}
+              </h2>
               <Tag
                 :value="
                   member.member_type === 'entity'
@@ -38,7 +41,7 @@
                 "
               />
             </div>
-            <p class="text-sm text-surface-500 m-0 mt-0.5">
+            <p class="m-0 mt-0.5 text-sm text-surface-500">
               Global member profile — independent of any single account
             </p>
           </div>
@@ -48,7 +51,8 @@
             label="Edit"
             icon="pi pi-pencil"
             severity="secondary"
-            text
+            outlined
+            size="small"
             @click="editVisible = true"
           />
           <Button
@@ -56,106 +60,109 @@
             label="Delete Member"
             icon="pi pi-trash"
             severity="danger"
-            text
+            outlined
+            size="small"
             :loading="deleting"
             @click="confirmDeleteMember"
           />
         </div>
-      </div>
+      </header>
 
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <!-- Profile -->
-        <Card class="detail-card lg:col-span-2">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Profile</span
-            >
-          </template>
-          <template #content>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div v-if="member.member_type !== 'entity'">
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
-                  Date of Birth
-                </p>
-                <p class="text-sm text-surface-900 m-0 mt-0.5">{{ formatDate(member.dob) }}</p>
-              </div>
-              <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
-                  Phones
-                </p>
-                <p v-if="!member.phones?.length" class="text-sm text-surface-300 m-0 mt-0.5">—</p>
-                <p
-                  v-for="(p, i) in member.phones"
-                  :key="i"
-                  class="text-sm text-surface-900 m-0 mt-0.5"
-                >
-                  <a :href="'tel:' + p.number" class="text-primary hover:underline">{{
-                    p.number
-                  }}</a>
-                  <span class="text-surface-400 ml-1 capitalize">({{ p.type }})</span>
-                </p>
-              </div>
-              <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
-                  Emails
-                </p>
-                <p v-if="!member.emails?.length" class="text-sm text-surface-300 m-0 mt-0.5">—</p>
-                <p
-                  v-for="(e, i) in member.emails"
-                  :key="i"
-                  class="text-sm text-surface-900 m-0 mt-0.5"
-                >
-                  <a :href="'mailto:' + e.email" class="text-primary hover:underline">{{
-                    e.email
-                  }}</a>
-                  <span class="text-surface-400 ml-1 capitalize">({{ e.type }})</span>
-                </p>
-              </div>
-              <div class="sm:col-span-2">
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
-                  Addresses
-                </p>
-                <p v-if="!member.addresses?.length" class="text-sm text-surface-300 m-0 mt-0.5">
-                  —
-                </p>
-                <p
-                  v-for="(a, i) in member.addresses"
-                  :key="i"
-                  class="text-sm text-surface-900 m-0 mt-0.5"
-                >
-                  {{
-                    [a.address1, a.address2, a.city, a.province, a.postal_code]
-                      .filter(Boolean)
-                      .join(", ")
-                  }}
-                  <Tag v-if="a.is_primary" value="Primary" severity="info" class="text-xs! ml-1" />
-                </p>
-              </div>
-              <div v-if="member.notes" class="sm:col-span-2">
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
-                  Notes
-                </p>
-                <p class="text-sm text-surface-700 m-0 mt-0.5 whitespace-pre-wrap">
-                  {{ member.notes }}
-                </p>
-              </div>
+        <section class="im-panel overflow-hidden lg:col-span-2">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Profile
+            </h3>
+          </div>
+          <div class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
+            <div v-if="member.member_type !== 'entity'">
+              <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                Date of Birth
+              </p>
+              <p class="m-0 mt-0.5 text-sm tabular-nums text-surface-900">
+                {{ formatDate(member.dob) }}
+              </p>
             </div>
-          </template>
-        </Card>
+            <div>
+              <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                Phones
+              </p>
+              <p v-if="!member.phones?.length" class="m-0 mt-0.5 text-sm text-surface-300">—</p>
+              <p
+                v-for="(p, i) in member.phones"
+                :key="i"
+                class="m-0 mt-0.5 text-sm tabular-nums text-surface-900"
+              >
+                <a
+                  :href="'tel:' + p.number"
+                  class="text-surface-900 no-underline hover:text-primary hover:underline"
+                  >{{ p.number }}</a
+                >
+                <span class="ml-1 capitalize text-surface-400">({{ p.type }})</span>
+              </p>
+            </div>
+            <div>
+              <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                Emails
+              </p>
+              <p v-if="!member.emails?.length" class="m-0 mt-0.5 text-sm text-surface-300">—</p>
+              <p
+                v-for="(e, i) in member.emails"
+                :key="i"
+                class="m-0 mt-0.5 text-sm text-surface-900"
+              >
+                <a
+                  :href="'mailto:' + e.email"
+                  class="text-surface-900 no-underline hover:text-primary hover:underline"
+                  >{{ e.email }}</a
+                >
+                <span class="ml-1 capitalize text-surface-400">({{ e.type }})</span>
+              </p>
+            </div>
+            <div class="sm:col-span-2">
+              <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                Addresses
+              </p>
+              <p v-if="!member.addresses?.length" class="m-0 mt-0.5 text-sm text-surface-300">—</p>
+              <p
+                v-for="(a, i) in member.addresses"
+                :key="i"
+                class="m-0 mt-0.5 text-sm text-surface-900"
+              >
+                {{
+                  [a.address1, a.address2, a.city, a.province, a.postal_code]
+                    .filter(Boolean)
+                    .join(", ")
+                }}
+                <Tag v-if="a.is_primary" value="Primary" severity="info" class="ml-1 text-xs!" />
+              </p>
+            </div>
+            <div v-if="member.notes" class="sm:col-span-2">
+              <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                Notes
+              </p>
+              <p class="m-0 mt-0.5 whitespace-pre-wrap text-sm text-surface-700">
+                {{ member.notes }}
+              </p>
+            </div>
+          </div>
+        </section>
 
         <div class="flex flex-col gap-4">
           <!-- Accounts -->
-          <Card class="detail-card">
-            <template #title>
-              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+          <section class="im-panel overflow-hidden">
+            <div class="im-panel-header">
+              <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                 Accounts
-                <span class="text-xs text-surface-400 font-normal ml-1"
+                <span class="ml-1 font-normal tabular-nums text-surface-400"
                   >({{ member.accounts.length }})</span
                 >
-              </span>
-            </template>
-            <template #content>
-              <div v-if="!member.accounts.length" class="text-sm text-surface-400 py-2">
+              </h3>
+            </div>
+            <div class="p-3">
+              <div v-if="!member.accounts.length" class="py-2 text-sm text-surface-400">
                 Not linked to any account.
               </div>
               <div v-else class="flex flex-col gap-2">
@@ -163,11 +170,11 @@
                   v-for="a in member.accounts"
                   :key="a.link_id"
                   :to="`/accounts/${a.customer_code}`"
-                  class="rounded-lg border border-surface-200 hover:border-surface-300 px-3 py-2 no-underline transition-colors"
+                  class="rounded-[2px] border border-surface-200 bg-surface-0 px-3 py-2 no-underline transition-colors hover:border-surface-300 hover:bg-surface-50"
                   :class="a.end_date ? 'opacity-60' : ''"
                 >
                   <div class="flex items-center justify-between gap-2">
-                    <span class="text-sm font-semibold text-surface-900 truncate">{{
+                    <span class="truncate text-sm font-semibold text-surface-900">{{
                       a.name
                     }}</span>
                     <Tag
@@ -188,35 +195,35 @@
                       class="text-xs!"
                     />
                   </div>
-                  <p class="text-xs text-surface-400 m-0 mt-0.5">
+                  <p class="m-0 mt-0.5 text-xs text-surface-500">
                     {{ a.customer_type === "commercial" ? "Commercial" : "Personal" }}
                     <span v-if="a.relationship" class="ml-1">· {{ a.relationship }}</span>
                     <span v-if="a.is_primary" class="ml-1">· Primary</span>
-                    <span v-if="a.end_date" class="ml-1 text-orange-500"
+                    <span v-if="a.end_date" class="ml-1 tabular-nums text-amber-700"
                       >· ended {{ a.end_date }}</span
                     >
-                    <span v-else-if="!a.active" class="ml-1 text-orange-500"
+                    <span v-else-if="!a.active" class="ml-1 text-amber-700"
                       >· inactive account</span
                     >
                   </p>
                 </RouterLink>
               </div>
-            </template>
-          </Card>
+            </div>
+          </section>
 
           <!-- Google Contact -->
-          <Card class="detail-card">
-            <template #title>
-              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                >Google Contact</span
-              >
-            </template>
-            <template #content>
+          <section class="im-panel overflow-hidden">
+            <div class="im-panel-header">
+              <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                Google Contact
+              </h3>
+            </div>
+            <div class="p-4">
               <div v-if="loadingGoogle" class="flex justify-center py-4">
                 <ProgressSpinner style="width: 28px; height: 28px" />
               </div>
               <div v-else-if="!gcalConnected" class="text-sm">
-                <p class="text-surface-500 m-0 mb-2">
+                <p class="m-0 mb-2 text-surface-500">
                   Connect your Google account to sync contacts.
                 </p>
                 <Button
@@ -224,6 +231,7 @@
                   icon="pi pi-google"
                   size="small"
                   severity="secondary"
+                  outlined
                   @click="router.push('/activities')"
                 />
               </div>
@@ -232,25 +240,27 @@
                   <Avatar
                     :image="linkedContact.photo_url || undefined"
                     :label="linkedContact.photo_url ? undefined : gcAvatarInitials(linkedContact)"
-                    shape="circle"
-                    class="bg-primary/10! text-primary! font-bold shrink-0"
+                    class="shrink-0 rounded-[2px]! border border-surface-200 bg-surface-50! font-bold text-surface-700!"
                   />
                   <div class="min-w-0">
-                    <div class="text-sm font-semibold text-surface-900 truncate">
+                    <div class="truncate text-sm font-semibold text-surface-900">
                       {{ linkedContact.display_name || "(no name)" }}
                     </div>
                     <div
                       v-if="linkedContact.organization"
-                      class="text-xs text-surface-500 truncate"
+                      class="truncate text-xs text-surface-500"
                     >
                       {{ linkedContact.organization }}
                     </div>
                   </div>
                 </div>
-                <div v-if="linkedContact.emails.length" class="text-sm text-surface-700 truncate">
+                <div v-if="linkedContact.emails.length" class="truncate text-sm text-surface-700">
                   {{ linkedContact.emails[0]!.value }}
                 </div>
-                <div v-if="linkedContact.phone_numbers.length" class="text-sm text-surface-700">
+                <div
+                  v-if="linkedContact.phone_numbers.length"
+                  class="text-sm tabular-nums text-surface-700"
+                >
                   {{ linkedContact.phone_numbers[0]!.value }}
                 </div>
                 <div class="flex gap-2">
@@ -272,8 +282,8 @@
                 </div>
               </div>
               <div v-else class="flex flex-col gap-2">
-                <p class="text-sm text-surface-400 m-0">Not linked to a Google contact.</p>
-                <div v-if="member.member_type !== 'entity'" class="flex gap-2 flex-wrap">
+                <p class="m-0 text-sm text-surface-400">Not linked to a Google contact.</p>
+                <div v-if="member.member_type !== 'entity'" class="flex flex-wrap gap-2">
                   <Button
                     label="Find & Link"
                     icon="pi pi-search"
@@ -290,8 +300,8 @@
                   />
                 </div>
               </div>
-            </template>
-          </Card>
+            </div>
+          </section>
         </div>
       </div>
 
@@ -320,29 +330,35 @@
             <InputText
               v-model="gcFindQuery"
               placeholder="Search Google contacts…"
+              size="small"
               class="flex-1"
               @keyup.enter="searchGoogleContacts"
             />
-            <Button icon="pi pi-search" :loading="gcFindLoading" @click="searchGoogleContacts" />
+            <Button
+              icon="pi pi-search"
+              size="small"
+              :loading="gcFindLoading"
+              @click="searchGoogleContacts"
+            />
           </div>
           <div v-if="gcFindLoading" class="flex justify-center py-6">
             <ProgressSpinner style="width: 28px; height: 28px" />
           </div>
           <div
             v-else-if="gcFindSearched && !gcFindResults.length"
-            class="text-sm text-surface-400 text-center py-4"
+            class="py-4 text-center text-sm text-surface-400"
           >
             No matches found
           </div>
-          <div v-else class="flex flex-col gap-1 max-h-72 overflow-y-auto">
+          <div v-else class="flex max-h-72 flex-col gap-1 overflow-y-auto">
             <button
               v-for="c in gcFindResults"
               :key="c.id"
               type="button"
-              class="flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors"
+              class="flex cursor-pointer items-center gap-2.5 rounded-[2px] border bg-surface-0 p-2 text-left transition-colors"
               :class="
                 gcFindSelected?.id === c.id
-                  ? 'border-primary bg-primary/5'
+                  ? 'border-primary bg-surface-50'
                   : 'border-surface-200 hover:border-surface-300'
               "
               @click="gcFindSelected = c"
@@ -350,14 +366,13 @@
               <Avatar
                 :image="c.photo_url || undefined"
                 :label="c.photo_url ? undefined : gcAvatarInitials(c)"
-                shape="circle"
-                class="bg-primary/10! text-primary! font-bold text-xs shrink-0"
+                class="shrink-0 rounded-[2px]! border border-surface-200 bg-surface-50! text-xs font-bold text-surface-700!"
               />
               <div class="min-w-0">
-                <div class="text-sm font-semibold text-surface-900 truncate">
+                <div class="truncate text-sm font-semibold text-surface-900">
                   {{ c.display_name || "(no name)" }}
                 </div>
-                <div class="text-xs text-surface-500 truncate">
+                <div class="truncate text-xs text-surface-500">
                   {{ c.emails[0]?.value || c.phone_numbers[0]?.value || "" }}
                 </div>
               </div>
@@ -365,9 +380,16 @@
           </div>
         </div>
         <template #footer>
-          <Button label="Cancel" severity="secondary" text @click="gcFindVisible = false" />
+          <Button
+            label="Cancel"
+            severity="secondary"
+            text
+            size="small"
+            @click="gcFindVisible = false"
+          />
           <Button
             label="Link"
+            size="small"
             :disabled="!gcFindSelected"
             :loading="gcLinkLoading"
             @click="confirmGoogleLink"
@@ -376,78 +398,76 @@
       </Dialog>
 
       <!-- Policy roles -->
-      <Card class="detail-card mt-4">
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Policy Roles
-            <span class="text-xs text-surface-400 font-normal ml-1"
+            <span class="ml-1 font-normal tabular-nums text-surface-400"
               >({{ member.policy_roles.length }})</span
             >
-          </span>
-        </template>
-        <template #content>
-          <div v-if="!member.policy_roles.length" class="text-sm text-surface-400 py-2">
-            Not named as an insured or driver on any policy.
-          </div>
-          <DataTable v-else :value="member.policy_roles" size="small" striped-rows>
-            <Column header="Policy #" style="width: 140px">
-              <template #body="{ data }: { data: MemberPolicyRole }">
-                <RouterLink
-                  v-if="data.auto_policy_id"
-                  :to="`/auto-policies/${data.auto_policy_id}`"
-                  class="text-sm font-semibold text-primary hover:underline"
-                  >{{ data.policy_number }}</RouterLink
-                >
-                <span v-else class="text-sm font-semibold text-surface-900">{{
-                  data.policy_number
-                }}</span>
-              </template>
-            </Column>
-            <Column header="Client" style="min-width: 160px">
-              <template #body="{ data }: { data: MemberPolicyRole }">
-                <RouterLink
-                  v-if="data.customer_code"
-                  :to="`/accounts/${data.customer_code}`"
-                  class="text-sm text-primary hover:underline"
-                >
-                  {{ data.client_name ?? data.customer_code }}
-                </RouterLink>
-                <span v-else class="text-sm text-surface-500">No linked account</span>
-              </template>
-            </Column>
-            <Column header="Line of Business" style="min-width: 140px">
-              <template #body="{ data }: { data: MemberPolicyRole }">
-                <span class="text-sm text-surface-700">{{ data.line_of_business ?? "—" }}</span>
-              </template>
-            </Column>
-            <Column header="Role" style="width: 120px">
-              <template #body="{ data }: { data: MemberPolicyRole }">
-                <Tag
-                  :value="data.role_type === 'driver' ? 'Driver' : 'Insured'"
-                  :severity="data.role_type === 'driver' ? 'secondary' : 'info'"
-                  class="text-xs!"
-                />
-              </template>
-            </Column>
-            <Column header="Detail" style="width: 140px">
-              <template #body="{ data }: { data: MemberPolicyRole }">
-                <span class="text-sm text-surface-500 capitalize">{{
-                  data.role.replace("_", " ")
-                }}</span>
-              </template>
-            </Column>
-            <Column header="Status" style="width: 100px">
-              <template #body="{ data }: { data: MemberPolicyRole }">
-                <Tag
-                  :value="data.removed_date ? 'Removed' : data.is_active ? 'Active' : 'Inactive'"
-                  :severity="data.is_active ? 'success' : 'secondary'"
-                  class="text-xs!"
-                />
-              </template>
-            </Column>
-          </DataTable>
-        </template>
-      </Card>
+          </h3>
+        </div>
+        <div v-if="!member.policy_roles.length" class="px-4 py-6 text-sm text-surface-400">
+          Not named as an insured or driver on any policy.
+        </div>
+        <DataTable v-else :value="member.policy_roles" size="small" striped-rows>
+          <Column header="Policy #" style="width: 140px">
+            <template #body="{ data }: { data: MemberPolicyRole }">
+              <RouterLink
+                v-if="data.auto_policy_id"
+                :to="`/auto-policies/${data.auto_policy_id}`"
+                class="text-sm font-semibold tabular-nums text-surface-900 no-underline hover:text-primary hover:underline"
+                >{{ data.policy_number }}</RouterLink
+              >
+              <span v-else class="text-sm font-semibold tabular-nums text-surface-900">{{
+                data.policy_number
+              }}</span>
+            </template>
+          </Column>
+          <Column header="Client" style="min-width: 160px">
+            <template #body="{ data }: { data: MemberPolicyRole }">
+              <RouterLink
+                v-if="data.customer_code"
+                :to="`/accounts/${data.customer_code}`"
+                class="text-sm text-surface-700 no-underline hover:text-primary hover:underline"
+              >
+                {{ data.client_name ?? data.customer_code }}
+              </RouterLink>
+              <span v-else class="text-sm text-surface-500">No linked account</span>
+            </template>
+          </Column>
+          <Column header="Line of Business" style="min-width: 140px">
+            <template #body="{ data }: { data: MemberPolicyRole }">
+              <span class="text-sm text-surface-700">{{ data.line_of_business ?? "—" }}</span>
+            </template>
+          </Column>
+          <Column header="Role" style="width: 120px">
+            <template #body="{ data }: { data: MemberPolicyRole }">
+              <Tag
+                :value="data.role_type === 'driver' ? 'Driver' : 'Insured'"
+                :severity="data.role_type === 'driver' ? 'secondary' : 'info'"
+                class="text-xs!"
+              />
+            </template>
+          </Column>
+          <Column header="Detail" style="width: 140px">
+            <template #body="{ data }: { data: MemberPolicyRole }">
+              <span class="text-sm capitalize text-surface-500">{{
+                data.role.replace("_", " ")
+              }}</span>
+            </template>
+          </Column>
+          <Column header="Status" style="width: 100px">
+            <template #body="{ data }: { data: MemberPolicyRole }">
+              <Tag
+                :value="data.removed_date ? 'Removed' : data.is_active ? 'Active' : 'Inactive'"
+                :severity="data.is_active ? 'success' : 'secondary'"
+                class="text-xs!"
+              />
+            </template>
+          </Column>
+        </DataTable>
+      </section>
     </template>
   </div>
 </template>
@@ -457,7 +477,6 @@ import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
-import Card from "primevue/card";
 import Tag from "primevue/tag";
 import Button from "primevue/button";
 import DataTable from "primevue/datatable";
