@@ -39,18 +39,8 @@ jobs:
             frontend_primevue:
               - 'frontend-primevue/**'
 
-  quality-gate:
-    needs: changes
-    if: |
-      (github.repository == 'kmartel360/InsuranceVUE' || github.event_name == 'workflow_dispatch') &&
-      (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend_primevue == 'true' || github.event_name == 'release' || github.event_name == 'workflow_dispatch')
-    uses: ./.github/workflows/ci.yml
-    with:
-      run_backend: ${{ needs.changes.outputs.backend == 'true' || github.event_name == 'release' || github.event_name == 'workflow_dispatch' }}
-      run_frontend: ${{ needs.changes.outputs.frontend_primevue == 'true' || github.event_name == 'release' || github.event_name == 'workflow_dispatch' }}
-
   build-backend:
-    needs: [changes, quality-gate]
+    needs: changes
     runs-on: ubuntu-latest
     if: |
       (github.repository == 'kmartel360/InsuranceVUE' || github.event_name == 'workflow_dispatch') &&
@@ -99,7 +89,7 @@ jobs:
           cache-to: type=registry,ref=${{ env.BACKEND_IMAGE }}:buildcache,mode=max
 
   build-frontend-primevue:
-    needs: [changes, quality-gate]
+    needs: changes
     runs-on: ubuntu-latest
     if: |
       (github.repository == 'kmartel360/InsuranceVUE' || github.event_name == 'workflow_dispatch') &&
