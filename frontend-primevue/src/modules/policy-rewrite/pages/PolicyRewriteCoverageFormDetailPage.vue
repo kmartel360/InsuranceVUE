@@ -175,33 +175,40 @@ onActivated(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <div v-if="loading" class="space-y-4" role="status" aria-label="Loading commercial policy">
-      <Skeleton height="3rem" />
-      <Skeleton height="18rem" />
+      <Skeleton height="3rem" border-radius="2px" />
+      <Skeleton height="18rem" border-radius="2px" />
     </div>
     <div v-else-if="error" class="space-y-3">
       <Message severity="error" :closable="false">{{ error }}</Message>
-      <Button label="Back to account" severity="secondary" @click="back" />
-      <Button label="Retry" icon="pi pi-refresh" severity="secondary" @click="load" />
+      <div class="flex flex-wrap gap-2">
+        <Button label="Back to account" severity="secondary" size="small" @click="back" />
+        <Button
+          label="Retry"
+          icon="pi pi-refresh"
+          severity="secondary"
+          size="small"
+          @click="load"
+        />
+      </div>
     </div>
     <template v-else-if="quote && (commercialContract || bundle?.contract_data)">
-      <header class="flex flex-wrap items-start justify-between gap-3">
-        <div class="flex items-start gap-3">
+      <header class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <div class="flex items-center gap-2.5">
           <Button
             icon="pi pi-arrow-left"
             aria-label="Back to account policies"
             text
-            rounded
             severity="secondary"
             size="small"
             @click="back"
           />
           <div>
-            <h2 class="text-2xl font-bold text-surface-900 m-0">
+            <h2 class="text-xl font-semibold tracking-tight tabular-nums text-surface-900 m-0">
               {{ quote.policy_number || `Policy ${quote.id}` }}
             </h2>
-            <p class="text-sm text-surface-500 m-0 mt-0.5">
+            <p class="text-xs text-surface-500 m-0 mt-0.5">
               {{ quote.line_of_business_name }} · {{ quote.insurance_company_name }}
             </p>
           </div>
@@ -212,6 +219,7 @@ onActivated(() => {
             label="Policy changes"
             icon="pi pi-file-edit"
             severity="secondary"
+            size="small"
             @click="openChanges"
           />
           <RewritePolicyRenewButton
@@ -226,6 +234,7 @@ onActivated(() => {
             label="Edit assets"
             icon="pi pi-pencil"
             severity="secondary"
+            size="small"
             @click="openAssets"
           />
           <RewriteDocumentActions

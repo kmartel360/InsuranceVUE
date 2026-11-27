@@ -143,21 +143,31 @@ onActivated(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <div v-if="loading" class="space-y-4" role="status" aria-label="Loading policy assets">
-      <Skeleton height="3rem" />
-      <Skeleton height="18rem" />
+      <Skeleton height="3rem" border-radius="2px" />
+      <Skeleton height="18rem" border-radius="2px" />
     </div>
     <div v-else-if="error && !bundle && !commercialContract" class="space-y-3">
       <Message severity="error" :closable="false">{{ error }}</Message>
-      <Button label="Back to policy" severity="secondary" @click="cancel" />
-      <Button label="Retry" icon="pi pi-refresh" severity="secondary" @click="load" />
+      <div class="flex flex-wrap gap-2">
+        <Button label="Back to policy" severity="secondary" size="small" @click="cancel" />
+        <Button
+          label="Retry"
+          icon="pi pi-refresh"
+          severity="secondary"
+          size="small"
+          @click="load"
+        />
+      </div>
     </div>
     <template v-else-if="quote && (commercialContract || (bundle && contract))">
-      <header class="flex flex-wrap items-start justify-between gap-3">
+      <header class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
         <div>
-          <h2 class="text-2xl font-bold text-surface-900 m-0">Correct policy assets</h2>
-          <p class="text-sm text-surface-500 m-0 mt-0.5">
+          <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">
+            Correct policy assets
+          </h2>
+          <p class="text-xs tabular-nums text-surface-500 m-0 mt-0.5">
             {{ quote.policy_number || `Policy ${quote.id}` }} · {{ quote.line_of_business_name }}
           </p>
         </div>
@@ -166,6 +176,7 @@ onActivated(() => {
           icon="pi pi-arrow-left"
           severity="secondary"
           text
+          size="small"
           @click="cancel"
         />
       </header>
@@ -260,11 +271,18 @@ onActivated(() => {
         :source-context="bundle.source_context"
       />
 
-      <div class="flex flex-wrap justify-end gap-2">
-        <Button label="Cancel" severity="secondary" :disabled="saving" @click="cancel" />
+      <div class="im-panel flex flex-wrap justify-end gap-2 px-4 py-3">
+        <Button
+          label="Cancel"
+          severity="secondary"
+          size="small"
+          :disabled="saving"
+          @click="cancel"
+        />
         <Button
           label="Save correction"
           icon="pi pi-check"
+          size="small"
           :loading="saving"
           :disabled="saving || conflict"
           @click="save"

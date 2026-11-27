@@ -409,13 +409,13 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
       <div>
         <RouterLink
           :to="{ name: 'coverage-builder-rewrite-pages' }"
-          class="text-sm text-primary hover:underline"
+          class="text-xs font-medium text-primary hover:underline"
           >Coverage Builder Rewrite pages</RouterLink
         >
-        <h2 class="text-2xl font-bold text-surface-900 m-0">
+        <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">
           {{ record?.name || "New page" }}
         </h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+        <p class="text-xs text-surface-500 m-0 mt-0.5">
           Draft workspace · not connected to forms or policies
         </p>
       </div>
@@ -425,6 +425,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
           label="Reload saved"
           icon="pi pi-refresh"
           severity="secondary"
+          size="small"
           :disabled="busy || loading"
           @click="reload"
         />
@@ -436,12 +437,14 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
           label="Versions"
           icon="pi pi-history"
           severity="secondary"
+          size="small"
           :disabled="!record?.published_version || busy"
           @click="historyVisible = true"
         />
         <Button
           label="Save draft"
           icon="pi pi-save"
+          size="small"
           :loading="busy"
           :disabled="busy || !canSave"
           @click="save"
@@ -450,6 +453,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
           label="Publish"
           icon="pi pi-check"
           severity="success"
+          size="small"
           :disabled="
             loading || busy || dirty || !record?.has_unpublished_changes || !placements.length
           "
@@ -459,36 +463,46 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
     </header>
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <p class="sr-only" role="status">{{ status }}</p>
-    <Skeleton v-if="loading" height="28rem" />
+    <Skeleton v-if="loading" height="28rem" border-radius="2px" />
     <template v-else-if="route.params.id === 'new' || record">
       <fieldset :disabled="busy" :inert="busy" class="border-0 p-0 m-0 min-w-0">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-          <div>
-            <label for="page-name" class="builder-label">Page name</label
-            ><InputText id="page-name" v-model="draft.name" class="w-full" maxlength="200" />
-          </div>
-          <div>
-            <label for="page-description" class="builder-label">Description</label
-            ><InputText
-              id="page-description"
-              v-model="draft.description"
-              class="w-full"
-              maxlength="2000"
-            />
-          </div>
-          <div>
-            <label for="page-kind" class="builder-label">Page type</label
-            ><Select
-              v-model="draft.kind"
-              input-id="page-kind"
-              :options="pageKinds"
-              option-label="label"
-              option-value="value"
-              :disabled="kindLocked"
-              class="w-full"
-              aria-describedby="page-kind-help"
-            />
-            <p id="page-kind-help" class="text-xs text-surface-500 m-0 mt-1">{{ kindHelp }}</p>
+        <div class="im-panel p-4 mb-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label for="page-name" class="builder-label">Page name</label
+              ><InputText
+                id="page-name"
+                v-model="draft.name"
+                size="small"
+                class="w-full"
+                maxlength="200"
+              />
+            </div>
+            <div>
+              <label for="page-description" class="builder-label">Description</label
+              ><InputText
+                id="page-description"
+                v-model="draft.description"
+                size="small"
+                class="w-full"
+                maxlength="2000"
+              />
+            </div>
+            <div>
+              <label for="page-kind" class="builder-label">Page type</label
+              ><Select
+                v-model="draft.kind"
+                input-id="page-kind"
+                :options="pageKinds"
+                option-label="label"
+                option-value="value"
+                :disabled="kindLocked"
+                size="small"
+                class="w-full"
+                aria-describedby="page-kind-help"
+              />
+              <p id="page-kind-help" class="text-xs text-surface-500 m-0 mt-1">{{ kindHelp }}</p>
+            </div>
           </div>
         </div>
         <div class="page-workspace">
@@ -507,6 +521,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               option-label="name"
               option-value="id"
               filter
+              size="small"
               placeholder="Choose a published component"
               filter-placeholder="Search components"
               :empty-message="pickerEmpty"
@@ -517,7 +532,9 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
               <template #option="{ option }">
                 <span class="flex items-baseline justify-between gap-3 w-full">
                   <span class="text-sm text-surface-900">{{ option.name }}</span>
-                  <span class="text-xs text-surface-500">v{{ option.published_version }}</span>
+                  <span class="text-xs text-surface-500 tabular-nums"
+                    >v{{ option.published_version }}</span
+                  >
                 </span>
               </template>
             </Select>
@@ -546,7 +563,6 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                     :id="`placement-${placement.id}-up`"
                     icon="pi pi-arrow-up"
                     text
-                    rounded
                     size="small"
                     severity="secondary"
                     :aria-label="`Move ${nameOf(placement)} up`"
@@ -557,7 +573,6 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                     :id="`placement-${placement.id}-down`"
                     icon="pi pi-arrow-down"
                     text
-                    rounded
                     size="small"
                     severity="secondary"
                     :aria-label="`Move ${nameOf(placement)} down`"
@@ -578,6 +593,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                   <InputText
                     :id="`placement-key-${placement.id}`"
                     v-model="placement.key"
+                    size="small"
                     class="w-full"
                     :maxlength="MAX_KEY_LENGTH"
                     autocomplete="off"
@@ -633,7 +649,6 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
                   :id="`placement-${placement.id}-remove`"
                   icon="pi pi-trash"
                   text
-                  rounded
                   size="small"
                   severity="secondary"
                   :aria-label="`Remove ${nameOf(placement)}`"
@@ -682,10 +697,10 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
         />
       </div>
       <Message v-if="historyError" severity="error">{{ historyError }}</Message>
-      <Skeleton v-else-if="historyLoading" height="10rem" />
+      <Skeleton v-else-if="historyLoading" height="10rem" border-radius="2px" />
       <template v-else-if="historyVersion">
         <h3 class="text-base font-semibold text-surface-900 m-0">{{ historyVersion.name }}</h3>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+        <p class="text-xs text-surface-500 m-0 mt-0.5 tabular-nums">
           {{ kindLabel(historyVersion.kind) }} · Published by {{ historyVersion.published_by }} ·
           {{ historyVersion.published_at }}
         </p>
@@ -700,7 +715,9 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
           :key="item.placement_id"
           class="history-block"
         >
-          <h4 class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-2">
+          <h4
+            class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider m-0 mb-2 tabular-nums"
+          >
             {{ item.name }} · v{{ item.version }} · {{ historyKey(item.placement_id) }}
           </h4>
           <CoverageRewriteRenderer
@@ -728,13 +745,13 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
 .builder-pane {
   padding: 1rem;
   border: 1px solid var(--p-content-border-color);
-  border-radius: 0.5rem;
+  border-radius: 0.125rem;
   background: var(--p-content-background);
   min-width: 0;
 }
 .builder-label {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--p-text-muted-color);
   text-transform: uppercase;

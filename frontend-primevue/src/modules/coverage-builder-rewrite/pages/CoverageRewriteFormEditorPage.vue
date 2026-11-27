@@ -558,13 +558,13 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
       <div class="min-w-0">
         <RouterLink
           :to="{ name: 'coverage-builder-rewrite-forms' }"
-          class="text-sm text-primary hover:underline"
+          class="text-xs font-medium text-primary hover:underline"
           >Coverage Builder Rewrite forms</RouterLink
         >
-        <h2 class="text-2xl font-bold text-surface-900 m-0 break-words">
+        <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0 break-words">
           {{ record?.name || "New form" }}
         </h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+        <p class="text-xs text-surface-500 m-0 mt-0.5">
           Draft workspace · not connected to policies
         </p>
       </div>
@@ -574,6 +574,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
           label="Reload saved"
           icon="pi pi-refresh"
           severity="secondary"
+          size="small"
           :disabled="busy || loading"
           @click="reload"
         />
@@ -585,12 +586,14 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
           label="Versions"
           icon="pi pi-history"
           severity="secondary"
+          size="small"
           :disabled="!record?.published_version || busy"
           @click="historyVisible = true"
         />
         <Button
           label="Save draft"
           icon="pi pi-save"
+          size="small"
           :loading="busy"
           :disabled="busy || !canSave"
           @click="save"
@@ -599,6 +602,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
           label="Publish"
           icon="pi pi-check"
           severity="success"
+          size="small"
           :disabled="!canPublish"
           @click="publish"
         />
@@ -610,22 +614,31 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
       blocked until every component is on a single page.
     </Message>
     <p class="sr-only" role="status">{{ status }}</p>
-    <Skeleton v-if="loading" height="28rem" />
+    <Skeleton v-if="loading" height="28rem" border-radius="2px" />
     <template v-else-if="route.params.id === 'new' || record">
       <fieldset :disabled="busy" :inert="busy" class="border-0 p-0 m-0 min-w-0">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
-          <div>
-            <label for="form-name" class="builder-label">Form name</label
-            ><InputText id="form-name" v-model="draft.name" class="w-full" maxlength="200" />
-          </div>
-          <div>
-            <label for="form-description" class="builder-label">Description</label
-            ><InputText
-              id="form-description"
-              v-model="draft.description"
-              class="w-full"
-              maxlength="2000"
-            />
+        <div class="im-panel p-4 mb-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label for="form-name" class="builder-label">Form name</label
+              ><InputText
+                id="form-name"
+                v-model="draft.name"
+                size="small"
+                class="w-full"
+                maxlength="200"
+              />
+            </div>
+            <div>
+              <label for="form-description" class="builder-label">Description</label
+              ><InputText
+                id="form-description"
+                v-model="draft.description"
+                size="small"
+                class="w-full"
+                maxlength="2000"
+              />
+            </div>
           </div>
         </div>
         <Message v-if="libraryError" severity="warn" size="small" :closable="false" class="mb-3"
@@ -720,19 +733,19 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
         />
       </div>
       <Message v-if="historyError" severity="error">{{ historyError }}</Message>
-      <Skeleton v-else-if="historyLoading" height="10rem" />
+      <Skeleton v-else-if="historyLoading" height="10rem" border-radius="2px" />
       <template v-else-if="historyVersion">
         <h3 class="text-base font-semibold text-surface-900 m-0 break-words">
           {{ historyVersion.name }}
         </h3>
-        <p class="text-sm text-surface-500 m-0 mt-0.5 break-words">
+        <p class="text-xs text-surface-500 m-0 mt-0.5 break-words tabular-nums">
           Published by {{ historyVersion.published_by }} · {{ historyVersion.published_at }}
         </p>
         <p v-if="historyVersion.description" class="text-sm text-surface-700 mt-2 mb-0 break-words">
           {{ historyVersion.description }}
         </p>
         <section v-for="group in historyGroups" :key="group.heading" class="history-block">
-          <h4 class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-2">
+          <h4 class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider m-0 mb-2">
             {{ group.heading }}
           </h4>
           <p v-if="!group.pages.length" class="text-sm text-surface-500 m-0">None.</p>
@@ -740,7 +753,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
             <li v-for="page in group.pages" :key="page.placement_id">
               <p class="text-sm m-0 break-words">
                 <span class="font-semibold text-surface-900">{{ page.name }}</span>
-                <span class="text-surface-500">
+                <span class="text-surface-500 tabular-nums">
                   · v{{ page.version }} · {{ historyKey(page.placement_id) }}</span
                 >
               </p>
@@ -773,13 +786,13 @@ onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
 .builder-pane {
   padding: 1rem;
   border: 1px solid var(--p-content-border-color);
-  border-radius: 0.5rem;
+  border-radius: 0.125rem;
   background: var(--p-content-background);
   min-width: 0;
 }
 .builder-label {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--p-text-muted-color);
   text-transform: uppercase;

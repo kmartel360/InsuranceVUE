@@ -1037,13 +1037,13 @@ onUnmounted(() => {
       <div>
         <RouterLink
           :to="{ name: 'coverage-builder-rewrite' }"
-          class="text-sm text-primary hover:underline"
+          class="text-xs font-medium text-primary hover:underline"
           >Coverage Builder Rewrite</RouterLink
         >
-        <h2 class="text-2xl font-bold text-surface-900 m-0">
+        <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">
           {{ record?.name || "New component" }}
         </h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+        <p class="text-xs text-surface-500 m-0 mt-0.5">
           Draft workspace · not connected to policies
         </p>
       </div>
@@ -1053,6 +1053,7 @@ onUnmounted(() => {
           label="Reload saved"
           icon="pi pi-refresh"
           severity="secondary"
+          size="small"
           :disabled="busy || loading"
           @click="reload"
         />
@@ -1064,12 +1065,14 @@ onUnmounted(() => {
           label="Versions"
           icon="pi pi-history"
           severity="secondary"
+          size="small"
           :disabled="!record?.published_version || busy"
           @click="historyVisible = true"
         />
         <Button
           label="Save draft"
           icon="pi pi-save"
+          size="small"
           :loading="actionLoading === 'save'"
           :disabled="loading || !draft.name.trim()"
           :aria-describedby="saveHint ? 'save-draft-hint' : undefined"
@@ -1079,6 +1082,7 @@ onUnmounted(() => {
           label="Publish"
           icon="pi pi-check"
           severity="success"
+          size="small"
           :loading="actionLoading === 'publish'"
           :disabled="loading || busy || dirty || !record?.has_unpublished_changes"
           :aria-describedby="publishHint ? 'publish-hint' : undefined"
@@ -1126,31 +1130,41 @@ onUnmounted(() => {
       </ul>
     </section>
     <span class="sr-only" aria-live="polite">{{ selectionAnnouncement }}</span>
-    <Skeleton v-if="loading" height="28rem" />
+    <Skeleton v-if="loading" height="28rem" border-radius="2px" />
     <template v-else-if="route.params.id === 'new' || record">
       <fieldset :disabled="busy" :inert="busy" class="border-0 p-0 m-0 min-w-0">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-          <div>
-            <label for="rewrite-name" class="builder-label">Component name</label
-            ><InputText id="rewrite-name" v-model="draft.name" class="w-full" maxlength="200" />
-          </div>
-          <div>
-            <label for="rewrite-description" class="builder-label">Description</label
-            ><InputText
-              id="rewrite-description"
-              v-model="draft.description"
-              class="w-full"
-              maxlength="2000"
-            />
-          </div>
-          <div>
-            <label for="rewrite-layout" class="builder-label">Presentation</label
-            ><Select
-              v-model="draft.definition.layout"
-              input-id="rewrite-layout"
-              :options="['compact', 'standard']"
-              class="w-full"
-            />
+        <div class="im-panel p-4 mb-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label for="rewrite-name" class="builder-label">Component name</label
+              ><InputText
+                id="rewrite-name"
+                v-model="draft.name"
+                size="small"
+                class="w-full"
+                maxlength="200"
+              />
+            </div>
+            <div>
+              <label for="rewrite-description" class="builder-label">Description</label
+              ><InputText
+                id="rewrite-description"
+                v-model="draft.description"
+                size="small"
+                class="w-full"
+                maxlength="2000"
+              />
+            </div>
+            <div>
+              <label for="rewrite-layout" class="builder-label">Presentation</label
+              ><Select
+                v-model="draft.definition.layout"
+                input-id="rewrite-layout"
+                :options="['compact', 'standard']"
+                size="small"
+                class="w-full"
+              />
+            </div>
           </div>
         </div>
         <div
@@ -2317,7 +2331,6 @@ onUnmounted(() => {
                     <Button
                       icon="pi pi-arrow-left"
                       text
-                      rounded
                       size="small"
                       severity="secondary"
                       :aria-label="`Move ${input.label || 'input'} left`"
@@ -2327,7 +2340,6 @@ onUnmounted(() => {
                     <Button
                       icon="pi pi-arrow-right"
                       text
-                      rounded
                       size="small"
                       severity="secondary"
                       :aria-label="`Move ${input.label || 'input'} right`"
@@ -2465,10 +2477,10 @@ onUnmounted(() => {
         />
       </div>
       <Message v-if="historyError" severity="error">{{ historyError }}</Message>
-      <Skeleton v-else-if="historyLoading" height="10rem" />
+      <Skeleton v-else-if="historyLoading" height="10rem" border-radius="2px" />
       <template v-else-if="historyVersion"
-        ><h3 class="text-base font-semibold text-surface-900">{{ historyVersion.name }}</h3>
-        <p class="text-sm text-surface-500">
+        ><h3 class="text-base font-semibold text-surface-900 m-0">{{ historyVersion.name }}</h3>
+        <p class="text-xs text-surface-500 m-0 mt-0.5 tabular-nums">
           Published by {{ historyVersion.published_by }} · {{ historyVersion.published_at }}
         </p>
         <CoverageRewriteRenderer
@@ -2499,9 +2511,9 @@ onUnmounted(() => {
 }
 .editor-panel-tab {
   min-width: 0;
-  padding: 0.55rem 0.75rem;
-  border: 0;
-  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.125rem;
   background: transparent;
   color: var(--p-text-muted-color);
   font: inherit;
@@ -2510,9 +2522,9 @@ onUnmounted(() => {
 }
 .editor-panel-tab[aria-selected="true"] {
   background: var(--p-content-background);
+  border-color: var(--p-content-border-color);
   color: var(--p-text-color);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
 }
 .editor-panel-tab:focus-visible,
 .outline-item:focus-visible,
@@ -2522,9 +2534,9 @@ onUnmounted(() => {
 }
 .publish-readiness {
   padding: 0.875rem 1rem;
-  border: 1px solid var(--p-red-300);
-  border-radius: 0.5rem;
-  background: var(--p-red-50);
+  border: 1px solid color-mix(in srgb, var(--p-red-500) 35%, var(--p-content-border-color));
+  border-radius: 0.125rem;
+  background: color-mix(in srgb, var(--p-red-500) 8%, var(--p-content-background));
 }
 .publish-readiness-list {
   display: grid;
@@ -2555,13 +2567,13 @@ onUnmounted(() => {
 .builder-pane {
   padding: 1rem;
   border: 1px solid var(--p-content-border-color);
-  border-radius: 0.5rem;
+  border-radius: 0.125rem;
   background: var(--p-content-background);
   min-width: 0;
 }
 .builder-label {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--p-text-muted-color);
   text-transform: uppercase;
@@ -2573,7 +2585,7 @@ onUnmounted(() => {
   width: 100%;
   padding: 0.4rem 0.5rem;
   border: 0;
-  border-radius: 0.25rem;
+  border-radius: 0.125rem;
   background: transparent;
   text-align: left;
   font-size: 0.875rem;
@@ -2590,7 +2602,7 @@ onUnmounted(() => {
 }
 .outline-caption {
   margin: 0.35rem 0 0.1rem 1.25rem;
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -2600,7 +2612,7 @@ onUnmounted(() => {
   flex: none;
   width: 0.85rem;
   height: 0.85rem;
-  border-radius: 0.2rem;
+  border-radius: 0.125rem;
   border: 1px solid var(--p-content-border-color);
   background: var(--p-content-background);
 }
@@ -2646,7 +2658,7 @@ onUnmounted(() => {
   margin: 0.75rem 0 0.35rem;
   padding: 0.4rem 0.55rem;
   border: 1px solid var(--p-content-border-color);
-  border-radius: 0.375rem;
+  border-radius: 0.125rem;
   background: var(--p-content-hover-background);
   font-size: 0.8125rem;
   color: var(--p-text-color);
@@ -2664,7 +2676,7 @@ onUnmounted(() => {
     gap: 0.2rem;
     padding: 0.25rem;
     border: 1px solid var(--p-content-border-color);
-    border-radius: 0.5rem;
+    border-radius: 0.25rem;
     background: var(--p-content-hover-background);
   }
   .rewrite-workspace {

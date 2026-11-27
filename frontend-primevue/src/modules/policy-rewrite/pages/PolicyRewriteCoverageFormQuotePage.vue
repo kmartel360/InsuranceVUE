@@ -515,44 +515,51 @@ onActivated(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <div v-if="loading" class="space-y-4" role="status" aria-label="Loading commercial quote">
-      <Skeleton height="3rem" />
-      <Skeleton height="22rem" />
+      <Skeleton height="3rem" border-radius="2px" />
+      <Skeleton height="22rem" border-radius="2px" />
     </div>
     <div v-else-if="error" class="space-y-3">
       <Message severity="error" :closable="false">{{ error }}</Message>
       <div class="flex flex-wrap gap-2">
-        <Button label="Back to quotes" severity="secondary" @click="returnToAccount" />
-        <Button label="Retry" icon="pi pi-refresh" severity="secondary" @click="load" />
+        <Button label="Back to quotes" severity="secondary" size="small" @click="returnToAccount" />
+        <Button
+          label="Retry"
+          icon="pi pi-refresh"
+          severity="secondary"
+          size="small"
+          @click="load"
+        />
       </div>
     </div>
     <template v-else-if="account">
-      <header class="flex flex-wrap items-start gap-3">
-        <Button
-          icon="pi pi-arrow-left"
-          aria-label="Back to account quotes"
-          text
-          rounded
-          severity="secondary"
-          size="small"
-          :disabled="saving"
-          @click="returnToAccount"
-        />
-        <div>
-          <h2 class="text-2xl font-bold text-surface-900 m-0">
-            {{ quote ? "Edit Commercial Quote" : "New Commercial Quote" }}
-          </h2>
-          <p class="text-sm text-surface-500 m-0 mt-0.5">
-            {{ commercial ? "Commercial core" : "Coverage Builder Rewrite" }} · {{ account.name }}
-          </p>
+      <header class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <div class="flex items-center gap-2.5">
+          <Button
+            icon="pi pi-arrow-left"
+            aria-label="Back to account quotes"
+            text
+            severity="secondary"
+            size="small"
+            :disabled="saving"
+            @click="returnToAccount"
+          />
+          <div>
+            <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">
+              {{ quote ? "Edit Commercial Quote" : "New Commercial Quote" }}
+            </h2>
+            <p class="text-xs text-surface-500 m-0 mt-0.5">
+              {{ commercial ? "Commercial core" : "Coverage Builder Rewrite" }} · {{ account.name }}
+            </p>
+          </div>
         </div>
         <Button
           v-if="quote"
           label="Generate document"
           icon="pi pi-file"
           severity="secondary"
-          class="ml-auto"
+          size="small"
           :disabled="saving"
           @click="showDocuments = true"
         />
@@ -612,7 +619,7 @@ onActivated(() => {
                 <div class="flex flex-col gap-1">
                   <label
                     for="rewrite-form-line"
-                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                    class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1"
                     >Line of business</label
                   >
                   <Select
@@ -622,6 +629,7 @@ onActivated(() => {
                     option-label="name"
                     option-value="id"
                     placeholder="Choose a line"
+                    size="small"
                     :disabled="!!quote || saving"
                     class="w-full"
                     @update:model-value="lineChanged"
@@ -632,7 +640,7 @@ onActivated(() => {
                 <div class="flex flex-col gap-1">
                   <label
                     for="rewrite-form-agreement"
-                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                    class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1"
                     >Insurer agreement</label
                   >
                   <Select
@@ -643,6 +651,7 @@ onActivated(() => {
                     option-value="id"
                     option-disabled="disabled"
                     placeholder="Choose an agreement"
+                    size="small"
                     :disabled="
                       !policyInformationDraft.insurance_company_id || renewalIdentity || saving
                     "
@@ -650,7 +659,7 @@ onActivated(() => {
                   />
                   <small
                     v-if="selectedAgreement && !selectedAgreement.eligible"
-                    class="text-red-600"
+                    class="text-red-600 dark:text-red-400"
                   >
                     {{ selectedAgreement.eligibility_error }}
                   </small>
@@ -659,7 +668,7 @@ onActivated(() => {
                       policyInformationDraft.insurance_company_id &&
                       !agreementOptions.some((agreement) => agreement.eligible)
                     "
-                    class="text-red-600"
+                    class="text-red-600 dark:text-red-400"
                   >
                     No eligible agreement is available for this insurer and effective date.
                   </small>
@@ -672,13 +681,15 @@ onActivated(() => {
                 :readonly="saving"
               />
             </RewritePolicyInformationPanel>
-            <div class="mt-4 flex max-w-3xl flex-col gap-1">
-              <label
-                for="rewrite-form-notes"
-                class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Internal notes</label
-              >
-              <Textarea id="rewrite-form-notes" v-model="notes" rows="3" class="w-full" />
+            <div class="im-panel mt-4 p-4">
+              <div class="flex max-w-3xl flex-col gap-1">
+                <label
+                  for="rewrite-form-notes"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider"
+                  >Internal notes</label
+                >
+                <Textarea id="rewrite-form-notes" v-model="notes" rows="3" class="w-full" />
+              </div>
             </div>
             <Message
               v-if="!commercial && lineOfBusinessId && !bundle && !formError"
@@ -735,11 +746,18 @@ onActivated(() => {
         </TabPanels>
       </Tabs>
 
-      <div class="flex flex-wrap justify-end gap-2">
-        <Button label="Cancel" severity="secondary" :disabled="saving" @click="returnToAccount" />
+      <div class="im-panel flex flex-wrap justify-end gap-2 px-4 py-3">
+        <Button
+          label="Cancel"
+          severity="secondary"
+          size="small"
+          :disabled="saving"
+          @click="returnToAccount"
+        />
         <Button
           label="Save quote"
           icon="pi pi-check"
+          size="small"
           :loading="saving"
           :disabled="(!commercial && (!bundle || !contract)) || !selectedAgreement?.eligible"
           @click="save"
