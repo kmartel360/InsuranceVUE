@@ -18420,6 +18420,55 @@
         "title": "RevokeSessionsResponse",
         "type": "object"
       },
+      "RewriteAutoBinderGenerateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "revision_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "saved_quote": {
+            "default": false,
+            "title": "Saved Quote",
+            "type": "boolean"
+          },
+          "vehicle_keys": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Vehicle Keys",
+            "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "vehicle_keys"
+        ],
+        "title": "RewriteAutoBinderGenerateRequest",
+        "type": "object"
+      },
       "RewriteBookAgent": {
         "properties": {
           "id": {
@@ -20562,6 +20611,55 @@
           "data"
         ],
         "title": "RewriteGeneratedDocumentEnvelope",
+        "type": "object"
+      },
+      "RewriteHomeBinderGenerateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "location_keys": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Location Keys",
+            "type": "array"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "saved_quote": {
+            "default": false,
+            "title": "Saved Quote",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "location_keys"
+        ],
+        "title": "RewriteHomeBinderGenerateRequest",
         "type": "object"
       },
       "RewriteLiabilitySlipsGenerateRequest": {
@@ -27983,6 +28081,67 @@
         ]
       }
     },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-binder": {
+      "post": {
+        "operationId": "generate_quote_auto_binder_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_binder_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteAutoBinderGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteGeneratedDocumentEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Quote Auto Binder Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-quote-proposal": {
       "get": {
         "operationId": "download_auto_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_quote_proposal_get",
@@ -29655,6 +29814,67 @@
         "summary": "Finalize Quote Financials Route",
         "tags": [
           "Policy Rewrite"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/home-binder": {
+      "post": {
+        "operationId": "generate_quote_home_binder_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__home_binder_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteHomeBinderGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteGeneratedDocumentEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Quote Home Binder Route",
+        "tags": [
+          "Policy Rewrite Documents"
         ]
       }
     },

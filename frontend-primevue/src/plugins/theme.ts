@@ -9,8 +9,7 @@ import Aura from "@primeuix/themes/aura";
  *   - Interactive Controls (Buttons, Inputs, Selects, Dialogs, Menus): 4px radius
  *
  * Brand & Neutral Scale:
- *   - Primary Ink Navy (#1B2430 / hover #2C3747 / press #111720): Primary CTA & interactive focus
- *   - Brokerage Navy (#152638): Structural sidebar shell & primary chart series
+ *   - Primary Ink Navy (#1B2430 / hover #2C3747 / press #111720): Primary CTA, sidebar shell, active tabs & chart series
  *   - Semantic status (Emerald / Amber / Red): Strictly for state & data meaning
  */
 export const AppTheme = definePreset(Aura, {

@@ -6,10 +6,10 @@ colors:
   primary-ink-navy: "#1b2430"
   primary-ink-navy-hover: "#2c3747"
   primary-ink-navy-press: "#111720"
-  shell-navy: "#152638"
-  shell-navy-mid: "#273f57"
-  shell-navy-hover: "#435161"
-  shell-navy-soft: "#687a8f"
+  shell-navy: "#1b2430"
+  shell-navy-mid: "#2c3747"
+  shell-navy-hover: "#232d3b"
+  shell-navy-soft: "#6d8099"
   neutral-ink: "#111827"
   neutral-body: "#374151"
   neutral-muted: "#6b7280"
@@ -106,7 +106,7 @@ InsureManager is daily operational software for insurance brokers, CSRs, and age
 | Role | Token / Hex | Usage | Forbidden Usage |
 |---|---|---|---|
 | **Primary Ink Navy (Primary)** | `primary` (`#1b2430`, hover `#2c3747`, press `#111720`) | Primary CTA buttons, active focus rings, active tab underlines, primary links | Decorative backgrounds or badges |
-| **Brokerage Navy (Shell & Data)** | `navy-900` (`#152638`), `navy-700` (`#273f57`), `navy-400` (`#687a8f`) | Left sidebar shell, active tab underline, primary chart/bar series (Personal / Renewals) | Body text or KPI numbers (breaks `.app-dark`) |
+| **Brokerage Navy (Shell & Data)** | `navy-900` (`#1b2430`), `navy-700` (`#2c3747`), `navy-400` (`#6d8099`) | Left sidebar shell, active tab underline, primary chart/bar series (Personal / Renewals) | Body text or KPI numbers (breaks `.app-dark`) |
 | **Emerald (Positive / Active)** | `emerald-600` / `emerald-700` (`#059669` / `#047857`), fill `emerald-50`, border `emerald-200` | Active/Issued status, positive YoY deltas, New Business / Commercial series, reconciled counts | Decorative icons |
 | **Admin Amber (Caution / Pending)** | `amber-500` / `amber-800` (`#f59e0b` / `#92400e`), fill `amber-50`, border `amber-200` | Finance pending, expiring soon, high priority, manual adjustments, action banners, admin mode | Marketing callouts |
 | **Red (Danger / Negative)** | `red-600` (`#dc2626`), fill `red-50`, border `red-200` | Destructive actions, negative deltas, overdue/urgent alerts, validation errors | Generic warnings |

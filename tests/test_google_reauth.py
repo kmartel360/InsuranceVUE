@@ -77,7 +77,8 @@ def test_expired_credentials_are_refreshed_before_use(google_app, google_user, m
 
     refresh_mock.assert_called_once()
     assert creds.token == 'new-access-token'
-    assert google_user.google_calendar_access_token == creds.token
+    assert google_user.google_calendar_access_token != creds.token
+    assert oauth_service.decrypt_google_token(google_user.google_calendar_access_token) == creds.token
     assert google_user.google_calendar_token_expiry == creds.expiry
     oauth_service.db.session.commit.assert_called_once()
 

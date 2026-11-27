@@ -43,7 +43,7 @@ def test_google_calendar_status_auth_url_events_and_disconnect_audit(
     monkeypatch.setattr(
         oauth_service,
         "build_auth_url",
-        lambda state: f"https://accounts.google.com/o/oauth2/auth?state={state}",
+        lambda state, **_kwargs: f"https://accounts.google.com/o/oauth2/auth?state={state}",
     )
     auth_url_resp = asgi_client.get("/api/google-calendar/auth-url", headers=auth_headers)
     assert auth_url_resp.status_code == 200

@@ -42,9 +42,11 @@ chmod -R u+rwX,g+rwX,o-rwx /app/instance /app/docs "$HOME" 2>/dev/null || true
 
 echo "Running database migrations..."
 if [ "${SKIP_MIGRATIONS}" != "true" ]; then
-    python scripts/run_migrations.py || {
-        echo "Migrations failed, but continuing..."
-    }
+    if [ "$(id -u)" -eq 0 ] && command -v gosu >/dev/null 2>&1; then
+        gosu "$PUID:$PGID" python scripts/run_migrations.py
+    else
+        python scripts/run_migrations.py
+    fi
 else
     echo "Skipping migrations (SKIP_MIGRATIONS=true)"
 fi

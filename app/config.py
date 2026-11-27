@@ -52,6 +52,25 @@ def validate_secret_key(secret_key: str, *, app_env: str | None = None) -> None:
         )
 
 
+def _build_db_connect_args(database_url: str) -> dict[str, Any]:
+    """Build PostgreSQL connection & statement timeout options for SQLAlchemy."""
+    if not database_url.lower().startswith("postgres"):
+        return {}
+    connect_timeout = int(os.getenv("DB_CONNECT_TIMEOUT", "10"))
+    stmt_timeout_ms = int(os.getenv("DB_STATEMENT_TIMEOUT_MS", "60000"))
+    idle_tx_timeout_ms = int(os.getenv("DB_IDLE_TX_TIMEOUT_MS", "60000"))
+
+    connect_args: dict[str, Any] = {"connect_timeout": connect_timeout}
+    pg_options: list[str] = []
+    if stmt_timeout_ms > 0:
+        pg_options.append(f"-c statement_timeout={stmt_timeout_ms}")
+    if idle_tx_timeout_ms > 0:
+        pg_options.append(f"-c idle_in_transaction_session_timeout={idle_tx_timeout_ms}")
+    if pg_options:
+        connect_args["options"] = " ".join(pg_options)
+    return connect_args
+
+
 class Config:
     _secret_key = os.getenv("SECRET_KEY", "change-me-dev-only")
     validate_secret_key(_secret_key)
@@ -77,6 +96,7 @@ class Config:
         "pool_size": int(os.getenv("DB_POOL_SIZE", "5")),
         "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "10")),
         "pool_timeout": int(os.getenv("DB_POOL_TIMEOUT", "30")),
+        "connect_args": _build_db_connect_args(_database_url),
     }
 
     # Retained for Alembic include_migration_object filter compatibility

@@ -102,10 +102,11 @@ tauri-app/src-tauri/tauri-signing.key.pub
 
 # Scripts / dev utilities — may contain hardcoded dev credentials
 scripts/*
-# ...except run_migrations.py and repair_account_contacts.py, which deploy /
-# ops tooling requires in git.
+# ...except run_migrations.py, repair_account_contacts.py, and backup_production.sh,
+# which deploy / ops tooling requires in git.
 !scripts/run_migrations.py
 !scripts/repair_account_contacts.py
+!scripts/backup_production.sh
 test scripts/
 
 # Local handoff / migration docs — may contain credentials or machine-specific info

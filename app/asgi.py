@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +41,11 @@ from app.observability import (
 )
 from app.routers import all_routers
 from app.routers.base import allowed_cors_origins, apply_cors_headers, apply_security_headers
-from app.services.redis_client import check_redis_connection, log_redis_startup_status
+from app.services.redis_client import (
+    check_redis_connection,
+    log_redis_startup_status,
+    reset_redis_client,
+)
 from app.utils.core.optimistic_locking import VersionMismatchError
 from app.validation import DomainValidationError
 
@@ -177,12 +182,21 @@ def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
 
         runtime = create_app()
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        yield
+        if not runtime.config.get("TESTING"):
+            logger.info("app.shutdown.cleanup")
+            reset_redis_client()
+            db.dispose()
+
     fastapi_app = FastAPI(
         title="Insurance Client Management API",
         version="2.0",
         docs_url="/docs",
         redoc_url=None,
         openapi_url="/openapi.json",
+        lifespan=lifespan,
     )
     fastapi_app.state.runtime = runtime
     fastapi_app.state.cors_origins = allowed_cors_origins()

@@ -296,6 +296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-binder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Quote Auto Binder Route */
+        post: operations["generate_quote_auto_binder_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_binder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/auto-quote-proposal": {
         parameters: {
             query?: never;
@@ -653,6 +670,23 @@ export interface paths {
         put?: never;
         /** Finalize Quote Financials Route */
         post: operations["finalize_quote_financials_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__finalize_financials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/home-binder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Quote Home Binder Route */
+        post: operations["generate_quote_home_binder_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__home_binder_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9941,6 +9975,20 @@ export interface components {
             /** User Id */
             user_id: number;
         };
+        /** RewriteAutoBinderGenerateRequest */
+        RewriteAutoBinderGenerateRequest: {
+            /** Revision Id */
+            revision_id?: number | null;
+            /**
+             * Saved Quote
+             * @default false
+             */
+            saved_quote: boolean;
+            /** Vehicle Keys */
+            vehicle_keys: string[];
+            /** Version */
+            version?: number | null;
+        };
         /** RewriteBookAgent */
         RewriteBookAgent: {
             /** Id */
@@ -10629,6 +10677,20 @@ export interface components {
              * @default true
              */
             success: boolean;
+        };
+        /** RewriteHomeBinderGenerateRequest */
+        RewriteHomeBinderGenerateRequest: {
+            /** Location Keys */
+            location_keys: string[];
+            /** Revision Id */
+            revision_id?: number | null;
+            /**
+             * Saved Quote
+             * @default false
+             */
+            saved_quote: boolean;
+            /** Version */
+            version?: number | null;
         };
         /** RewriteLiabilitySlipsGenerateRequest */
         RewriteLiabilitySlipsGenerateRequest: {
@@ -13379,6 +13441,42 @@ export interface operations {
             };
         };
     };
+    generate_quote_auto_binder_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_binder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteAutoBinderGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     download_auto_quote_proposal_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__auto_quote_proposal_get: {
         parameters: {
             query?: {
@@ -14228,6 +14326,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewriteFinalizeFinancialsEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_quote_home_binder_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__home_binder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteHomeBinderGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
                 };
             };
             /** @description Validation Error */

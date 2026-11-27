@@ -1,4 +1,8 @@
-version: "3.8"
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
 
 services:
   db:
@@ -20,6 +24,9 @@ services:
     # The old `postgres_data` volume is left in place as a rollback point.
     volumes:
       - postgres_data_pg18:/var/lib/postgresql/data
+    mem_limit: 2g
+    cpus: 2.0
+    logging: *default-logging
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U insurance_user -d insurance_db"]
       interval: 10s
@@ -40,6 +47,9 @@ services:
     volumes:
       - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
       - redis_data:/data
+    mem_limit: 384m
+    cpus: 1.0
+    logging: *default-logging
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 10s
@@ -85,6 +95,9 @@ services:
       - ./instance:/app/instance
       - ./docs:/app/docs
       - ./instance/fonts:/usr/share/fonts/custom
+    mem_limit: 2g
+    cpus: 2.0
+    logging: *default-logging
     depends_on:
       db:
         condition: service_healthy
@@ -96,7 +109,7 @@ services:
           "CMD",
           "python",
           "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/healthz', timeout=3)",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/readyz', timeout=3)",
         ]
       interval: 15s
       timeout: 5s
@@ -107,14 +120,24 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: ${DOCKERHUB_USERNAME}/insurance_frontend:latest
+    image: ${DOCKERHUB_USERNAME}/insurance_frontend_primevue:latest
     container_name: insurance_frontend
     environment:
       VITE_GOOGLE_MAPS_KEY: ${VITE_GOOGLE_MAPS_KEY:-}
     ports:
       - "80:80"
+    mem_limit: 256m
+    cpus: 1.0
+    logging: *default-logging
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - app-network
     restart: unless-stopped

@@ -1,32 +1,36 @@
 #!/usr/bin/env python
-"""Auto-merge migration heads and upgrade to latest revision via native Alembic."""
+"""Fail-fast Alembic migration runner serialized via PostgreSQL advisory lock."""
+
+from __future__ import annotations
+
+import contextlib
 import os
 import sys
 from pathlib import Path
 
-# Ensure we're in the app root directory
-script_dir = os.path.dirname(os.path.abspath(__file__))
-app_root = script_dir if os.path.exists(os.path.join(script_dir, "run.py")) else os.path.dirname(script_dir)
+app_root = Path(__file__).resolve().parents[1]
 os.chdir(app_root)
-sys.path.insert(0, app_root)
-
-print(f"Working directory: {os.getcwd()}")
-print(f"Python path: {sys.path[:3]}")
+if str(app_root) not in sys.path:
+    sys.path.insert(0, str(app_root))
 
 try:
+    import sqlalchemy as sa
     from alembic import command
     from alembic.config import Config as AlembicConfig
+    from alembic.script import ScriptDirectory
 
     from app import create_app
-except ImportError as e:
-    print(f"✗ Import error: {e}")
-    print(f"Current directory: {os.getcwd()}")
-    print(f"Files in directory: {os.listdir('.')}")
+    from app.extensions import db
+except ImportError as exc:
+    print(f"✗ Import error: {exc}", file=sys.stderr)
     sys.exit(1)
+
+# Stable 64-bit PostgreSQL advisory lock key unique to this application's migrations.
+_MIGRATION_ADVISORY_LOCK_KEY = 84291731
 
 
 def _alembic_config() -> AlembicConfig:
-    migrations_dir = Path(app_root) / "migrations"
+    migrations_dir = app_root / "migrations"
     cfg = AlembicConfig(str(migrations_dir / "alembic.ini"))
     cfg.set_main_option("script_location", str(migrations_dir))
     return cfg
@@ -36,33 +40,40 @@ def upgrade(revision: str = "head") -> None:
     command.upgrade(_alembic_config(), revision)
 
 
-def merge(message: str = "auto_merge_production_heads", heads: str = "heads") -> None:
-    command.merge(_alembic_config(), heads, message=message)
-
-
 def run_migrations() -> int:
+    cfg = _alembic_config()
+    heads = ScriptDirectory.from_config(cfg).get_heads()
+    if len(heads) != 1:
+        print(
+            f"✗ Expected exactly 1 Alembic head revision, found {len(heads)}: {heads}. "
+            "Merge heads locally (`alembic merge heads`) and commit the merge revision.",
+            file=sys.stderr,
+        )
+        return 1
+
     app = create_app()
     with app.app_context():
-        try:
-            print("Running database migrations...")
-            upgrade()
-            print("✓ Migrations upgraded successfully")
-            return 0
-        except Exception as e:
-            error_msg = str(e)
-            if "Multiple head revisions" in error_msg or "Multiple heads" in error_msg:
-                print("⚠ Multiple heads detected, attempting auto-merge...")
-                try:
-                    merge(message="auto_merge_production_heads", heads="heads")
-                    print("✓ Heads merged successfully")
-                    upgrade()
-                    print("✓ Migrations upgraded successfully")
-                    return 0
-                except Exception as merge_error:
-                    print(f"✗ Failed to merge heads: {merge_error}")
-                    return 1
-            print(f"✗ Migration error: {error_msg}")
-            return 1
+        engine = db.get_engine()
+        with engine.connect() as lock_conn:
+            lock_conn = lock_conn.execution_options(isolation_level="AUTOCOMMIT")
+            lock_conn.execute(
+                sa.text("SELECT pg_advisory_lock(:key)"),
+                {"key": _MIGRATION_ADVISORY_LOCK_KEY},
+            )
+            try:
+                print(f"Running database migrations to head ({heads[0]})...")
+                upgrade()
+                print("✓ Migrations upgraded successfully")
+                return 0
+            except Exception as exc:
+                print(f"✗ Migration failed: {exc}", file=sys.stderr)
+                return 1
+            finally:
+                with contextlib.suppress(Exception):
+                    lock_conn.execute(
+                        sa.text("SELECT pg_advisory_unlock(:key)"),
+                        {"key": _MIGRATION_ADVISORY_LOCK_KEY},
+                    )
 
 
 if __name__ == "__main__":
