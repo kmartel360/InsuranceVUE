@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
@@ -61,8 +61,7 @@ const drafts = ref<InputDrafts>({});
 
 const rendering = ref(false);
 const renderError = ref("");
-const previewUrl = ref("");
-const previewBlob = ref<Blob | null>(null);
+const previewBlob = shallowRef<Blob | null>(null);
 
 const selectedSource = computed(
   () => sources.value.find((item) => item.quote_id === selectedQuoteId.value) ?? null,
@@ -117,10 +116,6 @@ const canGenerate = computed(
 );
 
 function clearPreview() {
-  if (previewUrl.value) {
-    URL.revokeObjectURL(previewUrl.value);
-    previewUrl.value = "";
-  }
   previewBlob.value = null;
 }
 
@@ -284,8 +279,7 @@ async function generatePreview() {
       input_fields: props.inputFields,
       blank_fields: props.blankFields,
     });
-    previewBlob.value = blob;
-    previewUrl.value = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
+    previewBlob.value = new Blob([blob], { type: "application/pdf" });
   } catch (cause) {
     renderError.value = await parseBlobError(
       cause,
@@ -488,8 +482,8 @@ onUnmounted(clearPreview);
           <p class="m-0 text-xs text-surface-500">Rendering test preview...</p>
         </div>
         <RewriteTemplatePdfPreview
-          v-else-if="previewUrl"
-          :src="previewUrl"
+          v-else-if="previewBlob"
+          :src="previewBlob"
           :interactive="false"
         />
         <div

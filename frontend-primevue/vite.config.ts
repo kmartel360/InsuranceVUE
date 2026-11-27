@@ -31,10 +31,7 @@ function vueuseFunctions(): string[] {
   }
 }
 
-export default defineConfig(({ mode }) => {
-  // "rust" mode: point to Axum backend on :5001, serve on :5175
-  const isRustMode = mode === "rust";
-
+export default defineConfig(() => {
   return {
     fmt: {},
     lint: {
@@ -68,11 +65,11 @@ export default defineConfig(({ mode }) => {
     },
 
     server: {
-      port: isRustMode ? 5175 : 5174,
+      port: 5174,
       host: true, // bind to 0.0.0.0 so other devices on the LAN can reach it
       proxy: {
         "/api": {
-          target: isRustMode ? "http://127.0.0.1:5001" : "http://127.0.0.1:5000",
+          target: "http://127.0.0.1:5000",
           changeOrigin: true,
           cookieDomainRewrite: "localhost",
         },

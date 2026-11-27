@@ -14,12 +14,12 @@ import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import type { MenuItem } from "primevue/menuitem";
 import {
-  clientsApi,
-  membersApi,
+  accountsApi,
   type AccountMember,
   type AddressEntry,
   type Client,
-} from "@/services/clientsApi";
+} from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
 import type { PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 import { activitiesApi, type ClientActivity } from "@/services/activitiesApi";
 import { useTabStore } from "@/stores/tabs";
@@ -361,7 +361,7 @@ async function saveInlineNotes() {
         version: entityMember.value.version,
       });
     } else {
-      await clientsApi.update(props.client.customer_code, {
+      await accountsApi.update(props.client.customer_code, {
         notes: trimmed,
         version: props.client.version,
       });
@@ -421,7 +421,7 @@ defineExpose({
 <template>
   <div class="space-y-4">
     <!-- 1. COMPACT ACCOUNT HEADER -->
-    <header class="rounded-xl border border-surface-200 bg-surface-0 p-4">
+    <header class="rounded-[2px] border border-surface-200 bg-surface-0 p-4">
       <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <!-- Left identity -->
         <div class="flex items-start gap-3 min-w-0">
@@ -436,7 +436,7 @@ defineExpose({
           />
 
           <div
-            class="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-surface-200 bg-surface-50 text-sm font-bold text-surface-700"
+            class="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50 text-sm font-bold text-surface-700"
           >
             {{ accountInitials }}
           </div>
@@ -592,7 +592,7 @@ defineExpose({
       <!-- In-Force Premium -->
       <button
         type="button"
-        class="rounded-xl border border-surface-200 bg-surface-0 p-3.5 text-left hover:bg-surface-50 transition-colors cursor-pointer"
+        class="rounded-[2px] border border-surface-200 bg-surface-0 p-3.5 text-left hover:bg-surface-50 transition-colors cursor-pointer"
         @click="emit('update:activeTab', 'policies')"
       >
         <div class="flex items-center justify-between gap-2">
@@ -617,7 +617,7 @@ defineExpose({
       <!-- Next Renewal -->
       <button
         type="button"
-        class="rounded-xl border border-surface-200 bg-surface-0 p-3.5 text-left hover:bg-surface-50 transition-colors cursor-pointer"
+        class="rounded-[2px] border border-surface-200 bg-surface-0 p-3.5 text-left hover:bg-surface-50 transition-colors cursor-pointer"
         @click="emit('update:activeTab', 'policies')"
       >
         <div class="flex items-center justify-between gap-2">
@@ -646,7 +646,7 @@ defineExpose({
       <!-- Open Activities -->
       <button
         type="button"
-        class="rounded-xl border border-surface-200 bg-surface-0 p-3.5 text-left hover:bg-surface-50 transition-colors cursor-pointer"
+        class="rounded-[2px] border border-surface-200 bg-surface-0 p-3.5 text-left hover:bg-surface-50 transition-colors cursor-pointer"
         @click="jumpToOpenActivities"
       >
         <div class="flex items-center justify-between gap-2">
@@ -676,7 +676,7 @@ defineExpose({
       <!-- Needs Attention -->
       <button
         type="button"
-        class="rounded-xl border border-surface-200 bg-surface-0 p-3.5 text-left hover:bg-surface-50 transition-colors cursor-pointer"
+        class="rounded-[2px] border border-surface-200 bg-surface-0 p-3.5 text-left hover:bg-surface-50 transition-colors cursor-pointer"
         @click="focusPendingAttention"
       >
         <div class="flex items-center justify-between gap-2">
@@ -707,7 +707,7 @@ defineExpose({
     <!-- 3. TWO-COLUMN MASTER-DETAIL WORKSPACE -->
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 items-start">
       <!-- LEFT PRIMARY WORKBENCH (Policies / Quotes / Activities / Documents above the fold) -->
-      <div class="xl:col-span-8 rounded-xl border border-surface-200 bg-surface-0 overflow-hidden">
+      <div class="xl:col-span-8 rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
         <Tabs
           :value="activeTab"
           class="redesigned-detail-tabs"
@@ -810,7 +810,7 @@ defineExpose({
         />
 
         <!-- Open Follow-Ups widget -->
-        <section class="rounded-xl border border-surface-200 bg-surface-0 overflow-hidden">
+        <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
           <div class="flex items-center justify-between border-b border-surface-200 px-4 py-3">
             <div class="flex items-center gap-2">
               <i class="pi pi-bell text-xs text-surface-500" />
@@ -888,7 +888,7 @@ defineExpose({
         </section>
 
         <!-- Inline Account Notes -->
-        <section class="rounded-xl border border-surface-200 bg-surface-0 overflow-hidden">
+        <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
           <div class="flex items-center justify-between border-b border-surface-200 px-4 py-3">
             <div class="flex items-center gap-2">
               <i class="pi pi-file-edit text-xs text-surface-500" />
@@ -947,7 +947,7 @@ defineExpose({
         </section>
 
         <!-- Compact Mailing Address -->
-        <section class="rounded-xl border border-surface-200 bg-surface-0 p-4 space-y-2">
+        <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
               Mailing Address

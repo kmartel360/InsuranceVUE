@@ -693,7 +693,7 @@
       <Dialog
         v-model:visible="adjDialog.visible"
         :header="`Adjustment — ${adjDialog.month ? fmtMonth(adjDialog.month) : ''}`"
-        :style="{ width: '440px' }"
+        :style="{ width: '440px', maxWidth: '95vw' }"
         modal
       >
         <div class="flex flex-col gap-4">

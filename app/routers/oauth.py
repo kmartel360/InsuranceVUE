@@ -1,10 +1,8 @@
-"""FastAPI OAuth Callback & Integration Router (Google OAuth + GitHub Copilot).
+"""FastAPI OAuth Callback & Integration Router (Google OAuth, Buffer, and Gemini).
 
-Replaces legacy Flask blueprints:
+Replaces legacy Flask blueprint:
 - ``app/api/google_auth.py`` (``GET /auth/google/callback`` — shared redirect URI for
   Google Sign-In ``login``, ``login_link``, and Google Calendar/Contacts ``connect``)
-- ``app/api/copilot_integration.py`` (``/api/copilot/github/*`` — GitHub Copilot OAuth
-  account linking & isolated campaign-copy endpoint)
 """
 
 from __future__ import annotations
@@ -31,13 +29,10 @@ from app.schemas.oauth import (
     BufferIntegrationStatusResponse,
     GeminiConnectRequest,
     GeminiIntegrationStatusResponse,
-    GitHubCopilotConnectUrlResponse,
-    GitHubCopilotStatusResponse,
 )
 from app.services.auth.auth_service import generate_access_token, generate_refresh_token
 from app.services.auth.rate_limit import rate_limit
 from app.services.buffer import buffer_service
-from app.services.copilot import github_oauth_service as github_oauth
 from app.services.gemini import social_generation_service as gemini_service
 from app.services.google import oauth_service
 from app.services.google.logging_setup import get_google_auth_logger
@@ -55,11 +50,6 @@ router = create_router(prefix="", tags=["OAuth & Integrations"])
 
 def _google_frontend_base() -> str:
     return str(get_config("FRONTEND_URL", "https://insure.kmartel.com") or "https://insure.kmartel.com").rstrip("/")
-
-
-def _copilot_frontend_redirect(result: str) -> str:
-    base = str(get_config("FRONTEND_URL", "http://localhost:5173") or "http://localhost:5173").rstrip("/")
-    return f"{base}/account-settings?tab=integrations&{result}"
 
 
 # ===========================================================================
@@ -414,194 +404,6 @@ def _handle_google_login(
     logger.info("auth.login.succeeded", user_id=user.id, method="google")
     gauth_log.info("_handle_login_callback: SUCCESS user=%s", user.id)
     return resp
-
-
-# ===========================================================================
-# GitHub Copilot OAuth & Campaign Copy (/api/copilot/github/*)
-# ===========================================================================
-
-
-@router.get("/api/copilot/github/status", response_model=GitHubCopilotStatusResponse)
-def copilot_github_status(
-    current_user: models.User = Depends(get_current_user),
-) -> Any:
-    return {
-        "configured": github_oauth.is_configured(),
-        "connected": bool(current_user.github_copilot_access_token),
-        "username": current_user.github_copilot_username,
-        "connected_at": (
-            current_user.github_copilot_connected_at.isoformat()
-            if current_user.github_copilot_connected_at
-            else None
-        ),
-    }
-
-
-@router.get("/api/copilot/github/connect-url", response_model=GitHubCopilotConnectUrlResponse)
-def copilot_github_connect_url(
-    current_user: models.User = Depends(get_current_user),
-) -> Any:
-    if not github_oauth.is_configured():
-        return JSONResponse(
-            status_code=503,
-            content={"error": "GitHub Copilot integration is not configured."},
-        )
-    state = github_oauth.make_state_token(current_user.id)
-    state_payload = github_oauth.verify_state_token(state) or {}
-    resp = JSONResponse(content={"auth_url": github_oauth.build_authorization_url(state)})
-    oauth_service.set_oauth_state_cookie(resp, str(state_payload.get("nonce") or ""))
-    return resp
-
-
-@router.get(
-    "/api/copilot/github/callback",
-    include_in_schema=False,
-    dependencies=[Depends(rate_limit("auth.copilot.callback", limits=((30, 60),)))],
-)
-def copilot_github_callback(
-    request: Request,
-    error: str | None = Query(default=None),
-    code: str = Query(default=""),
-    state: str = Query(default=""),
-    session: Session = Depends(get_db),
-) -> RedirectResponse:
-    if error:
-        logger.warning("copilot.github.callback.denied", error=error)
-        resp = RedirectResponse(
-            url=_copilot_frontend_redirect("copilot_error=access_denied"),
-            status_code=status.HTTP_302_FOUND,
-        )
-        oauth_service.clear_oauth_state_cookie(resp)
-        return resp
-
-    state_data = github_oauth.verify_state_token(state) if state else None
-    if not code or not state_data:
-        logger.warning("copilot.github.callback.invalid_state")
-        resp = RedirectResponse(
-            url=_copilot_frontend_redirect("copilot_error=state_invalid"),
-            status_code=status.HTTP_302_FOUND,
-        )
-        oauth_service.clear_oauth_state_cookie(resp)
-        return resp
-
-    state_nonce = str(state_data.get("nonce") or "")
-    cookie_ok, _ = oauth_service.verify_oauth_cookie_value(
-        request.cookies.get(oauth_service.OAUTH_STATE_COOKIE),
-        state_nonce,
-    )
-    if not cookie_ok or not oauth_service.consume_oauth_nonce(state_nonce):
-        logger.warning("copilot.github.callback.cookie_or_replay_rejected")
-        resp = RedirectResponse(
-            url=_copilot_frontend_redirect("copilot_error=state_invalid"),
-            status_code=status.HTTP_302_FOUND,
-        )
-        oauth_service.clear_oauth_state_cookie(resp)
-        return resp
-
-    raw_uid = state_data.get("user_id")
-    user = session.get(models.User, int(raw_uid)) if isinstance(raw_uid, int) else None
-    cookie_user = resolve_user_from_request(request, session)
-    if cookie_user is not None and user is not None and cookie_user.id != user.id:
-        logger.warning("copilot.github.callback.actor_mismatch")
-        resp = RedirectResponse(
-            url=_copilot_frontend_redirect("copilot_error=state_invalid"),
-            status_code=status.HTTP_302_FOUND,
-        )
-        oauth_service.clear_oauth_state_cookie(resp)
-        return resp
-    if user is None or not user.active:
-        resp = RedirectResponse(
-            url=_copilot_frontend_redirect("copilot_error=user_not_found"),
-            status_code=status.HTTP_302_FOUND,
-        )
-        oauth_service.clear_oauth_state_cookie(resp)
-        return resp
-
-    try:
-        token_data = github_oauth.exchange_code(code)
-        github_user = github_oauth.get_github_user(token_data["access_token"])
-        linked_id = session.execute(
-            sa.select(models.User.id)
-            .where(
-                models.User.github_copilot_user_id == github_user["id"],
-                models.User.id != user.id,
-            )
-            .limit(1)
-        ).scalar_one_or_none()
-        if linked_id is not None:
-            return RedirectResponse(
-                url=_copilot_frontend_redirect("copilot_error=account_already_linked"),
-                status_code=status.HTTP_302_FOUND,
-            )
-
-        user.github_copilot_access_token = github_oauth.encrypt_token(token_data["access_token"])
-        user.github_copilot_refresh_token = github_oauth.encrypt_token(token_data.get("refresh_token"))
-        user.github_copilot_access_token_expires_at = github_oauth.expires_at(token_data, "expires_in")
-        user.github_copilot_refresh_token_expires_at = github_oauth.expires_at(
-            token_data, "refresh_token_expires_in"
-        )
-        user.github_copilot_user_id = github_user["id"]
-        user.github_copilot_username = str(github_user["login"])[:39]
-        user.github_copilot_connected_at = datetime.now(UTC).replace(tzinfo=None)
-
-        bind_actor(user.id, user.email)
-        create_audit_log(
-            db,
-            operation="connect",
-            entity_type="user_github_copilot",
-            entity_id=user.id,
-            note=f"GitHub account {user.github_copilot_username} connected.",
-        )
-        session.commit()
-    except Exception as exc:
-        session.rollback()
-        logger.warning(
-            "copilot.github.callback.failed",
-            user_id=user.id,
-            exc_type=type(exc).__name__,
-        )
-        return RedirectResponse(
-            url=_copilot_frontend_redirect("copilot_error=connection_failed"),
-            status_code=status.HTTP_302_FOUND,
-        )
-
-    logger.info("copilot.github.connected", user_id=user.id, github_username=user.github_copilot_username)
-    resp = RedirectResponse(
-        url=_copilot_frontend_redirect("copilot_connected=1"),
-        status_code=status.HTTP_302_FOUND,
-    )
-    oauth_service.clear_oauth_state_cookie(resp)
-    return resp
-
-
-@router.delete("/api/copilot/github/disconnect", response_model=MessageResponse)
-def copilot_github_disconnect(
-    current_user: models.User = Depends(get_current_user),
-    session: Session = Depends(get_db),
-) -> Any:
-    session.execute(
-        sa.update(models.User)
-        .where(models.User.id == current_user.id)
-        .values(
-            github_copilot_access_token=None,
-            github_copilot_refresh_token=None,
-            github_copilot_access_token_expires_at=None,
-            github_copilot_refresh_token_expires_at=None,
-            github_copilot_user_id=None,
-            github_copilot_username=None,
-            github_copilot_connected_at=None,
-        )
-    )
-    create_audit_log(
-        db,
-        operation="disconnect",
-        entity_type="user_github_copilot",
-        entity_id=current_user.id,
-        note="GitHub Copilot account disconnected.",
-    )
-    session.commit()
-    logger.info("copilot.github.disconnected", user_id=current_user.id)
-    return {"message": "GitHub Copilot account disconnected."}
 
 
 # ===========================================================================

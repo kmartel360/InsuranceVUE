@@ -21,7 +21,6 @@ OWNERS = {
     "policy_term": ("policy_id", "policy"),
     "policy_transactions": ("policy_id", "policy_term"),
     "policy_insureds": ("policy_id", "policy_term"),
-    "commission_calculations": ("policy_id", "policy_term"),
     "commission_allocations": ("transaction_id", "policy_transactions"),
     "billing_ledger": ("policy_id", "policy_term"),
     "auto_vehicle": ("auto_policy_id", "auto_policy"),

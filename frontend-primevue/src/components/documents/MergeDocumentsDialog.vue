@@ -71,7 +71,7 @@
 
           <div
             v-if="orderedDocs.length === 0"
-            class="rounded-lg border border-dashed border-surface-300 flex items-center justify-center text-surface-400 text-xs"
+            class="rounded-[2px] border border-dashed border-surface-300 flex items-center justify-center text-surface-400 text-xs"
             style="height: 320px"
           >
             Select documents on the left
@@ -79,7 +79,7 @@
 
           <div
             v-else
-            class="rounded-lg border border-surface-200 overflow-hidden"
+            class="rounded-[2px] border border-surface-200 overflow-hidden"
             style="height: 320px; overflow-y: auto"
           >
             <div
@@ -222,7 +222,7 @@ import Column from "primevue/column";
 import { useToast } from "primevue/usetoast";
 import { templateApi } from "@/services/templateApi";
 import { documentsApi, type ClientDocument } from "@/services/documentsApi";
-import type { Policy } from "@/services/clientsApi";
+import type { Policy } from "@/services/accountsApi";
 
 type DocumentItem = ClientDocument;
 

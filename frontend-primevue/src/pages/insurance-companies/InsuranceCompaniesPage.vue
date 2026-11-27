@@ -72,7 +72,7 @@
     <section
       class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
     >
-      <div class="relative w-80 max-w-full">
+      <div class="relative w-full sm:w-80 max-w-full">
         <i
           class="pi pi-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-surface-400"
         />

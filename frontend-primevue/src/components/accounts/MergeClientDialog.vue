@@ -11,7 +11,7 @@
   >
     <!-- Step 1: Select source client -->
     <div v-if="step === 'search'" class="space-y-4">
-      <div class="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3">
+      <div class="rounded-[2px] bg-amber-50 border border-amber-200 px-4 py-3">
         <p class="text-sm font-semibold text-amber-800 m-0">
           <i class="pi pi-exclamation-triangle mr-1.5" />Destructive operation
         </p>
@@ -44,7 +44,7 @@
 
     <!-- Step 2: Dry-run preview -->
     <div v-else-if="step === 'preview'" class="space-y-4">
-      <div class="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3">
+      <div class="rounded-[2px] bg-amber-50 border border-amber-200 px-4 py-3">
         <p class="text-sm font-semibold text-amber-800 m-0">
           <i class="pi pi-exclamation-triangle mr-1.5" />Confirm merge
         </p>
@@ -55,7 +55,7 @@
       </div>
 
       <div class="grid grid-cols-2 gap-3">
-        <div class="rounded-lg border border-surface-200 p-3">
+        <div class="rounded-[2px] border border-surface-200 p-3">
           <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
             Keep (target)
           </p>
@@ -64,7 +64,7 @@
           </p>
           <p class="text-xs text-surface-500 m-0">{{ preview!.target_customer_code }}</p>
         </div>
-        <div class="rounded-lg border border-red-200 bg-red-50 p-3">
+        <div class="rounded-[2px] border border-red-200 bg-red-50 p-3">
           <p class="text-xs font-semibold text-red-400 uppercase tracking-wider m-0">
             Delete (source)
           </p>
@@ -73,7 +73,7 @@
         </div>
       </div>
 
-      <div class="rounded-lg border border-surface-200 divide-y divide-surface-100">
+      <div class="rounded-[2px] border border-surface-200 divide-y divide-surface-100">
         <div
           v-for="record in preview!.records.filter((item) => item.count > 0)"
           :key="record.kind"

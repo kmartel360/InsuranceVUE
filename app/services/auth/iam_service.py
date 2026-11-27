@@ -248,7 +248,6 @@ def serialize_iam_user(
         "license_expiry": _iso_date(user.license_expiry),
         "license_province": user.license_province,
         "base_salary": float(user.base_salary) if user.base_salary is not None else None,
-        "default_commission_structure_id": user.default_commission_structure_id,
         "can_manage_branches": bool(user.can_manage_branches),
         "can_view_all_clients": bool(user.can_view_all_clients),
         "accessible_branch_ids": accessible_ids,
@@ -296,7 +295,6 @@ def serialize_iam_user(
         ],
         "google_linked": bool(user.google_sub),
         "google_login_email": user.google_login_email,
-        "copilot_linked": bool(user.github_copilot_access_token),
         "active_sessions": active_sessions,
         "effective_access": resolve_effective_access(user),
     }
@@ -721,7 +719,6 @@ def update_user(
         "license_number",
         "license_expiry",
         "license_province",
-        "default_commission_structure_id",
         "can_manage_branches",
         "can_view_all_clients",
         "monthly_target_policies",
@@ -1284,7 +1281,6 @@ def get_iam_overview(session: Session) -> dict[str, Any]:
         "total_roles": total_roles,
         "active_sessions": active_sessions,
         "google_linked_users": sum(1 for u in active_users if u.google_sub),
-        "copilot_linked_users": sum(1 for u in active_users if u.github_copilot_access_token),
         "auth_providers": list_enabled_providers(),
     }
 

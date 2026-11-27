@@ -131,12 +131,28 @@
                   </RouterLink>
                   <div class="text-xs text-surface-500 mt-0.5">
                     {{ data.customer_type === "commercial" ? "Commercial" : "Personal" }}
+                    <template v-if="primaryEmail(data) || primaryPhone(data)">
+                      <span class="sm:hidden tabular-nums">
+                        &middot; {{ primaryPhone(data) || primaryEmail(data) }}
+                      </span>
+                    </template>
+                  </div>
+                  <div
+                    v-if="earliestXDate(data) || data.follow_up_date"
+                    class="md:hidden mt-0.5 flex flex-wrap gap-x-2 text-[11px] tabular-nums text-surface-500"
+                  >
+                    <span v-if="earliestXDate(data)">X-Date {{ earliestXDate(data) }}</span>
+                    <span v-if="data.follow_up_date">Due {{ formatDate(data.follow_up_date) }}</span>
                   </div>
                 </template>
               </Column>
 
               <!-- Contact -->
-              <Column header="Contact">
+              <Column
+                header="Contact"
+                header-class="hidden sm:table-cell"
+                body-class="hidden sm:table-cell"
+              >
                 <template #body="{ data }: { data: Prospect }">
                   <div class="text-sm text-surface-700 tabular-nums">
                     {{ primaryEmail(data) || primaryPhone(data) || "—" }}
@@ -145,7 +161,11 @@
               </Column>
 
               <!-- Source -->
-              <Column header="Source">
+              <Column
+                header="Source"
+                header-class="hidden lg:table-cell"
+                body-class="hidden lg:table-cell"
+              >
                 <template #body="{ data }: { data: Prospect }">
                   <span class="text-sm text-surface-500">{{ sourceLabel(data.source) }}</span>
                 </template>
@@ -159,14 +179,23 @@
               </Column>
 
               <!-- Assigned to -->
-              <Column header="Assigned To">
+              <Column
+                header="Assigned To"
+                header-class="hidden lg:table-cell"
+                body-class="hidden lg:table-cell"
+              >
                 <template #body="{ data }: { data: Prospect }">
                   <span class="text-sm text-surface-700">{{ data.assigned_user_name || "—" }}</span>
                 </template>
               </Column>
 
               <!-- LOBs / Quotes -->
-              <Column header="Quotes" style="width: 130px">
+              <Column
+                header="Quotes"
+                header-class="hidden md:table-cell"
+                body-class="hidden md:table-cell"
+                style="width: 130px"
+              >
                 <template #body="{ data }: { data: Prospect }">
                   <div v-if="data.quotes && data.quotes.length" class="flex flex-wrap gap-1">
                     <RouterLink
@@ -186,7 +215,12 @@
               </Column>
 
               <!-- Earliest X-date -->
-              <Column header="X-Date" style="width: 120px">
+              <Column
+                header="X-Date"
+                header-class="hidden md:table-cell"
+                body-class="hidden md:table-cell"
+                style="width: 120px"
+              >
                 <template #body="{ data }: { data: Prospect }">
                   <template v-if="earliestXDate(data)">
                     <span
@@ -210,7 +244,11 @@
               </Column>
 
               <!-- Follow-up -->
-              <Column header="Follow-up">
+              <Column
+                header="Follow-up"
+                header-class="hidden lg:table-cell"
+                body-class="hidden lg:table-cell"
+              >
                 <template #body="{ data }: { data: Prospect }">
                   <span
                     v-if="data.follow_up_date"
@@ -278,7 +316,7 @@
     <Dialog
       v-model:visible="convertDialog.show"
       header="Convert to Client"
-      :style="{ width: '480px' }"
+      :style="{ width: '480px', maxWidth: '95vw' }"
       modal
     >
       <div class="space-y-4">
@@ -327,7 +365,7 @@ import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import XDatesTab from "@/components/prospects/XDatesTab.vue";
 import ClientFormDialog from "@/components/accounts/ClientFormDialog.vue";
-import type { Client } from "@/services/clientsApi";
+import type { Client } from "@/services/accountsApi";
 import { accountsApi } from "@/services/accountsApi";
 import { rewritePolicyRoute } from "@/modules/policy-rewrite/services/navigation";
 import { isAxiosError } from "axios";

@@ -169,24 +169,48 @@ defineExpose({ load, setFilter, openNewActivity });
           No activities recorded.
         </div>
       </template>
-      <Column header="Date" style="width: 130px">
+      <Column
+        header="Date"
+        header-class="hidden md:table-cell"
+        body-class="hidden md:table-cell"
+        style="width: 130px"
+      >
         <template #body="{ data: a }">
-          <span class="text-sm text-surface-700">{{ formatDate(a.created_at) }}</span>
+          <span class="text-sm text-surface-700 tabular-nums">{{ formatDate(a.created_at) }}</span>
         </template>
       </Column>
-      <Column header="Title" style="min-width: 180px">
+      <Column header="Title">
         <template #body="{ data: a }">
-          <span class="text-sm font-semibold text-surface-900">{{ a.title }}</span>
+          <div class="min-w-0">
+            <span class="block text-sm font-semibold text-surface-900">{{ a.title }}</span>
+            <div class="md:hidden mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-surface-500 tabular-nums">
+              <span>{{ formatDate(a.created_at) }}</span>
+              <span v-if="a.activity_type" class="capitalize">
+                &middot; {{ a.activity_type.replace(/_/g, " ") }}
+              </span>
+              <span v-if="a.priority" class="sm:hidden capitalize font-medium text-surface-700">
+                &middot; {{ a.priority }}
+              </span>
+            </div>
+            <p v-if="a.description" class="lg:hidden m-0 mt-0.5 text-xs text-surface-500 line-clamp-2">
+              {{ a.description }}
+            </p>
+          </div>
         </template>
       </Column>
-      <Column header="Type" style="width: 160px">
+      <Column
+        header="Type"
+        header-class="hidden lg:table-cell"
+        body-class="hidden lg:table-cell"
+        style="width: 160px"
+      >
         <template #body="{ data: a }">
           <span class="text-sm text-surface-500 capitalize">{{
             a.activity_type?.replace(/_/g, " ")
           }}</span>
         </template>
       </Column>
-      <Column header="Status" style="width: 100px">
+      <Column header="Status" style="width: 90px">
         <template #body="{ data: a }">
           <Tag
             :value="a.status"
@@ -195,7 +219,12 @@ defineExpose({ load, setFilter, openNewActivity });
           />
         </template>
       </Column>
-      <Column header="Priority" style="width: 100px">
+      <Column
+        header="Priority"
+        header-class="hidden sm:table-cell"
+        body-class="hidden sm:table-cell"
+        style="width: 100px"
+      >
         <template #body="{ data: a }">
           <Tag
             :value="a.priority"
@@ -204,7 +233,12 @@ defineExpose({ load, setFilter, openNewActivity });
           />
         </template>
       </Column>
-      <Column header="Description" style="min-width: 200px">
+      <Column
+        header="Description"
+        header-class="hidden lg:table-cell"
+        body-class="hidden lg:table-cell"
+        style="min-width: 200px"
+      >
         <template #body="{ data: a }">
           <span class="text-xs text-surface-500 line-clamp-2">{{ a.description ?? "—" }}</span>
         </template>

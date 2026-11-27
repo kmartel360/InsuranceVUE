@@ -238,13 +238,19 @@ def test_member_address_column_rejects_non_array_database_values(application, in
 
 
 def test_commission_percentages_have_durable_range_check(application):
-    structure = models.CommissionStructure(
-        code="DR14-RANGE", name="DR14 Range",
-        brokerage_percentage=Decimal("-1"),
-        branch_percentage=Decimal("101"),
-        user_percentage=Decimal("0"),
+    brokerage = models.Brokerage(name="DR14 Range Brokerage")
+    db.session.add(brokerage)
+    db.session.flush()
+    branch = models.Branch(brokerage_id=brokerage.id, name="DR14 Range Branch", office_code="DR14-01")
+    db.session.add(branch)
+    db.session.flush()
+    agreement = models.BrokerageBranchAgreement(
+        brokerage_id=brokerage.id,
+        branch_id=branch.id,
+        transaction_type="NBS",
+        brokerage_percentage=Decimal("101"),
     )
-    db.session.add(structure)
+    db.session.add(agreement)
     with pytest.raises(IntegrityError):
         db.session.commit()
     db.session.rollback()

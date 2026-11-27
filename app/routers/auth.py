@@ -54,9 +54,9 @@ router = create_router(prefix="/api/auth", tags=["Auth & IAM"])
 
 
 def _cookie_secure() -> bool:
-    from app.config import is_development_env
+    from app.config import is_development_env, is_testing_env
 
-    return not is_development_env()
+    return not (is_development_env() or is_testing_env())
 
 
 def _cookie_samesite(secure: bool) -> Literal["none", "lax"]:

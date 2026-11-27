@@ -21,7 +21,7 @@
           v-model="search"
           placeholder="Search by name or raw LOBs…"
           size="small"
-          class="w-80"
+          class="w-full sm:w-80"
         />
       </IconField>
       <span class="text-xs font-medium tabular-nums text-surface-500">
@@ -127,7 +127,7 @@
       v-model:visible="dialog"
       :header="editingId ? 'Edit Line of Business' : 'New Line of Business'"
       modal
-      :style="{ width: '560px' }"
+      :style="{ width: '560px', maxWidth: '95vw' }"
     >
       <div
         v-if="formError"
@@ -213,7 +213,7 @@
       v-model:visible="deleteDialog"
       header="Delete Line of Business"
       modal
-      :style="{ width: '420px' }"
+      :style="{ width: '420px', maxWidth: '95vw' }"
     >
       <p class="m-0 text-sm text-surface-700">
         Are you sure you want to delete <strong>{{ deleteTarget?.name }}</strong

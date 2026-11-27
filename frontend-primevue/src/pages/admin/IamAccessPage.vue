@@ -1262,7 +1262,7 @@ onMounted(async () => {
     v-model:visible="accessDialog"
     modal
     :header="`Configure Access — ${accessTarget?.email ?? ''}`"
-    :style="{ width: '640px' }"
+    :style="{ width: '640px', maxWidth: '95vw' }"
   >
     <div class="flex flex-col gap-4">
       <Message :severity="liveEffectivePreview.severity" :closable="false">
@@ -1402,7 +1402,7 @@ onMounted(async () => {
     v-model:visible="sessionsDialog"
     modal
     :header="`Active Sessions — ${sessionsTarget?.email ?? ''}`"
-    :style="{ width: '540px' }"
+    :style="{ width: '540px', maxWidth: '95vw' }"
   >
     <DataTable :value="sessionsList" :loading="loadingSessions" size="small" class="mb-4 w-full">
       <template #empty>
@@ -1456,7 +1456,7 @@ onMounted(async () => {
     v-model:visible="passwordDialog"
     modal
     :header="`Reset Password — ${passwordTarget?.email ?? ''}`"
-    :style="{ width: '480px' }"
+    :style="{ width: '480px', maxWidth: '95vw' }"
   >
     <div class="flex flex-col gap-3">
       <Message severity="info" :closable="false" class="text-xs">
@@ -1534,7 +1534,7 @@ onMounted(async () => {
     v-model:visible="roleDialog"
     modal
     :header="editingRole ? `Edit Role — ${editingRole.name}` : 'Create New Role'"
-    :style="{ width: '720px' }"
+    :style="{ width: '720px', maxWidth: '95vw' }"
   >
     <div class="flex flex-col gap-4">
       <Message v-if="editingRole?.is_system" severity="info" :closable="false">

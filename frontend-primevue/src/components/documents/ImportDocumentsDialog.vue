@@ -147,7 +147,7 @@ import Column from "primevue/column";
 import { useToast } from "primevue/usetoast";
 import { templateApi } from "@/services/templateApi";
 import { documentsApi, type UntrackedFile } from "@/services/documentsApi";
-import type { Policy } from "@/services/clientsApi";
+import type { Policy } from "@/services/accountsApi";
 
 interface Assignment {
   category_id: number | null;

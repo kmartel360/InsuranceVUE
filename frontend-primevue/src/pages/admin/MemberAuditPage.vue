@@ -203,7 +203,8 @@ import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import Button from "primevue/button";
 import MergeMemberDialog from "@/components/members/MergeMemberDialog.vue";
-import { clientsApi, type AuditMemberRow, type MergeCandidate } from "@/services/clientsApi";
+import type { AuditMemberRow, MergeCandidate } from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
 import { fmtDateShort } from "@/utils/datetime";
 
 type LinkStatus = "any" | "linked" | "unlinked";
@@ -284,7 +285,7 @@ function onMerged() {
 async function load() {
   loading.value = true;
   try {
-    const result = await clientsApi.auditMembers({
+    const result = await membersApi.audit({
       link_status: linkStatus.value,
       ...flags,
       include_driver_only: includeDriverOnly.value,

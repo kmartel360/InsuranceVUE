@@ -19,7 +19,7 @@
 
       <div class="rounded-[2px] border border-surface-200 overflow-hidden">
         <div
-          class="grid grid-cols-12 bg-surface-50 border-b border-surface-200 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+          class="hidden sm:grid grid-cols-12 bg-surface-50 border-b border-surface-200 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >
           <div class="col-span-2">Month</div>
           <div class="col-span-4">Budget ($)</div>
@@ -30,13 +30,32 @@
           <div
             v-for="row in rows"
             :key="row.month"
-            class="grid grid-cols-12 items-center gap-2 px-3 py-2 text-sm"
+            class="grid grid-cols-12 items-center gap-2 px-3 py-2.5 sm:py-2 text-sm"
             :class="row.month === highlightMonth ? 'bg-primary/5' : 'bg-surface-0'"
           >
-            <div class="col-span-2 font-semibold text-surface-800">
+            <div class="col-span-8 sm:col-span-2 sm:order-1 font-semibold text-surface-800">
               {{ MONTH_SHORT[row.month - 1] }}
             </div>
-            <div class="col-span-4">
+            <div class="col-span-4 sm:col-span-2 sm:order-4 flex justify-end">
+              <Button
+                v-if="row.month < 12"
+                icon="pi pi-arrow-down"
+                size="small"
+                text
+                severity="secondary"
+                class="h-7! w-7!"
+                :aria-label="`Apply ${MONTH_SHORT[row.month - 1]} budget through December`"
+                :loading="savingMonth === row.month"
+                v-tooltip.left="`Apply ${MONTH_SHORT[row.month - 1]} budget to ${MONTH_SHORT[row.month - 1]}–Dec`"
+                @click="saveBudgetRow(row, true)"
+              />
+            </div>
+            <div class="col-span-6 sm:col-span-4 sm:order-2">
+              <span
+                class="sm:hidden block text-[10px] font-semibold uppercase tracking-wider text-surface-500 mb-0.5"
+              >
+                Budget ($)
+              </span>
               <InputNumber
                 v-model="row.amount"
                 prefix="$"
@@ -49,7 +68,12 @@
                 @blur="saveBudgetRow(row, false)"
               />
             </div>
-            <div class="col-span-4">
+            <div class="col-span-6 sm:col-span-4 sm:order-3">
+              <span
+                class="sm:hidden block text-[10px] font-semibold uppercase tracking-wider text-surface-500 mb-0.5"
+              >
+                Actual ($)
+              </span>
               <span
                 v-if="isLiveCommission"
                 class="text-xs font-semibold text-emerald-700 tabular-nums px-2"
@@ -72,19 +96,6 @@
                 fluid
                 :disabled="savingActualMonth === row.month"
                 @blur="saveActualRow(row)"
-              />
-            </div>
-            <div class="col-span-2 flex justify-end">
-              <Button
-                v-if="row.month < 12"
-                icon="pi pi-arrow-down"
-                size="small"
-                text
-                rounded
-                severity="secondary"
-                :loading="savingMonth === row.month"
-                v-tooltip.left="`Apply ${MONTH_SHORT[row.month - 1]} budget to ${MONTH_SHORT[row.month - 1]}–Dec`"
-                @click="saveBudgetRow(row, true)"
               />
             </div>
           </div>

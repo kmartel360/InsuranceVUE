@@ -7,7 +7,7 @@ import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import ToggleSwitch from "primevue/toggleswitch";
 import ClientEditDrawer from "./ClientEditDrawer.vue";
-import type { Client } from "@/services/clientsApi";
+import type { Client } from "@/services/accountsApi";
 
 const mocks = vi.hoisted(() => ({
   convert: vi.fn(),
@@ -21,8 +21,8 @@ const mocks = vi.hoisted(() => ({
   hasPermission: vi.fn(() => true),
 }));
 
-vi.mock("@/services/clientsApi", () => ({
-  clientsApi: { update: mocks.update },
+vi.mock("@/services/accountsApi", () => ({
+  accountsApi: { update: mocks.update },
 }));
 vi.mock("@/services/prospectsApi", () => ({
   prospectsApi: { convert: mocks.convert },

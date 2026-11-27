@@ -24,7 +24,7 @@
       <AppTabBar />
 
       <!-- Page content -->
-      <main ref="mainEl" class="flex-1 overflow-y-auto p-5" style="position: relative">
+      <main ref="mainEl" class="flex-1 overflow-y-auto p-3 sm:p-4 md:p-5" style="position: relative">
         <!-- Pull-to-refresh indicator -->
         <Transition
           enter-active-class="transition-all duration-200"

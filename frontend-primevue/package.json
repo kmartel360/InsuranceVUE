@@ -16,6 +16,8 @@
     "test:watch": "vp test",
     "test:ui": "vp test --ui",
     "test:coverage": "vp test run --coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "lint": "vp lint src --fix",
     "lint:check": "vp lint src",
     "format": "vp fmt src --write",
@@ -50,6 +52,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^26.6.5",
     "@vitejs/plugin-vue": "^6.0.10",

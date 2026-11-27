@@ -702,7 +702,7 @@
     v-model:visible="showCandidateChooser"
     header="Multiple driving histories found"
     modal
-    :style="{ width: '640px' }"
+    :style="{ width: '640px', maxWidth: '95vw' }"
   >
     <p class="text-sm text-surface-500 mb-3">
       This person has driver records on file that don't agree with each other. Pick the one to pull

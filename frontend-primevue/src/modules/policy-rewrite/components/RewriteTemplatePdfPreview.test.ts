@@ -120,3 +120,20 @@ it("renders interactive clickable field overlays from PDF annotations", async ()
   await overlay.trigger("click");
   expect(wrapper.emitted("select-field")).toEqual([["PolicyNo"]]);
 });
+
+it("loads Blob PDFs directly as Uint8Array bytes without fetching a blob: URL", async () => {
+  const blob = new Blob(["%PDF-1.4"], { type: "application/pdf" });
+  wrapper = mount(Preview, {
+    props: { src: blob },
+    global: { plugins: [PrimeVue] },
+  });
+  await flushPromises();
+  expect(mocks.getDocument).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.any(Uint8Array),
+      enableXfa: false,
+    }),
+  );
+  const firstArg = mocks.getDocument.mock.calls[0]?.[0] as Record<string, unknown>;
+  expect(firstArg.url).toBeUndefined();
+});

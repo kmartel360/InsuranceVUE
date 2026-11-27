@@ -1,4 +1,4 @@
-"""Pydantic v2 contracts for OAuth integrations (Google callback & GitHub Copilot)."""
+"""Pydantic v2 contracts for OAuth & external integrations (Google, Buffer, Gemini)."""
 
 from __future__ import annotations
 
@@ -7,17 +7,6 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, field_validator
 
 from app.validation import LenientModel
-
-
-class GitHubCopilotStatusResponse(LenientModel):
-    configured: bool
-    connected: bool
-    username: str | None
-    connected_at: str | None
-
-
-class GitHubCopilotConnectUrlResponse(LenientModel):
-    auth_url: str
 
 
 class BufferChannelResponse(LenientModel):

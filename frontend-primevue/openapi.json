@@ -2306,17 +2306,6 @@
             ],
             "title": "Country"
           },
-          "default_commission_structure_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Commission Structure Id"
-          },
           "department": {
             "anyOf": [
               {
@@ -4434,17 +4423,6 @@
             ],
             "title": "City"
           },
-          "commission_structure_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Commission Structure Id"
-          },
           "cost_center_code": {
             "anyOf": [
               {
@@ -4738,17 +4716,6 @@
             ],
             "title": "City"
           },
-          "commission_structure_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Commission Structure Id"
-          },
           "cost_center_code": {
             "anyOf": [
               {
@@ -4916,7 +4883,6 @@
           "phone",
           "email",
           "manager_user_id",
-          "commission_structure_id",
           "branch_type",
           "parent_branch_id",
           "cost_center_code",
@@ -5019,17 +4985,6 @@
               }
             ],
             "title": "City"
-          },
-          "commission_structure_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Commission Structure Id"
           },
           "cost_center_code": {
             "anyOf": [
@@ -5700,17 +5655,6 @@
             "title": "Country",
             "type": "string"
           },
-          "default_commission_structure_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Commission Structure Id"
-          },
           "email": {
             "anyOf": [
               {
@@ -5935,17 +5879,6 @@
             ],
             "title": "Created At"
           },
-          "default_commission_structure_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Commission Structure Id"
-          },
           "email": {
             "anyOf": [
               {
@@ -6090,7 +6023,6 @@
           "website",
           "logo_url",
           "primary_color",
-          "default_commission_structure_id",
           "is_active",
           "created_at",
           "updated_at"
@@ -6188,17 +6120,6 @@
               }
             ],
             "title": "Country"
-          },
-          "default_commission_structure_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Commission Structure Id"
           },
           "email": {
             "anyOf": [
@@ -11459,61 +11380,6 @@
         "title": "GeneratedTemplateDocumentResponse",
         "type": "object"
       },
-      "GitHubCopilotConnectUrlResponse": {
-        "properties": {
-          "auth_url": {
-            "title": "Auth Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "auth_url"
-        ],
-        "title": "GitHubCopilotConnectUrlResponse",
-        "type": "object"
-      },
-      "GitHubCopilotStatusResponse": {
-        "properties": {
-          "configured": {
-            "title": "Configured",
-            "type": "boolean"
-          },
-          "connected": {
-            "title": "Connected",
-            "type": "boolean"
-          },
-          "connected_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Connected At"
-          },
-          "username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Username"
-          }
-        },
-        "required": [
-          "configured",
-          "connected",
-          "username",
-          "connected_at"
-        ],
-        "title": "GitHubCopilotStatusResponse",
-        "type": "object"
-      },
       "GlobalSearchResponse": {
         "properties": {
           "clients": {
@@ -12555,10 +12421,6 @@
             "title": "Auth Providers",
             "type": "array"
           },
-          "copilot_linked_users": {
-            "title": "Copilot Linked Users",
-            "type": "integer"
-          },
           "google_linked_users": {
             "title": "Google Linked Users",
             "type": "integer"
@@ -12597,7 +12459,6 @@
           "total_roles",
           "active_sessions",
           "google_linked_users",
-          "copilot_linked_users",
           "auth_providers"
         ],
         "title": "IamOverviewResponse",
@@ -12786,11 +12647,6 @@
             ],
             "title": "Confirmed At"
           },
-          "copilot_linked": {
-            "default": false,
-            "title": "Copilot Linked",
-            "type": "boolean"
-          },
           "created_at": {
             "anyOf": [
               {
@@ -12801,17 +12657,6 @@
               }
             ],
             "title": "Created At"
-          },
-          "default_commission_structure_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Commission Structure Id"
           },
           "department": {
             "anyOf": [
@@ -23856,10 +23701,6 @@
             "title": "Environment",
             "type": "string"
           },
-          "github_copilot_configured": {
-            "title": "Github Copilot Configured",
-            "type": "boolean"
-          },
           "google_oauth_configured": {
             "title": "Google Oauth Configured",
             "type": "boolean"
@@ -23885,7 +23726,6 @@
           "token_policy",
           "auth_providers",
           "google_oauth_configured",
-          "github_copilot_configured",
           "smtp_configured",
           "redis"
         ],
@@ -25369,17 +25209,6 @@
               }
             ],
             "title": "Can View All Clients"
-          },
-          "default_commission_structure_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Commission Structure Id"
           },
           "department": {
             "anyOf": [
@@ -33104,69 +32933,6 @@
         "summary": "End Company Agreement",
         "tags": [
           "Commissions & Adjustments"
-        ]
-      }
-    },
-    "/api/copilot/github/connect-url": {
-      "get": {
-        "operationId": "copilot_github_connect_url_api_copilot_github_connect_url_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GitHubCopilotConnectUrlResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Copilot Github Connect Url",
-        "tags": [
-          "OAuth & Integrations"
-        ]
-      }
-    },
-    "/api/copilot/github/disconnect": {
-      "delete": {
-        "operationId": "copilot_github_disconnect_api_copilot_github_disconnect_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Copilot Github Disconnect",
-        "tags": [
-          "OAuth & Integrations"
-        ]
-      }
-    },
-    "/api/copilot/github/status": {
-      "get": {
-        "operationId": "copilot_github_status_api_copilot_github_status_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GitHubCopilotStatusResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Copilot Github Status",
-        "tags": [
-          "OAuth & Integrations"
         ]
       }
     },

@@ -115,7 +115,7 @@ onUnmounted(() => {
     </p>
     <div
       ref="viewport"
-      class="overflow-auto border border-surface-200 rounded-lg bg-surface-0"
+      class="overflow-auto border border-surface-200 rounded-[2px] bg-surface-0"
       tabindex="0"
       aria-label="Form preview viewport"
     >

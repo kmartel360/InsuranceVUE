@@ -1259,7 +1259,7 @@ async function save(action: "draft" | "issue" = "draft") {
                   </p>
                 </div>
                 <div class="flex flex-wrap items-end gap-2">
-                  <div class="flex min-w-64 flex-col gap-1">
+                  <div class="flex min-w-0 sm:min-w-64 flex-1 flex-col gap-1">
                     <label
                       class="text-xs font-semibold uppercase tracking-wider text-surface-500"
                       for="home-location-select"

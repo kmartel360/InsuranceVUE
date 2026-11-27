@@ -157,7 +157,6 @@ class AdminUpdateUserRequest(LenientModel):
     license_expiry: date | None = None
     license_province: Annotated[str | None, Field(default=None, max_length=50)] = None
     base_salary: Decimal | None = None
-    default_commission_structure_id: int | None = None
     monthly_target_policies: int | None = None
     monthly_target_revenue: Decimal | None = None
 
@@ -210,7 +209,6 @@ class UpdateUserOrganizationalRequest(LenientModel):
     license_expiry: date | None = None
     license_province: Annotated[str | None, Field(default=None, max_length=50)] = None
     base_salary: Decimal | None = None
-    default_commission_structure_id: int | None = None
     can_manage_branches: bool | None = None
     can_view_all_clients: bool | None = None
     accessible_branch_ids: list[int] | None = None
@@ -387,7 +385,6 @@ class IamUserResponse(LenientModel):
     license_expiry: str | None = None
     license_province: str | None = None
     base_salary: float | None = None
-    default_commission_structure_id: int | None = None
     can_manage_branches: bool = False
     can_view_all_clients: bool = False
     accessible_branch_ids: list[int] = Field(default_factory=list)
@@ -401,7 +398,6 @@ class IamUserResponse(LenientModel):
     roles: list[IamRoleSummary] = Field(default_factory=list)
     google_linked: bool = False
     google_login_email: str | None = None
-    copilot_linked: bool = False
     active_sessions: int = 0
     effective_access: EffectiveAccessResponse
 
@@ -500,7 +496,6 @@ class IamOverviewResponse(LenientModel):
     total_roles: int
     active_sessions: int
     google_linked_users: int
-    copilot_linked_users: int
     auth_providers: list[AuthProviderInfo]
 
 

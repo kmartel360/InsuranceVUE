@@ -32,7 +32,7 @@
           <h2 class="text-2xl font-bold text-surface-900 m-0 truncate">{{ template.name }}</h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">
             Field Mappings · {{ template.category || "Uncategorized" }} ·
-            <span class="font-mono">{{
+            <span class="tabular-nums">{{
               template.template_path?.split("/").pop() ?? template.template_filename
             }}</span>
           </p>
@@ -63,7 +63,7 @@
     <!-- Unmapped variables — informational only, no longer blocks saving -->
     <div
       v-if="unmappedVariables.length > 0"
-      class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3"
+      class="rounded-[2px] border border-amber-200 bg-amber-50 px-4 py-3"
     >
       <div class="flex items-center justify-between mb-2 gap-3">
         <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider m-0 shrink-0">
@@ -114,18 +114,18 @@
         <span
           v-for="v in filteredUnmappedVariables"
           :key="v"
-          class="inline-flex items-center gap-1 text-xs bg-white border border-amber-300 text-amber-800 rounded px-2 py-0.5"
+          class="inline-flex items-center gap-1 text-xs bg-surface-0 border border-amber-300 text-amber-800 rounded px-2 py-0.5"
         >
           {{ v }}
           <button
-            class="text-blue-600 hover:text-blue-900"
+            class="text-primary hover:underline"
             title="Suggest a mapping"
             @click="openSuggestPopover($event, v)"
           >
             <i class="pi pi-sparkles text-[10px]" />
           </button>
           <button
-            class="ml-1 text-violet-600 hover:text-violet-900"
+            class="ml-1 text-surface-700 hover:text-surface-900"
             title="Map as database field"
             @click="addDatabaseField(v)"
           >
@@ -223,7 +223,7 @@
               <div
                 v-for="(field, idx) in databaseFields"
                 :key="idx"
-                class="border rounded-lg p-3"
+                class="border rounded-[2px] p-3"
                 :class="
                   suggestedVariables[field.variable_name] !== undefined
                     ? 'border-amber-300 bg-amber-50/60 ring-1 ring-amber-200'
@@ -334,8 +334,9 @@
                       icon="pi pi-trash"
                       severity="danger"
                       text
-                      rounded
                       size="small"
+                      class="h-7! w-7!"
+                      aria-label="Remove field mapping"
                       @click="removeDatabaseField(idx)"
                     />
                   </div>
@@ -373,7 +374,7 @@
               <div
                 v-for="(field, idx) in customFields"
                 :key="idx"
-                class="border border-surface-200 rounded-lg p-3 bg-surface-50"
+                class="border border-surface-200 rounded-[2px] p-3 bg-surface-50"
               >
                 <div class="grid grid-cols-12 gap-2 items-end">
                   <div class="col-span-12 sm:col-span-3">
@@ -511,7 +512,7 @@
     </Tabs>
 
     <!-- Test Generate -->
-    <div class="border border-surface-200 rounded-lg overflow-hidden">
+    <div class="border border-surface-200 rounded-[2px] overflow-hidden">
       <button
         type="button"
         class="w-full flex items-center justify-between px-4 py-2.5 bg-surface-50 hover:bg-surface-100 transition-colors"

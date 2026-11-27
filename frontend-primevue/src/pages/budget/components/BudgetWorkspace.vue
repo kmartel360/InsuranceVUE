@@ -36,7 +36,7 @@
           :model-value="year"
           :options="yearOptions"
           size="small"
-          class="w-24"
+          class="w-28"
           aria-label="Select year"
           @update:model-value="emit('update:year', $event)"
         />
@@ -296,17 +296,17 @@
           </button>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 w-full sm:w-auto">
           <span v-if="periodMode === 'month'" class="hidden md:inline text-xs text-surface-400">
             Click any Budget or Actual amount to edit inline
           </span>
-          <IconField>
+          <IconField class="w-full sm:w-auto">
             <InputIcon class="pi pi-search" />
             <InputText
               v-model="search"
               placeholder="Filter categories…"
               size="small"
-              class="w-48"
+              class="w-full sm:w-48"
             />
           </IconField>
         </div>
@@ -401,8 +401,8 @@
                 icon="pi pi-plus"
                 size="small"
                 text
-                rounded
                 severity="secondary"
+                class="h-7! w-7!"
                 aria-label="Add income category"
                 v-tooltip.left="'Add income category'"
                 @click="openCreate('income')"
@@ -414,7 +414,7 @@
             <!-- Virtual Live Commission row (when no manual Commission budget row exists) -->
             <div
               v-if="showVirtualCommissionRow"
-              class="grid grid-cols-12 items-center gap-3 px-4 py-2.5 hover:bg-surface-50/60"
+              class="grid grid-cols-12 items-center gap-x-3 gap-y-2 px-4 py-2.5 hover:bg-surface-50/60"
             >
               <div class="col-span-12 md:col-span-4 min-w-0">
                 <div class="flex items-center gap-2">
@@ -425,13 +425,19 @@
                   Synced automatically from policy-rewrite earnings
                 </p>
               </div>
-              <div class="col-span-4 md:col-span-2 text-left md:text-right text-sm text-surface-400 tabular-nums">
+              <div class="col-span-6 md:col-span-2 text-left md:text-right text-sm text-surface-400 tabular-nums">
+                <span class="md:hidden block text-[10px] font-semibold uppercase tracking-wider text-surface-400">
+                  {{ periodMode === "ytd" ? "YTD Budget" : "Budget" }}
+                </span>
                 —
               </div>
-              <div class="col-span-4 md:col-span-2 text-right text-sm font-semibold text-emerald-700 tabular-nums">
+              <div class="col-span-6 md:col-span-2 text-right text-sm font-semibold text-emerald-700 tabular-nums">
+                <span class="md:hidden block text-[10px] font-semibold uppercase tracking-wider text-surface-400">
+                  {{ periodMode === "ytd" ? "YTD Actual" : "Actual" }}
+                </span>
                 {{ fmt(liveCommission.total) }}
               </div>
-              <div class="col-span-4 md:col-span-3 text-xs text-surface-500">
+              <div class="col-span-12 md:col-span-3 text-xs text-surface-500">
                 Auto-tracked
               </div>
               <div class="hidden md:block col-span-1" />
@@ -441,7 +447,7 @@
             <div
               v-for="row in visibleIncomeRows"
               :key="row.id"
-              class="grid grid-cols-12 items-center gap-3 px-4 py-2.5 hover:bg-surface-50/60"
+              class="grid grid-cols-12 items-center gap-x-3 gap-y-2 px-4 py-2.5 hover:bg-surface-50/60"
             >
               <div class="col-span-12 md:col-span-4 min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -459,7 +465,10 @@
               </div>
 
               <!-- Planned Budget cell -->
-              <div class="col-span-4 md:col-span-2 flex justify-start md:justify-end">
+              <div class="col-span-6 md:col-span-2 flex flex-col items-start md:items-end">
+                <span class="md:hidden text-[10px] font-semibold uppercase tracking-wider text-surface-400">
+                  {{ periodMode === "ytd" ? "YTD Budget" : "Budget" }}
+                </span>
                 <template v-if="isEditingCell(row.id, 'budget')">
                   <input
                     ref="inlineInputRef"
@@ -476,7 +485,7 @@
                 <button
                   v-else
                   type="button"
-                  class="rounded px-2 py-1 text-sm font-semibold tabular-nums text-surface-900 border-none bg-transparent transition-colors"
+                  class="rounded px-0 md:px-2 py-1 text-sm font-semibold tabular-nums text-surface-900 border-none bg-transparent transition-colors"
                   :class="
                     periodMode === 'month'
                       ? 'hover:bg-surface-100 cursor-pointer'
@@ -489,54 +498,59 @@
               </div>
 
               <!-- Actual cell -->
-              <div class="col-span-4 md:col-span-2 flex items-center justify-end gap-1">
-                <template v-if="isCommissionBudgetRow(row) && liveCommission.hasData">
-                  <span class="text-sm font-semibold text-emerald-700 tabular-nums px-2">
-                    {{ fmt(liveCommission.total) }}
-                  </span>
-                </template>
-                <template v-else-if="isEditingCell(row.id, 'actual')">
-                  <input
-                    ref="inlineInputRef"
-                    v-model="inlineDraft"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    class="w-24 rounded border border-primary bg-surface-0 px-2 py-1 text-right text-sm font-semibold tabular-nums text-emerald-700 outline-none"
-                    @keyup.enter="commitInlineEdit(row)"
-                    @keyup.esc="cancelInlineEdit"
-                    @blur="commitInlineEdit(row)"
-                  />
-                </template>
-                <template v-else>
-                  <button
-                    type="button"
-                    class="rounded px-2 py-1 text-sm font-semibold tabular-nums border-none bg-transparent hover:bg-surface-100 transition-colors cursor-pointer"
-                    :class="
-                      actualForRow(row).hasAny ? 'text-emerald-700' : 'text-surface-400 font-normal'
-                    "
-                    @click="
-                      periodMode === 'month' ? startInlineEdit(row, 'actual') : openSchedule(row)
-                    "
-                  >
-                    {{ actualForRow(row).hasAny ? fmt(actualForRow(row).total) : "+ Log" }}
-                  </button>
-                  <button
-                    v-if="periodMode === 'month' && actualForRow(row).hasAny"
-                    type="button"
-                    class="border-none bg-transparent p-0.5 text-surface-300 hover:text-surface-600 cursor-pointer"
-                    aria-label="Clear actual"
-                    title="Clear logged actual"
-                    @click="clearActual(row)"
-                  >
-                    <i class="pi pi-times text-[10px]" />
-                  </button>
-                </template>
+              <div class="col-span-6 md:col-span-2 flex flex-col items-end">
+                <span class="md:hidden text-[10px] font-semibold uppercase tracking-wider text-surface-400">
+                  {{ periodMode === "ytd" ? "YTD Actual" : "Actual" }}
+                </span>
+                <div class="flex items-center justify-end gap-1">
+                  <template v-if="isCommissionBudgetRow(row) && liveCommission.hasData">
+                    <span class="text-sm font-semibold text-emerald-700 tabular-nums px-0 md:px-2">
+                      {{ fmt(liveCommission.total) }}
+                    </span>
+                  </template>
+                  <template v-else-if="isEditingCell(row.id, 'actual')">
+                    <input
+                      ref="inlineInputRef"
+                      v-model="inlineDraft"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      class="w-24 rounded border border-primary bg-surface-0 px-2 py-1 text-right text-sm font-semibold tabular-nums text-emerald-700 outline-none"
+                      @keyup.enter="commitInlineEdit(row)"
+                      @keyup.esc="cancelInlineEdit"
+                      @blur="commitInlineEdit(row)"
+                    />
+                  </template>
+                  <template v-else>
+                    <button
+                      type="button"
+                      class="rounded px-0 md:px-2 py-1 text-sm font-semibold tabular-nums border-none bg-transparent hover:bg-surface-100 transition-colors cursor-pointer"
+                      :class="
+                        actualForRow(row).hasAny ? 'text-emerald-700' : 'text-surface-400 font-normal'
+                      "
+                      @click="
+                        periodMode === 'month' ? startInlineEdit(row, 'actual') : openSchedule(row)
+                      "
+                    >
+                      {{ actualForRow(row).hasAny ? fmt(actualForRow(row).total) : "+ Log" }}
+                    </button>
+                    <button
+                      v-if="periodMode === 'month' && actualForRow(row).hasAny"
+                      type="button"
+                      class="border-none bg-transparent p-0.5 text-surface-300 hover:text-surface-600 cursor-pointer"
+                      aria-label="Clear actual"
+                      title="Clear logged actual"
+                      @click="clearActual(row)"
+                    >
+                      <i class="pi pi-times text-[10px]" />
+                    </button>
+                  </template>
+                </div>
               </div>
 
               <!-- Status / Variance -->
-              <div class="col-span-4 md:col-span-3 text-xs tabular-nums">
+              <div class="col-span-7 md:col-span-3 text-xs tabular-nums">
                 <template v-if="incomeActualValue(row) !== null">
                   <span
                     class="font-semibold"
@@ -557,7 +571,7 @@
               </div>
 
               <!-- Actions -->
-              <div class="col-span-12 md:col-span-1 flex items-center justify-end gap-0.5">
+              <div class="col-span-5 md:col-span-1 flex items-center justify-end gap-0.5">
                 <Button
                   icon="pi pi-calendar"
                   size="small"
@@ -647,7 +661,7 @@
             <div
               v-for="row in group.rows"
               :key="row.id"
-              class="grid grid-cols-12 items-center gap-3 px-4 py-2.5 hover:bg-surface-50/60"
+              class="grid grid-cols-12 items-center gap-x-3 gap-y-2 px-4 py-2.5 hover:bg-surface-50/60"
             >
               <!-- Category -->
               <div class="col-span-12 md:col-span-4 min-w-0">
@@ -668,7 +682,10 @@
               </div>
 
               <!-- Budget cell -->
-              <div class="col-span-4 md:col-span-2 flex justify-start md:justify-end">
+              <div class="col-span-6 md:col-span-2 flex flex-col items-start md:items-end">
+                <span class="md:hidden text-[10px] font-semibold uppercase tracking-wider text-surface-400">
+                  {{ periodMode === "ytd" ? "YTD Budget" : "Budget" }}
+                </span>
                 <template v-if="isEditingCell(row.id, 'budget')">
                   <input
                     ref="inlineInputRef"
@@ -685,7 +702,7 @@
                 <button
                   v-else
                   type="button"
-                  class="rounded px-2 py-1 text-sm font-semibold tabular-nums text-surface-900 border-none bg-transparent hover:bg-surface-100 transition-colors cursor-pointer"
+                  class="rounded px-0 md:px-2 py-1 text-sm font-semibold tabular-nums text-surface-900 border-none bg-transparent hover:bg-surface-100 transition-colors cursor-pointer"
                   @click="
                     periodMode === 'month' ? startInlineEdit(row, 'budget') : openSchedule(row)
                   "
@@ -695,53 +712,58 @@
               </div>
 
               <!-- Actual cell -->
-              <div class="col-span-4 md:col-span-2 flex items-center justify-end gap-1">
-                <template v-if="isEditingCell(row.id, 'actual')">
-                  <input
-                    ref="inlineInputRef"
-                    v-model="inlineDraft"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    class="w-24 rounded border border-primary bg-surface-0 px-2 py-1 text-right text-sm font-semibold tabular-nums text-surface-900 outline-none"
-                    @keyup.enter="commitInlineEdit(row)"
-                    @keyup.esc="cancelInlineEdit"
-                    @blur="commitInlineEdit(row)"
-                  />
-                </template>
-                <template v-else>
-                  <button
-                    type="button"
-                    class="rounded px-2 py-1 text-sm font-semibold tabular-nums border-none bg-transparent hover:bg-surface-100 transition-colors cursor-pointer"
-                    :class="
-                      !actualForRow(row).hasAny
-                        ? 'text-surface-400 font-normal'
-                        : actualForRow(row).total > periodBudgetTotal(row, month, periodMode)
-                          ? 'text-red-600'
-                          : 'text-surface-900'
-                    "
-                    @click="
-                      periodMode === 'month' ? startInlineEdit(row, 'actual') : openSchedule(row)
-                    "
-                  >
-                    {{ actualForRow(row).hasAny ? fmt(actualForRow(row).total) : "+ Log" }}
-                  </button>
-                  <button
-                    v-if="periodMode === 'month' && actualForRow(row).hasAny"
-                    type="button"
-                    class="border-none bg-transparent p-0.5 text-surface-300 hover:text-surface-600 cursor-pointer"
-                    aria-label="Clear actual"
-                    title="Clear logged actual"
-                    @click="clearActual(row)"
-                  >
-                    <i class="pi pi-times text-[10px]" />
-                  </button>
-                </template>
+              <div class="col-span-6 md:col-span-2 flex flex-col items-end">
+                <span class="md:hidden text-[10px] font-semibold uppercase tracking-wider text-surface-400">
+                  {{ periodMode === "ytd" ? "YTD Actual" : "Actual" }}
+                </span>
+                <div class="flex items-center justify-end gap-1">
+                  <template v-if="isEditingCell(row.id, 'actual')">
+                    <input
+                      ref="inlineInputRef"
+                      v-model="inlineDraft"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      class="w-24 rounded border border-primary bg-surface-0 px-2 py-1 text-right text-sm font-semibold tabular-nums text-surface-900 outline-none"
+                      @keyup.enter="commitInlineEdit(row)"
+                      @keyup.esc="cancelInlineEdit"
+                      @blur="commitInlineEdit(row)"
+                    />
+                  </template>
+                  <template v-else>
+                    <button
+                      type="button"
+                      class="rounded px-0 md:px-2 py-1 text-sm font-semibold tabular-nums border-none bg-transparent hover:bg-surface-100 transition-colors cursor-pointer"
+                      :class="
+                        !actualForRow(row).hasAny
+                          ? 'text-surface-400 font-normal'
+                          : actualForRow(row).total > periodBudgetTotal(row, month, periodMode)
+                            ? 'text-red-600'
+                            : 'text-surface-900'
+                      "
+                      @click="
+                        periodMode === 'month' ? startInlineEdit(row, 'actual') : openSchedule(row)
+                      "
+                    >
+                      {{ actualForRow(row).hasAny ? fmt(actualForRow(row).total) : "+ Log" }}
+                    </button>
+                    <button
+                      v-if="periodMode === 'month' && actualForRow(row).hasAny"
+                      type="button"
+                      class="border-none bg-transparent p-0.5 text-surface-300 hover:text-surface-600 cursor-pointer"
+                      aria-label="Clear actual"
+                      title="Clear logged actual"
+                      @click="clearActual(row)"
+                    >
+                      <i class="pi pi-times text-[10px]" />
+                    </button>
+                  </template>
+                </div>
               </div>
 
               <!-- Remaining / Progress -->
-              <div class="col-span-4 md:col-span-3 space-y-1">
+              <div class="col-span-7 md:col-span-3 space-y-1">
                 <div class="flex items-center justify-between gap-2 text-xs tabular-nums">
                   <template v-if="actualForRow(row).hasAny">
                     <span
@@ -778,7 +800,7 @@
               </div>
 
               <!-- Actions -->
-              <div class="col-span-12 md:col-span-1 flex items-center justify-end gap-0.5">
+              <div class="col-span-5 md:col-span-1 flex items-center justify-end gap-0.5">
                 <Button
                   icon="pi pi-calendar"
                   size="small"

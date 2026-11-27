@@ -51,14 +51,10 @@ export interface SocialCampaignBrief {
   tone: "professional" | "friendly" | "educational";
 }
 
-export type CopilotCampaignBrief = SocialCampaignBrief;
-
 export interface SocialCampaignCopy {
   title: string;
   caption: string;
 }
-
-export type CopilotCampaignCopy = SocialCampaignCopy;
 
 export interface SocialBufferChannel {
   id: string;

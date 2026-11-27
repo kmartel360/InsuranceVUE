@@ -265,7 +265,13 @@
 
           <Column selection-mode="multiple" style="width: 44px" />
 
-          <Column field="created_at" header="Created" style="width: 140px">
+          <Column
+            field="created_at"
+            header="Created"
+            header-class="hidden lg:table-cell"
+            body-class="hidden lg:table-cell"
+            style="width: 140px"
+          >
             <template #body="{ data }">
               <span class="text-sm tabular-nums text-surface-700">{{
                 fmtDateTime(data.created_at)
@@ -273,7 +279,13 @@
             </template>
           </Column>
 
-          <Column field="activity_type" header="Type" style="width: 160px">
+          <Column
+            field="activity_type"
+            header="Type"
+            header-class="hidden md:table-cell"
+            body-class="hidden md:table-cell"
+            style="width: 160px"
+          >
             <template #body="{ data }">
               <span class="text-sm text-surface-700">
                 {{ data.related_document_category || typeLabel(data.activity_type) }}
@@ -281,7 +293,12 @@
             </template>
           </Column>
 
-          <Column header="Client" style="min-width: 140px">
+          <Column
+            header="Client"
+            header-class="hidden md:table-cell"
+            body-class="hidden md:table-cell"
+            style="min-width: 140px"
+          >
             <template #body="{ data }">
               <RouterLink
                 v-if="data.client_customer_code"
@@ -295,13 +312,36 @@
             </template>
           </Column>
 
-          <Column field="title" header="Title" style="min-width: 200px">
+          <Column field="title" header="Title">
             <template #body="{ data }">
-              <span class="text-sm font-semibold text-surface-900">{{ data.title }}</span>
+              <div class="min-w-0">
+                <span class="block text-sm font-semibold text-surface-900">{{ data.title }}</span>
+                <div class="md:hidden mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-surface-500 tabular-nums">
+                  <span v-if="data.client_name || data.client_customer_code" class="font-medium text-surface-700">
+                    {{ data.client_name || data.client_customer_code }}
+                  </span>
+                  <span>{{ data.related_document_category || typeLabel(data.activity_type) }}</span>
+                  <span
+                    v-if="data.follow_up_date"
+                    :class="
+                      isOverdue(data.follow_up_date) && data.status === 'open'
+                        ? 'font-semibold text-red-600'
+                        : ''
+                    "
+                  >
+                    &middot; Due {{ fmtDate(data.follow_up_date) }}
+                  </span>
+                </div>
+              </div>
             </template>
           </Column>
 
-          <Column header="Policy" style="width: 140px">
+          <Column
+            header="Policy"
+            header-class="hidden lg:table-cell"
+            body-class="hidden lg:table-cell"
+            style="width: 140px"
+          >
             <template #body="{ data }">
               <span v-if="data.related_policy_number" class="text-sm tabular-nums text-surface-700">
                 {{ data.related_policy_number }}
@@ -310,7 +350,13 @@
             </template>
           </Column>
 
-          <Column field="priority" header="Priority" style="width: 100px">
+          <Column
+            field="priority"
+            header="Priority"
+            header-class="hidden sm:table-cell"
+            body-class="hidden sm:table-cell"
+            style="width: 100px"
+          >
             <template #body="{ data }">
               <Tag
                 :value="data.priority?.toUpperCase()"
@@ -319,7 +365,7 @@
             </template>
           </Column>
 
-          <Column field="status" header="Status" style="width: 100px">
+          <Column field="status" header="Status" style="width: 90px">
             <template #body="{ data }">
               <Tag
                 :value="data.status === 'open' ? 'Open' : 'Closed'"
@@ -330,7 +376,13 @@
             </template>
           </Column>
 
-          <Column field="follow_up_date" header="Follow Up" style="width: 120px">
+          <Column
+            field="follow_up_date"
+            header="Follow Up"
+            header-class="hidden md:table-cell"
+            body-class="hidden md:table-cell"
+            style="width: 120px"
+          >
             <template #body="{ data }">
               <span
                 v-if="data.follow_up_date"
@@ -366,7 +418,7 @@
         <!-- Pagination -->
         <div
           v-if="total > perPage"
-          class="flex items-center justify-between border-t border-surface-200 bg-surface-50 px-4 py-2.5"
+          class="flex flex-wrap items-center justify-between gap-2 border-t border-surface-200 bg-surface-50 px-4 py-2.5"
         >
           <span class="text-xs tabular-nums text-surface-500">
             Showing {{ (page - 1) * perPage + 1 }}–{{ Math.min(page * perPage, total) }} of

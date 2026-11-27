@@ -22,7 +22,7 @@
         <div
           v-for="m in results"
           :key="m.id"
-          class="flex items-center justify-between rounded-lg border border-surface-200 hover:border-surface-300 px-3 py-2.5 cursor-pointer transition-colors"
+          class="flex items-center justify-between rounded-[2px] border border-surface-200 hover:border-surface-300 px-3 py-2.5 cursor-pointer transition-colors"
           @click="emit('select', m)"
         >
           <div class="min-w-0">
@@ -30,7 +30,7 @@
             <p class="text-xs text-surface-400 m-0 mt-0.5 truncate">
               <template v-if="m.accounts.length">
                 <span v-for="(a, i) in m.accounts" :key="a.customer_code">
-                  {{ a.name }}<span v-if="!a.active" class="text-orange-500"> (inactive)</span
+                  {{ a.name }}<span v-if="!a.active" class="text-amber-700"> (inactive)</span
                   >{{ i < m.accounts.length - 1 ? ", " : "" }}
                 </span>
               </template>

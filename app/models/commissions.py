@@ -4,7 +4,6 @@ from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref
 
 from app.db import utc_now
 from app.extensions import db
@@ -37,7 +36,6 @@ class Brokerage(db.Model):
     primary_color = db.Column(db.String(7))
     
     # Default settings
-    default_commission_structure_id = db.Column(db.Integer, db.ForeignKey('commission_structures.id'))
     settings = db.Column(db.JSON)
     
     # Status
@@ -69,7 +67,6 @@ class Brokerage(db.Model):
             'website': self.website,
             'logo_url': self.logo_url,
             'primary_color': self.primary_color,
-            'default_commission_structure_id': self.default_commission_structure_id,
             'is_active': self.is_active,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
@@ -108,7 +105,6 @@ class Branch(db.Model):
     
     # Management
     manager_user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
-    commission_structure_id = db.Column(db.Integer, db.ForeignKey('commission_structures.id'))
     
     # Hierarchy
     branch_type = db.Column(db.String(20), nullable=False, default='standard')
@@ -152,7 +148,6 @@ class Branch(db.Model):
             'phone': self.phone,
             'email': self.email,
             'manager_user_id': self.manager_user_id,
-            'commission_structure_id': self.commission_structure_id,
             'branch_type': self.branch_type,
             'parent_branch_id': self.parent_branch_id,
             'cost_center_code': self.cost_center_code,
@@ -169,189 +164,6 @@ class Branch(db.Model):
             data['users_count'] = self.users.filter_by(active=True).count()
         
         return data
-
-
-class CommissionStructure(db.Model):
-    """Three-way commission split definition"""
-    __tablename__ = 'commission_structures'
-    __table_args__ = (
-        CheckConstraint(
-            "brokerage_percentage + branch_percentage + user_percentage = 100.00",
-            name="ck_commission_structure_total_100",
-        ),
-        CheckConstraint(
-            "brokerage_percentage BETWEEN 0 AND 100 "
-            "AND branch_percentage BETWEEN 0 AND 100 "
-            "AND user_percentage BETWEEN 0 AND 100",
-            name="ck_commission_structure_percentages_range",
-        ),
-        CheckConstraint(
-            "effective_date IS NULL OR end_date IS NULL OR end_date >= effective_date",
-            name="ck_commission_structure_dates",
-        ),
-    )
-    
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(255), nullable=False)
-    code = db.Column(db.String(50), nullable=False, unique=True, index=True)
-    description = db.Column(db.Text)
-    
-    # Three-way split (must sum to 100%)
-    brokerage_percentage = db.Column(db.Numeric(5, 2), nullable=False)
-    branch_percentage = db.Column(db.Numeric(5, 2), nullable=False)
-    user_percentage = db.Column(db.Numeric(5, 2), nullable=False)
-    
-    # Status
-    is_active = db.Column(db.Boolean, nullable=False, default=True)
-    is_default = db.Column(db.Boolean, nullable=False, default=False)
-    
-    # Applicability
-    transaction_types = db.Column(db.String(100))  # CSV: NBS,RWL,etc
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'))  # User-specific
-    branch_id = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='CASCADE'))  # Branch-specific
-    
-    # Dates
-    effective_date = db.Column(db.Date)
-    end_date = db.Column(db.Date)
-    
-    # Audit
-    notes = db.Column(db.Text)
-    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
-    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
-    created_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'))
-    
-    # Relationships
-    calculations = db.relationship('CommissionCalculation', backref='structure', lazy='dynamic')
-    
-    def __repr__(self):
-        return f'<CommissionStructure {self.code} - {self.name}>'
-    
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'name': self.name,
-            'code': self.code,
-            'description': self.description,
-            'brokerage_percentage': float(self.brokerage_percentage),
-            'branch_percentage': float(self.branch_percentage),
-            'user_percentage': float(self.user_percentage),
-            'is_active': self.is_active,
-            'is_default': self.is_default,
-            'transaction_types': self.transaction_types,
-            'user_id': self.user_id,
-            'branch_id': self.branch_id,
-            'effective_date': self.effective_date.isoformat() if self.effective_date else None,
-            'end_date': self.end_date.isoformat() if self.end_date else None,
-            'notes': self.notes,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
-        }
-    
-    def calculate_for_premium(self, total_commission):
-        """Apply three-way split to total commission"""
-        return {
-            'brokerage_amount': total_commission * (self.brokerage_percentage / Decimal('100')),
-            'branch_amount': total_commission * (self.branch_percentage / Decimal('100')),
-            'user_amount': total_commission * (self.user_percentage / Decimal('100'))
-        }
-    
-    def is_applicable(self, transaction_type, check_date):
-        """Check if structure applies to transaction type and date"""
-        # Check transaction types (CSV field)
-        if self.transaction_types:
-            types = [t.strip() for t in self.transaction_types.split(',')]
-            if transaction_type not in types:
-                return False
-        
-        # Check effective date
-        if self.effective_date and check_date < self.effective_date:
-            return False
-        
-        # Check end date
-        return not (self.end_date and check_date > self.end_date)
-
-
-class CommissionCalculation(db.Model):
-    """Audit record of commission calculation"""
-    __tablename__ = 'commission_calculations'
-    
-    id = db.Column(db.Integer, primary_key=True)
-    # NOTE: this model is superseded by CommissionAllocation (one row per recipient per
-    # PolicyTransaction) and is no longer written to. policy_event_id is kept as a plain
-    # (non-FK) historical column since the policy_event table it referenced was dropped
-    # in the Phase C cutover.
-    policy_event_id = db.Column(db.Integer, index=True)
-    policy_id = db.Column(db.Integer, db.ForeignKey('policy_term.id', ondelete='CASCADE'), nullable=False, index=True)
-    commission_structure_id = db.Column(db.Integer, db.ForeignKey('commission_structures.id'), nullable=True)
-    
-    # Calculation inputs
-    premium = db.Column(db.Numeric(12, 2), nullable=False)
-    commission_rate = db.Column(db.Numeric(5, 4), nullable=False)
-    
-    # Calculation results
-    total_commission = db.Column(db.Numeric(12, 2), nullable=False)
-    brokerage_amount = db.Column(db.Numeric(12, 2), nullable=False)
-    branch_amount = db.Column(db.Numeric(12, 2), nullable=False)
-    user_amount = db.Column(db.Numeric(12, 2), nullable=False)
-    
-    # Override tracking
-    override_reason = db.Column(db.Text)
-    
-    # Audit
-    calculated_at = db.Column(db.DateTime, nullable=False, default=utc_now, index=True)
-    calculated_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'))
-    notes = db.Column(db.Text)
-    
-    # Relationships
-    policy = db.relationship('PolicyTerm', backref=sa_backref('commission_calculations', passive_deletes=True), foreign_keys=[policy_id])
-    
-    def __repr__(self):
-        return f'<CommissionCalculation {self.id} - ${self.total_commission}>'
-    
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'policy_event_id': self.policy_event_id,
-            'policy_id': self.policy_id,
-            'commission_structure_id': self.commission_structure_id,
-            'premium': float(self.premium),
-            'commission_rate': float(self.commission_rate),
-            'total_commission': float(self.total_commission),
-            'brokerage_amount': float(self.brokerage_amount),
-            'branch_amount': float(self.branch_amount),
-            'user_amount': float(self.user_amount),
-            'override_reason': self.override_reason,
-            'calculated_at': self.calculated_at.isoformat() if self.calculated_at else None,
-            'calculated_by': self.calculated_by,
-            'notes': self.notes,
-            'breakdown': self.breakdown_summary()
-        }
-    
-    def breakdown_summary(self):
-        """Formatted breakdown of commission split"""
-        if self.total_commission == 0:
-            return {'total': 0, 'splits': []}
-        
-        return {
-            'total': float(self.total_commission),
-            'splits': [
-                {
-                    'recipient': 'Brokerage',
-                    'amount': float(self.brokerage_amount),
-                    'percentage': float(self.brokerage_amount / self.total_commission * 100)
-                },
-                {
-                    'recipient': 'Branch',
-                    'amount': float(self.branch_amount),
-                    'percentage': float(self.branch_amount / self.total_commission * 100)
-                },
-                {
-                    'recipient': 'Agent',
-                    'amount': float(self.user_amount),
-                    'percentage': float(self.user_amount / self.total_commission * 100)
-                }
-            ]
-        }
 
 
 class CommissionCompanyAgreement(db.Model):
@@ -376,10 +188,9 @@ class CommissionCompanyAgreement(db.Model):
     # CSV of applicable transaction types (NBS, RWL); null means applies to all
     transaction_types = db.Column(db.String(100), nullable=True)
     
-    # Rate and structure
+    # Rate and matching rules
     commission_rate = db.Column(db.Numeric(5, 4), nullable=False)
     criteria = db.Column(db.JSON)  # Advanced matching rules
-    commission_structure_id = db.Column(db.Integer, db.ForeignKey('commission_structures.id', ondelete='SET NULL'))
     
     # Date range
     effective_date = db.Column(db.Date, nullable=False, index=True)
@@ -410,7 +221,6 @@ class CommissionCompanyAgreement(db.Model):
             'transaction_types': self.transaction_types,
             'commission_rate': float(self.commission_rate),
             'criteria': self.criteria,
-            'commission_structure_id': self.commission_structure_id,
             'effective_date': self.effective_date.isoformat() if self.effective_date else None,
             'end_date': self.end_date.isoformat() if self.end_date else None,
             'priority': self.priority,

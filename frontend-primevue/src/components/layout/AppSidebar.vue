@@ -32,7 +32,7 @@
       <button
         type="button"
         aria-label="Close navigation"
-        class="md:hidden ml-auto flex items-center justify-center w-7 h-7 rounded text-navy-300 hover:text-white hover:bg-navy-800 border-none cursor-pointer bg-transparent shrink-0 transition-colors"
+        class="md:hidden ml-auto flex items-center justify-center w-9 h-9 rounded text-navy-300 hover:text-white hover:bg-navy-800 border-none cursor-pointer bg-transparent shrink-0 transition-colors"
         @click.stop="emit('close')"
       >
         <i class="pi pi-times text-xs" aria-hidden="true" />

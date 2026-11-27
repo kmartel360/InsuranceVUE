@@ -20,7 +20,7 @@
 
     <!-- Search bar -->
     <section class="im-panel flex flex-wrap items-end gap-3 px-4 py-3">
-      <div class="min-w-64 flex-1">
+      <div class="min-w-0 sm:min-w-64 flex-1">
         <label
           class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
           >Search</label

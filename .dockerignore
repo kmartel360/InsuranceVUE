@@ -66,6 +66,11 @@ review.html
 docs/archive/
 docs/modules/
 docs/clientdocuments/
+docs/uw/
+docs/pacforms/
+docs/newoaf4.pdf
+docs/liability_slip_blank.pdf
+docs/liability_slip_prefilled.docx
 app/docs/
 
 # Root-level scratch files & dumps (leading / keeps app/ assets intact)

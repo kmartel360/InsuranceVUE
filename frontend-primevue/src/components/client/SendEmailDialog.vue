@@ -2,7 +2,7 @@
   <Dialog
     v-model:visible="visible"
     :header="`Send Email — ${clientName}`"
-    :style="{ width: '680px' }"
+    :style="{ width: '680px', maxWidth: '95vw' }"
     modal
     @hide="reset"
   >
@@ -56,7 +56,7 @@
         <Textarea
           v-model="form.body"
           rows="14"
-          class="w-full font-mono text-sm"
+          class="w-full text-sm"
           placeholder="Compose your message…"
           auto-resize
         />
@@ -65,7 +65,7 @@
       <!-- Attachment -->
       <div
         v-if="document"
-        class="flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-3 py-2"
+        class="flex items-center gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2"
       >
         <i class="pi pi-paperclip text-surface-400 shrink-0" />
         <span class="text-sm font-semibold text-surface-900 flex-1 truncate">{{

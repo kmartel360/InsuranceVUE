@@ -24,7 +24,7 @@
         pcInputText: {
           root: {
             class:
-              'w-full h-9 pl-8 pr-14 text-[13px] rounded bg-surface-50 focus:bg-surface-0 border-surface-200 hover:border-surface-300 transition-colors',
+              'w-full h-9 pl-8 pr-8 sm:pr-14 text-[13px] rounded bg-surface-50 focus:bg-surface-0 border-surface-200 hover:border-surface-300 transition-colors',
             style: 'width: 100%',
             type: 'search',
             name: 'global-workspace-search',
@@ -42,7 +42,7 @@
         },
         input: {
           class:
-            'w-full h-9 pl-8 pr-14 text-[13px] rounded bg-surface-50 focus:bg-surface-0 border-surface-200 hover:border-surface-300 transition-colors',
+            'w-full h-9 pl-8 pr-8 sm:pr-14 text-[13px] rounded bg-surface-50 focus:bg-surface-0 border-surface-200 hover:border-surface-300 transition-colors',
           style: 'width: 100%',
           type: 'search',
           name: 'global-workspace-search',

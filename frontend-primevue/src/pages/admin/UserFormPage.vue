@@ -91,7 +91,6 @@ const form = ref({
 const linkedStatus = ref({
   google_linked: false,
   google_login_email: null as string | null,
-  copilot_linked: false,
 });
 
 const userSessions = ref<UserSession[]>([]);
@@ -326,7 +325,6 @@ const loadUser = async () => {
     linkedStatus.value = {
       google_linked: Boolean((user as any).google_linked),
       google_login_email: (user as any).google_login_email ?? null,
-      copilot_linked: Boolean((user as any).copilot_linked),
     };
   } catch (err) {
     console.error("Error loading user:", err);
@@ -1406,15 +1404,6 @@ onMounted(async () => {
                     :severity="linkedStatus.google_linked ? 'success' : 'secondary'"
                     icon="pi pi-google"
                   />
-                  <Tag
-                    :value="
-                      linkedStatus.copilot_linked
-                        ? 'GitHub Copilot: Connected'
-                        : 'GitHub Copilot: Not connected'
-                    "
-                    :severity="linkedStatus.copilot_linked ? 'info' : 'secondary'"
-                    icon="pi pi-github"
-                  />
                 </div>
               </div>
 
@@ -1460,7 +1449,7 @@ onMounted(async () => {
     v-model:visible="agrDialog"
     modal
     :header="editingAgr ? 'Edit Commission Agreement' : 'Add Commission Agreement'"
-    :style="{ width: '480px' }"
+    :style="{ width: '480px', maxWidth: '95vw' }"
   >
     <div class="flex flex-col gap-4">
       <div>

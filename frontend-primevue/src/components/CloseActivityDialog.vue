@@ -2,14 +2,14 @@
   <Dialog
     v-model:visible="isVisible"
     header="Close Activity"
-    :style="{ width: '500px' }"
+    :style="{ width: '500px', maxWidth: '95vw' }"
     modal
     :closable="!saving"
     @hide="reset"
   >
     <div v-if="activity" class="space-y-4 pt-1">
       <!-- Activity summary -->
-      <div class="p-3 rounded-lg bg-surface-50 border border-surface-200">
+      <div class="p-3 rounded-[2px] bg-surface-50 border border-surface-200">
         <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-0.5">Activity</p>
         <p class="text-sm font-semibold text-surface-900 m-0">{{ activity.title }}</p>
         <p v-if="activity.client_name" class="text-xs text-surface-500 m-0 mt-0.5">

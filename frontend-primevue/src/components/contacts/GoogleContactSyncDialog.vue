@@ -2,7 +2,7 @@
   <Dialog
     v-model:visible="internalVisible"
     :header="`Sync: ${contact?.display_name || '(no name)'}`"
-    :style="{ width: '880px' }"
+    :style="{ width: '880px', maxWidth: '95vw' }"
     modal
     :draggable="false"
   >
@@ -13,9 +13,9 @@
 
     <div v-else-if="clientData" class="flex flex-col gap-5">
       <!-- Column header badges -->
-      <div class="grid grid-cols-[1fr_48px_1fr] gap-3">
+      <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3">
         <div
-          class="flex items-center gap-2.5 px-3 py-2.5 bg-surface-50 border border-surface-200 rounded-lg"
+          class="flex items-center gap-2.5 px-3 py-2.5 bg-surface-50 border border-surface-200 rounded-[2px]"
         >
           <i class="pi pi-database text-surface-500 text-base" />
           <div>
@@ -27,12 +27,12 @@
         </div>
         <div />
         <div
-          class="flex items-center gap-2.5 px-3 py-2.5 bg-blue-50 border border-blue-200 rounded-lg"
+          class="flex items-center gap-2.5 px-3 py-2.5 bg-surface-50 border border-surface-300 rounded-[2px]"
         >
-          <i class="pi pi-google text-blue-500 text-base" />
+          <i class="pi pi-google text-surface-700 text-base" />
           <div>
-            <div class="text-xs font-semibold text-blue-700">Google Contact</div>
-            <div class="text-xs text-blue-400 truncate">{{ shortResourceName }}</div>
+            <div class="text-xs font-semibold text-surface-900">Google Contact</div>
+            <div class="text-xs text-surface-500 truncate">{{ shortResourceName }}</div>
           </div>
         </div>
       </div>
@@ -44,7 +44,7 @@
         </div>
 
         <!-- Commercial: Company Name ↔ Organization -->
-        <div v-if="isCommercial" class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+        <div v-if="isCommercial" class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
           <div>
             <label
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -90,7 +90,7 @@
         </div>
 
         <!-- First Name -->
-        <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
           <div>
             <label
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -137,7 +137,7 @@
         </div>
 
         <!-- Last Name -->
-        <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
           <div>
             <label
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -209,7 +209,7 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <!-- App emails -->
-          <div class="border border-surface-200 rounded-lg p-3 flex flex-col gap-2">
+          <div class="border border-surface-200 rounded-[2px] p-3 flex flex-col gap-2">
             <div class="text-xs font-semibold text-surface-400 uppercase tracking-wider">
               App Emails
             </div>
@@ -245,8 +245,8 @@
             />
           </div>
           <!-- Google emails -->
-          <div class="border border-blue-200 rounded-lg p-3 flex flex-col gap-2">
-            <div class="text-xs font-semibold text-blue-400 uppercase tracking-wider">
+          <div class="border border-surface-300 rounded-[2px] p-3 flex flex-col gap-2">
+            <div class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
               Google Emails
             </div>
             <div v-for="(e, i) in googleForm.emails" :key="i" class="flex gap-2 items-center">
@@ -308,7 +308,7 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <!-- App phones -->
-          <div class="border border-surface-200 rounded-lg p-3 flex flex-col gap-2">
+          <div class="border border-surface-200 rounded-[2px] p-3 flex flex-col gap-2">
             <div class="text-xs font-semibold text-surface-400 uppercase tracking-wider">
               App Phones
             </div>
@@ -339,8 +339,8 @@
             />
           </div>
           <!-- Google phones -->
-          <div class="border border-blue-200 rounded-lg p-3 flex flex-col gap-2">
-            <div class="text-xs font-semibold text-blue-400 uppercase tracking-wider">
+          <div class="border border-surface-300 rounded-[2px] p-3 flex flex-col gap-2">
+            <div class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
               Google Phones
             </div>
             <div v-for="(p, i) in googleForm.phones" :key="i" class="flex gap-2 items-center">
@@ -380,7 +380,7 @@
       <div class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
         Date of Birth
       </div>
-      <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+      <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
             >App DOB</label
@@ -448,7 +448,7 @@
         </div>
       </div>
       <!-- Street -->
-      <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+      <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
             >Street Address</label
@@ -491,7 +491,7 @@
         </div>
       </div>
       <!-- City -->
-      <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+      <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
             >City</label
@@ -534,7 +534,7 @@
         </div>
       </div>
       <!-- Province + Postal -->
-      <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+      <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label

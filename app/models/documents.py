@@ -144,26 +144,6 @@ class DocumentTemplate(db.Model):
         return f"<DocumentTemplate {self.name}>"
 
 
-class CommAppSignOff(db.Model):
-    """Library of fillable .docx sign-off documents attached to commercial applications."""
-    __tablename__ = "commapp_signoff_library"
-
-    id                = db.Column(db.Integer, primary_key=True)
-    name              = db.Column(db.String(200), nullable=False)
-    description       = db.Column(db.Text)
-    category          = db.Column(db.String(100), nullable=False, index=True)
-    stored_path       = db.Column(db.Text, nullable=False)
-    original_filename = db.Column(db.String(255), nullable=False)
-    placeholders      = db.Column(db.JSON, default=list)
-    is_active         = db.Column(db.Boolean, default=True, nullable=False)
-    order_priority    = db.Column(db.Integer, default=0, nullable=False)
-    created_at        = db.Column(db.DateTime, default=utc_now, nullable=False)
-    updated_at        = db.Column(db.DateTime, default=utc_now, onupdate=utc_now, nullable=False)
-
-    def __repr__(self):
-        return f"<CommAppSignOff {self.name}>"
-
-
 class DocumentGenerationLog(db.Model):
     """Log of all document generation attempts."""
     __tablename__ = "document_generation_log"

@@ -1915,7 +1915,7 @@ watch(
       header="Confirm shared member corrections"
       modal
       :closable="!saving"
-      :style="{ width: '640px' }"
+      :style="{ width: '640px', maxWidth: '95vw' }"
     >
       <p class="text-sm text-surface-700">
         These name or birth-date corrections will update the shared member profile used across
@@ -1958,7 +1958,7 @@ watch(
       header="Link driver to account"
       modal
       :closable="!linkingDriver"
-      :style="{ width: '480px' }"
+      :style="{ width: '480px', maxWidth: '95vw' }"
       @hide="finishMemberLink(false)"
     >
       <p class="text-sm text-surface-700">
@@ -1982,7 +1982,7 @@ watch(
       v-model:visible="showCandidateChooser"
       header="Multiple driving histories found"
       modal
-      :style="{ width: '640px' }"
+      :style="{ width: '640px', maxWidth: '95vw' }"
     >
       <p class="text-sm text-surface-500">
         This person has driver records on file that do not agree. Pick the history to copy, or

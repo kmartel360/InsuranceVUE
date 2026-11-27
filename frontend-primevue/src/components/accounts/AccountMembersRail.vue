@@ -157,7 +157,7 @@ defineExpose({ accountMembers, loadMembers });
 </script>
 
 <template>
-  <section class="rounded-xl border border-surface-200 bg-surface-0 overflow-hidden">
+  <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
     <div class="flex items-center justify-between border-b border-surface-200 px-4 py-3">
       <div class="flex items-center gap-2">
         <i class="pi pi-users text-xs text-surface-500" />
@@ -273,7 +273,7 @@ defineExpose({ accountMembers, loadMembers });
         <!-- Expandable secondary details -->
         <div
           v-if="expandedIds[m.id]"
-          class="mt-2 space-y-1.5 rounded-lg border border-surface-200 bg-surface-50 p-2.5 text-xs"
+          class="mt-2 space-y-1.5 rounded-[2px] border border-surface-200 bg-surface-50 p-2.5 text-xs"
         >
           <div v-if="m.dob" class="flex items-center justify-between gap-2">
             <span class="text-surface-500">Date of Birth</span>

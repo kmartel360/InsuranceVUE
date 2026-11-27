@@ -262,7 +262,7 @@ async function generate() {
         </Message>
         <fieldset
           v-else
-          class="m-0 min-w-0 rounded-lg border border-surface-200 p-0"
+          class="m-0 min-w-0 rounded-[2px] border border-surface-200 p-0"
           :disabled="submitting"
         >
           <legend class="ml-3 px-1 text-sm font-semibold text-surface-900">Locations</legend>

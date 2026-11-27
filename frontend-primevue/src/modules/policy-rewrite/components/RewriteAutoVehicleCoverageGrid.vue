@@ -124,9 +124,10 @@
       </div>
 
       <!-- Main coverages -->
-      <div
-        class="coverage-main-table border border-surface-200 rounded-[2px] overflow-hidden mb-4 min-w-[620px]"
-      >
+      <div class="overflow-x-auto mb-4">
+        <div
+          class="coverage-main-table border border-surface-200 rounded-[2px] overflow-hidden min-w-[620px]"
+        >
         <div
           class="grid grid-cols-[200px_1fr_1fr_80px] gap-0 bg-surface-50 border-b border-surface-200 px-3 py-2"
         >
@@ -287,10 +288,11 @@
           </div>
         </template>
       </div>
+      </div>
 
       <!-- Endorsements -->
       <div
-        class="coverage-endorsements-table border border-surface-200 rounded-[2px] overflow-hidden min-w-[620px]"
+        class="coverage-endorsements-table border border-surface-200 rounded-[2px] overflow-hidden"
       >
         <div class="bg-surface-50 border-b border-surface-200 px-3 py-2">
           <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
@@ -300,7 +302,7 @@
         <div
           v-for="row in endorsementRows"
           :key="row.coverage_code"
-          class="flex items-center gap-3 px-3 py-2 border-b border-surface-100 last:border-b-0"
+          class="flex flex-wrap items-center gap-3 px-3 py-2 border-b border-surface-100 last:border-b-0"
         >
           <Checkbox
             :input-id="`end-${vehicleIdx}-${row.coverage_code}`"
@@ -360,7 +362,7 @@
 
       <!-- Endorsement Packages (PAK) -->
       <div
-        class="coverage-packages-table border border-surface-200 rounded-[2px] overflow-hidden mt-4 min-w-[620px]"
+        class="coverage-packages-table border border-surface-200 rounded-[2px] overflow-hidden mt-4"
         aria-label="Endorsement packages"
       >
         <div
@@ -377,7 +379,7 @@
             option-value="code"
             placeholder="+ Add PAK"
             aria-label="Add endorsement package"
-            class="w-56"
+            class="w-full sm:w-56"
             @update:model-value="onAddPackage"
           />
         </div>

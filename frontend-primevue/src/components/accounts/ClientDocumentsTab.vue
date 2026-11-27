@@ -184,29 +184,57 @@ const emit = defineEmits<{
           </p>
         </div>
       </template>
-      <Column header="Filename" style="min-width: 220px">
+      <Column header="Filename">
         <template #body="{ data: d }">
-          <div class="flex items-center gap-2">
-            <i :class="fileIcon(d.filename)" class="text-base text-surface-400 shrink-0" />
-            <span class="text-sm font-semibold text-surface-900">{{ d.filename }}</span>
+          <div class="flex items-start gap-2 min-w-0">
+            <i :class="fileIcon(d.filename)" class="mt-0.5 text-base text-surface-400 shrink-0" />
+            <div class="min-w-0 flex-1">
+              <span class="block text-sm font-semibold text-surface-900 break-words">{{
+                d.filename
+              }}</span>
+              <div class="md:hidden mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-surface-500 tabular-nums">
+                <span v-if="d.category?.name ?? d.document_category?.name">{{
+                  d.category?.name ?? d.document_category?.name
+                }}</span>
+                <span class="sm:hidden">{{ formatDate(d.uploaded_at ?? d.created_at) }}</span>
+              </div>
+              <p v-if="d.notes" class="lg:hidden m-0 mt-0.5 text-xs text-surface-500 line-clamp-1">
+                {{ d.notes }}
+              </p>
+            </div>
           </div>
         </template>
       </Column>
-      <Column header="Category" style="width: 160px">
+      <Column
+        header="Category"
+        header-class="hidden md:table-cell"
+        body-class="hidden md:table-cell"
+        style="width: 160px"
+      >
         <template #body="{ data: d }">
           <span class="text-sm text-surface-500">{{
             d.category?.name ?? d.document_category?.name ?? "—"
           }}</span>
         </template>
       </Column>
-      <Column header="Date" style="width: 120px">
+      <Column
+        header="Date"
+        header-class="hidden sm:table-cell"
+        body-class="hidden sm:table-cell"
+        style="width: 120px"
+      >
         <template #body="{ data: d }">
-          <span class="text-sm text-surface-700">{{
+          <span class="text-sm text-surface-700 tabular-nums">{{
             formatDate(d.uploaded_at ?? d.created_at)
           }}</span>
         </template>
       </Column>
-      <Column header="Notes" style="min-width: 160px">
+      <Column
+        header="Notes"
+        header-class="hidden lg:table-cell"
+        body-class="hidden lg:table-cell"
+        style="min-width: 160px"
+      >
         <template #body="{ data: d }">
           <span class="text-xs text-surface-500">{{ d.notes ?? "—" }}</span>
         </template>
@@ -217,27 +245,30 @@ const emit = defineEmits<{
             <Button
               icon="pi pi-eye"
               text
-              rounded
               size="small"
               severity="secondary"
+              class="h-7! w-7!"
+              aria-label="View document"
               v-tooltip.left="'View'"
               @click="viewDocument(d)"
             />
             <Button
               icon="pi pi-download"
               text
-              rounded
               size="small"
               severity="secondary"
+              class="h-7! w-7!"
+              aria-label="Download document"
               v-tooltip.left="'Download'"
               @click="downloadDocument(d)"
             />
             <Button
               icon="pi pi-envelope"
               text
-              rounded
               size="small"
               severity="secondary"
+              class="h-7! w-7!"
+              aria-label="Email document"
               v-tooltip.left="'Send Email'"
               @click="emit('send-email', { id: d.id, filename: d.filename })"
             />
@@ -245,9 +276,10 @@ const emit = defineEmits<{
               v-if="canDeleteDocuments"
               icon="pi pi-trash"
               text
-              rounded
               size="small"
               severity="danger"
+              class="h-7! w-7!"
+              aria-label="Delete document"
               v-tooltip.left="'Delete'"
               @click="deleteDocument(d)"
             />

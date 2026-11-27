@@ -1,31 +1,10 @@
 <template>
   <div class="space-y-4">
-    <!-- ── Top Header + Quick Actions + Variant Switcher ──────────────────── -->
+    <!-- ── Top Header + Quick Actions ─────────────────────────────────────── -->
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-0.5">
         <div class="flex items-center gap-2.5 flex-wrap">
           <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">My Desk</h2>
-          <div
-            class="inline-flex rounded border border-surface-200 bg-surface-100 p-0.5 text-xs"
-            role="group"
-            aria-label="Dashboard layout variant"
-          >
-            <button
-              type="button"
-              class="rounded-[2px] bg-surface-0 px-2.5 py-0.5 font-semibold text-surface-900 border-0 cursor-default"
-              aria-pressed="true"
-            >
-              New Desk
-            </button>
-            <button
-              type="button"
-              class="rounded-[2px] bg-transparent px-2.5 py-0.5 font-medium text-surface-500 hover:text-surface-900 border-0 cursor-pointer transition-colors"
-              aria-pressed="false"
-              @click="emit('switch-classic')"
-            >
-              Classic
-            </button>
-          </div>
         </div>
         <p class="m-0 text-xs text-surface-500">{{ todayHeading }}</p>
       </div>
@@ -450,7 +429,6 @@ import { prospectsApi, type XDateAction } from "@/services/prospectsApi";
 import { notifyWorkQueueUpdated } from "@/services/workQueueApi";
 import { getRecentClients, type RecentClientRecord } from "@/utils/recentClients";
 
-const emit = defineEmits<{ "switch-classic": [] }>();
 const toast = useToast();
 
 // ─── Desk Widget Registry & Persistent Drag-and-Drop Layout ──────────────────

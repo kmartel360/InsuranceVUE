@@ -10,8 +10,8 @@ import { useAuthStore } from "@/stores/auth";
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn() }));
 vi.mock("@/services/organizationsApi", () => ({ branchesApi: { list: mocks.list } }));
-vi.mock("@/services/clientsApi", () => ({
-  clientsApi: {
+vi.mock("@/services/accountsApi", () => ({
+  accountsApi: {
     create: mocks.create,
     generateCode: vi.fn().mockResolvedValue("112233"),
   },

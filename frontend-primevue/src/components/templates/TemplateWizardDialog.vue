@@ -14,7 +14,7 @@
 
       <!-- File drop zone -->
       <div
-        class="border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors"
+        class="border-2 border-dashed rounded-[2px] p-6 text-center cursor-pointer transition-colors"
         :class="
           dragging
             ? 'border-primary bg-primary/5'
@@ -47,7 +47,7 @@
               :class="
                 selectedFile?.name.endsWith('.pdf')
                   ? 'pi pi-file-pdf text-red-500'
-                  : 'pi pi-file-word text-violet-600'
+                  : 'pi pi-file-word text-navy-700 dark:text-surface-200'
               "
               class="text-2xl shrink-0"
             />

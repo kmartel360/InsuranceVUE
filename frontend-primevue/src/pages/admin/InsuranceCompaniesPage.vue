@@ -110,7 +110,7 @@
         class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 px-4 py-2.5"
       >
         <div class="flex flex-wrap items-center gap-2.5">
-          <div class="relative w-72 max-w-full">
+          <div class="relative w-full sm:w-72 max-w-full">
             <i
               class="pi pi-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-surface-400"
             />
@@ -417,7 +417,7 @@
         </div>
 
         <!-- City / Province / Postal -->
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label
               class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"

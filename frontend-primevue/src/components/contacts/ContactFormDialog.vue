@@ -3,7 +3,7 @@
     :visible="visible"
     :header="editingContact ? 'Edit Contact' : 'New Contact'"
     modal
-    :style="{ width: '480px' }"
+    :style="{ width: '480px', maxWidth: '95vw' }"
     @update:visible="emit('update:visible', $event)"
     @hide="resetForm"
   >

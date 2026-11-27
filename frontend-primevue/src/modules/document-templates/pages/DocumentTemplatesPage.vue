@@ -62,10 +62,10 @@
       <div
         v-for="(cat, catIdx) in sortedCategories"
         :key="cat.id"
-        class="border rounded-lg overflow-hidden"
+        class="border rounded-[2px] overflow-hidden"
         :class="
           cat.is_active
-            ? 'border-surface-200 bg-white'
+            ? 'border-surface-200 bg-surface-0'
             : 'border-surface-200 bg-surface-50 opacity-70'
         "
       >
@@ -150,7 +150,7 @@
               <i
                 :class="[
                   'pi pi-file-word text-base shrink-0',
-                  tpl.is_active ? 'text-violet-500' : 'text-surface-400',
+                  tpl.is_active ? 'text-navy-700 dark:text-surface-200' : 'text-surface-400',
                 ]"
               />
               <div class="flex-1 min-w-0">
@@ -215,7 +215,7 @@
       <!-- Uncategorized bucket -->
       <div
         v-if="uncategorizedTemplates.length > 0"
-        class="border border-dashed border-surface-300 rounded-lg overflow-hidden"
+        class="border border-dashed border-surface-300 rounded-[2px] overflow-hidden"
       >
         <div class="flex items-center gap-3 px-4 py-3">
           <i class="pi pi-question-circle text-base text-surface-400 shrink-0 ml-5" />
@@ -241,7 +241,7 @@
             :key="tpl.id"
             class="flex items-center gap-3 px-4 py-2.5 border-b border-surface-50 last:border-b-0 hover:bg-surface-50 transition-colors"
           >
-            <i class="pi pi-file-word text-base text-violet-500 shrink-0" />
+            <i class="pi pi-file-word text-base text-navy-700 dark:text-surface-200 shrink-0" />
             <div class="flex-1 min-w-0">
               <span class="text-sm font-semibold text-surface-900">{{ tpl.name }}</span>
               <p class="text-xs text-surface-500 m-0 mt-0.5">
@@ -635,9 +635,9 @@ const categoryIconMap: Record<string, string> = {
 };
 const categoryColorMap: Record<string, string> = {
   CERTIFICATE: "text-emerald-500",
-  BINDER: "text-blue-500",
+  BINDER: "text-navy-700 dark:text-surface-200",
   INVOICE: "text-amber-500",
-  POLICY: "text-violet-500",
+  POLICY: "text-navy-700 dark:text-surface-200",
   COMMERCIAL: "text-sky-500",
   AUTO: "text-indigo-500",
   HOME: "text-green-500",

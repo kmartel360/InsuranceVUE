@@ -57,43 +57,74 @@
         </template>
       </Column>
 
-      <Column header="X-Date" style="width: 110px">
+      <Column
+        header="X-Date"
+        header-class="hidden md:table-cell"
+        body-class="hidden md:table-cell"
+        style="width: 110px"
+      >
         <template #body="{ data: r }: { data: XDateRecord }">
           <span class="text-sm text-surface-700 tabular-nums">{{ r.x_date || r.start_date }}</span>
         </template>
       </Column>
 
-      <Column header="Prospect" style="min-width: 160px">
+      <Column header="Prospect">
         <template #body="{ data: r }: { data: XDateRecord }">
-          <RouterLink
-            :to="`/accounts/${r.prospect.id}`"
-            class="text-sm font-semibold text-primary hover:underline"
-          >
-            {{ r.prospect.display_name }}
-          </RouterLink>
-          <Tag
-            v-if="r.prospect.do_not_solicit"
-            value="DNS"
-            severity="danger"
-            class="!text-[10px] !py-0 ml-1"
-            v-tooltip.top="'Do Not Solicit'"
-          />
+          <div>
+            <RouterLink
+              :to="`/accounts/${r.prospect.id}`"
+              class="text-sm font-semibold text-primary hover:underline"
+            >
+              {{ r.prospect.display_name }}
+            </RouterLink>
+            <Tag
+              v-if="r.prospect.do_not_solicit"
+              value="DNS"
+              severity="danger"
+              class="!text-[10px] !py-0 ml-1"
+              v-tooltip.top="'Do Not Solicit'"
+            />
+            <div class="md:hidden mt-0.5 text-[11px] text-surface-500 tabular-nums">
+              <span>{{ r.x_date || r.start_date }}</span>
+              <template v-if="r.line_of_business_name">
+                &middot; {{ r.line_of_business_name }}
+              </template>
+              <template v-if="r.premium != null">
+                &middot; <strong class="text-surface-800">${{ Number(r.premium).toFixed(0) }}</strong>
+              </template>
+            </div>
+          </div>
         </template>
       </Column>
 
-      <Column header="LOB" style="width: 120px">
+      <Column
+        header="LOB"
+        header-class="hidden md:table-cell"
+        body-class="hidden md:table-cell"
+        style="width: 120px"
+      >
         <template #body="{ data: r }: { data: XDateRecord }">
           <Tag :value="r.line_of_business_name" severity="secondary" class="!text-[10px] !py-0" />
         </template>
       </Column>
 
-      <Column header="Insurer" style="min-width: 140px">
+      <Column
+        header="Insurer"
+        header-class="hidden lg:table-cell"
+        body-class="hidden lg:table-cell"
+        style="min-width: 140px"
+      >
         <template #body="{ data: r }: { data: XDateRecord }">
           <span class="text-sm text-surface-700">{{ r.insurance_company_name }}</span>
         </template>
       </Column>
 
-      <Column header="Quote / Reference" style="min-width: 120px">
+      <Column
+        header="Quote / Reference"
+        header-class="hidden lg:table-cell"
+        body-class="hidden lg:table-cell"
+        style="min-width: 120px"
+      >
         <template #body="{ data: r }: { data: XDateRecord }">
           <RouterLink
             :to="{
@@ -107,7 +138,12 @@
         </template>
       </Column>
 
-      <Column header="Premium" header-class="text-right" style="width: 110px">
+      <Column
+        header="Premium"
+        header-class="hidden sm:table-cell text-right"
+        body-class="hidden sm:table-cell"
+        style="width: 110px"
+      >
         <template #body="{ data: r }: { data: XDateRecord }">
           <div class="text-right tabular-nums">
             <span class="text-sm font-semibold text-surface-900">

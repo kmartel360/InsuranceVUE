@@ -665,7 +665,7 @@
             />
           </div>
 
-          <div class="grid grid-cols-3 gap-2 pt-1">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
             <div>
               <label class="mb-0.5 block text-[11px] text-surface-500">Range Min</label>
               <InputText v-model="limitRangeMin" class="w-full" size="small" placeholder="e.g. 200000" />
@@ -720,7 +720,7 @@
               @click="addCustomNumber('deductibles')"
             />
           </div>
-          <div class="grid grid-cols-3 gap-2 pt-1">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
             <div>
               <label class="mb-0.5 block text-[11px] text-surface-500">Range Min</label>
               <InputText v-model="dedRangeMin" class="w-full" size="small" placeholder="e.g. 300" />

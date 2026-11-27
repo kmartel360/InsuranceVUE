@@ -176,7 +176,7 @@ async function submit() {
       <template v-if="snapshot">
         <p class="m-0 text-sm text-surface-700">Choose how to handle this policy's financials.</p>
         <dl
-          class="m-0 grid grid-cols-1 gap-3 rounded-lg border border-surface-200 p-4 sm:grid-cols-2"
+          class="m-0 grid grid-cols-1 gap-3 rounded-[2px] border border-surface-200 p-4 sm:grid-cols-2"
         >
           <div>
             <dt class="text-sm text-surface-500">Policy number</dt>
@@ -234,7 +234,7 @@ async function submit() {
           </div>
           <div
             v-if="canConfirmFinancials && choice === 'finalize'"
-            class="space-y-4 rounded-lg bg-surface-50 p-4"
+            class="space-y-4 rounded-[2px] bg-surface-50 p-4"
           >
             <div>
               <label

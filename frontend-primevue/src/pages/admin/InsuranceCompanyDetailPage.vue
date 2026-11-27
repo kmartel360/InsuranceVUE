@@ -125,7 +125,7 @@
                 </div>
 
                 <!-- City / Province / Postal -------------------------------->
-                <div class="grid grid-cols-3 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label
                       class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
@@ -430,7 +430,7 @@
       v-model:visible="gcFindVisible"
       header="Find Google Contact"
       modal
-      :style="{ width: '480px' }"
+      :style="{ width: '480px', maxWidth: '95vw' }"
     >
       <div class="flex flex-col gap-3">
         <div class="flex gap-2">

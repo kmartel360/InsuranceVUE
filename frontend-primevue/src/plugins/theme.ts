@@ -262,6 +262,7 @@ export const AppTheme = definePreset(Aura, {
     },
     toast: {
       root: {
+        width: "min(24rem, calc(100vw - 1.5rem))",
         borderRadius: "{border.radius.md}",
       },
       closeButton: {

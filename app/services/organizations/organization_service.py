@@ -82,7 +82,6 @@ def serialize_brokerage(
         "website": brokerage.website,
         "logo_url": brokerage.logo_url,
         "primary_color": brokerage.primary_color,
-        "default_commission_structure_id": brokerage.default_commission_structure_id,
         "is_active": bool(brokerage.is_active),
         "created_at": _iso(brokerage.created_at),
         "updated_at": _iso(brokerage.updated_at),
@@ -110,7 +109,6 @@ def serialize_branch(
         "phone": branch.phone,
         "email": branch.email,
         "manager_user_id": branch.manager_user_id,
-        "commission_structure_id": branch.commission_structure_id,
         "branch_type": branch.branch_type or "standard",
         "parent_branch_id": branch.parent_branch_id,
         "cost_center_code": branch.cost_center_code,
@@ -315,7 +313,6 @@ def create_brokerage(
         "website",
         "logo_url",
         "primary_color",
-        "default_commission_structure_id",
         "is_active",
     ):
         if field in payload:
@@ -370,7 +367,6 @@ def update_brokerage(
         "website",
         "logo_url",
         "primary_color",
-        "default_commission_structure_id",
         "is_active",
     ):
         if field in payload:
@@ -718,7 +714,6 @@ def create_branch(
         "phone",
         "email",
         "manager_user_id",
-        "commission_structure_id",
         "branch_type",
         "parent_branch_id",
         "cost_center_code",
@@ -795,7 +790,6 @@ def update_branch(
         "phone",
         "email",
         "manager_user_id",
-        "commission_structure_id",
         "branch_type",
         "parent_branch_id",
         "cost_center_code",

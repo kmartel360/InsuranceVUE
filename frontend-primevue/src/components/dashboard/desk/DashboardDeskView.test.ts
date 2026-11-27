@@ -460,7 +460,7 @@ describe("DashboardDeskView", () => {
     localStorage.clear();
   });
 
-  it("renders all 3 zones with separate Monthly & Yearly Earnings panels, merges today schedule, and emits switch-classic", async () => {
+  it("renders all 3 zones with separate Monthly & Yearly Earnings panels and merges today schedule", async () => {
     vi.spyOn(dashboardDeskApi, "getSummary").mockResolvedValue(sampleSummary);
     vi.spyOn(googleCalendarApi, "getStatus").mockResolvedValue({
       data: { data: { connected: true, email: "broker@example.com" } },
@@ -640,11 +640,5 @@ describe("DashboardDeskView", () => {
     expect(wrapper.find('[data-widget-id="book-growth"]').attributes("data-card-size")).toBe(
       "standard",
     );
-
-    // A/B toggle emits switch-classic
-    const classicBtn = wrapper.findAll("button").find((b) => b.text().trim() === "Classic");
-    expect(classicBtn).toBeDefined();
-    await classicBtn!.trigger("click");
-    expect(wrapper.emitted("switch-classic")).toBeTruthy();
   });
 });

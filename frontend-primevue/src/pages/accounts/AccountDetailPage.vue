@@ -254,12 +254,13 @@ import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
 import {
-  clientsApi,
+  accountsApi,
   type Client,
   type AccountMember,
   type MemberRelationshipType,
   type MemberSearchResult,
-} from "@/services/clientsApi";
+} from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
 import { api } from "@/services/api";
 import { prospectsApi } from "@/services/prospectsApi";
 import ClientEditDrawer from "@/components/accounts/ClientEditDrawer.vue";
@@ -605,7 +606,7 @@ async function onMemberFinderSelect(m: MemberSearchResult) {
   if (!client.value) return;
   const isCommercial = client.value?.customer_type === "commercial";
   try {
-    const linked = await clientsApi.createMember(customerCode.value, {
+    const linked = await membersApi.linkToAccount(customerCode.value, {
       member_id: m.id,
       member_type: isCommercial ? "contact" : "insured",
       is_primary: false,
@@ -682,7 +683,7 @@ async function toggleProspectStatus() {
       // Converting a prospect to a client is a pure state flip on the same record.
       await prospectsApi.convert(client.value.customer_code, client.value.version);
     } else {
-      await clientsApi.update(client.value.customer_code, {
+      await accountsApi.update(client.value.customer_code, {
         is_prospect: true,
         lifecycle_status: "new",
         prospect_stage: null,
@@ -712,7 +713,7 @@ async function toggleClientActive() {
   const willBeActive = !client.value.active;
   deactivateLoading.value = true;
   try {
-    await clientsApi.update(client.value.customer_code, {
+    await accountsApi.update(client.value.customer_code, {
       active: willBeActive,
       version: client.value.version,
     });
@@ -795,7 +796,7 @@ async function load() {
   error.value = null;
   try {
     const [account] = await Promise.all([
-      clientsApi.get(code, ["policies", "events"]),
+      accountsApi.get(code, ["policies", "events"]),
       loadRewriteRecords(),
     ]);
     if (request !== accountRequest || code !== customerCode.value) return;
@@ -840,7 +841,7 @@ async function loadRewriteRecords() {
 async function loadSupportingData() {
   relationshipTypesError.value = null;
   try {
-    relationshipTypes.value = await clientsApi.listRelationshipTypes();
+    relationshipTypes.value = await membersApi.listRelationshipTypes();
   } catch {
     relationshipTypes.value = [];
     relationshipTypesError.value = "Relationship types could not be loaded.";

@@ -40,7 +40,7 @@
             v-model="search"
             placeholder="Search by name or code…"
             size="small"
-            class="w-72"
+            class="w-full sm:w-72"
             @keyup.enter="fetchBranches"
           />
         </IconField>
@@ -187,7 +187,7 @@
       v-model:visible="dialog"
       :header="editingId ? 'Edit Branch' : 'New Branch'"
       modal
-      :style="{ width: '600px' }"
+      :style="{ width: '600px', maxWidth: '95vw' }"
     >
       <div class="grid grid-cols-2 gap-4">
         <div class="col-span-2 flex flex-col gap-1">
@@ -302,7 +302,7 @@
       v-model:visible="deleteDialog"
       header="Delete Branch?"
       modal
-      :style="{ width: '480px' }"
+      :style="{ width: '480px', maxWidth: '95vw' }"
     >
       <p class="m-0 mb-3 text-sm text-surface-700">
         Are you sure you want to delete <strong>{{ deleteTarget?.name }}</strong

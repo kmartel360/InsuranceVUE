@@ -40,7 +40,7 @@
         <div
           v-for="t in ['personal', 'commercial'] as const"
           :key="t"
-          class="border rounded-xl p-5 cursor-pointer transition-all"
+          class="border rounded-[2px] p-5 cursor-pointer transition-all"
           :class="
             form.customer_type === t
               ? 'border-primary bg-primary/5 shadow-sm'
@@ -70,7 +70,7 @@
 
       <!-- Prospect vs client -->
       <div
-        class="flex items-center justify-between gap-3 rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5"
+        class="flex items-center justify-between gap-3 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2.5"
       >
         <div>
           <p class="text-sm font-semibold text-surface-900 m-0">Prospect</p>
@@ -114,7 +114,7 @@
       <!-- Search vs create toggle -->
       <div
         v-if="form.customer_type !== 'commercial'"
-        class="flex items-center gap-2 rounded-lg border border-surface-200 p-1"
+        class="flex items-center gap-2 rounded-[2px] border border-surface-200 p-1"
       >
         <button
           v-for="m in ['search', 'new'] as const"
@@ -148,7 +148,7 @@
           <div
             v-for="m in searchResults"
             :key="m.id"
-            class="flex items-center justify-between rounded-lg border px-3 py-2.5 cursor-pointer transition-colors"
+            class="flex items-center justify-between rounded-[2px] border px-3 py-2.5 cursor-pointer transition-colors"
             :class="
               selectedExistingMember?.id === m.id
                 ? 'border-primary bg-primary/5'
@@ -163,7 +163,7 @@
               <p class="text-xs text-surface-400 m-0 mt-0.5">
                 {{ repAccount(m)?.name ?? "" }}
                 <span class="ml-1 capitalize">({{ repAccount(m)?.customer_type ?? "" }})</span>
-                <span v-if="repAccount(m) && !repAccount(m)?.active" class="ml-1 text-orange-500"
+                <span v-if="repAccount(m) && !repAccount(m)?.active" class="ml-1 text-amber-700"
                   >inactive account</span
                 >
               </p>
@@ -190,7 +190,7 @@
 
         <div
           v-if="selectedExistingMember"
-          class="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2.5"
+          class="rounded-[2px] bg-primary/5 border border-primary/20 px-3 py-2.5"
         >
           <p class="text-xs font-semibold text-primary uppercase tracking-wider m-0">Selected</p>
           <p class="text-sm text-surface-900 m-0 mt-0.5">
@@ -343,7 +343,7 @@
             <div
               v-for="(am, idx) in additionalMembers"
               :key="idx"
-              class="flex items-center justify-between rounded-lg border border-surface-200 px-3 py-2"
+              class="flex items-center justify-between rounded-[2px] border border-surface-200 px-3 py-2"
             >
               <div class="min-w-0">
                 <p class="text-sm font-semibold text-surface-900 m-0 truncate">
@@ -382,7 +382,7 @@
               @click="showAddMember = true"
             />
           </div>
-          <div v-else class="rounded-lg border border-surface-200 p-3 space-y-3">
+          <div v-else class="rounded-[2px] border border-surface-200 p-3 space-y-3">
             <div class="flex items-center justify-between">
               <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
                 Additional Person
@@ -401,7 +401,7 @@
             </div>
 
             <!-- Search vs create toggle -->
-            <div class="flex items-center gap-2 rounded-lg border border-surface-200 p-1">
+            <div class="flex items-center gap-2 rounded-[2px] border border-surface-200 p-1">
               <button
                 v-for="m in ['search', 'new'] as const"
                 :key="m"
@@ -544,7 +544,7 @@
                     }
                   "
                 />
-                <div class="grid grid-cols-3 gap-2 mt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-1">
                   <InputText
                     v-model="addMemberDraft.city"
                     placeholder="City"
@@ -692,7 +692,7 @@
           <InputText
             v-model="form.customer_code"
             placeholder="123456"
-            class="flex-1 font-mono"
+            class="flex-1 tabular-nums"
             maxlength="6"
           />
           <Button
@@ -707,7 +707,7 @@
       </div>
 
       <!-- Summary of what will be created -->
-      <div class="rounded-lg bg-surface-50 border border-surface-200 px-3 py-3 space-y-1.5">
+      <div class="rounded-[2px] bg-surface-50 border border-surface-200 px-3 py-3 space-y-1.5">
         <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
           Account will be created with
         </p>
@@ -830,14 +830,15 @@ import ToggleSwitch from "primevue/toggleswitch";
 import Tag from "primevue/tag";
 import { useToast } from "primevue/usetoast";
 import {
-  clientsApi,
+  accountsApi,
   type Client,
   type AccountMember,
   type AccountMemberCreateCommand,
   type MemberSearchResult,
   type PhoneEntry,
   type EmailEntry,
-} from "@/services/clientsApi";
+} from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
 import AddressAutocomplete from "@/components/ui/AddressAutocomplete.vue";
 import { buildCommercialMemberPayload } from "./clientFormPayload";
 import { useAuthStore } from "@/stores/auth";
@@ -1008,7 +1009,7 @@ async function runAddMemberSearch() {
   addMemberSearchLoading.value = true;
   addMemberSearchDone.value = false;
   try {
-    addMemberSearchResults.value = await clientsApi.searchMembers({
+    addMemberSearchResults.value = await membersApi.search({
       q: addMemberSearchQuery.value.trim(),
       type: "insured",
       limit: 20,
@@ -1103,7 +1104,7 @@ async function runSearch() {
   searchLoading.value = true;
   searchDone.value = false;
   try {
-    searchResults.value = await clientsApi.searchMembers({
+    searchResults.value = await membersApi.search({
       q: searchQuery.value.trim(),
       type: "insured",
       limit: 20,
@@ -1139,7 +1140,7 @@ async function fetchCode() {
   codeLoading.value = true;
   codeError.value = "";
   try {
-    form.value.customer_code = await clientsApi.generateCode();
+    form.value.customer_code = await accountsApi.generateCode();
   } catch {
     toast.add({
       severity: "warn",
@@ -1352,7 +1353,7 @@ async function submit() {
       }
     }
 
-    const saved = await clientsApi.create({
+    const saved = await accountsApi.create({
       customer_code: f.customer_code,
       branch_id: f.branch_id,
       customer_type: f.customer_type,

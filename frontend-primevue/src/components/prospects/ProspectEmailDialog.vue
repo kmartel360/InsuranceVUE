@@ -66,7 +66,7 @@
         <Textarea
           v-model="form.body"
           rows="10"
-          class="w-full font-mono text-sm"
+          class="w-full text-sm"
           placeholder="Compose your message…"
           auto-resize
           :disabled="sending || mailOpened"
@@ -75,7 +75,7 @@
 
       <!-- Re-X-Date toggle -->
       <div
-        class="flex items-center justify-between rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5"
+        class="flex items-center justify-between rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2.5"
       >
         <div>
           <label for="prospect-next-year-follow-up" class="text-sm font-semibold text-surface-900">

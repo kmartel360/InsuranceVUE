@@ -13,7 +13,7 @@
     <!-- ── STEP 1: Pick a client ─────────────────────────────────────────── -->
     <div v-if="step === 1" class="flex flex-col gap-5">
       <!-- Contact summary -->
-      <div class="flex items-center gap-3 p-3 bg-surface-50 rounded-lg border border-surface-200">
+      <div class="flex items-center gap-3 p-3 bg-surface-50 rounded-[2px] border border-surface-200">
         <Avatar
           :image="contact?.photo_url || undefined"
           :label="contact?.photo_url ? undefined : avatarInitials"
@@ -188,9 +188,9 @@
       </div>
       <div v-else class="flex flex-col gap-5">
         <!-- Column header badges -->
-        <div class="grid grid-cols-[1fr_48px_1fr] gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3">
           <div
-            class="flex items-center gap-2.5 px-3 py-2.5 bg-surface-50 border border-surface-200 rounded-lg"
+            class="flex items-center gap-2.5 px-3 py-2.5 bg-surface-50 border border-surface-200 rounded-[2px]"
           >
             <i class="pi pi-database text-surface-500 text-base" />
             <div>
@@ -202,12 +202,12 @@
           </div>
           <div />
           <div
-            class="flex items-center gap-2.5 px-3 py-2.5 bg-blue-50 border border-blue-200 rounded-lg"
+            class="flex items-center gap-2.5 px-3 py-2.5 bg-surface-50 border border-surface-300 rounded-[2px]"
           >
-            <i class="pi pi-google text-blue-500 text-base" />
+            <i class="pi pi-google text-surface-700 text-base" />
             <div>
-              <div class="text-xs font-semibold text-blue-700">Google Contact</div>
-              <div class="text-xs text-blue-400 truncate">{{ contact?.display_name }}</div>
+              <div class="text-xs font-semibold text-surface-900">Google Contact</div>
+              <div class="text-xs text-surface-500 truncate">{{ contact?.display_name }}</div>
             </div>
           </div>
         </div>
@@ -219,7 +219,7 @@
           </div>
 
           <!-- Commercial: Company ↔ Organization -->
-          <div v-if="isCommercial" class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+          <div v-if="isCommercial" class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
             <div>
               <label
                 class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -265,7 +265,7 @@
           </div>
 
           <!-- First Name -->
-          <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
             <div>
               <label
                 class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -312,7 +312,7 @@
           </div>
 
           <!-- Last Name -->
-          <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
             <div>
               <label
                 class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -385,7 +385,7 @@
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <div class="border border-surface-200 rounded-lg p-3 flex flex-col gap-2">
+            <div class="border border-surface-200 rounded-[2px] p-3 flex flex-col gap-2">
               <div class="text-xs font-semibold text-surface-400 uppercase tracking-wider">
                 App Emails
               </div>
@@ -420,8 +420,8 @@
                 @click="appForm.emails.push({ type: 'personal', email: '' })"
               />
             </div>
-            <div class="border border-blue-200 rounded-lg p-3 flex flex-col gap-2">
-              <div class="text-xs font-semibold text-blue-400 uppercase tracking-wider">
+            <div class="border border-surface-300 rounded-[2px] p-3 flex flex-col gap-2">
+              <div class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
                 Google Emails
               </div>
               <div v-for="(e, i) in googleForm.emails" :key="i" class="flex gap-2 items-center">
@@ -484,7 +484,7 @@
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <div class="border border-surface-200 rounded-lg p-3 flex flex-col gap-2">
+            <div class="border border-surface-200 rounded-[2px] p-3 flex flex-col gap-2">
               <div class="text-xs font-semibold text-surface-400 uppercase tracking-wider">
                 App Phones
               </div>
@@ -519,8 +519,8 @@
                 @click="appForm.phones.push({ type: 'mobile', number: '' })"
               />
             </div>
-            <div class="border border-blue-200 rounded-lg p-3 flex flex-col gap-2">
-              <div class="text-xs font-semibold text-blue-400 uppercase tracking-wider">
+            <div class="border border-surface-300 rounded-[2px] p-3 flex flex-col gap-2">
+              <div class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
                 Google Phones
               </div>
               <div v-for="(p, i) in googleForm.phones" :key="i" class="flex gap-2 items-center">
@@ -565,7 +565,7 @@
         <div class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
           Date of Birth
         </div>
-        <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
           <div>
             <label
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -637,7 +637,7 @@
           </div>
         </div>
         <!-- Street -->
-        <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
           <div>
             <label
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -682,7 +682,7 @@
           </div>
         </div>
         <!-- City -->
-        <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
           <div>
             <label
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -727,7 +727,7 @@
           </div>
         </div>
         <!-- Province + Postal -->
-        <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_48px_1fr] gap-3 items-end">
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label
@@ -882,7 +882,8 @@ import {
   type ContactMatchCandidate,
   type SyncUpdatePayload,
 } from "@/services/googleContactsApi";
-import { clientsApi, type Client, type AccountMember } from "@/services/clientsApi";
+import { accountsApi, type Client, type AccountMember } from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
 import { api } from "@/services/api";
 
 // ── Props / emits ─────────────────────────────────────────────────────────────
@@ -926,7 +927,7 @@ async function loadMembersForClient(customerCode: string) {
   chosenMember.value = null;
   clientMembers.value = [];
   try {
-    const members = await clientsApi.listMembers(customerCode);
+    const members = await membersApi.listForAccount(customerCode);
     clientMembers.value = members;
     // Auto-select the primary member if there is one
     chosenMember.value = members.find((m) => m.is_primary) ?? members[0] ?? null;
@@ -1080,7 +1081,7 @@ async function proceedToStep2() {
   loadingClient.value = true;
   step.value = 2;
   try {
-    fullClient.value = await clientsApi.get(chosenCandidate.value.customer_code);
+    fullClient.value = await accountsApi.get(chosenCandidate.value.customer_code);
     // Also ensure members are loaded (in case user skipped auto-load)
     if (!clientMembers.value.length)
       await loadMembersForClient(chosenCandidate.value.customer_code);

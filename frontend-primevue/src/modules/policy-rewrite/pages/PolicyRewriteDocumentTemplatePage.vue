@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -86,7 +86,7 @@ const inputFields = ref<RewriteDocumentInputField[]>([]);
 const blankFields = ref<string[]>([]);
 
 // Interactive PDF workbench state
-const sourcePreview = ref("");
+const sourcePreview = shallowRef<Blob | null>(null);
 const previewLoading = ref(false);
 const previewError = ref("");
 const pdfPage = ref(1);
@@ -186,7 +186,7 @@ async function openSourcePreview() {
   try {
     const blob = await policyRewriteDocumentsApi.downloadTemplateFile(template.value.id);
     if (!disposed && blob) {
-      sourcePreview.value = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
+      sourcePreview.value = new Blob([blob], { type: "application/pdf" });
     }
   } catch (cause) {
     if (!disposed) {
@@ -513,8 +513,7 @@ function handlePageFilterChange(page: number | null) {
 
 async function toggleSourcePreview() {
   if (sourcePreview.value) {
-    URL.revokeObjectURL(sourcePreview.value);
-    sourcePreview.value = "";
+    sourcePreview.value = null;
     return;
   }
   await openSourcePreview();
@@ -522,7 +521,7 @@ async function toggleSourcePreview() {
 
 onUnmounted(() => {
   disposed = true;
-  if (sourcePreview.value) URL.revokeObjectURL(sourcePreview.value);
+  sourcePreview.value = null;
 });
 onMounted(() => void load());
 </script>

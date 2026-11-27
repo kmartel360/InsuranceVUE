@@ -311,7 +311,7 @@
           :rows="25"
           :rows-per-page-options="[25, 50, 100]"
         >
-          <Column header="Client" sortable sort-field="client_name" style="min-width: 170px">
+          <Column header="Client" sortable sort-field="client_name" class="min-w-0 md:min-w-[170px]">
             <template #body="{ data }: { data: RewriteRenewalTerm }">
               <div class="min-w-0">
                 <RouterLink
@@ -320,12 +320,55 @@
                 >
                   {{ data.client_name || data.customer_code }}
                 </RouterLink>
-                <span class="text-xs text-surface-400 tabular-nums">{{ data.customer_code }}</span>
+                <span class="hidden md:inline text-xs text-surface-400 tabular-nums">{{
+                  data.customer_code
+                }}</span>
+                <!-- Compact mobile summary (hidden on desktop where full columns render) -->
+                <div class="mt-0.5 space-y-0.5 md:hidden">
+                  <div class="text-xs text-surface-600 truncate tabular-nums">
+                    <span class="font-semibold text-primary">
+                      {{ data.policy_number || `Policy ${data.id}` }}
+                    </span>
+                    <template v-if="data.line_of_business">
+                      &middot; {{ data.line_of_business }}
+                    </template>
+                    <template v-if="data.insurance_company">
+                      &middot; {{ data.insurance_company }}
+                    </template>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] tabular-nums">
+                    <span class="font-medium text-surface-700">{{
+                      formatDate(data.expiry_date)
+                    }}</span>
+                    <span class="font-semibold" :class="expiryUrgencyClass(data.expiry_date)">
+                      {{ expiryCountdownLabel(data.expiry_date) }}
+                    </span>
+                    <span v-if="data.premium != null" class="font-semibold text-surface-900">
+                      &middot; {{ fmtFullCurrency(data.premium) }}
+                    </span>
+                    <span
+                      class="sm:hidden inline-flex items-center gap-1 rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0 text-[10px] font-semibold text-surface-700"
+                    >
+                      <span
+                        class="h-1.5 w-1.5 rounded-none shrink-0"
+                        :class="statusDotClass(data.renewal_status)"
+                      />
+                      {{ statusLabel(data.renewal_status) }}
+                    </span>
+                  </div>
+                </div>
               </div>
             </template>
           </Column>
 
-          <Column header="Policy" sortable sort-field="policy_number" style="min-width: 175px">
+          <Column
+            header="Policy"
+            sortable
+            sort-field="policy_number"
+            header-class="hidden md:table-cell"
+            body-class="hidden md:table-cell"
+            style="min-width: 175px"
+          >
             <template #body="{ data }: { data: RewriteRenewalTerm }">
               <div class="flex items-start gap-2 min-w-0">
                 <div
@@ -348,13 +391,27 @@
             </template>
           </Column>
 
-          <Column header="Insurer" sortable sort-field="insurance_company" style="min-width: 135px">
+          <Column
+            header="Insurer"
+            sortable
+            sort-field="insurance_company"
+            header-class="hidden lg:table-cell"
+            body-class="hidden lg:table-cell"
+            style="min-width: 135px"
+          >
             <template #body="{ data }: { data: RewriteRenewalTerm }">
               <span class="text-sm text-surface-700">{{ data.insurance_company || "—" }}</span>
             </template>
           </Column>
 
-          <Column header="Expiry" sortable sort-field="expiry_date" style="min-width: 135px">
+          <Column
+            header="Expiry"
+            sortable
+            sort-field="expiry_date"
+            header-class="hidden md:table-cell"
+            body-class="hidden md:table-cell"
+            style="min-width: 135px"
+          >
             <template #body="{ data }: { data: RewriteRenewalTerm }">
               <div class="space-y-0.5 tabular-nums">
                 <div class="text-sm font-medium text-surface-800">
@@ -374,7 +431,8 @@
             header="Premium"
             sortable
             sort-field="premium"
-            header-class="text-right"
+            header-class="hidden lg:table-cell text-right"
+            body-class="hidden lg:table-cell"
             style="min-width: 115px"
           >
             <template #body="{ data }: { data: RewriteRenewalTerm }">
@@ -391,7 +449,8 @@
             header="Commission"
             sortable
             sort-field="at_risk_commission"
-            header-class="text-right"
+            header-class="hidden xl:table-cell text-right"
+            body-class="hidden xl:table-cell"
             style="min-width: 115px"
           >
             <template #body="{ data }: { data: RewriteRenewalTerm }">
@@ -407,7 +466,12 @@
             </template>
           </Column>
 
-          <Column header="Status" style="min-width: 155px">
+          <Column
+            header="Status"
+            header-class="hidden sm:table-cell"
+            body-class="hidden sm:table-cell"
+            style="min-width: 145px"
+          >
             <template #body="{ data }: { data: RewriteRenewalTerm }">
               <Select
                 :model-value="data.renewal_status"

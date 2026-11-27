@@ -2,7 +2,7 @@
   <Dialog
     v-model:visible="visible"
     :header="editId ? 'Edit Short Rate Table' : 'New Short Rate Table'"
-    :style="{ width: '780px' }"
+    :style="{ width: '780px', maxWidth: '95vw' }"
     modal
     @hide="onHide"
   >
@@ -76,7 +76,7 @@
                 <Textarea
                   v-model="pasteText"
                   :rows="10"
-                  class="w-full font-mono text-xs"
+                  class="w-full tabular-nums text-xs"
                   placeholder="Days&#9;Retained%&#10;1-3&#9;8%&#10;4-7&#9;9%&#10;..."
                 />
               </div>

@@ -2,7 +2,7 @@
 import { ref, watch, computed } from "vue";
 import { useToast } from "primevue/usetoast";
 import Drawer from "primevue/drawer";
-import { clientsApi, type Client } from "@/services/clientsApi";
+import { accountsApi, type Client } from "@/services/accountsApi";
 import { prospectsApi } from "@/services/prospectsApi";
 import {
   brokeragesApi,
@@ -252,7 +252,7 @@ async function save() {
       do_not_solicit: form.value.is_prospect ? form.value.do_not_solicit : false,
       estimated_annual_premium: form.value.is_prospect ? form.value.estimated_annual_premium : null,
     };
-    const saved = await clientsApi.update(c.customer_code, payload);
+    const saved = await accountsApi.update(c.customer_code, payload);
     visible.value = false;
     toast.add({ severity: "success", summary: "Saved", detail: "Client updated", life: 2500 });
     emit("saved", saved);
@@ -286,7 +286,7 @@ async function save() {
           >
 
           <div
-            class="flex items-center justify-between rounded-lg border border-surface-200 px-4 py-3"
+            class="flex items-center justify-between rounded-[2px] border border-surface-200 px-4 py-3"
           >
             <div>
               <p class="text-sm font-semibold text-surface-900 m-0">Customer Code</p>
@@ -308,7 +308,7 @@ async function save() {
 
           <!-- Read-only account name (computed from members) -->
           <div
-            class="flex items-center justify-between rounded-lg bg-surface-50 border border-surface-100 px-4 py-3"
+            class="flex items-center justify-between rounded-[2px] bg-surface-50 border border-surface-100 px-4 py-3"
           >
             <div class="min-w-0">
               <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
@@ -398,7 +398,7 @@ async function save() {
           >
 
           <div
-            class="flex items-center justify-between rounded-lg border border-surface-200 px-4 py-3"
+            class="flex items-center justify-between rounded-[2px] border border-surface-200 px-4 py-3"
           >
             <div>
               <p class="text-sm font-semibold text-surface-900 m-0">Prospect</p>
@@ -446,7 +446,7 @@ async function save() {
               />
             </div>
             <div
-              class="flex items-center justify-between rounded-lg border border-surface-200 px-4 py-3"
+              class="flex items-center justify-between rounded-[2px] border border-surface-200 px-4 py-3"
             >
               <div>
                 <p class="text-sm font-semibold text-surface-900 m-0">Do Not Solicit</p>

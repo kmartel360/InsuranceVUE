@@ -185,7 +185,7 @@ function updateAddress(
         <section
           v-for="(location, index) in modelValue.locations"
           :key="location.location_id"
-          class="rounded-lg border border-surface-200 p-4 sm:p-5"
+          class="rounded-[2px] border border-surface-200 p-4 sm:p-5"
           :aria-labelledby="`location-title-${location.location_id}`"
         >
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">

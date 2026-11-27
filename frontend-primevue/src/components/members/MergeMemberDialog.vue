@@ -21,7 +21,7 @@
           :key="m.id"
           type="button"
           :disabled="merging"
-          class="text-left rounded-lg border-2 px-3 py-2.5 transition-colors cursor-pointer"
+          class="text-left rounded-[2px] border-2 px-3 py-2.5 transition-colors cursor-pointer"
           :class="
             survivorId === m.id
               ? 'border-primary bg-primary/5!'
@@ -99,7 +99,7 @@
           <div
             v-for="diff in preview.field_diffs"
             :key="diff.field"
-            class="rounded-lg border border-surface-200 px-3 py-2"
+            class="rounded-[2px] border border-surface-200 px-3 py-2"
           >
             <p class="text-xs text-surface-500 m-0 mb-1.5">{{ fieldLabel(diff.field) }}</p>
             <div class="flex flex-col gap-1.5">

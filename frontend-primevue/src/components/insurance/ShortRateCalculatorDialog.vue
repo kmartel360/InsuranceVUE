@@ -2,7 +2,7 @@
   <Dialog
     v-model:visible="visible"
     header="Short Rate Calculator"
-    :style="{ width: '620px' }"
+    :style="{ width: '620px', maxWidth: '95vw' }"
     modal
     @hide="onHide"
   >
@@ -166,14 +166,14 @@
       <!-- Results panel -->
       <div
         v-if="result"
-        class="bg-surface-50 border border-surface-200 rounded-lg p-4 flex flex-col gap-3"
+        class="bg-surface-50 border border-surface-200 rounded-[2px] p-4 flex flex-col gap-3"
       >
         <div class="flex items-center gap-2 mb-1">
           <i class="pi pi-calculator text-primary" />
           <span class="text-sm font-semibold text-surface-700">Short Rate Calculation Result</span>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="flex flex-col gap-0.5">
             <span class="text-xs uppercase tracking-wide text-surface-400">Days in Force</span>
             <span class="text-2xl font-bold text-surface-700">{{ result.days_in_force }}</span>
@@ -201,7 +201,7 @@
           </div>
           <div class="flex flex-col gap-0.5">
             <span class="text-xs uppercase tracking-wide text-surface-400">Refund to Insured</span>
-            <span class="text-xl font-bold text-blue-600">{{
+            <span class="text-xl font-bold tabular-nums text-surface-900">{{
               fmtCurrency(result.refund_amount)
             }}</span>
           </div>
@@ -210,7 +210,7 @@
         <!-- Formula breakdown -->
         <template v-if="result.table_type === 'formula' && result.pro_rata_earned">
           <Divider class="my-0" />
-          <div class="grid grid-cols-3 gap-3 text-xs text-surface-500">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-surface-500">
             <div>
               <div class="font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
                 Pro Rata Earned
@@ -276,7 +276,7 @@ import {
 } from "@/services/shortRateApi";
 import { insuranceCompaniesApi, type InsuranceCompany } from "@/services/insuranceCompaniesApi";
 import { api } from "@/services/api";
-import type { Policy } from "@/services/clientsApi";
+import type { Policy } from "@/services/accountsApi";
 
 // ── Props ──────────────────────────────────────────────────────────────────
 interface Props {

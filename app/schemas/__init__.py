@@ -169,10 +169,6 @@ from .members import (
     NonNegativeStrictInt,
     RelationshipMemberTypeLiteral,
 )
-from .oauth import (
-    GitHubCopilotConnectUrlResponse,
-    GitHubCopilotStatusResponse,
-)
 from .prospects import (
     ProspectConvertRequest,
     ProspectConvertResponse,
@@ -263,8 +259,6 @@ __all__ = [
     "ForgotPasswordRequest",
     "GeneratedCustomerCodeData",
     "GeneratedCustomerCodeResponse",
-    "GitHubCopilotConnectUrlResponse",
-    "GitHubCopilotStatusResponse",
     "GlobalSearchResponse",
     "GoogleAuthUrlResponse",
     "GoogleSignInStatusResponse",

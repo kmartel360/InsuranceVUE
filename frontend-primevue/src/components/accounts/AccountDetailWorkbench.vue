@@ -8,12 +8,12 @@ import Message from "primevue/message";
 import Textarea from "primevue/textarea";
 import type { MenuItem } from "primevue/menuitem";
 import {
-  clientsApi,
-  membersApi,
+  accountsApi,
   type AccountMember,
   type AddressEntry,
   type Client,
-} from "@/services/clientsApi";
+} from "@/services/accountsApi";
+import { membersApi } from "@/services/membersApi";
 import type { PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 import { activitiesApi, type ClientActivity } from "@/services/activitiesApi";
 import { useTabStore } from "@/stores/tabs";
@@ -443,7 +443,7 @@ async function saveInlineNotes() {
         version: entityMember.value.version,
       });
     } else {
-      await clientsApi.update(props.customerCode, {
+      await accountsApi.update(props.customerCode, {
         notes: trimmed,
         version: props.client.version,
       });

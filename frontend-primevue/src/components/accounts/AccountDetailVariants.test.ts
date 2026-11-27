@@ -4,7 +4,7 @@ import PrimeVue from "primevue/config";
 import { defineComponent, type Component } from "vue";
 import AccountDetailWorkbench from "./AccountDetailWorkbench.vue";
 import AccountDetailClassicV2 from "./AccountDetailClassicV2.vue";
-import type { Client } from "@/services/clientsApi";
+import type { Client } from "@/services/accountsApi";
 import type { PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 
 const mocks = vi.hoisted(() => ({
@@ -20,12 +20,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/services/activitiesApi", () => ({
   activitiesApi: { list: mocks.listActivities },
 }));
-vi.mock("@/services/clientsApi", () => ({
-  clientsApi: { update: mocks.updateClient },
-  membersApi: {
-    listForAccount: mocks.listMembers,
-    update: mocks.updateMember,
-  },
+vi.mock("@/services/accountsApi", () => ({
+  accountsApi: { update: mocks.updateClient },
 }));
 vi.mock("@/services/membersApi", () => ({
   membersApi: {

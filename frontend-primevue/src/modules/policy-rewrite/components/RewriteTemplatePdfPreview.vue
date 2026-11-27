@@ -26,7 +26,7 @@ interface AnnotationBox {
 
 const props = withDefaults(
   defineProps<{
-    src: string;
+    src: string | Blob | Uint8Array;
     page?: number | undefined;
     fields?: PdfOverlayField[];
     selectedField?: string | null;
@@ -119,7 +119,15 @@ watch(
       const pdf = await import("pdfjs-dist");
       if (!active) return;
       pdf.GlobalWorkerOptions.workerSrc = workerUrl;
-      task = pdf.getDocument({ url: src, enableXfa: false });
+      if (src instanceof Blob) {
+        const bytes = new Uint8Array(await src.arrayBuffer());
+        if (!active) return;
+        task = pdf.getDocument({ data: bytes, enableXfa: false });
+      } else if (src instanceof Uint8Array) {
+        task = pdf.getDocument({ data: src.slice(), enableXfa: false });
+      } else {
+        task = pdf.getDocument({ url: src, enableXfa: false });
+      }
       const loaded = await task.promise;
       if (active) {
         document.value = loaded;

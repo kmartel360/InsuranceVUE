@@ -323,7 +323,7 @@
         v-model:visible="gcFindVisible"
         header="Find Google Contact"
         modal
-        :style="{ width: '480px' }"
+        :style="{ width: '480px', maxWidth: '95vw' }"
       >
         <div class="flex flex-col gap-3">
           <div class="flex gap-2">

@@ -56,6 +56,9 @@ node_modules/
 frontend-primevue/node_modules/
 frontend-primevue/dist/
 frontend-primevue/.vite/
+frontend-primevue/playwright-report/
+frontend-primevue/test-results/
+frontend-primevue/e2e/.auth/
 .playwright-mcp/
 
 # Environment variables — never commit real secrets
@@ -102,11 +105,12 @@ tauri-app/src-tauri/tauri-signing.key.pub
 
 # Scripts / dev utilities — may contain hardcoded dev credentials
 scripts/*
-# ...except run_migrations.py, repair_account_contacts.py, and backup_production.sh,
-# which deploy / ops tooling requires in git.
+# ...except run_migrations.py, repair_account_contacts.py, backup_production.sh,
+# and export_openapi.py, which deploy / ops / CI tooling requires in git.
 !scripts/run_migrations.py
 !scripts/repair_account_contacts.py
 !scripts/backup_production.sh
+!scripts/export_openapi.py
 test scripts/
 
 # Local handoff / migration docs — may contain credentials or machine-specific info
@@ -121,3 +125,12 @@ temp_plan.txt
 backups/
 data_backup_*.json
 data_backup.json
+
+# Non-code reference binaries & marketing assets (kept local, excluded from git)
+marketing/
+quote_style_samples/
+docs/uw/
+docs/pacforms/
+docs/newoaf4.pdf
+docs/liability_slip_blank.pdf
+docs/liability_slip_prefilled.docx

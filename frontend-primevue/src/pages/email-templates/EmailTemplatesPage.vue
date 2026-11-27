@@ -384,32 +384,32 @@ async function createTemplate() {
 </script>
 
 <template>
-  <div class="p-6 flex flex-col gap-6 min-h-full">
+  <div class="flex flex-col gap-4 min-h-full">
     <!-- Header -->
-    <div class="flex items-center justify-between">
+    <div class="flex items-center justify-between flex-wrap gap-2">
       <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Email Templates</h2>
+        <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">Email Templates</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
           Manage and customise outbound email templates
         </p>
       </div>
     </div>
 
-    <!-- Body: two-panel layout -->
-    <div class="flex gap-4 flex-1 min-h-0" style="height: calc(100vh - 160px)">
+    <!-- Body: responsive two-panel layout -->
+    <div class="flex flex-col lg:flex-row gap-4 flex-1 min-h-0 lg:h-[calc(100vh-160px)]">
       <!-- Left panel: template list -->
-      <div class="flex flex-col gap-3" style="width: 280px; flex-shrink: 0">
+      <div class="flex flex-col gap-3 w-full lg:w-[280px] lg:shrink-0">
         <Card class="flex-1 overflow-hidden">
           <template #title>
             <div class="flex items-center justify-between">
-              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+              <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                 >Templates</span
               >
               <Button
                 icon="pi pi-plus"
                 text
-                rounded
                 size="small"
+                aria-label="New template"
                 v-tooltip.top="'New template'"
                 @click="openNewDialog"
               />
@@ -419,8 +419,7 @@ async function createTemplate() {
             <div class="flex flex-col gap-2 h-full">
               <InputText v-model="listSearch" placeholder="Search..." class="w-full" size="small" />
               <div
-                class="flex flex-col gap-1 overflow-y-auto flex-1"
-                style="max-height: calc(100vh - 280px)"
+                class="flex flex-col gap-1 overflow-y-auto flex-1 max-h-60 lg:max-h-[calc(100vh-280px)]"
               >
                 <div v-if="loading" class="flex justify-center py-4">
                   <ProgressSpinner style="width: 28px; height: 28px" />
@@ -429,11 +428,12 @@ async function createTemplate() {
                   <button
                     v-for="t in filteredTemplates"
                     :key="t.key"
-                    class="w-full text-left px-3 py-2.5 rounded-lg border transition-colors cursor-pointer"
+                    type="button"
+                    class="w-full text-left px-3 py-2.5 rounded-[2px] border transition-colors cursor-pointer"
                     :class="
                       selectedKey === t.key
-                        ? 'bg-primary-50 border-primary-200 text-primary-800'
-                        : 'bg-transparent border-transparent text-surface-700 hover:bg-surface-100'
+                        ? 'bg-primary-50 border-primary-200 text-primary-800 dark:bg-surface-800 dark:border-surface-600 dark:text-surface-0'
+                        : 'bg-transparent border-transparent text-surface-700 hover:bg-surface-100 dark:hover:bg-surface-800'
                     "
                     @click="selectTemplate(t.key)"
                   >
@@ -573,14 +573,14 @@ async function createTemplate() {
                 <Textarea
                   ref="bodyRef"
                   v-model="form.body"
-                  class="w-full flex-1 font-mono text-sm"
-                  style="resize: vertical; min-height: 320px"
+                  class="w-full flex-1 text-sm"
+                  style="resize: vertical; min-height: 240px"
                   @keyup="trackCursor"
                   @mouseup="trackCursor"
                   @click="trackCursor"
                 />
                 <p class="text-xs text-surface-400 mt-1 m-0">
-                  Use <code class="bg-surface-100 px-1 rounded">{variable_name}</code> for dynamic
+                  Use <code class="font-sans bg-surface-100 px-1 rounded-[2px]">{variable_name}</code> for dynamic
                   content. Click <strong>Variables</strong> to browse and insert.
                 </p>
               </div>
@@ -595,7 +595,7 @@ async function createTemplate() {
       v-model:visible="showVariablesDrawer"
       header="Insert Variable"
       position="right"
-      style="width: 420px"
+      :style="{ width: '420px', maxWidth: '100vw' }"
     >
       <div class="flex flex-col gap-4 h-full">
         <InputText v-model="variableSearch" placeholder="Search variables..." class="w-full" />
@@ -613,11 +613,11 @@ async function createTemplate() {
               <div
                 v-for="v in vars"
                 :key="v.field_name"
-                class="flex items-start justify-between gap-3 p-2 rounded-lg hover:bg-surface-50"
+                class="flex items-start justify-between gap-3 p-2 rounded-[2px] hover:bg-surface-50"
               >
                 <div class="flex-1 min-w-0">
                   <code
-                    class="text-xs bg-surface-100 text-primary-700 px-1.5 py-0.5 rounded font-mono"
+                    class="font-sans text-xs bg-surface-100 text-primary-700 px-1.5 py-0.5 rounded-[2px] font-semibold"
                   >
                     {{ v.variable }}
                   </code>
@@ -647,7 +647,7 @@ async function createTemplate() {
     <Dialog
       v-model:visible="showPreviewDialog"
       header="Email Preview"
-      :style="{ width: '680px' }"
+      :style="{ width: '680px', maxWidth: '95vw' }"
       modal
     >
       <div v-if="previewLoading" class="flex justify-center py-8">
@@ -666,7 +666,7 @@ async function createTemplate() {
             Subject
           </label>
           <div
-            class="bg-surface-50 border border-surface-200 rounded-lg px-3 py-2 text-sm text-surface-900"
+            class="bg-surface-50 border border-surface-200 rounded-[2px] px-3 py-2 text-sm text-surface-900"
           >
             {{ previewResult.subject }}
           </div>
@@ -678,7 +678,7 @@ async function createTemplate() {
             Body
           </label>
           <pre
-            class="bg-surface-50 border border-surface-200 rounded-lg px-3 py-2 text-sm text-surface-900 whitespace-pre-wrap font-sans overflow-y-auto m-0"
+            class="bg-surface-50 border border-surface-200 rounded-[2px] px-3 py-2 text-sm text-surface-900 whitespace-pre-wrap font-sans overflow-y-auto m-0"
             style="max-height: 340px"
             >{{ previewResult.body }}</pre>
         </div>
@@ -689,14 +689,20 @@ async function createTemplate() {
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
             Send via mail client
           </label>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <InputText
               v-model="previewRecipient"
               placeholder="Recipient email (optional)"
-              class="flex-1"
+              class="flex-1 min-w-[200px]"
             />
-            <Button label="Open in Mail" icon="pi pi-send" @click="openInMail" />
-            <Button label="Copy Body" icon="pi pi-copy" severity="secondary" @click="copyBody" />
+            <Button label="Open in Mail" icon="pi pi-send" size="small" @click="openInMail" />
+            <Button
+              label="Copy Body"
+              icon="pi pi-copy"
+              size="small"
+              severity="secondary"
+              @click="copyBody"
+            />
           </div>
         </div>
       </div>
@@ -707,7 +713,12 @@ async function createTemplate() {
     </Dialog>
 
     <!-- ─── New Template Dialog ──────────────────────────────────────────────── -->
-    <Dialog v-model:visible="showNewDialog" header="New Template" :style="{ width: '480px' }" modal>
+    <Dialog
+      v-model:visible="showNewDialog"
+      header="New Template"
+      :style="{ width: '480px', maxWidth: '95vw' }"
+      modal
+    >
       <div class="flex flex-col gap-4 pt-1">
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">

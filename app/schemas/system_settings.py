@@ -72,6 +72,5 @@ class SystemOperationalStatusResponse(LenientModel):
     token_policy: TokenPolicyResponse
     auth_providers: list[AuthProviderInfo]
     google_oauth_configured: bool
-    github_copilot_configured: bool
     smtp_configured: bool
     redis: RedisStatusResponse

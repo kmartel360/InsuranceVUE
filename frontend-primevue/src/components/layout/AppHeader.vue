@@ -1,6 +1,6 @@
 <template>
   <header
-    class="flex items-center h-14 px-4 bg-surface-0 border-b border-surface-200 shrink-0 gap-3"
+    class="flex items-center h-14 px-2.5 sm:px-4 bg-surface-0 border-b border-surface-200 shrink-0 gap-2 sm:gap-3"
   >
     <!-- Left: sidebar toggle + route title -->
     <div class="flex items-center gap-2.5 shrink-0">
@@ -23,7 +23,7 @@
     </div>
 
     <!-- Centre: global client / member / policy search -->
-    <div class="flex-1 flex justify-center px-2 md:px-4 min-w-0">
+    <div class="flex-1 flex justify-center px-1 sm:px-4 min-w-0">
       <div class="w-full max-w-xl">
         <GlobalSearch />
       </div>

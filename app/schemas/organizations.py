@@ -73,7 +73,6 @@ class BrokerageCreateRequest(LenientModel):
     website: Annotated[str | None, Field(default=None, max_length=255)] = None
     logo_url: Annotated[str | None, Field(default=None, max_length=500)] = None
     primary_color: Annotated[str | None, Field(default=None, max_length=7)] = None
-    default_commission_structure_id: int | None = None
     is_active: bool = True
 
     @field_validator(
@@ -143,7 +142,6 @@ class BrokerageUpdateRequest(LenientModel):
     website: Annotated[str | None, Field(default=None, max_length=255)] = None
     logo_url: Annotated[str | None, Field(default=None, max_length=500)] = None
     primary_color: Annotated[str | None, Field(default=None, max_length=7)] = None
-    default_commission_structure_id: int | None = None
     is_active: bool | None = None
 
     @field_validator(
@@ -215,7 +213,6 @@ class BrokerageResponse(LenientModel):
     website: str | None
     logo_url: str | None
     primary_color: str | None
-    default_commission_structure_id: int | None
     is_active: bool
     created_at: str | None
     updated_at: str | None
@@ -265,7 +262,6 @@ class BranchCreateRequest(LenientModel):
     phone: Annotated[str | None, Field(default=None, max_length=20)] = None
     email: Annotated[str | None, Field(default=None, max_length=255)] = None
     manager_user_id: int | None = None
-    commission_structure_id: int | None = None
     branch_type: Annotated[str, Field(default="standard", max_length=20)] = "standard"
     parent_branch_id: int | None = None
     cost_center_code: Annotated[str | None, Field(default=None, max_length=50)] = None
@@ -328,7 +324,6 @@ class BranchUpdateRequest(LenientModel):
     phone: Annotated[str | None, Field(default=None, max_length=20)] = None
     email: Annotated[str | None, Field(default=None, max_length=255)] = None
     manager_user_id: int | None = None
-    commission_structure_id: int | None = None
     branch_type: Annotated[str | None, Field(default=None, max_length=20)] = None
     parent_branch_id: int | None = None
     cost_center_code: Annotated[str | None, Field(default=None, max_length=50)] = None
@@ -396,7 +391,6 @@ class BranchResponse(LenientModel):
     phone: str | None
     email: str | None
     manager_user_id: int | None
-    commission_structure_id: int | None
     branch_type: str
     parent_branch_id: int | None
     cost_center_code: str | None

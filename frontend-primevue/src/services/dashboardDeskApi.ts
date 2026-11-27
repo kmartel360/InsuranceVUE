@@ -1,6 +1,10 @@
 import { api } from "@/services/api";
 import type { WorkQueueResponse } from "@/services/workQueueApi";
-import type { CommissionTrendPoint } from "@/services/dashboardApi";
+export interface CommissionTrendPoint {
+  month: string;
+  label: string;
+  commission: number;
+}
 import type { RewriteRenewalStatus } from "@/services/policyRewriteRenewalsApi";
 
 export interface DeskKpis {

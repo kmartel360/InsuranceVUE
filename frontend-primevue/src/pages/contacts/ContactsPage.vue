@@ -15,7 +15,7 @@
 
     <!-- Search toolbar -->
     <section class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-      <IconField class="w-80 max-w-full">
+      <IconField class="w-full sm:w-80">
         <InputIcon class="pi pi-search" />
         <InputText
           v-model="search"
@@ -49,31 +49,61 @@
         </template>
         <template #loading>Loading contacts…</template>
 
-        <Column field="name" header="Name" sortable style="min-width: 180px">
+        <Column field="name" header="Name" sortable>
           <template #body="{ data: row }: { data: AdditionalInterest }">
-            <span class="text-sm font-semibold text-surface-900">{{ row.name }}</span>
+            <div class="min-w-0">
+              <span class="block text-sm font-semibold text-surface-900">{{ row.name }}</span>
+              <div class="md:hidden mt-0.5 text-xs text-surface-500 truncate tabular-nums">
+                {{ [formatAddress(row), row.city, row.province, row.postal_code].filter((v) => v && v !== "—").join(", ") || "No address on file" }}
+              </div>
+            </div>
           </template>
         </Column>
 
-        <Column header="Address" style="min-width: 200px">
+        <Column
+          header="Address"
+          header-class="hidden md:table-cell"
+          body-class="hidden md:table-cell"
+          style="min-width: 200px"
+        >
           <template #body="{ data: row }: { data: AdditionalInterest }">
             <span class="text-sm text-surface-700">{{ formatAddress(row) }}</span>
           </template>
         </Column>
 
-        <Column field="city" header="City" sortable style="min-width: 120px">
+        <Column
+          field="city"
+          header="City"
+          sortable
+          header-class="hidden sm:table-cell"
+          body-class="hidden sm:table-cell"
+          style="min-width: 120px"
+        >
           <template #body="{ data: row }: { data: AdditionalInterest }">
             <span class="text-sm text-surface-700">{{ row.city ?? "—" }}</span>
           </template>
         </Column>
 
-        <Column field="province" header="Prov." sortable style="width: 80px">
+        <Column
+          field="province"
+          header="Prov."
+          sortable
+          header-class="hidden md:table-cell"
+          body-class="hidden md:table-cell"
+          style="width: 80px"
+        >
           <template #body="{ data: row }: { data: AdditionalInterest }">
             <span class="text-sm text-surface-500">{{ row.province ?? "—" }}</span>
           </template>
         </Column>
 
-        <Column field="postal_code" header="Postal" style="width: 100px">
+        <Column
+          field="postal_code"
+          header="Postal"
+          header-class="hidden lg:table-cell"
+          body-class="hidden lg:table-cell"
+          style="width: 100px"
+        >
           <template #body="{ data: row }: { data: AdditionalInterest }">
             <span class="text-sm tabular-nums text-surface-700">{{
               row.postal_code ?? "—"
@@ -81,7 +111,12 @@
           </template>
         </Column>
 
-        <Column header="Created" style="width: 110px">
+        <Column
+          header="Created"
+          header-class="hidden lg:table-cell"
+          body-class="hidden lg:table-cell"
+          style="width: 110px"
+        >
           <template #body="{ data: row }: { data: AdditionalInterest }">
             <span class="text-sm tabular-nums text-surface-700">{{
               row.created_at ? formatDate(row.created_at) : "—"

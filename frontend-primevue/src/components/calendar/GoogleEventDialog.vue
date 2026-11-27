@@ -23,7 +23,7 @@
       </div>
 
       <!-- All day toggle -->
-      <div class="flex items-center justify-between rounded-lg border border-surface-200 bg-surface-50 px-3 py-2">
+      <div class="flex items-center justify-between rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2">
         <div>
           <label for="gcal-all-day" class="text-sm font-semibold text-surface-900 block">
             All-day event

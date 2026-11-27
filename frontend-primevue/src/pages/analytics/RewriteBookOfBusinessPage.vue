@@ -689,7 +689,8 @@
                   <!-- Expanded sub-table -->
                   <tr v-if="expandedKeys.has(row.key)" class="border-b border-surface-200 bg-surface-50/60">
                     <td colspan="8" class="p-0">
-                      <table class="w-full border-collapse text-xs">
+                      <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-xs">
                         <thead>
                           <tr class="border-b border-surface-200/80 bg-surface-100/70">
                             <th
@@ -763,6 +764,7 @@
                           </tr>
                         </tbody>
                       </table>
+                      </div>
                     </td>
                   </tr>
                 </template>

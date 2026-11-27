@@ -57,7 +57,6 @@ class User(db.Model):
     
     # Compensation
     base_salary = db.Column(db.Numeric(12, 2), nullable=True)
-    default_commission_structure_id = db.Column(db.Integer, db.ForeignKey('commission_structures.id'), nullable=True)
     
     # Permissions
     can_manage_branches = db.Column(db.Boolean, nullable=False, default=False)
@@ -79,15 +78,6 @@ class User(db.Model):
     # different trust model — see app/services/google/oauth_service.py).
     google_sub         = db.Column(db.String(255), unique=True, nullable=True, index=True)
     google_login_email = db.Column(db.String(256), nullable=True)  # display only — lookup is by google_sub
-
-    # GitHub Copilot account connection. Credentials are Fernet-encrypted at rest.
-    github_copilot_access_token = db.Column(db.Text, nullable=True)
-    github_copilot_refresh_token = db.Column(db.Text, nullable=True)
-    github_copilot_access_token_expires_at = db.Column(db.DateTime, nullable=True)
-    github_copilot_refresh_token_expires_at = db.Column(db.DateTime, nullable=True)
-    github_copilot_user_id = db.Column(db.BigInteger, nullable=True, unique=True, index=True)
-    github_copilot_username = db.Column(db.String(39), nullable=True)
-    github_copilot_connected_at = db.Column(db.DateTime, nullable=True)
 
     # Buffer & Google Gemini per-user API connections (Fernet-encrypted at rest).
     buffer_api_key = db.Column(db.Text, nullable=True)

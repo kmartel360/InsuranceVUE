@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 from fastapi.routing import APIRoute
 
-from app.config import is_development_env
+from app.config import is_development_env, is_testing_env
 from app.extensions import db
 from app.observability import get_logger
 
@@ -25,7 +25,11 @@ _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 def allowed_cors_origins() -> list[str]:
-    default = f"{_CORS_PROD},{_CORS_DEV}" if is_development_env() else _CORS_PROD
+    default = (
+        f"{_CORS_PROD},{_CORS_DEV}"
+        if (is_development_env() or is_testing_env())
+        else _CORS_PROD
+    )
     raw = (os.getenv("CORS_ORIGINS") or "").strip() or default
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 

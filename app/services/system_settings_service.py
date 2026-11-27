@@ -249,17 +249,6 @@ def get_operational_status() -> dict[str, Any]:
         (get_config("GOOGLE_CLIENT_ID") or os.environ.get("GOOGLE_CLIENT_ID"))
         and (get_config("GOOGLE_CLIENT_SECRET") or os.environ.get("GOOGLE_CLIENT_SECRET"))
     )
-    copilot_configured = bool(
-        (get_config("GITHUB_COPILOT_CLIENT_ID") or os.environ.get("GITHUB_COPILOT_CLIENT_ID"))
-        and (
-            get_config("GITHUB_COPILOT_CLIENT_SECRET")
-            or os.environ.get("GITHUB_COPILOT_CLIENT_SECRET")
-        )
-        and (
-            get_config("COPILOT_TOKEN_ENCRYPTION_KEY")
-            or os.environ.get("COPILOT_TOKEN_ENCRYPTION_KEY")
-        )
-    )
     smtp_configured = bool(
         os.environ.get("GMAIL_USER", "").strip() and os.environ.get("GMAIL_APP_PASSWORD", "").strip()
     )
@@ -276,7 +265,6 @@ def get_operational_status() -> dict[str, Any]:
         },
         "auth_providers": list_enabled_providers(),
         "google_oauth_configured": google_configured,
-        "github_copilot_configured": copilot_configured,
         "smtp_configured": smtp_configured,
         "redis": check_redis_connection(),
     }

@@ -138,7 +138,7 @@
         <div
           v-for="(address, idx) in formAddresses"
           :key="idx"
-          class="flex flex-col gap-2 rounded-lg border p-3"
+          class="flex flex-col gap-2 rounded-[2px] border p-3"
           :class="address.is_primary ? 'border-primary/40 bg-primary/5' : 'border-surface-200'"
         >
           <div class="flex items-center gap-2">

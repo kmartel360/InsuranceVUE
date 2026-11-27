@@ -118,7 +118,7 @@ import { computed } from "vue";
 import type { ApexOptions } from "apexcharts";
 import ApexChart from "vue3-apexcharts";
 import Skeleton from "primevue/skeleton";
-import type { CommissionTrendPoint } from "@/services/dashboardApi";
+import type { CommissionTrendPoint } from "@/services/dashboardDeskApi";
 import type { DeskYtdEarnings } from "@/services/dashboardDeskApi";
 
 const props = withDefaults(

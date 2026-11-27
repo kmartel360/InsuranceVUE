@@ -28,8 +28,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/services/policyRewriteApi", () => ({
   policyRewriteApi: { listQuotes: mocks.listRewrite },
 }));
-vi.mock("@/services/clientsApi", () => ({
-  clientsApi: { get: mocks.get, listRelationshipTypes: mocks.relationships },
+vi.mock("@/services/accountsApi", () => ({
+  accountsApi: { get: mocks.get },
+}));
+vi.mock("@/services/membersApi", () => ({
+  membersApi: { listRelationshipTypes: mocks.relationships },
 }));
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ isAdmin: mocks.admin, user: { roles: [] } }),

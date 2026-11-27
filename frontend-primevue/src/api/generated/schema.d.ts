@@ -1493,57 +1493,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/copilot/github/connect-url": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Copilot Github Connect Url */
-        get: operations["copilot_github_connect_url_api_copilot_github_connect_url_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/copilot/github/disconnect": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Copilot Github Disconnect */
-        delete: operations["copilot_github_disconnect_api_copilot_github_disconnect_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/copilot/github/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Copilot Github Status */
-        get: operations["copilot_github_status_api_copilot_github_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/coverage-builder-rewrite/components": {
         parameters: {
             query?: never;
@@ -5283,8 +5232,6 @@ export interface components {
             city?: string | null;
             /** Country */
             country?: string | null;
-            /** Default Commission Structure Id */
-            default_commission_structure_id?: number | null;
             /** Department */
             department?: string | null;
             /** Email */
@@ -5926,8 +5873,6 @@ export interface components {
             brokerage_id: number;
             /** City */
             city?: string | null;
-            /** Commission Structure Id */
-            commission_structure_id?: number | null;
             /** Cost Center Code */
             cost_center_code?: string | null;
             /** Email */
@@ -6012,8 +5957,6 @@ export interface components {
             brokerage_name: string | null;
             /** City */
             city: string | null;
-            /** Commission Structure Id */
-            commission_structure_id: number | null;
             /** Cost Center Code */
             cost_center_code: string | null;
             /** Created At */
@@ -6072,8 +6015,6 @@ export interface components {
             brokerage_id?: number | null;
             /** City */
             city?: string | null;
-            /** Commission Structure Id */
-            commission_structure_id?: number | null;
             /** Cost Center Code */
             cost_center_code?: string | null;
             /** Email */
@@ -6247,8 +6188,6 @@ export interface components {
              * @default CA
              */
             country: string;
-            /** Default Commission Structure Id */
-            default_commission_structure_id?: number | null;
             /** Email */
             email?: string | null;
             /**
@@ -6313,8 +6252,6 @@ export interface components {
             country: string;
             /** Created At */
             created_at: string | null;
-            /** Default Commission Structure Id */
-            default_commission_structure_id: number | null;
             /** Email */
             email: string | null;
             /** Id */
@@ -6370,8 +6307,6 @@ export interface components {
             city?: string | null;
             /** Country */
             country?: string | null;
-            /** Default Commission Structure Id */
-            default_commission_structure_id?: number | null;
             /** Email */
             email?: string | null;
             /** Is Active */
@@ -7945,22 +7880,6 @@ export interface components {
             /** Uploaded At */
             uploaded_at?: string | null;
         };
-        /** GitHubCopilotConnectUrlResponse */
-        GitHubCopilotConnectUrlResponse: {
-            /** Auth Url */
-            auth_url: string;
-        };
-        /** GitHubCopilotStatusResponse */
-        GitHubCopilotStatusResponse: {
-            /** Configured */
-            configured: boolean;
-            /** Connected */
-            connected: boolean;
-            /** Connected At */
-            connected_at: string | null;
-            /** Username */
-            username: string | null;
-        };
         /** GlobalSearchResponse */
         GlobalSearchResponse: {
             /** Clients */
@@ -8302,8 +8221,6 @@ export interface components {
             admin_users: number;
             /** Auth Providers */
             auth_providers: components["schemas"]["AuthProviderInfo"][];
-            /** Copilot Linked Users */
-            copilot_linked_users: number;
             /** Google Linked Users */
             google_linked_users: number;
             /** Inactive Users */
@@ -8384,15 +8301,8 @@ export interface components {
             can_view_all_clients: boolean;
             /** Confirmed At */
             confirmed_at?: string | null;
-            /**
-             * Copilot Linked
-             * @default false
-             */
-            copilot_linked: boolean;
             /** Created At */
             created_at?: string | null;
-            /** Default Commission Structure Id */
-            default_commission_structure_id?: number | null;
             /** Department */
             department?: string | null;
             effective_access: components["schemas"]["EffectiveAccessResponse"];
@@ -11750,8 +11660,6 @@ export interface components {
             auth_providers: components["schemas"]["AuthProviderInfo"][];
             /** Environment */
             environment: string;
-            /** Github Copilot Configured */
-            github_copilot_configured: boolean;
             /** Google Oauth Configured */
             google_oauth_configured: boolean;
             redis: components["schemas"]["RedisStatusResponse"];
@@ -12204,8 +12112,6 @@ export interface components {
             can_manage_branches?: boolean | null;
             /** Can View All Clients */
             can_view_all_clients?: boolean | null;
-            /** Default Commission Structure Id */
-            default_commission_structure_id?: number | null;
             /** Department */
             department?: string | null;
             /** Employee Number */
@@ -16324,66 +16230,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    copilot_github_connect_url_api_copilot_github_connect_url_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GitHubCopilotConnectUrlResponse"];
-                };
-            };
-        };
-    };
-    copilot_github_disconnect_api_copilot_github_disconnect_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageResponse"];
-                };
-            };
-        };
-    };
-    copilot_github_status_api_copilot_github_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GitHubCopilotStatusResponse"];
                 };
             };
         };

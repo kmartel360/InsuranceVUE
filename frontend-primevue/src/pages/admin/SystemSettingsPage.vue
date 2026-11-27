@@ -326,14 +326,6 @@ onMounted(load);
                   :severity="status.google_oauth_configured ? 'success' : 'secondary'"
                 />
                 <Tag
-                  :value="
-                    status.github_copilot_configured
-                      ? 'GitHub Copilot: Configured'
-                      : 'GitHub Copilot: Not Set'
-                  "
-                  :severity="status.github_copilot_configured ? 'success' : 'secondary'"
-                />
-                <Tag
                   :value="status.smtp_configured ? 'SMTP Email: Configured' : 'SMTP Email: Not Set'"
                   :severity="status.smtp_configured ? 'success' : 'warn'"
                 />

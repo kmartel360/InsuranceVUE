@@ -158,9 +158,9 @@
         <Column expander style="width: 2.5rem" />
 
         <!-- Avatar + Name -->
-        <Column header="Contact" style="min-width: 200px">
+        <Column header="Contact">
           <template #body="{ data }">
-            <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
               <img
                 v-if="data.photo_url"
                 :src="data.photo_url"
@@ -180,13 +180,24 @@
                 <div v-if="data.organization" class="text-xs text-surface-500 truncate">
                   {{ data.organization }}
                 </div>
+                <div
+                  v-if="data.emails.length || data.phone_numbers.length"
+                  class="md:hidden text-[11px] text-surface-500 truncate tabular-nums"
+                >
+                  {{ data.emails[0]?.value || data.phone_numbers[0]?.value }}
+                </div>
               </div>
             </div>
           </template>
         </Column>
 
         <!-- Email -->
-        <Column header="Email" style="min-width: 180px">
+        <Column
+          header="Email"
+          header-class="hidden md:table-cell"
+          body-class="hidden md:table-cell"
+          style="min-width: 180px"
+        >
           <template #body="{ data }">
             <div v-if="data.emails.length">
               <div class="text-sm text-surface-700 truncate">{{ data.emails[0].value }}</div>
@@ -199,7 +210,12 @@
         </Column>
 
         <!-- Phone -->
-        <Column header="Phone" style="min-width: 130px">
+        <Column
+          header="Phone"
+          header-class="hidden lg:table-cell"
+          body-class="hidden lg:table-cell"
+          style="min-width: 130px"
+        >
           <template #body="{ data }">
             <span v-if="data.phone_numbers.length" class="text-sm text-surface-700 tabular-nums">
               {{ data.phone_numbers[0].value }}
@@ -209,7 +225,7 @@
         </Column>
 
         <!-- Status -->
-        <Column header="Status" style="width: 110px">
+        <Column header="Status" style="width: 100px">
           <template #body="{ data }">
             <Tag
               :severity="statusSeverity(data.match_status)"
@@ -219,7 +235,11 @@
         </Column>
 
         <!-- Match score — sortable header -->
-        <Column style="width: 95px" header-class="text-right">
+        <Column
+          style="width: 95px"
+          header-class="hidden lg:table-cell text-right"
+          body-class="hidden lg:table-cell"
+        >
           <template #header>
             <button
               type="button"
@@ -254,7 +274,12 @@
         </Column>
 
         <!-- Linked / potential client -->
-        <Column header="Match" style="min-width: 160px">
+        <Column
+          header="Match"
+          header-class="hidden sm:table-cell"
+          body-class="hidden sm:table-cell"
+          style="min-width: 160px"
+        >
           <template #body="{ data }">
             <!-- Approved: show linked client as link -->
             <RouterLink

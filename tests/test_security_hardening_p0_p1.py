@@ -23,7 +23,6 @@ import pytest
 from jinja2.exceptions import SecurityError
 
 import models
-from app.services.copilot import github_oauth_service
 from app.services.google import oauth_service
 from app.utils.documents.template_service import TemplateService
 from app.utils.uploads import UploadedFile
@@ -586,18 +585,7 @@ def test_h6_h7_oauth_cookie_binding_replay_and_token_encryption(
     assert replay.status_code == 302
     assert replay.headers["location"] == "https://app.example.test/login?google_error=state_invalid"
 
-    # 3. GitHub Copilot callback without matching cookie is rejected
-    with app.app_context():
-        gh_state = github_oauth_service.make_state_token(test_user.id)
-    gh_no_cookie = asgi_client.get(
-        "/api/copilot/github/callback",
-        params={"code": "gh-code", "state": gh_state},
-        follow_redirects=False,
-    )
-    assert gh_no_cookie.status_code == 302
-    assert "copilot_error=state_invalid" in gh_no_cookie.headers["location"]
-
-    # 4. Google token encryption round-trip + legacy plaintext compatibility
+    # 3. Google token encryption round-trip + legacy plaintext compatibility
     with app.app_context():
         enc = oauth_service.encrypt_google_token("ya29.plaintext-token")
         assert enc is not None and enc.startswith("enc:v1:")

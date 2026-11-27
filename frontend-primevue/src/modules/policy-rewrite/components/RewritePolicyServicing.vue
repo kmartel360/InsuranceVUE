@@ -366,7 +366,7 @@ defineExpose({ open });
               />
             </div>
             <div
-              class="rounded-lg border border-surface-200 bg-surface-50 p-3 sm:col-span-2 space-y-2"
+              class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 sm:col-span-2 space-y-2"
             >
               <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
                 <div>

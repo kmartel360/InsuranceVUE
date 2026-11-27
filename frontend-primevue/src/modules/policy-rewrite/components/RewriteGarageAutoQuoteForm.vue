@@ -1424,7 +1424,7 @@ onMounted(() => {
                       v-if="form.contract.section_5_owned_automobiles.rating_basis === 'other'"
                       v-model="form.contract.section_5_owned_automobiles.rating_basis_other"
                       placeholder="Specify other rating basis"
-                      class="w-64"
+                      class="w-full sm:w-64"
                       size="small"
                     />
                   </div>

@@ -9,7 +9,7 @@
     <div class="space-y-4 pt-1">
       <!-- Drop zone -->
       <div
-        class="border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors"
+        class="border-2 border-dashed rounded-[2px] p-6 text-center cursor-pointer transition-colors"
         :class="
           dragOver
             ? 'border-primary bg-primary/[0.04]'
@@ -135,7 +135,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { templateApi } from "@/services/templateApi";
 import { documentsApi } from "@/services/documentsApi";
-import type { Policy } from "@/services/clientsApi";
+import type { Policy } from "@/services/accountsApi";
 
 // ─── Props / Emits ────────────────────────────────────────────────────────────
 

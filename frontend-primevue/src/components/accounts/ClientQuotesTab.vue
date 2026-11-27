@@ -229,57 +229,106 @@ function reloadRewriteIssue() {
             No draft or withdrawn quotes. Choose a quote type above to get started.
           </div>
         </template>
-        <Column field="policy_number" header="Policy #" style="min-width: 150px">
+        <Column field="policy_number" header="Policy #">
           <template #body="{ data: quote }">
-            <button
-              type="button"
-              class="text-sm font-semibold text-primary hover:underline"
-              @click="openRewriteDetail(quote)"
-            >
-              {{ quote.policy_number || `Quote ${quote.id}` }}
-            </button>
+            <div class="min-w-0">
+              <button
+                type="button"
+                class="text-left text-sm font-semibold text-primary hover:underline tabular-nums border-none bg-transparent p-0 cursor-pointer"
+                @click="openRewriteDetail(quote)"
+              >
+                {{ quote.policy_number || `Quote ${quote.id}` }}
+              </button>
+              <div class="md:hidden mt-0.5 space-y-0.5 text-[11px] text-surface-500">
+                <div class="truncate">
+                  <span v-if="quote.line_of_business_name" class="font-medium text-surface-700">{{
+                    quote.line_of_business_name
+                  }}</span>
+                  <template v-if="quote.insurance_company_name">
+                    &middot; {{ quote.insurance_company_name }}
+                  </template>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-2 tabular-nums">
+                  <span>{{ formatDate(quote.start_date) }} – {{ formatDate(quote.expiry_date) }}</span>
+                  <span v-if="quote.premium !== null" class="sm:hidden font-semibold text-surface-900">
+                    &middot; {{ formatCurrency(quote.premium) }}
+                  </span>
+                </div>
+              </div>
+            </div>
           </template>
         </Column>
-        <Column header="Term" style="min-width: 190px">
+        <Column
+          header="Term"
+          header-class="hidden md:table-cell"
+          body-class="hidden md:table-cell"
+          style="min-width: 190px"
+        >
           <template #body="{ data: quote }">
-            <span class="text-sm text-surface-700">
+            <span class="text-sm text-surface-700 tabular-nums">
               {{ formatDate(quote.start_date) }} – {{ formatDate(quote.expiry_date) }}
             </span>
           </template>
         </Column>
-        <Column field="insurance_company_name" header="Insurer" style="min-width: 140px">
+        <Column
+          field="insurance_company_name"
+          header="Insurer"
+          header-class="hidden md:table-cell"
+          body-class="hidden md:table-cell"
+          style="min-width: 140px"
+        >
           <template #body="{ data: quote }">
             <span class="text-sm text-surface-700">{{ quote.insurance_company_name }}</span>
           </template>
         </Column>
-        <Column field="line_of_business_name" header="LOB" style="min-width: 110px">
+        <Column
+          field="line_of_business_name"
+          header="LOB"
+          header-class="hidden lg:table-cell"
+          body-class="hidden lg:table-cell"
+          style="min-width: 110px"
+        >
           <template #body="{ data: quote }">
             <span class="text-sm text-surface-700">{{ quote.line_of_business_name }}</span>
           </template>
         </Column>
-        <Column header="Premium" style="width: 125px">
+        <Column
+          header="Premium"
+          header-class="hidden sm:table-cell"
+          body-class="hidden sm:table-cell"
+          style="width: 120px"
+        >
           <template #body="{ data: quote }">
-            <span v-if="quote.premium !== null" class="text-sm font-semibold text-surface-900">
+            <span
+              v-if="quote.premium !== null"
+              class="text-sm font-semibold tabular-nums text-surface-900"
+            >
               {{ formatCurrency(quote.premium) }}
             </span>
             <span v-else class="text-surface-300">—</span>
           </template>
         </Column>
-        <Column header="Status" style="width: 130px">
+        <Column
+          header="Status"
+          header-class="hidden sm:table-cell"
+          body-class="hidden sm:table-cell"
+          style="width: 110px"
+        >
           <template #body="{ data: quote }">
             <Tag v-if="quote.status === 'withdrawn'" severity="secondary" value="Withdrawn" />
             <Tag v-else severity="info" value="Quote" />
           </template>
         </Column>
-        <Column header="Actions" style="min-width: 230px">
+        <Column header="Actions">
           <template #body="{ data: quote }">
-            <div class="flex items-center gap-1">
+            <div class="flex flex-wrap items-center justify-end gap-0.5">
               <Button
                 icon="pi pi-eye"
                 aria-label="View contract snapshots"
                 text
-                rounded
                 size="small"
+                severity="secondary"
+                class="h-7! w-7!"
                 @click="openRewriteDetail(quote)"
               />
               <RewriteDocumentActions
@@ -296,8 +345,9 @@ function reloadRewriteIssue() {
                   aria-label="Edit quote"
                   v-tooltip.top="'Edit quote'"
                   text
-                  rounded
                   size="small"
+                  severity="secondary"
+                  class="h-7! w-7!"
                   @click="openEditRewriteQuote(quote)"
                 />
                 <Button
@@ -305,9 +355,9 @@ function reloadRewriteIssue() {
                   aria-label="Issue quote"
                   v-tooltip.top="'Issue policy'"
                   text
-                  rounded
                   size="small"
                   severity="success"
+                  class="h-7! w-7!"
                   @click="issueRewriteQuote(quote)"
                 />
                 <Button
@@ -315,9 +365,9 @@ function reloadRewriteIssue() {
                   aria-label="Withdraw quote"
                   v-tooltip.top="'Withdraw draft'"
                   text
-                  rounded
                   size="small"
                   severity="danger"
+                  class="h-7! w-7!"
                   :disabled="withdrawRewriteLoading"
                   @click="openWithdrawRewriteQuote(quote)"
                 />

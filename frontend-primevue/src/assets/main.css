@@ -166,6 +166,11 @@ body {
   background-color: var(--p-surface-50);
   border-bottom: 1px solid var(--p-surface-200);
 }
+.im-panel-header > a,
+.im-panel-header > button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .im-kpi-strip {
   display: grid;
   gap: 1px;
@@ -265,6 +270,38 @@ body {
   .desk-grid-bottom > .desk-widget-item[data-card-size="grow"] > .im-panel {
     min-height: var(--desk-card-sm);
     max-height: var(--desk-card-md);
+  }
+}
+
+/* ─── Mobile Responsiveness Safeguards ─────────────────────────── */
+.p-datatable-table-container {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.p-dialog {
+  max-width: calc(100vw - 1.5rem) !important;
+}
+
+.p-dialog-close-button {
+  border-radius: 4px !important;
+}
+
+.p-toast {
+  max-width: calc(100vw - 1.5rem) !important;
+}
+
+@media (max-width: 640px) {
+  .p-toast {
+    right: 0.75rem !important;
+    left: 0.75rem !important;
+    bottom: 0.75rem !important;
+    width: auto !important;
+  }
+
+  .p-tab {
+    padding: 0.5rem 0.625rem !important;
+    font-size: 0.8125rem !important;
   }
 }
 

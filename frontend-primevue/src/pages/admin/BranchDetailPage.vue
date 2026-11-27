@@ -247,7 +247,7 @@
       v-model:visible="editDialog"
       header="Edit Branch"
       modal
-      :style="{ width: '600px' }"
+      :style="{ width: '600px', maxWidth: '95vw' }"
       persistent
     >
       <div class="grid grid-cols-2 gap-4">
@@ -328,7 +328,7 @@
       v-model:visible="brokerageDialog"
       :header="editingBrokerageAgreement ? 'Edit Brokerage Agreement' : 'Add Brokerage Agreement'"
       modal
-      :style="{ width: '480px' }"
+      :style="{ width: '480px', maxWidth: '95vw' }"
       persistent
     >
       <div class="space-y-4">
@@ -411,7 +411,7 @@
       v-model:visible="assignDialog"
       header="Assign User to Branch"
       modal
-      :style="{ width: '440px' }"
+      :style="{ width: '440px', maxWidth: '95vw' }"
       persistent
     >
       <div class="flex flex-col gap-1">
@@ -453,7 +453,7 @@
       v-model:visible="deleteDialog"
       header="Delete Branch?"
       modal
-      :style="{ width: '480px' }"
+      :style="{ width: '480px', maxWidth: '95vw' }"
     >
       <p class="m-0 mb-2 text-sm text-surface-700">
         Are you sure you want to delete <strong>{{ branch?.name }}</strong

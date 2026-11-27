@@ -39,11 +39,11 @@
         <button
           v-for="t in filteredTemplates"
           :key="t.id"
-          class="text-left p-3 rounded-lg border transition-all w-full"
+          class="text-left p-3 rounded-[2px] border transition-all w-full"
           :class="
             selectedTemplate?.id === t.id
               ? 'border-primary bg-primary/[0.06] ring-1 ring-primary/30'
-              : 'border-surface-200 bg-white hover:border-primary/50 hover:bg-surface-50'
+              : 'border-surface-200 bg-surface-0 hover:border-primary/50 hover:bg-surface-50'
           "
           @click="selectTemplate(t)"
         >
@@ -60,7 +60,7 @@
           <div class="flex flex-wrap gap-1">
             <span
               v-if="t.requires_policy"
-              class="text-[10px] bg-blue-50 text-blue-600 rounded px-1.5 py-0.5 font-medium"
+              class="text-[10px] border border-surface-200 bg-surface-100 text-surface-700 rounded-[2px] px-1.5 py-0.5 font-medium"
               >Policy required</span
             >
             <span
@@ -82,7 +82,7 @@
     <div v-else-if="step === 2" class="p-5 space-y-5">
       <!-- Selected template info banner -->
       <div
-        class="flex items-center justify-between bg-surface-50 border border-surface-200 rounded-lg px-3 py-2.5"
+        class="flex items-center justify-between bg-surface-50 border border-surface-200 rounded-[2px] px-3 py-2.5"
       >
         <div>
           <p class="text-xs text-surface-500 m-0">Template</p>
@@ -327,7 +327,7 @@ import {
   type DocumentTemplate,
   type CustomFieldDef,
 } from "@/services/templateApi";
-import type { Policy } from "@/services/clientsApi";
+import type { Policy } from "@/services/accountsApi";
 import type { AdditionalInterest } from "@/services/contactsApi";
 import { fmtDate as formatDate } from "@/utils/datetime";
 import ContactSelector from "@/components/contacts/ContactSelector.vue";

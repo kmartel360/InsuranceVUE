@@ -32,7 +32,7 @@
 
     <!-- Loading -->
     <div v-if="loading" class="space-y-3">
-      <div class="grid grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Skeleton v-for="i in 3" :key="i" height="5rem" border-radius="2px" />
       </div>
       <Skeleton height="22rem" border-radius="2px" />

@@ -400,7 +400,7 @@ watch(
       <div class="flex flex-wrap items-center gap-2">
         <div
           v-if="policies.length"
-          class="inline-flex rounded-lg border border-surface-200 bg-surface-50 p-0.5 text-xs"
+          class="inline-flex rounded-[2px] border border-surface-200 bg-surface-50 p-0.5 text-xs"
         >
           <button
             type="button"
@@ -460,7 +460,7 @@ watch(
 
     <div
       v-else-if="!displayed.length"
-      class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-surface-200 py-10 text-center"
+      class="flex flex-col items-center gap-3 rounded-[2px] border border-dashed border-surface-200 py-10 text-center"
     >
       <i class="pi pi-shield text-3xl text-surface-300" />
       <div class="space-y-1">
@@ -481,7 +481,7 @@ watch(
       <div
         v-for="p in displayed"
         :key="p.id"
-        class="rounded-xl border bg-surface-0 overflow-hidden transition-colors"
+        class="rounded-[2px] border bg-surface-0 overflow-hidden transition-colors"
         :class="expanded[p.id] ? 'border-primary' : 'border-surface-200'"
       >
         <!-- Policy summary row -->
@@ -497,7 +497,7 @@ watch(
                 :class="expanded[p.id] ? 'pi-chevron-down' : 'pi-chevron-right'"
               />
               <div
-                class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-surface-200 bg-surface-50 text-surface-700"
+                class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50 text-surface-700"
               >
                 <i :class="lobIcon(p)" class="text-sm" />
               </div>
