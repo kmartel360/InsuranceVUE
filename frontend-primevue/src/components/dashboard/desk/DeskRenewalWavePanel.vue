@@ -15,9 +15,12 @@
       </RouterLink>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col justify-between gap-3">
+    <div
+      class="flex-1 min-h-0 overflow-y-auto flex flex-col justify-between"
+      :class="compact ? 'p-3 gap-2' : 'p-4 gap-3'"
+    >
       <div v-if="loading && !wave" class="space-y-2.5">
-        <Skeleton v-for="n in 4" :key="n" height="2rem" />
+        <Skeleton v-for="n in 4" :key="n" height="2rem" border-radius="2px" />
       </div>
 
       <div
@@ -28,12 +31,13 @@
       </div>
 
       <template v-else>
-        <div class="flex-1 flex flex-col justify-between gap-2.5">
+        <div class="flex-1 flex flex-col justify-between" :class="compact ? 'gap-1.5' : 'gap-2.5'">
           <RouterLink
             v-for="m in wave.months"
             :key="m.month"
             :to="`/rewrite-renewals?month=${m.month}`"
-            class="block space-y-1 no-underline group"
+            class="block no-underline group"
+            :class="compact ? 'space-y-0.5' : 'space-y-1'"
           >
             <div class="flex items-baseline justify-between gap-2 text-xs">
               <div class="flex items-center gap-1.5">
@@ -64,7 +68,8 @@
         </div>
 
         <div
-          class="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2 text-xs"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-surface-200 bg-surface-50 text-xs"
+          :class="compact ? 'px-2.5 py-1.5' : 'px-3 py-2'"
         >
           <span class="text-surface-600">4-month expiring total</span>
           <span class="font-semibold text-surface-900 tabular-nums">
@@ -85,6 +90,7 @@ import type { DeskRenewalWave } from "@/services/dashboardDeskApi";
 const props = defineProps<{
   wave: DeskRenewalWave | null;
   loading: boolean;
+  compact?: boolean;
 }>();
 
 const maxCount = computed(() =>

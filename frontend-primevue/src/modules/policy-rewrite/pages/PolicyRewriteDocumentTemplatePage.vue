@@ -530,22 +530,20 @@ onMounted(() => void load());
 <template>
   <div class="space-y-4">
     <div v-if="loading" class="space-y-4" role="status" aria-label="Loading document template">
-      <Skeleton height="3.5rem" />
-      <Skeleton height="20rem" />
+      <Skeleton height="3.5rem" border-radius="2px" />
+      <Skeleton height="20rem" border-radius="2px" />
     </div>
     <div v-else-if="loadError" class="space-y-4">
       <Message severity="error" :closable="false">{{ loadError }}</Message>
       <div class="flex flex-wrap gap-2">
-        <Button label="Back to templates" severity="secondary" @click="backToTemplates" />
-        <Button label="Retry" icon="pi pi-refresh" severity="secondary" @click="load" />
+        <Button label="Back to templates" severity="secondary" size="small" @click="backToTemplates" />
+        <Button label="Retry" icon="pi pi-refresh" severity="secondary" size="small" @click="load" />
       </div>
     </div>
 
     <template v-else-if="template">
       <!-- Unified Architectural Header -->
-      <header
-        class="rounded-[2px] border border-surface-200 bg-surface-0 px-4 py-3"
-      >
+      <header class="im-panel px-4 py-3">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="flex min-w-0 items-start gap-2.5">
             <Button
@@ -616,7 +614,7 @@ onMounted(() => void load());
         class="grid min-w-0 items-start gap-4"
         :class="sourcePreview ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : 'grid-cols-1'"
       >
-        <section class="min-w-0 rounded-[2px] border border-surface-200 bg-surface-0">
+        <section class="im-panel min-w-0 overflow-hidden">
           <Tabs v-model:value="activeTab" class="min-w-0">
             <TabList class="overflow-x-auto border-b border-surface-200 bg-surface-50 px-2">
               <Tab value="mappings">Field mappings</Tab>
@@ -844,11 +842,9 @@ onMounted(() => void load());
       </div>
 
       <!-- Sticky Save Bar -->
-      <footer
-        class="sticky bottom-0 z-20 space-y-2 rounded-[2px] border border-surface-200 bg-surface-0 px-4 py-3 shadow-sm"
-      >
+      <footer class="im-panel sticky bottom-0 z-20 space-y-2 px-4 py-3">
         <Message v-if="saveError" severity="error" :closable="false">{{ saveError }}</Message>
-        <ul v-if="blockers.length > 0" class="m-0 list-none space-y-1 p-0 text-xs text-red-600">
+        <ul v-if="blockers.length > 0" class="m-0 list-none space-y-1 p-0 text-xs text-red-600 dark:text-red-400">
           <li v-for="blocker in blockers" :key="blocker">{{ blocker }}</li>
         </ul>
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -871,7 +867,7 @@ onMounted(() => void load());
             />
             <span
               v-if="hasChanges"
-              class="inline-flex items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800"
+              class="inline-flex items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200"
             >
               <span class="h-1.5 w-1.5 bg-amber-500" />
               Unsaved changes

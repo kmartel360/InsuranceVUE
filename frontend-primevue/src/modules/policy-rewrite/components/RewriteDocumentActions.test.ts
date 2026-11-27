@@ -6,6 +6,7 @@ import RewriteDocumentActions from "./RewriteDocumentActions.vue";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 import RewriteLiabilitySlipsDialog from "./RewriteLiabilitySlipsDialog.vue";
 import RewriteAutoBinderDialog from "./RewriteAutoBinderDialog.vue";
+import RewriteHomeBinderDialog from "./RewriteHomeBinderDialog.vue";
 import RewriteAutoQuoteEmailDialog from "./RewriteAutoQuoteEmailDialog.vue";
 import { documentContextForQuote } from "../services/documentGeneration";
 
@@ -30,6 +31,7 @@ function open(
   extra: {
     quoteProposal?: boolean;
     autoBinder?: boolean;
+    homeBinder?: boolean;
     menuMode?: boolean;
     initialSourceKey?: string;
   } = {},
@@ -41,6 +43,7 @@ function open(
       context,
       liabilitySlips: !compact,
       autoBinder: extra.autoBinder ?? false,
+      homeBinder: extra.homeBinder ?? false,
       menuMode: extra.menuMode ?? false,
       quoteProposal: extra.quoteProposal ?? false,
       compact,
@@ -52,6 +55,7 @@ function open(
         RewriteGenerateDocumentDialog: true,
         RewriteLiabilitySlipsDialog: true,
         RewriteAutoBinderDialog: true,
+        RewriteHomeBinderDialog: true,
         RewriteAutoQuoteEmailDialog: true,
       },
     },
@@ -170,4 +174,17 @@ it("opens the auto binder dialog for Auto contracts only and forwards generated 
 
   await wrapper.setProps({ context: { contractType: "home", lineOfBusinessId: 3 } });
   expect(wrapper.find('button[aria-label="Auto binder"]').exists()).toBe(false);
+});
+it("opens the home binder dialog for Home contracts only and forwards generated documents", async () => {
+  open(false, { contractType: "home", lineOfBusinessId: 3 }, { homeBinder: true });
+  await wrapper.get('button[aria-label="Home binder"]').trigger("click");
+  const dialog = wrapper.findComponent(RewriteHomeBinderDialog);
+  expect(
+    propsOf<{ quoteId: number; initialSourceKey: string }>(dialog),
+  ).toMatchObject({ quoteId: 9, initialSourceKey: "revision:11" });
+  dialog.vm.$emit("generated", { id: 91 });
+  expect(wrapper.emitted("generated")).toEqual([[{ id: 91 }]]);
+
+  await wrapper.setProps({ context: { contractType: "auto", lineOfBusinessId: 2 } });
+  expect(wrapper.find('button[aria-label="Home binder"]').exists()).toBe(false);
 });

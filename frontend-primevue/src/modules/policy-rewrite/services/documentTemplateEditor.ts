@@ -684,6 +684,147 @@ export function inputFieldProblems(
   });
 }
 
+export interface InputFieldGroup {
+  /** Normalized trimmed section name, or `""` for unsectioned questions. */
+  section: string;
+  items: { field: RewriteDocumentInputField; index: number }[];
+}
+
+export const normalizeSectionName = (section?: string | null): string => (section ?? "").trim();
+
+/** Group input fields by section in first-appearance order (matches RewriteDocumentInputs). */
+export function groupInputFields(
+  fields: readonly RewriteDocumentInputField[],
+  extraEmptySections: readonly string[] = [],
+): InputFieldGroup[] {
+  const bySection = new Map<string, { field: RewriteDocumentInputField; index: number }[]>();
+  fields.forEach((field, index) => {
+    const section = normalizeSectionName(field.section);
+    const bucket = bySection.get(section) ?? [];
+    bucket.push({ field, index });
+    bySection.set(section, bucket);
+  });
+  for (const raw of extraEmptySections) {
+    const section = normalizeSectionName(raw);
+    if (section && !bySection.has(section)) bySection.set(section, []);
+  }
+  return [...bySection.entries()].map(([section, items]) => ({ section, items }));
+}
+
+function flattenGroups(groups: readonly InputFieldGroup[]): RewriteDocumentInputField[] {
+  return groups.flatMap((group) => group.items.map((item) => item.field));
+}
+
+/**
+ * Move a single question to a target section and position (within that section) via drag-and-drop.
+ * Keeps all sections contiguous so the rendered generation form matches editor order 1-to-1.
+ */
+export function moveInputFieldToSection(
+  fields: readonly RewriteDocumentInputField[],
+  fromIndex: number,
+  targetSection: string,
+  targetPositionInSection?: number,
+): RewriteDocumentInputField[] {
+  const moving = fields[fromIndex];
+  if (!moving) return [...fields];
+
+  const normalizedTarget = normalizeSectionName(targetSection);
+  const groups = groupInputFields(fields);
+  let sourceGroupIdx = -1;
+  let sourcePosInGroup = -1;
+
+  for (let g = 0; g < groups.length; g += 1) {
+    const pos = groups[g]!.items.findIndex((item) => item.index === fromIndex);
+    if (pos !== -1) {
+      sourceGroupIdx = g;
+      sourcePosInGroup = pos;
+      break;
+    }
+  }
+  if (sourceGroupIdx === -1) return [...fields];
+
+  const updatedField: RewriteDocumentInputField = { ...moving };
+  if (normalizedTarget) updatedField.section = normalizedTarget;
+  else delete updatedField.section;
+
+  // Remove from original group.
+  const sourceGroup = groups[sourceGroupIdx]!;
+  sourceGroup.items.splice(sourcePosInGroup, 1);
+
+  let targetGroup = groups.find((group) => group.section === normalizedTarget);
+  if (!targetGroup) {
+    targetGroup = { section: normalizedTarget, items: [] };
+    // Preserve relative position when creating a new section:
+    // if it was the first item of its group, place the new section before that group;
+    // otherwise place it immediately after that group (never jumping to the very bottom).
+    const insertGroupAt = sourcePosInGroup === 0 ? sourceGroupIdx : sourceGroupIdx + 1;
+    groups.splice(insertGroupAt, 0, targetGroup);
+  }
+
+  let rawInsertAt =
+    targetPositionInSection == null ? targetGroup.items.length : targetPositionInSection;
+
+  // If moving down within the exact same section, account for the removed item above it.
+  if (
+    targetGroup === sourceGroup &&
+    targetPositionInSection != null &&
+    sourcePosInGroup < targetPositionInSection
+  ) {
+    rawInsertAt -= 1;
+  }
+
+  const insertAt = Math.max(0, Math.min(rawInsertAt, targetGroup.items.length));
+  targetGroup.items.splice(insertAt, 0, { field: updatedField, index: fromIndex });
+  return flattenGroups(groups.filter((group) => group.items.length > 0));
+}
+
+/** Reorder an entire section group before/after another section group. */
+export function moveInputSection(
+  fields: readonly RewriteDocumentInputField[],
+  fromSection: string,
+  toSectionIndex: number,
+): RewriteDocumentInputField[] {
+  const normalizedFrom = normalizeSectionName(fromSection);
+  const groups = groupInputFields(fields);
+  const currentIdx = groups.findIndex((group) => group.section === normalizedFrom);
+  if (currentIdx === -1) return [...fields];
+  const clamped = Math.max(0, Math.min(toSectionIndex, groups.length - 1));
+  if (currentIdx === clamped) return flattenGroups(groups);
+  const [moved] = groups.splice(currentIdx, 1);
+  groups.splice(clamped, 0, moved!);
+  return flattenGroups(groups);
+}
+
+/** Rename all questions in a section in place (merges cleanly if target section already exists). */
+export function renameInputSection(
+  fields: readonly RewriteDocumentInputField[],
+  oldSection: string,
+  newSection: string,
+): RewriteDocumentInputField[] {
+  const from = normalizeSectionName(oldSection);
+  const to = normalizeSectionName(newSection);
+  if (from === to) return [...fields];
+  const groups = groupInputFields(fields);
+  const sourceIdx = groups.findIndex((group) => group.section === from);
+  if (sourceIdx === -1) return [...fields];
+
+  const renamedItems = groups[sourceIdx]!.items.map(({ field, index }) => {
+    const next: RewriteDocumentInputField = { ...field };
+    if (to) next.section = to;
+    else delete next.section;
+    return { field: next, index };
+  });
+
+  const existingTarget = groups.find((group, idx) => idx !== sourceIdx && group.section === to);
+  if (existingTarget) {
+    existingTarget.items.push(...renamedItems);
+    groups.splice(sourceIdx, 1);
+  } else {
+    groups[sourceIdx] = { section: to, items: renamedItems };
+  }
+  return flattenGroups(groups);
+}
+
 export type DocumentFieldKind = "data" | "input" | "blank" | "unassigned";
 
 /** Friendly display title for raw PDF/Word field names like `brokerage_address1` -> `Brokerage Address 1`. */

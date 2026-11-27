@@ -144,6 +144,7 @@ onActivated(() => {
             :context="{ contractType: 'home', lineOfBusinessId: quote.line_of_business_id }"
             initial-source-key="quote"
             quote-proposal
+            home-binder
             class="ml-auto"
             :disabled="saving"
           />

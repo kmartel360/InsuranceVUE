@@ -236,7 +236,7 @@ const setItem = (index: number, position: number, value: number | null | undefin
 
     <details
       v-if="!simple && hasAutoBinderHelpers && !loading && !error"
-      class="rounded-lg border border-surface-200 p-3 text-sm text-surface-700"
+      class="rounded-[2px] border border-surface-200 bg-surface-0 p-3 text-sm text-surface-700"
     >
       <summary class="cursor-pointer font-semibold text-surface-900">
         Auto binder: limits, deductibles and helper fields
@@ -296,7 +296,7 @@ const setItem = (index: number, position: number, value: number | null | undefin
         <li
           v-for="{ row, index, status } in visible"
           :key="row.target"
-          class="rounded-lg border border-surface-200 p-3"
+          class="rounded-[2px] border border-surface-200 bg-surface-0 p-3"
         >
           <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start">
             <span

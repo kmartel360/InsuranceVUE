@@ -13,7 +13,45 @@
       <div class="flex items-center gap-2 min-w-0">
         <i class="pi pi-bars text-[11px] text-surface-500 shrink-0" aria-hidden="true" />
         <span class="font-semibold text-surface-800 truncate">{{ title }}</span>
+        <div
+          v-if="size !== 'grow'"
+          class="inline-flex rounded border border-surface-200 bg-surface-200/70 dark:bg-surface-800 p-0.5 text-[10px] shrink-0"
+          role="group"
+          :aria-label="`${title} height`"
+          @mousedown.stop
+          @click.stop
+        >
+          <button
+            type="button"
+            class="rounded-[2px] border-0 px-1.5 py-0.5 cursor-pointer transition-colors"
+            :class="
+              size === 'compact'
+                ? 'bg-surface-0 font-semibold text-surface-900'
+                : 'bg-transparent font-medium text-surface-500 hover:text-surface-900'
+            "
+            :aria-pressed="size === 'compact'"
+            :aria-label="`Set ${title} to Compact`"
+            @click.stop="emit('set-size', widgetId, 'compact')"
+          >
+            Compact
+          </button>
+          <button
+            type="button"
+            class="rounded-[2px] border-0 px-1.5 py-0.5 cursor-pointer transition-colors"
+            :class="
+              size === 'standard'
+                ? 'bg-surface-0 font-semibold text-surface-900'
+                : 'bg-transparent font-medium text-surface-500 hover:text-surface-900'
+            "
+            :aria-pressed="size === 'standard'"
+            :aria-label="`Set ${title} to Standard`"
+            @click.stop="emit('set-size', widgetId, 'standard')"
+          >
+            Standard
+          </button>
+        </div>
         <span
+          v-else
           class="rounded-[2px] border border-surface-200 bg-surface-0 px-1.5 py-0.5 text-[10px] font-semibold text-surface-500 shrink-0"
         >
           {{ DESK_CARD_SIZE_LABELS[size] }}
@@ -48,6 +86,7 @@
       :pulse="summary?.renewal_pulse ?? null"
       :month-label="monthLabel"
       :loading="loadingSummary"
+      :compact="size === 'compact'"
     />
 
     <DeskTodaySchedule
@@ -68,6 +107,7 @@
       :commission-watch="summary?.commission_watch ?? null"
       :month-label="monthLabel"
       :loading="loadingSummary"
+      :compact="size === 'compact'"
     />
 
     <DeskYearlyEarningsPanel
@@ -75,6 +115,7 @@
       :ytd="summary?.earnings.ytd ?? null"
       :trend="summary?.earnings.trend ?? []"
       :loading="loadingSummary"
+      :compact="size === 'compact'"
     />
 
     <DeskRecentClients v-else-if="widgetId === 'recent-clients'" :clients="recentClients" />
@@ -89,6 +130,7 @@
       v-else-if="widgetId === 'commission-watch'"
       :watch-data="summary?.commission_watch ?? null"
       :loading="loadingSummary"
+      :compact="size === 'compact'"
     />
 
     <DeskRecentActivity
@@ -113,6 +155,7 @@
       v-else-if="widgetId === 'book-snapshot'"
       :snapshot="summary?.book_snapshot ?? null"
       :loading="loadingSummary"
+      :compact="size === 'compact'"
     />
 
     <DeskTopAccountsPanel
@@ -125,18 +168,21 @@
       v-else-if="widgetId === 'bundling-health'"
       :health="summary?.bundling_health ?? null"
       :loading="loadingSummary"
+      :compact="size === 'compact'"
     />
 
     <DeskRenewalWavePanel
       v-else-if="widgetId === 'renewal-wave'"
       :wave="summary?.renewal_wave ?? null"
       :loading="loadingSummary"
+      :compact="size === 'compact'"
     />
 
     <DeskBookGrowthPanel
       v-else-if="widgetId === 'book-growth'"
       :growth="summary?.book_growth ?? null"
       :loading="loadingSummary"
+      :compact="size === 'compact'"
     />
 
     <DeskProspectPipelinePanel
@@ -149,6 +195,7 @@
       v-else-if="widgetId === 'book-hygiene'"
       :hygiene="summary?.book_hygiene ?? null"
       :loading="loadingSummary"
+      :compact="size === 'compact'"
     />
   </div>
 </template>
@@ -227,6 +274,7 @@ defineProps<{
 
 const emit = defineEmits<{
   remove: [widgetId: DeskWidgetId];
+  "set-size": [widgetId: DeskWidgetId, size: "compact" | "standard"];
   "close-activity": [target: CloseActivityTarget];
   "edit-activity": [activityId: number];
   "renewal-status": [quoteId: number, version: number, status: RewriteRenewalStatus];

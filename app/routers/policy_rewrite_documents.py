@@ -33,6 +33,7 @@ from app.schemas.policy_rewrite_documents import (
     RewriteDocumentTemplatesListEnvelope,
     RewriteDocumentTemplateUpdateRequest,
     RewriteGeneratedDocumentEnvelope,
+    RewriteHomeBinderGenerateRequest,
     RewriteLiabilitySlipsGenerateRequest,
     RewriteQuoteDocumentFieldsEnvelope,
     RewriteQuoteDocumentsListEnvelope,
@@ -51,6 +52,7 @@ from app.services.policy.rewrite_documents.auto_quote_proposal import (
     print_auto_quote_proposal,
 )
 from app.services.policy.rewrite_documents.auto_remarks import print_auto_remarks
+from app.services.policy.rewrite_documents.home_binder import generate_home_binder
 from app.services.policy.rewrite_documents.home_quote_proposal import (
     get_home_quote_proposal_email_draft,
     print_home_quote_proposal,
@@ -854,6 +856,61 @@ def generate_quote_auto_binder_route(
             error_type=type(error).__name__,
         )
         return _error_response("The auto binder could not be generated.", 500)
+    return {
+        "success": True,
+        "data": {
+            "document": document.to_dict(),
+            "download_url": f"/api/documents/{document.id}/download",
+        },
+    }
+
+
+@router.post(
+    _QUOTE_BASE + "/home-binder",
+    response_model=RewriteGeneratedDocumentEnvelope,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_quote_home_binder_route(
+    customer_code: str,
+    quote_id: int,
+    payload: RewriteHomeBinderGenerateRequest,
+    actor: models.User = Depends(require_permission("documents.generate")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+
+    revision = None
+    if not payload.saved_quote:
+        revision, _cancellation, err = _resolve_revision_or_cancellation(
+            session, quote=quote, revision_id=payload.revision_id, cancellation_id=None
+        )
+        if err is not None:
+            return err
+
+    try:
+        document = generate_home_binder(
+            quote,
+            payload.location_keys,
+            revision=revision,
+            saved_quote=payload.saved_quote,
+            version=payload.version,
+        )
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
+    except Exception as error:
+        session.rollback()
+        logger.error(
+            "rewrite.documents.home_binder_failed",
+            quote_id=quote_id,
+            revision_id=payload.revision_id,
+            error_type=type(error).__name__,
+        )
+        return _error_response("The home binder could not be generated.", 500)
     return {
         "success": True,
         "data": {

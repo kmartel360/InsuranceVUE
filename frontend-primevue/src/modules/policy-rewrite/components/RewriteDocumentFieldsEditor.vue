@@ -29,6 +29,8 @@ import {
   mappingOptionGroups,
   mappingSuggestions,
   MAX_INPUT_FIELDS,
+  moveInputFieldToSection,
+  normalizeSectionName,
   rowStatus,
   withInputType,
   withItem,
@@ -123,6 +125,25 @@ const inputBindings = computed(() => existingInputBindingOptions(props.inputFiel
 const inputsByKey = computed(
   () => new Map(props.inputFields.map((field, index) => [field.key, { field, index }])),
 );
+const existingInputSections = computed(() => {
+  const seen = new Set<string>();
+  for (const field of props.inputFields) {
+    const trimmed = normalizeSectionName(field.section);
+    if (trimmed) seen.add(trimmed);
+  }
+  return [...seen];
+});
+const quickSectionDrafts = ref<Record<string, string>>({});
+
+function commitQuickSection(key: string) {
+  const entry = inputsByKey.value.get(key);
+  if (!entry || !(key in quickSectionDrafts.value)) return;
+  const nextSection = normalizeSectionName(quickSectionDrafts.value[key]);
+  const { [key]: _dropped, ...rest } = quickSectionDrafts.value;
+  quickSectionDrafts.value = rest;
+  if (nextSection === normalizeSectionName(entry.field.section)) return;
+  setInputs(moveInputFieldToSection(props.inputFields, entry.index, nextSection));
+}
 
 const usedByMap = computed(() => {
   const map: Record<string, string[]> = {};
@@ -592,11 +613,15 @@ function microMarkClass(fieldKind: DocumentFieldKind, needsAttention: boolean): 
 }
 
 function summaryBadgeClass(fieldKind: DocumentFieldKind, needsAttention: boolean): string {
-  if (needsAttention) return "border-red-200 bg-red-50 text-red-700";
-  if (fieldKind === "data") return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  if (needsAttention) {
+    return "border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300";
+  }
+  if (fieldKind === "data") {
+    return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300";
+  }
   if (fieldKind === "input") return "border-surface-300 bg-surface-100 text-surface-900";
   if (fieldKind === "blank") return "border-surface-200 bg-surface-50 text-surface-500";
-  return "border-amber-200 bg-amber-50 text-amber-800";
+  return "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200";
 }
 </script>
 
@@ -615,8 +640,8 @@ function summaryBadgeClass(fieldKind: DocumentFieldKind, needsAttention: boolean
     <template v-if="mode === 'data'">
       <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
       <div v-else-if="loading" class="space-y-2.5" aria-busy="true">
-        <Skeleton height="3rem" />
-        <Skeleton v-for="placeholder in 4" :key="placeholder" height="3.25rem" />
+        <Skeleton height="3rem" border-radius="2px" />
+        <Skeleton v-for="placeholder in 4" :key="placeholder" height="3.25rem" border-radius="2px" />
       </div>
 
       <template v-else>
@@ -1265,15 +1290,28 @@ function summaryBadgeClass(fieldKind: DocumentFieldKind, needsAttention: boolean
                       <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                         Section
                       </label>
+                      <datalist :id="`${id}-quick-sections`">
+                        <option v-for="sec in existingInputSections" :key="sec" :value="sec" />
+                      </datalist>
                       <InputText
-                        :model-value="inputsByKey.get(linkedInputKey(row)!)!.field.section ?? ''"
+                        :model-value="
+                          quickSectionDrafts[linkedInputKey(row)!] ??
+                          (inputsByKey.get(linkedInputKey(row)!)!.field.section ?? '')
+                        "
+                        :list="`${id}-quick-sections`"
                         placeholder="e.g. Certificate holder"
                         size="small"
                         class="w-full"
                         :disabled="disabled"
                         @update:model-value="
-                          updateLinkedInput(linkedInputKey(row)!, { section: $event ?? '' })
+                          (val) =>
+                            (quickSectionDrafts = {
+                              ...quickSectionDrafts,
+                              [linkedInputKey(row)!]: val ?? '',
+                            })
                         "
+                        @blur="commitQuickSection(linkedInputKey(row)!)"
+                        @keyup.enter="commitQuickSection(linkedInputKey(row)!)"
                       />
                     </div>
                   </div>

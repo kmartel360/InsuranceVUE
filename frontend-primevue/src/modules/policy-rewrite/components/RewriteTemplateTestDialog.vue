@@ -322,11 +322,8 @@ onUnmounted(clearPreview);
     <div class="grid gap-5 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
       <!-- Left: Test configuration -->
       <div class="space-y-4">
-        <div
-          v-if="hasDraftChanges"
-          class="flex items-start gap-2 rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-3 py-2 text-xs text-amber-800"
-        >
-          <span class="mt-1 h-1.5 w-1.5 shrink-0 bg-amber-500" />
+        <div v-if="hasDraftChanges" class="im-alert-bar justify-start!">
+          <span class="h-1.5 w-1.5 shrink-0 bg-amber-500" />
           <span>
             Testing your <strong>unsaved edits</strong>. No document or audit entry is saved to the
             client record.
@@ -369,7 +366,7 @@ onUnmounted(clearPreview);
             {{ sourcesError }}
           </Message>
           <div v-else-if="sourcesLoading" class="space-y-2">
-            <Skeleton height="2.25rem" />
+            <Skeleton height="2.25rem" border-radius="2px" />
           </div>
           <Message v-else-if="sources.length === 0" severity="warn" :closable="false">
             No saved policies or quotes match this template's source. Try a different search or

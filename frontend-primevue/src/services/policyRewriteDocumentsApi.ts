@@ -188,6 +188,10 @@ export type RewriteLiabilitySlipsPayload = { vehicle_keys: string[] } & (
   | { revision_id: number }
 );
 export type RewriteAutoBinderPayload = RewriteLiabilitySlipsPayload;
+export type RewriteHomeBinderPayload = { location_keys: string[] } & (
+  | { saved_quote: true; version: number }
+  | { revision_id: number }
+);
 export interface RewriteDocumentGeneratePayload {
   template_id: number;
   inputs: RewriteDocumentInputValues;
@@ -437,6 +441,19 @@ export const policyRewriteDocumentsApi = {
     return (
       await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
         `${quoteBase(customerCode, quoteId)}/auto-binder`,
+        payload,
+      )
+    ).data.data;
+  },
+
+  async generateHomeBinder(
+    customerCode: string,
+    quoteId: number,
+    payload: RewriteHomeBinderPayload,
+  ): Promise<RewriteGenerateDocumentResult> {
+    return (
+      await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
+        `${quoteBase(customerCode, quoteId)}/home-binder`,
         payload,
       )
     ).data.data;

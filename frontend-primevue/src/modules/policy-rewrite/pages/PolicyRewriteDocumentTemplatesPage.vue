@@ -137,39 +137,46 @@ function created(template: RewriteDocumentTemplate) {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex items-start justify-between gap-4">
+  <div class="space-y-4">
+    <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h2 class="m-0 text-xl font-semibold text-surface-900">Rewrite Document Templates</h2>
-        <p class="m-0 mt-0.5 text-sm text-surface-500">
-          Word and fillable PDF templates for documents generated from rewrite policies.
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
+          Policy Document Templates
+        </h2>
+        <p class="m-0 mt-0.5 text-xs text-surface-500">
+          Word and fillable PDF templates for documents generated from policies and quotes.
         </p>
       </div>
       <Button label="Upload template" icon="pi pi-upload" size="small" @click="showUpload = true" />
     </div>
 
-    <div class="flex flex-wrap items-center gap-4">
-      <div class="flex items-center gap-2">
-        <ToggleSwitch v-model="showInactive" input-id="rewrite-templates-show-inactive" />
-        <label
-          for="rewrite-templates-show-inactive"
-          class="cursor-pointer select-none text-sm text-surface-700"
-        >
-          Show inactive templates
-        </label>
+    <section class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+      <div class="flex flex-wrap items-center gap-4">
+        <Select
+          v-model="purposeFilter"
+          :options="purposeOptions"
+          option-label="label"
+          option-value="value"
+          placeholder="All purposes"
+          aria-label="Filter by purpose"
+          show-clear
+          size="small"
+          class="w-56"
+        />
+        <div class="flex items-center gap-2">
+          <ToggleSwitch v-model="showInactive" input-id="rewrite-templates-show-inactive" />
+          <label
+            for="rewrite-templates-show-inactive"
+            class="cursor-pointer select-none text-xs font-medium text-surface-700"
+          >
+            Show inactive templates
+          </label>
+        </div>
       </div>
-      <Select
-        v-model="purposeFilter"
-        :options="purposeOptions"
-        option-label="label"
-        option-value="value"
-        placeholder="All purposes"
-        aria-label="Filter by purpose"
-        show-clear
-        size="small"
-        class="w-56"
-      />
-    </div>
+      <span v-if="templates" class="text-xs tabular-nums text-surface-500">
+        {{ visibleTemplates.length }} {{ visibleTemplates.length === 1 ? "template" : "templates" }}
+      </span>
+    </section>
 
     <div
       v-if="loading && templates === null"
@@ -177,9 +184,9 @@ function created(template: RewriteDocumentTemplate) {
       aria-label="Loading templates"
       class="space-y-2"
     >
-      <Skeleton height="2.5rem" />
-      <Skeleton height="2.5rem" />
-      <Skeleton height="2.5rem" />
+      <Skeleton height="2.75rem" border-radius="2px" />
+      <Skeleton height="2.75rem" border-radius="2px" />
+      <Skeleton height="2.75rem" border-radius="2px" />
     </div>
 
     <Message v-if="loadError" severity="error" :closable="false">
@@ -195,17 +202,17 @@ function created(template: RewriteDocumentTemplate) {
       </div>
     </Message>
 
-    <DataTable
-      v-if="templates"
-      :value="visibleTemplates"
-      data-key="id"
-      size="small"
-      striped-rows
-      paginator
-      :rows="25"
-      :always-show-paginator="false"
-      :loading="loading"
-    >
+    <section v-if="templates" class="im-panel overflow-hidden">
+      <DataTable
+        :value="visibleTemplates"
+        data-key="id"
+        size="small"
+        striped-rows
+        paginator
+        :rows="25"
+        :always-show-paginator="false"
+        :loading="loading"
+      >
       <template #empty>
         <div class="py-10 text-center text-sm text-surface-500">
           <i class="pi pi-file mb-3 block text-4xl opacity-30" aria-hidden="true" />
@@ -317,7 +324,8 @@ function created(template: RewriteDocumentTemplate) {
           </div>
         </template>
       </Column>
-    </DataTable>
+      </DataTable>
+    </section>
 
     <RewriteTemplateUploadDialog v-model="showUpload" @created="created" />
   </div>

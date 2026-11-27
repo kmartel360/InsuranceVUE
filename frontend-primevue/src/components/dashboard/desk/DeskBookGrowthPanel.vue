@@ -35,22 +35,28 @@
       </div>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col justify-between gap-3">
+    <div
+      class="flex-1 min-h-0 overflow-y-auto flex flex-col justify-between"
+      :class="compact ? 'p-3 gap-2' : 'p-4 gap-3'"
+    >
       <div v-if="loading && !growth" class="space-y-3">
-        <Skeleton height="6rem" />
-        <Skeleton height="2rem" />
+        <Skeleton height="6rem" border-radius="2px" />
+        <Skeleton height="2rem" border-radius="2px" />
       </div>
 
       <template v-else-if="activeWindow">
         <div class="im-kpi-strip flex-1 grid-cols-2">
-          <div class="im-kpi-cell px-3! py-2.5!">
+          <div class="im-kpi-cell" :class="compact ? 'px-2.5! py-1.5!' : 'px-3! py-2.5!'">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[10px] font-semibold uppercase tracking-wider text-surface-500">
                 New Business (NBS)
               </span>
               <span class="h-1.5 w-1.5 rounded-none bg-emerald-600" />
             </div>
-            <p class="m-0 mt-0.5 text-base font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+            <p
+              class="m-0 mt-0.5 font-bold text-emerald-700 dark:text-emerald-400 tabular-nums"
+              :class="compact ? 'text-sm' : 'text-base'"
+            >
               {{ fmtSignedCompact(activeWindow.nbs_premium) }}
             </p>
             <p class="m-0 mt-0.5 text-[11px] text-surface-400 tabular-nums">
@@ -58,7 +64,7 @@
             </p>
           </div>
 
-          <div class="im-kpi-cell px-3! py-2.5!">
+          <div class="im-kpi-cell" :class="compact ? 'px-2.5! py-1.5!' : 'px-3! py-2.5!'">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[10px] font-semibold uppercase tracking-wider text-surface-500">
                 Cancellations (XLC)
@@ -66,8 +72,11 @@
               <span class="h-1.5 w-1.5 rounded-none bg-red-600" />
             </div>
             <p
-              class="m-0 mt-0.5 text-base font-bold tabular-nums"
-              :class="activeWindow.xlc_count > 0 ? 'text-red-600 dark:text-red-400' : 'text-surface-900'"
+              class="m-0 mt-0.5 font-bold tabular-nums"
+              :class="[
+                compact ? 'text-sm' : 'text-base',
+                activeWindow.xlc_count > 0 ? 'text-red-600 dark:text-red-400' : 'text-surface-900',
+              ]"
             >
               {{ activeWindow.xlc_premium === 0 ? "$0" : fmtSignedCompact(activeWindow.xlc_premium) }}
             </p>
@@ -76,14 +85,17 @@
             </p>
           </div>
 
-          <div class="im-kpi-cell px-3! py-2.5!">
+          <div class="im-kpi-cell" :class="compact ? 'px-2.5! py-1.5!' : 'px-3! py-2.5!'">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[10px] font-semibold uppercase tracking-wider text-surface-500">
                 Renewals (RWL)
               </span>
               <span class="h-1.5 w-1.5 rounded-none bg-navy-700" />
             </div>
-            <p class="m-0 mt-0.5 text-base font-bold text-surface-900 tabular-nums">
+            <p
+              class="m-0 mt-0.5 font-bold text-surface-900 tabular-nums"
+              :class="compact ? 'text-sm' : 'text-base'"
+            >
               {{ fmtCompact(activeWindow.rwl_premium) }}
             </p>
             <p class="m-0 mt-0.5 text-[11px] text-surface-400 tabular-nums">
@@ -91,14 +103,17 @@
             </p>
           </div>
 
-          <div class="im-kpi-cell px-3! py-2.5!">
+          <div class="im-kpi-cell" :class="compact ? 'px-2.5! py-1.5!' : 'px-3! py-2.5!'">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[10px] font-semibold uppercase tracking-wider text-surface-500">
                 Endorsements (PCH)
               </span>
               <span class="h-1.5 w-1.5 rounded-none bg-amber-500" />
             </div>
-            <p class="m-0 mt-0.5 text-base font-bold text-surface-900 tabular-nums">
+            <p
+              class="m-0 mt-0.5 font-bold text-surface-900 tabular-nums"
+              :class="compact ? 'text-sm' : 'text-base'"
+            >
               {{ activeWindow.pch_premium === 0 ? "$0" : fmtSignedCompact(activeWindow.pch_premium) }}
             </p>
             <p class="m-0 mt-0.5 text-[11px] text-surface-400 tabular-nums">
@@ -108,7 +123,8 @@
         </div>
 
         <div
-          class="flex items-center justify-between gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2 text-xs"
+          class="flex items-center justify-between gap-2 rounded-[2px] border border-surface-200 bg-surface-50 text-xs"
+          :class="compact ? 'px-2.5 py-1.5' : 'px-3 py-2'"
         >
           <span class="text-surface-600">Net policy &amp; premium movement ({{ activeRangeLabel }})</span>
           <span
@@ -136,6 +152,7 @@ import type { DeskBookGrowth } from "@/services/dashboardDeskApi";
 const props = defineProps<{
   growth: DeskBookGrowth | null;
   loading: boolean;
+  compact?: boolean;
 }>();
 
 type RangeKey = "d30" | "d90" | "ytd";

@@ -15,8 +15,41 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <p class="text-sm font-semibold text-surface-900 m-0">{{ card.title }}</p>
+            <div
+              v-if="card.canToggleSize"
+              class="inline-flex rounded border border-surface-200 bg-surface-100 p-0.5 text-[10px]"
+              role="group"
+              :aria-label="`${card.title} height`"
+            >
+              <button
+                type="button"
+                class="rounded-[2px] border-0 px-1.5 py-0.5 cursor-pointer transition-colors"
+                :class="
+                  card.size === 'compact'
+                    ? 'bg-surface-0 font-semibold text-surface-900'
+                    : 'bg-transparent font-medium text-surface-500 hover:text-surface-900'
+                "
+                :aria-pressed="card.size === 'compact'"
+                @click="$emit('set-size', card.id, 'compact')"
+              >
+                Compact
+              </button>
+              <button
+                type="button"
+                class="rounded-[2px] border-0 px-1.5 py-0.5 cursor-pointer transition-colors"
+                :class="
+                  card.size === 'standard'
+                    ? 'bg-surface-0 font-semibold text-surface-900'
+                    : 'bg-transparent font-medium text-surface-500 hover:text-surface-900'
+                "
+                :aria-pressed="card.size === 'standard'"
+                @click="$emit('set-size', card.id, 'standard')"
+              >
+                Standard
+              </button>
+            </div>
             <span
-              v-if="card.sizeLabel"
+              v-else-if="card.sizeLabel"
               class="rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-[10px] font-semibold text-surface-500"
             >
               {{ card.sizeLabel }}
@@ -57,6 +90,8 @@ export interface CardDef {
   title: string;
   description: string;
   sizeLabel?: string;
+  size?: "compact" | "standard" | "grow";
+  canToggleSize?: boolean;
 }
 
 defineProps<{
@@ -69,5 +104,6 @@ defineEmits<{
   "update:visible": [value: boolean];
   add: [id: string];
   remove: [id: string];
+  "set-size": [id: string, size: "compact" | "standard"];
 }>();
 </script>

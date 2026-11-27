@@ -181,4 +181,42 @@ describe("RewriteTemplateInputFieldsEditor", () => {
     expect(select(0).props("disabled")).toBe(true);
     expect(checkbox(0, "required")!.props("disabled")).toBe(true);
   });
+
+  it("groups inputs by section, supports drag-and-drop across sections, and keeps new sections in place", async () => {
+    const a = input({ key: "a", label: "First" });
+    const b = input({ key: "b", label: "Second" });
+    const c = input({ key: "c", label: "Third", section: "Footer" });
+    mountEditor([a, b, c]);
+
+    // Putting the first item of the unsectioned group into a new section places it BEFORE the remaining items (not at the bottom)
+    await field(0, "section").setValue("Header");
+    await field(0, "section").trigger("blur");
+    expect(lastEmit().map((f) => [f.key, f.section ?? ""])).toEqual([
+      ["a", "Header"],
+      ["b", ""],
+      ["c", "Footer"],
+    ]);
+
+    // Dragging question "b" (index 1) onto question "c" (index 2, in "Footer") moves it into "Footer"
+    const headers = wrapper.findAll("li > div[draggable='true']");
+    await headers[1]!.trigger("dragstart");
+    const items = wrapper.findAll("li");
+    await items[2]!.trigger("dragover", { clientY: 0 });
+    await items[2]!.trigger("drop");
+    expect(lastEmit().map((f) => [f.key, f.section ?? ""])).toEqual([
+      ["a", ""],
+      ["b", "Footer"],
+      ["c", "Footer"],
+    ]);
+  });
+
+  it("reorders entire sections together", async () => {
+    const a = input({ key: "a", label: "A", section: "Bank" });
+    const b = input({ key: "b", label: "B", section: "Bank" });
+    const c = input({ key: "c", label: "C", section: "Holder" });
+    mountEditor([a, b, c]);
+
+    await button("Move section Bank down").trigger("click");
+    expect(lastEmit().map((f) => f.key)).toEqual(["c", "a", "b"]);
+  });
 });

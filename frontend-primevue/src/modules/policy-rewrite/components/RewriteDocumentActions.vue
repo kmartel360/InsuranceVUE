@@ -14,6 +14,7 @@ import type { RewriteDocumentContext } from "../services/documentGeneration";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 import RewriteLiabilitySlipsDialog from "./RewriteLiabilitySlipsDialog.vue";
 import RewriteAutoBinderDialog from "./RewriteAutoBinderDialog.vue";
+import RewriteHomeBinderDialog from "./RewriteHomeBinderDialog.vue";
 import RewriteAutoQuoteEmailDialog from "./RewriteAutoQuoteEmailDialog.vue";
 
 const props = defineProps<{
@@ -24,6 +25,7 @@ const props = defineProps<{
   menuMode?: boolean;
   liabilitySlips?: boolean;
   autoBinder?: boolean;
+  homeBinder?: boolean;
   quoteProposal?: boolean;
   initialSourceKey?: string;
   disabled?: boolean;
@@ -32,6 +34,7 @@ const emit = defineEmits<{ generated: [document: RewriteGeneratedDocument] }>();
 const showDocument = ref(false);
 const showSlips = ref(false);
 const showBinder = ref(false);
+const showHomeBinderDialog = ref(false);
 const showQuoteEmail = ref(false);
 const downloadingProposal = ref(false);
 const docsMenuRef = ref();
@@ -53,6 +56,9 @@ const proposalContractType = computed<"auto" | "home" | null>(() => {
 const showQuoteProposal = computed(() => proposalContractType.value !== null);
 const showAutoBinder = computed(
   () => Boolean(props.autoBinder) && props.context?.contractType === "auto",
+);
+const showHomeBinder = computed(
+  () => Boolean(props.homeBinder) && props.context?.contractType === "home",
 );
 
 function proposalSource(): RewriteAutoQuoteProposalSource {
@@ -122,6 +128,16 @@ const docsMenuItems = computed<MenuItem[]>(() => {
       },
     });
   }
+  if (showHomeBinder.value) {
+    policyDocItems.push({
+      label: "Home Binder",
+      icon: "pi pi-file-check",
+      disabled: Boolean(props.disabled),
+      command: () => {
+        showHomeBinderDialog.value = true;
+      },
+    });
+  }
   if (props.liabilitySlips) {
     policyDocItems.push({
       label: "Pink Slips / Liability Slips",
@@ -182,6 +198,7 @@ watch(
     showDocument.value = false;
     showSlips.value = false;
     showBinder.value = false;
+    showHomeBinderDialog.value = false;
     showQuoteEmail.value = false;
   },
 );
@@ -249,6 +266,20 @@ watch(
         @click.stop="showBinder = true"
       />
       <Button
+        v-if="showHomeBinder"
+        :label="compact ? undefined : 'Home binder'"
+        icon="pi pi-file-check"
+        aria-label="Home binder"
+        title="Generate home insurance binder"
+        severity="secondary"
+        :disabled="disabled"
+        :text="compact"
+        :rounded="compact"
+        :outlined="!compact"
+        :size="compact ? 'small' : undefined"
+        @click.stop="showHomeBinderDialog = true"
+      />
+      <Button
         v-if="liabilitySlips"
         :label="compact ? undefined : 'Liability slips'"
         icon="pi pi-id-card"
@@ -297,6 +328,14 @@ watch(
     <RewriteAutoBinderDialog
       v-if="showBinder"
       v-model="showBinder"
+      :customer-code="customerCode"
+      :quote-id="quoteId"
+      :initial-source-key="initialSourceKey"
+      @generated="emit('generated', $event)"
+    />
+    <RewriteHomeBinderDialog
+      v-if="showHomeBinderDialog"
+      v-model="showHomeBinderDialog"
       :customer-code="customerCode"
       :quote-id="quoteId"
       :initial-source-key="initialSourceKey"

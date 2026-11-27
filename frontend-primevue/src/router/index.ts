@@ -351,18 +351,6 @@ const router = createRouter({
           meta: { requiresAdmin: true },
         },
         {
-          path: "admin/vueform-sandbox",
-          name: "admin-vueform-sandbox",
-          component: () => import("@/pages/admin/VueformSandboxPage.vue"),
-          meta: { title: "Vueform Sandbox", requiresAdmin: true },
-        },
-        {
-          path: "admin/gridstack-sandbox",
-          name: "admin-gridstack-sandbox",
-          component: () => import("@/pages/admin/GridStackSandboxPage.vue"),
-          meta: { title: "GridStack Sandbox", requiresAdmin: true },
-        },
-        {
           path: "admin/commercial-coverage-gaps",
           name: "admin-commercial-coverage-gaps",
           redirect: "/admin/coverage-builder-rewrite",

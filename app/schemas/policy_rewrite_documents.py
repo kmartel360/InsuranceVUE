@@ -253,6 +253,24 @@ class RewriteAutoBinderGenerateRequest(StrictModel):
         return self
 
 
+class RewriteHomeBinderGenerateRequest(StrictModel):
+    location_keys: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(min_length=1)
+    saved_quote: bool = False
+    revision_id: PositiveStrictInt | None = None
+    version: PositiveStrictInt | None = None
+
+    @model_validator(mode="after")
+    def _validate_source_and_selection(self) -> RewriteHomeBinderGenerateRequest:
+        has_revision = self.revision_id is not None
+        if int(self.saved_quote) + int(has_revision) != 1:
+            raise ValueError("Select exactly one saved quote or issued revision.")
+        if self.saved_quote and self.version is None:
+            raise ValueError("Reload the saved source before generating a home binder.")
+        if len(self.location_keys) != len(set(self.location_keys)):
+            raise ValueError("Select each location only once.")
+        return self
+
+
 class RewriteAutoRemarksPrintQuery(_StrictQueryModel):
     saved_quote: bool = False
     revision_id: int | None = Field(default=None, ge=1)

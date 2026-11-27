@@ -5,7 +5,7 @@
         <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Commission &amp; Statement Watch
         </h3>
-        <p class="m-0 text-xs text-surface-400">
+        <p v-if="!compact" class="m-0 text-xs text-surface-400">
           Reconciliation status for the last 3 prior statement months
         </p>
       </div>
@@ -17,9 +17,9 @@
       </RouterLink>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col">
+    <div class="flex-1 min-h-0 overflow-y-auto flex flex-col" :class="compact ? 'p-2.5' : 'p-4'">
       <div v-if="loading && !watchData" class="space-y-2.5">
-        <Skeleton v-for="n in 3" :key="n" height="3rem" />
+        <Skeleton v-for="n in 3" :key="n" height="3rem" border-radius="2px" />
       </div>
 
       <div
@@ -29,16 +29,25 @@
         No confirmed prior-month statement transactions to reconcile.
       </div>
 
-      <div v-else class="flex-1 flex flex-col justify-between gap-2.5">
+      <div
+        v-else
+        class="flex-1 flex flex-col justify-between"
+        :class="compact ? 'gap-1.5' : 'gap-2.5'"
+      >
         <RouterLink
           v-for="m in watchData.months"
           :key="m.statement_month"
           :to="`/rewrite-earnings/${m.payment_month}`"
-          class="block rounded-[2px] border border-surface-200 px-3 py-2.5 no-underline transition-colors hover:border-surface-300 hover:bg-surface-50"
+          class="block rounded-[2px] border border-surface-200 no-underline transition-colors hover:border-surface-300 hover:bg-surface-50"
+          :class="compact ? 'px-2.5 py-1.5' : 'px-3 py-2.5'"
         >
           <div class="flex items-baseline justify-between gap-2">
             <div class="min-w-0">
-              <span class="text-sm font-semibold text-surface-900">{{ m.payment_label }} pay</span>
+              <span
+                class="font-semibold text-surface-900"
+                :class="compact ? 'text-xs' : 'text-sm'"
+                >{{ m.payment_label }} pay</span
+              >
               <span class="text-xs text-surface-400 ml-1.5">({{ m.statement_label }} stmt)</span>
             </div>
             <span
@@ -56,7 +65,10 @@
             <span v-else class="text-xs text-surface-400 shrink-0">No entries</span>
           </div>
 
-          <div v-if="m.total_count > 0" class="mt-2 space-y-1">
+          <div
+            v-if="m.total_count > 0"
+            :class="compact ? 'mt-1 space-y-0.5' : 'mt-2 space-y-1'"
+          >
             <div class="h-1.5 w-full overflow-hidden rounded-[2px] bg-surface-100">
               <div
                 class="h-full transition-all"
@@ -82,6 +94,7 @@ import type { DeskCommissionWatch } from "@/services/dashboardDeskApi";
 defineProps<{
   watchData: DeskCommissionWatch | null;
   loading: boolean;
+  compact?: boolean;
 }>();
 
 function fmtCurrency(val: number): string {

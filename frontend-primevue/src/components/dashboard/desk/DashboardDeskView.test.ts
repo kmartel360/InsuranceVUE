@@ -572,6 +572,9 @@ describe("DashboardDeskView", () => {
       "compact",
     );
     expect(wrapper.find('[data-widget-id="monthly-earnings"]').attributes("data-card-size")).toBe(
+      "compact",
+    );
+    expect(wrapper.find('[data-widget-id="yearly-earnings"]').attributes("data-card-size")).toBe(
       "standard",
     );
     expect(wrapper.find('[data-widget-id="book-growth"]').attributes("data-card-size")).toBe(
@@ -584,12 +587,35 @@ describe("DashboardDeskView", () => {
       "grow",
     );
 
-    // Customize mode enables drag handles, hides a card, persists layout, and resets to default
+    // Customize mode enables drag handles, toggles Compact/Standard for non-scrollable cards, hides a card, persists layout, and resets to default
     const customizeBtn = wrapper.findAll("button").find((b) => b.text().includes("Customize"))!;
     await customizeBtn.trigger("click");
     await flushPromises();
 
     expect(wrapper.find('[data-testid="desk-customize-banner"]').exists()).toBe(true);
+
+    // Non-scrollable cards offer Compact/Standard toggle; scrollable cards do not
+    const monthlyStdBtn = wrapper.find('button[aria-label="Set Monthly Earnings to Standard"]');
+    expect(monthlyStdBtn.exists()).toBe(true);
+    expect(wrapper.find('button[aria-label="Set Action Queue to Compact"]').exists()).toBe(false);
+
+    await monthlyStdBtn.trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-widget-id="monthly-earnings"]').attributes("data-card-size")).toBe(
+      "standard",
+    );
+    expect(wrapper.text()).toContain("Effective commission rate");
+
+    const growthCompactBtn = wrapper.find(
+      'button[aria-label="Set Book Growth & Policy Flow to Compact"]',
+    );
+    expect(growthCompactBtn.exists()).toBe(true);
+    await growthCompactBtn.trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-widget-id="book-growth"]').attributes("data-card-size")).toBe(
+      "compact",
+    );
+
     const hideYearlyBtn = wrapper.find('button[aria-label="Hide Yearly Earnings"]');
     expect(hideYearlyBtn.exists()).toBe(true);
     await hideYearlyBtn.trigger("click");
@@ -598,13 +624,22 @@ describe("DashboardDeskView", () => {
     expect(wrapper.find('[data-widget-id="yearly-earnings"]').exists()).toBe(false);
     const saved = JSON.parse(localStorage.getItem("dashboardDeskLayout") || "{}") as {
       rail?: string[];
+      sizes?: Record<string, string>;
     };
     expect(saved.rail).not.toContain("yearly-earnings");
+    expect(saved.sizes?.["monthly-earnings"]).toBe("standard");
+    expect(saved.sizes?.["book-growth"]).toBe("compact");
 
     const resetBtn = wrapper.findAll("button").find((b) => b.text().includes("Reset Default"))!;
     await resetBtn.trigger("click");
     await flushPromises();
     expect(wrapper.find('[data-widget-id="yearly-earnings"]').exists()).toBe(true);
+    expect(wrapper.find('[data-widget-id="monthly-earnings"]').attributes("data-card-size")).toBe(
+      "compact",
+    );
+    expect(wrapper.find('[data-widget-id="book-growth"]').attributes("data-card-size")).toBe(
+      "standard",
+    );
 
     // A/B toggle emits switch-classic
     const classicBtn = wrapper.findAll("button").find((b) => b.text().trim() === "Classic");

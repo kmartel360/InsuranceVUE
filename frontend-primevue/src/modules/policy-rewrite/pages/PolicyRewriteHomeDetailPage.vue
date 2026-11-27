@@ -256,6 +256,7 @@ onActivated(() => {
               "
               menu-mode
               quote-proposal
+              home-binder
               @generated="documentsRefresh++"
             />
             <Button

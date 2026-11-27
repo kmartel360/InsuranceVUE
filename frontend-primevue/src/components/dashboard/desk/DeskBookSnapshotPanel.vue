@@ -15,7 +15,10 @@
       </RouterLink>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col justify-between gap-3">
+    <div
+      class="flex-1 min-h-0 overflow-y-auto flex flex-col justify-between"
+      :class="compact ? 'p-3.5 gap-2.5' : 'p-4 gap-3.5'"
+    >
       <div v-if="loading && !snapshot" class="space-y-3">
         <Skeleton height="4.25rem" />
         <Skeleton height="2.25rem" />
@@ -148,6 +151,7 @@ import type { DeskBookSnapshot } from "@/services/dashboardDeskApi";
 defineProps<{
   snapshot: DeskBookSnapshot | null;
   loading: boolean;
+  compact?: boolean;
 }>();
 
 function fmtCurrency(val: number): string {

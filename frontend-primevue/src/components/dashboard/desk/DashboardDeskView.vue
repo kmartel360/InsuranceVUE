@@ -118,8 +118,9 @@
     >
       <span>
         <strong class="font-semibold text-surface-900">Customize My Desk:</strong>
-        Drag any card by its grip bar to reorder or move between Full-Width Top, Main Column, Right
-        Rail, and Bottom Grid. Changes save automatically.
+        Drag any card by its grip bar to reorder across zones, and switch non-scrollable cards
+        between <strong>Compact</strong> and <strong>Standard</strong> height. Changes save
+        automatically.
       </span>
       <span class="tabular-nums text-surface-500">
         {{ activeWidgetIds.length }} of {{ allWidgetDefs.length }} cards visible
@@ -180,7 +181,7 @@
           :key="id"
           :widget-id="id"
           :title="widgetTitleMap[id]"
-          :size="widgetSizeMap[id]"
+          :size="effectiveWidgetSize(id)"
           :edit-mode="editMode"
           :summary="summary"
           :loading-summary="loadingSummary"
@@ -191,6 +192,7 @@
           :busy-ids="busyIds"
           :month-label="monthLabel"
           @remove="removeWidget"
+          @set-size="setWidgetSize"
           @close-activity="openCloseActivity"
           @edit-activity="openEditActivity"
           @renewal-status="onUpdateRenewalStatus"
@@ -243,7 +245,7 @@
             :key="id"
             :widget-id="id"
             :title="widgetTitleMap[id]"
-            :size="widgetSizeMap[id]"
+            :size="effectiveWidgetSize(id)"
             :edit-mode="editMode"
             :summary="summary"
             :loading-summary="loadingSummary"
@@ -254,6 +256,7 @@
             :busy-ids="busyIds"
             :month-label="monthLabel"
             @remove="removeWidget"
+            @set-size="setWidgetSize"
             @close-activity="openCloseActivity"
             @edit-activity="openEditActivity"
             @renewal-status="onUpdateRenewalStatus"
@@ -301,7 +304,7 @@
             :key="id"
             :widget-id="id"
             :title="widgetTitleMap[id]"
-            :size="widgetSizeMap[id]"
+            :size="effectiveWidgetSize(id)"
             :edit-mode="editMode"
             :summary="summary"
             :loading-summary="loadingSummary"
@@ -312,6 +315,7 @@
             :busy-ids="busyIds"
             :month-label="monthLabel"
             @remove="removeWidget"
+            @set-size="setWidgetSize"
             @close-activity="openCloseActivity"
             @edit-activity="openEditActivity"
             @renewal-status="onUpdateRenewalStatus"
@@ -356,7 +360,7 @@
           :key="id"
           :widget-id="id"
           :title="widgetTitleMap[id]"
-          :size="widgetSizeMap[id]"
+          :size="effectiveWidgetSize(id)"
           :edit-mode="editMode"
           :summary="summary"
           :loading-summary="loadingSummary"
@@ -367,6 +371,7 @@
           :busy-ids="busyIds"
           :month-label="monthLabel"
           @remove="removeWidget"
+          @set-size="setWidgetSize"
           @close-activity="openCloseActivity"
           @edit-activity="openEditActivity"
           @renewal-status="onUpdateRenewalStatus"
@@ -404,10 +409,11 @@
     />
     <CardPickerDialog
       v-model:visible="showCardPicker"
-      :all-card-defs="allWidgetDefs"
+      :all-card-defs="pickerCardDefs"
       :active-ids="activeWidgetIds"
       @add="addWidget"
       @remove="removeWidgetByString"
+      @set-size="setWidgetSizeByString"
     />
   </div>
 </template>
@@ -484,7 +490,7 @@ const rawWidgetDefs: Array<Omit<DeskWidgetDef, "sizeLabel">> = [
     title: "Monthly Earnings",
     description: "Current statement month NBS/RWL breakdown, next payment estimate, and unreconciled alert",
     defaultZone: "rail",
-    size: "standard",
+    size: "compact",
   },
   {
     id: "yearly-earnings",
@@ -612,12 +618,15 @@ const V2_NEW_WIDGETS: Array<{ id: DeskWidgetId; zone: "main" | "rail" | "bottom"
   { id: "prospect-pipeline", zone: "bottom" },
 ];
 
+type FixedDeskCardSize = "compact" | "standard";
+
 interface DeskLayoutState {
   version: 2;
   top: DeskWidgetId[];
   main: DeskWidgetId[];
   rail: DeskWidgetId[];
   bottom: DeskWidgetId[];
+  sizes?: Partial<Record<DeskWidgetId, FixedDeskCardSize>>;
 }
 
 function createDefaultLayout(): DeskLayoutState {
@@ -642,11 +651,16 @@ function createDefaultLayout(): DeskLayoutState {
       "recent-activity",
       "cross-sell",
     ],
+    sizes: {},
   };
 }
 
 function isDeskWidgetId(value: unknown): value is DeskWidgetId {
   return typeof value === "string" && validWidgetIds.has(value as DeskWidgetId);
+}
+
+function isFixedDeskCardSize(value: unknown): value is FixedDeskCardSize {
+  return value === "compact" || value === "standard";
 }
 
 function loadDeskLayout(): DeskLayoutState {
@@ -659,6 +673,7 @@ function loadDeskLayout(): DeskLayoutState {
       main?: unknown;
       rail?: unknown;
       bottom?: unknown;
+      sizes?: unknown;
     };
     if (parsed.version !== 1 && parsed.version !== 2) return createDefaultLayout();
 
@@ -675,12 +690,22 @@ function loadDeskLayout(): DeskLayoutState {
       return out;
     };
 
+    const sizes: Partial<Record<DeskWidgetId, FixedDeskCardSize>> = {};
+    if (parsed.sizes && typeof parsed.sizes === "object" && !Array.isArray(parsed.sizes)) {
+      for (const [key, val] of Object.entries(parsed.sizes as Record<string, unknown>)) {
+        if (isDeskWidgetId(key) && widgetSizeMap[key] !== "grow" && isFixedDeskCardSize(val)) {
+          sizes[key] = val;
+        }
+      }
+    }
+
     const layout: DeskLayoutState = {
       version: 2,
       top: sanitize(parsed.top),
       main: sanitize(parsed.main),
       rail: sanitize(parsed.rail),
       bottom: sanitize(parsed.bottom),
+      sizes,
     };
 
     // Upgrade v1 custom layouts cleanly: preserve custom arrangement and append the 7 new shortlisted cards
@@ -706,9 +731,30 @@ const topWidgets = ref<DeskWidgetId[]>(initialLayout.top);
 const mainWidgets = ref<DeskWidgetId[]>(initialLayout.main);
 const railWidgets = ref<DeskWidgetId[]>(initialLayout.rail);
 const bottomWidgets = ref<DeskWidgetId[]>(initialLayout.bottom);
+const widgetSizeOverrides = ref<Partial<Record<DeskWidgetId, FixedDeskCardSize>>>(
+  initialLayout.sizes ?? {},
+);
 
 const editMode = ref(false);
 const showCardPicker = ref(false);
+
+function effectiveWidgetSize(id: DeskWidgetId): DeskCardSize {
+  const base = widgetSizeMap[id];
+  if (base === "grow") return "grow";
+  return widgetSizeOverrides.value[id] ?? base;
+}
+
+const pickerCardDefs = computed<CardDef[]>(() =>
+  allWidgetDefs.map((w) => {
+    const size = effectiveWidgetSize(w.id);
+    return {
+      ...w,
+      size,
+      sizeLabel: DESK_CARD_SIZE_LABELS[size],
+      canToggleSize: w.size !== "grow",
+    };
+  }),
+);
 
 const activeWidgetIds = computed<DeskWidgetId[]>(() => [
   ...topWidgets.value,
@@ -724,6 +770,7 @@ function persistDeskLayout() {
     main: mainWidgets.value,
     rail: railWidgets.value,
     bottom: bottomWidgets.value,
+    sizes: widgetSizeOverrides.value,
   };
   try {
     localStorage.setItem(DESK_LAYOUT_STORAGE_KEY, JSON.stringify(payload));
@@ -732,7 +779,26 @@ function persistDeskLayout() {
   }
 }
 
-watch([topWidgets, mainWidgets, railWidgets, bottomWidgets], persistDeskLayout, { deep: true });
+watch(
+  [topWidgets, mainWidgets, railWidgets, bottomWidgets, widgetSizeOverrides],
+  persistDeskLayout,
+  { deep: true },
+);
+
+function setWidgetSize(id: DeskWidgetId, size: FixedDeskCardSize) {
+  if (widgetSizeMap[id] === "grow") return;
+  const next = { ...widgetSizeOverrides.value };
+  if (size === widgetSizeMap[id]) {
+    delete next[id];
+  } else {
+    next[id] = size;
+  }
+  widgetSizeOverrides.value = next;
+}
+
+function setWidgetSizeByString(id: string, size: FixedDeskCardSize) {
+  if (isDeskWidgetId(id)) setWidgetSize(id, size);
+}
 
 function toggleEditMode() {
   editMode.value = !editMode.value;
@@ -767,6 +833,7 @@ function resetLayout() {
   mainWidgets.value = def.main;
   railWidgets.value = def.rail;
   bottomWidgets.value = def.bottom;
+  widgetSizeOverrides.value = {};
   toast.add({ severity: "success", summary: "Dashboard layout reset", life: 2200 });
 }
 

@@ -266,13 +266,8 @@ function adjustZoom(delta: number) {
 </script>
 
 <template>
-  <section
-    aria-label="Source PDF reference"
-    class="rounded-[2px] border border-surface-200 bg-surface-0"
-  >
-    <div
-      class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 bg-surface-50 px-2.5 py-1.5"
-    >
+  <section aria-label="Source PDF reference" class="im-panel overflow-hidden">
+    <div class="im-panel-header flex-wrap px-2.5! py-1.5!">
       <div class="flex items-center gap-1">
         <Button
           icon="pi pi-chevron-left"
@@ -339,7 +334,7 @@ function adjustZoom(delta: number) {
     <div class="max-h-[75vh] overflow-auto bg-surface-100/60 p-2">
       <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
       <div v-if="loading" role="status" aria-label="Loading source PDF">
-        <Skeleton height="28rem" />
+        <Skeleton height="28rem" border-radius="2px" />
       </div>
       <div ref="host" class="min-w-0">
         <div

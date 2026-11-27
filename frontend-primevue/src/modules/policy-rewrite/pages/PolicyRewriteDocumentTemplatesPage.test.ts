@@ -231,7 +231,7 @@ describe("PolicyRewriteDocumentTemplatesPage", () => {
   describe("loading", () => {
     it("titles the page", async () => {
       await open();
-      expect(wrapper.find("h2").text()).toBe("Rewrite Document Templates");
+      expect(wrapper.find("h2").text()).toBe("Policy Document Templates");
     });
 
     it("lists the active templates when opened", async () => {

@@ -17,17 +17,23 @@
       </RouterLink>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col justify-between gap-3">
+    <div
+      class="flex-1 min-h-0 overflow-y-auto flex flex-col justify-between"
+      :class="compact ? 'p-3 gap-2' : 'p-4 gap-3'"
+    >
       <div v-if="loading && !ytd" class="space-y-3">
-        <Skeleton height="3.25rem" />
-        <Skeleton height="3rem" />
+        <Skeleton height="3.25rem" border-radius="2px" />
+        <Skeleton height="3rem" border-radius="2px" />
       </div>
 
       <template v-else-if="ytd">
         <!-- YTD Headline + YoY Delta -->
         <div class="flex items-baseline justify-between gap-3">
           <div>
-            <p class="m-0 text-2xl font-bold tracking-tight text-surface-900 tabular-nums">
+            <p
+              class="m-0 font-bold tracking-tight text-surface-900 tabular-nums"
+              :class="compact ? 'text-xl' : 'text-2xl'"
+            >
               {{ fmtCurrency(ytd.total_commission) }}
             </p>
             <p class="m-0 mt-0.5 text-xs text-surface-500 tabular-nums">
@@ -46,7 +52,7 @@
         <div v-if="trend.length > 1" class="-mx-1">
           <ApexChart
             type="line"
-            height="54"
+            :height="compact ? 32 : 54"
             :options="sparklineOptions"
             :series="sparklineSeries"
           />
@@ -54,32 +60,35 @@
 
         <!-- YTD New Business vs Renewals hairline breakdown -->
         <div class="im-kpi-strip grid-cols-2">
-          <div class="im-kpi-cell px-3! py-2!">
+          <div class="im-kpi-cell" :class="compact ? 'px-2.5! py-1.5!' : 'px-3! py-2!'">
             <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               YTD New Business
             </p>
             <p class="m-0 mt-0.5 text-sm font-bold text-surface-900 tabular-nums">
               {{ fmtCurrency(ytd.new_business_commission) }}
             </p>
-            <p class="m-0 text-[11px] text-surface-400 tabular-nums">
+            <p v-if="!compact" class="m-0 text-[11px] text-surface-400 tabular-nums">
               {{ fmtCurrency(ytd.new_business_premium) }} prem
             </p>
           </div>
-          <div class="im-kpi-cell px-3! py-2!">
+          <div class="im-kpi-cell" :class="compact ? 'px-2.5! py-1.5!' : 'px-3! py-2!'">
             <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               YTD Renewals
             </p>
             <p class="m-0 mt-0.5 text-sm font-bold text-surface-900 tabular-nums">
               {{ fmtCurrency(ytd.renewal_commission) }}
             </p>
-            <p class="m-0 text-[11px] text-surface-400 tabular-nums">
+            <p v-if="!compact" class="m-0 text-[11px] text-surface-400 tabular-nums">
               {{ fmtCurrency(ytd.renewal_premium) }} prem
             </p>
           </div>
         </div>
 
         <!-- YTD Premium & Adjustments summary row -->
-        <div class="space-y-1.5 border-t border-surface-100 pt-2.5 text-xs">
+        <div
+          class="border-t border-surface-100 text-xs"
+          :class="compact ? 'space-y-1 pt-1.5' : 'space-y-1.5 pt-2.5'"
+        >
           <div
             v-if="ytd.adjustment !== 0"
             class="flex items-center justify-between text-surface-500"
@@ -117,9 +126,11 @@ const props = withDefaults(
     ytd: DeskYtdEarnings | null;
     trend?: CommissionTrendPoint[];
     loading: boolean;
+    compact?: boolean;
   }>(),
   {
     trend: () => [],
+    compact: false,
   },
 );
 

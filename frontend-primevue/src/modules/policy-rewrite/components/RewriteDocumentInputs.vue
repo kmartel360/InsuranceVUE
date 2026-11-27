@@ -83,7 +83,7 @@ function set(key: string, value: unknown) {
             <label
               :id="`${inputId(field)}-label`"
               :for="['entity', 'choice'].includes(field.type) ? undefined : inputId(field)"
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >
               {{ field.label }}<span v-if="field.required" aria-hidden="true"> *</span>
               <span v-if="field.required" class="sr-only">(required)</span>

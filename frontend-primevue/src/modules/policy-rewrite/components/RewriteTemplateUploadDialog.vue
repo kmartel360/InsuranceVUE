@@ -255,9 +255,9 @@ async function submit() {
     @update:visible="close"
   >
     <div v-if="loading" role="status" aria-label="Loading upload options" class="space-y-3">
-      <Skeleton height="2.5rem" />
-      <Skeleton height="2.5rem" />
-      <Skeleton height="2.5rem" />
+      <Skeleton height="2.5rem" border-radius="2px" />
+      <Skeleton height="2.5rem" border-radius="2px" />
+      <Skeleton height="2.5rem" border-radius="2px" />
     </div>
     <Message v-else-if="loadError" severity="error" :closable="false">
       <div class="flex flex-wrap items-center gap-3">

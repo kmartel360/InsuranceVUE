@@ -160,7 +160,6 @@ const sections: AdminSection[] = [
         to: "/admin/coverage-builder-rewrite",
         icon: "pi-objects-column",
       },
-      { label: "GridStack Sandbox", to: "/admin/gridstack-sandbox", icon: "pi-table" },
     ],
   },
   {

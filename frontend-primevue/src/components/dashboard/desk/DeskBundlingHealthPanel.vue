@@ -20,7 +20,10 @@
       </RouterLink>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col justify-between gap-3">
+    <div
+      class="flex-1 min-h-0 overflow-y-auto flex flex-col justify-between"
+      :class="compact ? 'p-3.5 gap-2.5' : 'p-4 gap-3.5'"
+    >
       <div v-if="loading && !health" class="space-y-3">
         <Skeleton height="2.75rem" />
         <Skeleton height="2rem" />
@@ -129,6 +132,7 @@ import type { DeskBundlingHealth } from "@/services/dashboardDeskApi";
 const props = defineProps<{
   health: DeskBundlingHealth | null;
   loading: boolean;
+  compact?: boolean;
 }>();
 
 const denom = computed(() => Math.max(1, props.health?.total_personal_clients ?? 0));

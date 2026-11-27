@@ -29,9 +29,9 @@
       </RouterLink>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col">
+    <div class="flex-1 min-h-0 overflow-y-auto flex flex-col" :class="compact ? 'p-3' : 'p-4'">
       <div v-if="loading && !hygiene" class="space-y-2">
-        <Skeleton v-for="n in 4" :key="n" height="2.4rem" />
+        <Skeleton v-for="n in 4" :key="n" height="2.4rem" border-radius="2px" />
       </div>
 
       <div v-else-if="hygiene" class="flex-1 flex flex-col justify-between divide-y divide-surface-100">
@@ -39,15 +39,18 @@
           v-for="row in rows"
           :key="row.label"
           :to="row.to"
-          class="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 no-underline group"
+          class="flex items-center justify-between gap-3 first:pt-0 last:pb-0 no-underline group"
+          :class="compact ? 'py-1.5' : 'py-2.5'"
         >
           <div class="flex items-start gap-2.5 min-w-0">
             <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-none" :class="row.dotClass" />
             <div class="min-w-0">
-              <p class="m-0 text-xs font-semibold text-surface-900 group-hover:underline">
+              <p class="m-0 text-xs font-semibold text-surface-900 group-hover:underline truncate">
                 {{ row.label }}
               </p>
-              <p class="m-0 mt-0.5 text-[11px] text-surface-500 truncate">{{ row.desc }}</p>
+              <p v-if="!compact" class="m-0 mt-0.5 text-[11px] text-surface-500 truncate">
+                {{ row.desc }}
+              </p>
             </div>
           </div>
           <span
@@ -70,6 +73,7 @@ import type { DeskBookHygiene } from "@/services/dashboardDeskApi";
 const props = defineProps<{
   hygiene: DeskBookHygiene | null;
   loading: boolean;
+  compact?: boolean;
 }>();
 
 function fmtCurrency(val: number): string {
