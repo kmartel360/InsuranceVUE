@@ -1,577 +1,731 @@
 """Coded commercial core, independent of builder-form contracts."""
 
-from copy import deepcopy
+from __future__ import annotations
 
-from marshmallow import RAISE, Schema, ValidationError, fields, validate, validates_schema
+import re
+import types
+from collections.abc import Mapping
+from copy import deepcopy
+from datetime import date
+from decimal import Decimal
+from typing import Annotated, Any, Literal, Union, get_args, get_origin
+
+from pydantic import BaseModel, Field, StrictInt, StrictStr, field_validator, model_validator
 
 import models
 from app.extensions import db
+from app.schemas.coverage_builder_rewrite_definitions import StrictSchemaVersionOne
+from app.schemas.policy_rewrite_contracts import FiniteFloat, StrictIsoDate
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.validation import DomainValidationError, StrictModel, validate_payload
 from .base import ANNUAL_OR_CUSTOM, LineAdapter, register
 
+_APPLICANT_SINCE_RE = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")
+_UNSET: Any = object()
 
-class BrokerDeclarationSchema(Schema):
-    class Meta:
-        unknown = RAISE
+NonNegativeFloat = Annotated[FiniteFloat, Field(ge=0)]
+LocationText = Annotated[StrictStr, Field(max_length=5000)]
 
-    applicant_since = fields.String(
-        allow_none=True, load_default=None,
-        validate=validate.Regexp(r"^[0-9]{4}-(0[1-9]|1[0-2])$"),
+MultiPerilKey = Literal[
+    "contractors_equipment",
+    "equipment_replacement_cost",
+    "rented_borrowed_equipment",
+    "rental_charge_reimbursement",
+    "contractors_loss_of_income",
+    "permission_to_rent",
+    "tool_floater",
+    "tools_up_to_1000",
+    "tools_over_1000",
+    "tools_replacement_cost",
+    "installation_floater",
+    "project_site",
+    "transit",
+    "other_location",
+]
+CrimeKey = Literal[
+    "comprehensive_3d",
+    "employee_dishonesty",
+    "form_a",
+    "form_b",
+    "third_party_extension",
+    "inside_premises",
+    "outside_premises",
+    "money_orders_counterfeit",
+    "depositors_forgery",
+    "social_engineering",
+]
+AutoInsuranceOptionKey = Literal[
+    "described_automobiles",
+    "all_owned_automobiles",
+    "leased_automobiles",
+]
+AutoInsuranceCoverageKey = Literal[
+    "combined_liability",
+    "bodily_injury_per_person",
+    "bodily_injury_per_accident",
+    "property_damage",
+]
+ExcessCoverageKey = Literal["each_occurrence", "aggregate"]
+LiabilityOptionKey = Literal[
+    "products_completed_operations",
+    "employers_liability",
+    "cross_liability",
+    "waiver_of_subrogation",
+    "tenants_legal_liability",
+    "pollution_extension",
+    "non_owned_automobiles",
+    "hired_automobiles",
+    "notice_30_days",
+    "notice_60_days",
+    "hold_harmless",
+    "waiver_in_favour",
+    "employers_bodily_injury",
+    "voluntary_compensation",
+    "employee_benefits_eo",
+    "crane_hoist",
+    "rip_and_tear",
+    "broad_form_completed_operations",
+]
+LiabilityCoverageKey = Literal[
+    "general_aggregate",
+    "each_occurrence",
+    "products_completed_operations",
+    "personal_injury",
+    "personal_advertising_injury",
+    "medical_payments",
+    "tenants_legal_liability",
+    "pollution_extension",
+    "non_owned_automobiles",
+    "hired_automobiles",
+]
+LocationCoverageKey = Literal[
+    "broad_form",
+    "named_perils",
+    "building",
+    "contents",
+    "equipment",
+    "tenants_improvements",
+    "stock",
+    "customers_goods",
+    "actual_cash_value",
+    "replacement_cost",
+    "delete_same_site_clause",
+    "sewer_backup",
+    "flood",
+    "earthquake",
+    "blanket_coverage",
+    "stated_amount",
+    "bylaws",
+    "extension_endorsement",
+    "condo_unit_owners",
+    "condo_contingent_unit",
+    "condo_loss_assessments",
+    "condo_betterments",
+    "electronic_data_processing",
+    "off_premises_laptops",
+    "sign_floater",
+]
+HighHazardKey = Literal[
+    "airport",
+    "alarm_systems",
+    "asbestos",
+    "blasting",
+    "bridge_dam",
+    "caisson",
+    "cranes",
+    "demolition",
+    "dock_wharf",
+    "excavation",
+    "explosives",
+    "fire_restoration",
+    "gas_oil_field",
+    "hot_tarring",
+    "land_clearing",
+    "mould",
+    "pesticides",
+    "pile_driving",
+    "moving_structures",
+    "shoring",
+    "snow_removal",
+    "sprinkler_systems",
+    "tunnelling",
+    "underpinning",
+    "welding",
+]
+
+
+class BrokerDeclarationModel(StrictModel):
+    applicant_since: StrictStr | None = None
+    new_business_to_office: bool | None = None
+
+    @field_validator("applicant_since")
+    @classmethod
+    def _validate_applicant_since(cls, value: str | None) -> str | None:
+        if value is not None and not _APPLICANT_SINCE_RE.fullmatch(value):
+            raise ValueError("String does not match expected pattern.")
+        return value
+
+
+class CommercialAddressModel(StrictModel):
+    address1: StrictStr | None = Field(default=None, max_length=256)
+    address2: StrictStr | None = Field(default=None, max_length=256)
+    city: StrictStr | None = Field(default=None, max_length=128)
+    province: StrictStr | None = Field(default=None, max_length=64)
+    postal_code: StrictStr | None = Field(default=None, max_length=32)
+
+
+class CreditConsentModel(StrictModel):
+    received: bool = False
+    first_name: StrictStr | None = Field(default=None, max_length=128)
+    middle_name: StrictStr | None = Field(default=None, max_length=128)
+    last_name: StrictStr | None = Field(default=None, max_length=128)
+    date_of_birth: StrictIsoDate | None = None
+    phone: StrictStr | None = Field(default=None, max_length=64)
+    home_address: CommercialAddressModel = Field(default_factory=CommercialAddressModel)
+
+
+class WebsiteModel(StrictModel):
+    address: StrictStr | None = Field(default=None, max_length=2048)
+    reviewed: bool | None = None
+
+
+class ExperienceModel(StrictModel):
+    related_experience: LocationText | None = None
+    time_under_insured_name: LocationText | None = None
+    operated_under_different_name: bool | None = None
+    different_name_details: LocationText | None = None
+
+
+class PolicyHistoryRowModel(StrictModel):
+    id: StrictStr = Field(min_length=1, max_length=128)
+    policy_type: StrictStr | None = Field(default=None, max_length=256)
+    broker: StrictStr | None = Field(default=None, max_length=256)
+    insurer: StrictStr | None = Field(default=None, max_length=256)
+    expiry_date: StrictIsoDate | None = None
+
+
+class CurrentPolicyRowModel(PolicyHistoryRowModel):
+    expiring_premium: NonNegativeFloat | None = None
+    target_premium: NonNegativeFloat | None = None
+    renewal_offered: bool | None = None
+
+
+class OtherPolicyRowModel(PolicyHistoryRowModel):
+    marketing: bool | None = None
+
+
+class LossPayeeRowModel(StrictModel):
+    id: StrictStr = Field(min_length=1, max_length=128)
+    name_address: LocationText | None = None
+    interest: StrictStr | None = Field(default=None, max_length=256)
+
+
+class ClaimRowModel(StrictModel):
+    id: StrictStr = Field(min_length=1, max_length=128)
+    loss_date: StrictIsoDate | None = None
+    loss_type: StrictStr | None = Field(default=None, max_length=256)
+    description: LocationText | None = None
+    amount_paid: NonNegativeFloat | None = None
+    status: Literal["open", "closed"] | None = None
+    reserve: NonNegativeFloat | None = None
+
+
+def _check_unique_row_ids(rows: list[Any]) -> list[Any]:
+    ids = [row.id for row in rows]
+    if len(ids) != len(set(ids)):
+        raise ValueError("Each row must have a unique ID.")
+    return rows
+
+
+class CurrentPoliciesModel(StrictModel):
+    rows: list[CurrentPolicyRowModel] = Field(default_factory=list)
+    new_venture: bool = False
+    currently_without_insurance: bool = False
+    other_explanation: bool = False
+    other_explanation_details: LocationText | None = None
+
+    @field_validator("rows")
+    @classmethod
+    def _unique_rows(cls, value: list[CurrentPolicyRowModel]) -> list[CurrentPolicyRowModel]:
+        return _check_unique_row_ids(value)
+
+    @model_validator(mode="after")
+    def _validate(self) -> CurrentPoliciesModel:
+        if sum(
+            bool(val)
+            for val in (
+                self.new_venture,
+                self.currently_without_insurance,
+                self.other_explanation,
+            )
+        ) > 1:
+            raise ValueError("Select only one current insurance situation.")
+        return self
+
+
+class OtherPoliciesModel(StrictModel):
+    rows: list[OtherPolicyRowModel] = Field(default_factory=list)
+
+    @field_validator("rows")
+    @classmethod
+    def _unique_rows(cls, value: list[OtherPolicyRowModel]) -> list[OtherPolicyRowModel]:
+        return _check_unique_row_ids(value)
+
+
+class LossPayeesModel(StrictModel):
+    rows: list[LossPayeeRowModel] = Field(default_factory=list)
+
+    @field_validator("rows")
+    @classmethod
+    def _unique_rows(cls, value: list[LossPayeeRowModel]) -> list[LossPayeeRowModel]:
+        return _check_unique_row_ids(value)
+
+
+class CommercialInsuranceHistoryModel(StrictModel):
+    cancelled_declined_or_refused: bool | None = None
+    explanation: LocationText | None = None
+
+
+class ClaimsInformationModel(StrictModel):
+    rows: list[ClaimRowModel] = Field(default_factory=list)
+    new_venture: bool = False
+    no_losses: bool = False
+    additional_notes: LocationText | None = None
+
+    @field_validator("rows")
+    @classmethod
+    def _unique_rows(cls, value: list[ClaimRowModel]) -> list[ClaimRowModel]:
+        return _check_unique_row_ids(value)
+
+
+class CustomerInformationModel(StrictModel):
+    website: WebsiteModel = Field(default_factory=WebsiteModel)
+    experience: ExperienceModel = Field(default_factory=ExperienceModel)
+    current_policies: CurrentPoliciesModel = Field(default_factory=CurrentPoliciesModel)
+    other_policies: OtherPoliciesModel = Field(default_factory=OtherPoliciesModel)
+    insurance_history: CommercialInsuranceHistoryModel = Field(
+        default_factory=CommercialInsuranceHistoryModel
     )
-    new_business_to_office = fields.Boolean(allow_none=True, load_default=None)
+    claims: ClaimsInformationModel = Field(default_factory=ClaimsInformationModel)
+    loss_payees: LossPayeesModel = Field(default_factory=LossPayeesModel)
 
 
-class CommercialAddressSchema(Schema):
-    class Meta:
-        unknown = RAISE
+class CommercialAmountCoverageModel(StrictModel):
+    included: bool = _UNSET
+    deductible: NonNegativeFloat | None = _UNSET
+    limit: NonNegativeFloat | None = _UNSET
 
-    address1 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    address2 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    city = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
-    province = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
-    postal_code = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=32))
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_null_included(cls, data: Any) -> Any:
+        if isinstance(data, Mapping) and "included" in data and data["included"] is None:
+            raise ValueError("included may not be null.")
+        return data
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            key: getattr(self, key)
+            for key in self.model_fields_set
+            if getattr(self, key) is not _UNSET
+        }
 
 
-class CreditConsentSchema(Schema):
-    class Meta:
-        unknown = RAISE
+class CommercialInterruptionExtensionModel(StrictModel):
+    included: bool = False
+    limit: NonNegativeFloat | None = None
 
-    received = fields.Boolean(load_default=False)
-    first_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
-    middle_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
-    last_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
-    date_of_birth = fields.Date(allow_none=True, load_default=None)
-    phone = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=64))
-    home_address = fields.Nested(
-        CommercialAddressSchema, load_default=lambda: CommercialAddressSchema().load({}),
+
+class CommercialProfitFormModel(StrictModel):
+    indemnity_months: StrictInt | None = None
+    ordinary_payroll: bool = False
+    payroll_days: StrictInt | None = None
+    off_premises: CommercialInterruptionExtensionModel = Field(
+        default_factory=CommercialInterruptionExtensionModel
+    )
+    recipient_properties: CommercialInterruptionExtensionModel = Field(
+        default_factory=CommercialInterruptionExtensionModel
+    )
+    contributing_properties: CommercialInterruptionExtensionModel = Field(
+        default_factory=CommercialInterruptionExtensionModel
+    )
+
+    @field_validator("indemnity_months")
+    @classmethod
+    def _validate_indemnity_months(cls, value: int | None) -> int | None:
+        if value is not None and value not in (12, 18, 24):
+            raise ValueError("Must be one of: 12, 18, 24.")
+        return value
+
+    @field_validator("payroll_days")
+    @classmethod
+    def _validate_payroll_days(cls, value: int | None) -> int | None:
+        if value is not None and value not in (90, 180):
+            raise ValueError("Must be one of: 90, 180.")
+        return value
+
+
+class CommercialSpecifiedProfitFormModel(CommercialProfitFormModel):
+    limit: NonNegativeFloat | None = None
+    payroll_90_limit: NonNegativeFloat | None = None
+    payroll_180_limit: NonNegativeFloat | None = None
+
+
+class CommercialOtherInterruptionModel(CommercialInterruptionExtensionModel):
+    description: LocationText | None = None
+    co_insurance: StrictStr | None = Field(default=None, max_length=128)
+
+
+class CommercialBusinessInterruptionModel(StrictModel):
+    basis: Literal["actual_loss_sustained", "specified_limit"] | None = None
+    actual_loss_sustained: CommercialProfitFormModel = Field(
+        default_factory=CommercialProfitFormModel
+    )
+    specified_limit: CommercialSpecifiedProfitFormModel = Field(
+        default_factory=CommercialSpecifiedProfitFormModel
+    )
+    gross_rent: CommercialInterruptionExtensionModel = Field(
+        default_factory=CommercialInterruptionExtensionModel
+    )
+    extra_expense: CommercialInterruptionExtensionModel = Field(
+        default_factory=CommercialInterruptionExtensionModel
+    )
+    other: CommercialOtherInterruptionModel = Field(
+        default_factory=CommercialOtherInterruptionModel
     )
 
 
-class CommercialCustomerInputSchema(Schema):
-    class Meta:
-        unknown = RAISE
+class CommercialEquipmentBreakdownModel(StrictModel):
+    included: bool = False
+    deductible: NonNegativeFloat | None = None
+    limit: NonNegativeFloat | None = None
+    production_machinery: bool = False
+    consequential_loss: bool = False
+    spoilage_limit: NonNegativeFloat | None = None
+    temperature_rise_alarms: bool | None = None
+    alarms_monitored: bool | None = None
+    backup_power: bool | None = None
+    business_interruption_follows_forms: bool = False
 
 
-class WebsiteSchema(CommercialCustomerInputSchema):
-    address = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2048))
-    reviewed = fields.Boolean(allow_none=True, load_default=None)
+class NonLocationCoveragesModel(StrictModel):
+    business_interruption: CommercialBusinessInterruptionModel = _UNSET
+    equipment_breakdown: CommercialEquipmentBreakdownModel = _UNSET
+    multi_peril: dict[MultiPerilKey, CommercialAmountCoverageModel] = Field(default_factory=dict)
+    crime: dict[CrimeKey, CommercialAmountCoverageModel] = Field(default_factory=dict)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_null_optional_nested(cls, data: Any) -> Any:
+        if isinstance(data, Mapping):
+            for key in ("business_interruption", "equipment_breakdown"):
+                if key in data and data[key] is None:
+                    raise ValueError(f"{key} may not be null.")
+        return data
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "multi_peril": {k: v.to_dict() for k, v in self.multi_peril.items()},
+            "crime": {k: v.to_dict() for k, v in self.crime.items()},
+        }
+        if (
+            "business_interruption" in self.model_fields_set
+            and self.business_interruption is not _UNSET
+        ):
+            out["business_interruption"] = self.business_interruption.model_dump(mode="json")
+        if (
+            "equipment_breakdown" in self.model_fields_set
+            and self.equipment_breakdown is not _UNSET
+        ):
+            out["equipment_breakdown"] = self.equipment_breakdown.model_dump(mode="json")
+        return out
 
 
-class ExperienceSchema(CommercialCustomerInputSchema):
-    related_experience = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
-    time_under_insured_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
-    operated_under_different_name = fields.Boolean(allow_none=True, load_default=None)
-    different_name_details = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
+class CommercialOtherLiabilityPolicyModel(StrictModel):
+    included: bool = False
+    insurer: StrictStr | None = Field(default=None, max_length=256)
+    policy_number: StrictStr | None = Field(default=None, max_length=128)
+    effective_date: StrictIsoDate | None = None
+    expiry_date: StrictIsoDate | None = None
 
 
-class PolicyHistoryRowSchema(CommercialCustomerInputSchema):
-    id = fields.String(required=True, validate=validate.Length(min=1, max=128))
-    policy_type = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    broker = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    insurer = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    expiry_date = fields.Date(allow_none=True, load_default=None)
+class CommercialAutoInsuranceModel(CommercialOtherLiabilityPolicyModel):
+    options: dict[AutoInsuranceOptionKey, bool] = Field(default_factory=dict)
+    coverages: dict[AutoInsuranceCoverageKey, CommercialAmountCoverageModel] = Field(
+        default_factory=dict
+    )
+
+    def to_dict(self) -> dict[str, Any]:
+        out = self.model_dump(mode="json", exclude={"coverages"})
+        out["coverages"] = {k: v.to_dict() for k, v in self.coverages.items()}
+        return out
 
 
-class CurrentPolicyRowSchema(PolicyHistoryRowSchema):
-    expiring_premium = fields.Float(allow_none=True, load_default=None, validate=validate.Range(min=0))
-    target_premium = fields.Float(allow_none=True, load_default=None, validate=validate.Range(min=0))
-    renewal_offered = fields.Boolean(allow_none=True, load_default=None)
+class CommercialExcessInsuranceModel(CommercialOtherLiabilityPolicyModel):
+    coverages: dict[ExcessCoverageKey, CommercialAmountCoverageModel] = Field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        out = self.model_dump(mode="json", exclude={"coverages"})
+        out["coverages"] = {k: v.to_dict() for k, v in self.coverages.items()}
+        return out
 
 
-class OtherPolicyRowSchema(PolicyHistoryRowSchema):
-    marketing = fields.Boolean(allow_none=True, load_default=None)
+class CommercialLiabilityModel(StrictModel):
+    auto_insurance: CommercialAutoInsuranceModel = Field(
+        default_factory=CommercialAutoInsuranceModel
+    )
+    excess_insurance: CommercialExcessInsuranceModel = Field(
+        default_factory=CommercialExcessInsuranceModel
+    )
+    description_of_operations: LocationText | None = None
+    commercial_liability_type: list[Literal["claims_made", "occurrence"]] = Field(
+        default_factory=list, max_length=2
+    )
+    options: dict[LiabilityOptionKey, bool] = Field(default_factory=dict)
+    coverages: dict[LiabilityCoverageKey, CommercialAmountCoverageModel] = Field(
+        default_factory=dict
+    )
+    crane_jobs_per_year: StrictStr | None = Field(default=None, max_length=256)
+    crane_max_limit: StrictStr | None = Field(default=None, max_length=256)
+    crane_average_amount: StrictStr | None = Field(default=None, max_length=256)
+    crane_required_limit: StrictStr | None = Field(default=None, max_length=256)
+
+    @field_validator("commercial_liability_type")
+    @classmethod
+    def _unique_types(cls, value: list[Literal["claims_made", "occurrence"]]) -> list[Literal["claims_made", "occurrence"]]:
+        if len(value) != len(set(value)):
+            raise ValueError("Selections must be unique.")
+        return value
+
+    def to_dict(self) -> dict[str, Any]:
+        out = self.model_dump(
+            mode="json",
+            exclude={"auto_insurance", "excess_insurance", "coverages"},
+        )
+        out["auto_insurance"] = self.auto_insurance.to_dict()
+        out["excess_insurance"] = self.excess_insurance.to_dict()
+        out["coverages"] = {k: v.to_dict() for k, v in self.coverages.items()}
+        return out
 
 
-class LossPayeeRowSchema(CommercialCustomerInputSchema):
-    id = fields.String(required=True, validate=validate.Length(min=1, max=128))
-    name_address = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
-    interest = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
+class CommercialLocationInformationModel(StrictModel):
+    broker_visited: bool | None = None
+    visit_areas: list[Literal["inside", "outside"]] = Field(default_factory=list, max_length=2)
+    visit_date: StrictIsoDate | None = None
+    broker_assessment: Literal["excellent", "very_good", "good", "average", "fair"] | None = None
+    operational_on_effective_date: bool | None = None
+    not_operational_explanation: LocationText | None = None
+    exterior_walls: LocationText | None = None
+    floors: LocationText | None = None
+    basement: LocationText | None = None
+    roof_construction: LocationText | None = None
+    roof_covering: LocationText | None = None
+    roof_update_year: LocationText | None = None
+    roof_update_details: LocationText | None = None
+    electrical_system: LocationText | None = None
+    electrical_update_year: LocationText | None = None
+    electrical_update_details: Literal["complete", "partial"] | None = None
+    plumbing: LocationText | None = None
+    plumbing_update_year: LocationText | None = None
+    plumbing_update_details: Literal["complete", "partial"] | None = None
+    primary_heating: LocationText | None = None
+    heating_fuel: LocationText | None = None
+    heating_update_year: LocationText | None = None
+    heating_update_details: Literal["complete", "partial"] | None = None
+    other_protection: LocationText | None = None
+    hydrant_distance: LocationText | None = None
+    fire_hall_distance: LocationText | None = None
+    portable_extinguishers: bool | None = None
+    extinguishing_agent: LocationText | None = None
+    sprinkler_system: bool | None = None
+    sprinkler_design: LocationText | None = None
+    fire_alarm_type: LocationText | None = None
+    standpipe_hose: bool | None = None
+    burglar_alarm_type: LocationText | None = None
+    safe_type: LocationText | None = None
+    safe_class_rating: LocationText | None = None
+    insured_square_feet: LocationText | None = None
+    occupied_as: LocationText | None = None
+    others_square_feet: LocationText | None = None
+    other_occupants: LocationText | None = None
+    building_vacant: bool | None = None
+    vacant_square_feet: LocationText | None = None
+    vacancy_reason: LocationText | None = None
+    vacancy_duration: LocationText | None = None
+    left_distance: LocationText | None = None
+    left_occupancy: LocationText | None = None
+    right_distance: LocationText | None = None
+    right_occupancy: LocationText | None = None
+    behind_distance: LocationText | None = None
+    behind_occupancy: LocationText | None = None
+    front_description: LocationText | None = None
+    front_distance: LocationText | None = None
+    front_occupancy: LocationText | None = None
+    renovations_planned: bool | None = None
+    renovation_start_date: StrictIsoDate | None = None
+    renovation_completion_date: StrictIsoDate | None = None
+    renovation_description: LocationText | None = None
+    structural_work: bool | None = None
+    structural_work_details: LocationText | None = None
+    renovation_value: LocationText | None = None
+    occupied_during_renovations: bool | None = None
+    renovation_occupancy_explanation: LocationText | None = None
+    renovation_performer: Literal["insured", "contractor"] | None = None
+    insured_renovation_experience: LocationText | None = None
+    contractor_cgl: bool | None = None
+
+    @field_validator("visit_areas")
+    @classmethod
+    def _unique_visit_areas(
+        cls, value: list[Literal["inside", "outside"]]
+    ) -> list[Literal["inside", "outside"]]:
+        if len(value) != len(set(value)):
+            raise ValueError("Selections must be unique.")
+        return value
 
 
-class ClaimRowSchema(CommercialCustomerInputSchema):
-    id = fields.String(required=True, validate=validate.Length(min=1, max=128))
-    loss_date = fields.Date(allow_none=True, load_default=None)
-    loss_type = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    description = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
-    amount_paid = fields.Float(allow_none=True, load_default=None, validate=validate.Range(min=0))
-    status = fields.String(allow_none=True, load_default=None, validate=validate.OneOf(["open", "closed"]))
-    reserve = fields.Float(allow_none=True, load_default=None, validate=validate.Range(min=0))
+class CommercialLocationCoverageModel(CommercialAmountCoverageModel):
+    co_insurance: StrictStr | None = Field(default=_UNSET, max_length=128)
 
 
-class CustomerRowsSchema(CommercialCustomerInputSchema):
-    @validates_schema
-    def unique_row_ids(self, data, **kwargs):
-        ids = [row["id"] for row in data.get("rows", [])]
+class CommercialLocationCoveragesModel(StrictModel):
+    coverages: dict[LocationCoverageKey, CommercialLocationCoverageModel] = Field(
+        default_factory=dict
+    )
+    laptop_count: StrictInt | None = Field(default=None, ge=0)
+    laptop_value: NonNegativeFloat | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "coverages": {k: v.to_dict() for k, v in self.coverages.items()},
+            "laptop_count": self.laptop_count,
+            "laptop_value": self.laptop_value,
+        }
+
+
+class CommercialLocationModel(StrictModel):
+    location_id: StrictStr = Field(min_length=1, max_length=128)
+    address: CommercialAddressModel = Field(default_factory=CommercialAddressModel)
+    information: CommercialLocationInformationModel = Field(
+        default_factory=CommercialLocationInformationModel
+    )
+    coverages: CommercialLocationCoveragesModel = Field(
+        default_factory=CommercialLocationCoveragesModel
+    )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "location_id": self.location_id,
+            "address": self.address.model_dump(mode="json"),
+            "information": self.information.model_dump(mode="json"),
+            "coverages": self.coverages.to_dict(),
+        }
+
+
+class CommercialOperationRevenueModel(StrictModel):
+    id: StrictStr = Field(min_length=1, max_length=128)
+    description: LocationText | None = None
+    estimated_gross_revenue: LocationText | None = None
+
+
+class CommercialProfessionalLiabilityModel(StrictModel):
+    covered_elsewhere: bool = False
+    seeking_coverage: bool = False
+    without_coverage: bool = False
+
+
+YesNoChoiceList = Annotated[list[Literal["yes", "no"]], Field(max_length=1)]
+
+
+class CommercialOperationsModel(StrictModel):
+    description: LocationText | None = None
+    other_business_operations: bool | None = None
+    other_business_details: LocationText | None = None
+    revenue_rows: list[CommercialOperationRevenueModel] = Field(
+        default_factory=lambda: [CommercialOperationRevenueModel(id="initial-operation")],
+        min_length=1,
+        max_length=10,
+    )
+    subcontractors_hired: YesNoChoiceList = Field(default_factory=list)
+    subcontractor_annual_gross_revenue: LocationText | None = None
+    subcontractor_insurance_required: YesNoChoiceList = Field(default_factory=list)
+    subcontractor_minimum_limit: LocationText | None = None
+    subcontractor_work: LocationText | None = None
+    high_hazards: dict[HighHazardKey, bool] = Field(default_factory=dict)
+    hazards_by_others: YesNoChoiceList = Field(default_factory=list)
+    hazards_by_others_details: LocationText | None = None
+    registered_designer: bool | None = None
+    registered_code_agent: bool | None = None
+    xcu_exposure: bool | None = None
+    xcu_details: LocationText | None = None
+    usa_operations: bool | None = None
+    usa_details: LocationText | None = None
+    usa_revenue_percent: LocationText | None = None
+    foreign_operations: LocationText | None = None
+    foreign_details: LocationText | None = None
+    foreign_revenue_percent: LocationText | None = None
+    professional_liability: CommercialProfessionalLiabilityModel = Field(
+        default_factory=CommercialProfessionalLiabilityModel
+    )
+    annual_gross_revenue: LocationText | None = None
+    canada_revenue: LocationText | None = None
+    usa_revenue: LocationText | None = None
+    foreign_revenue: LocationText | None = None
+
+    @field_validator("revenue_rows")
+    @classmethod
+    def _unique_revenue_rows(
+        cls, value: list[CommercialOperationRevenueModel]
+    ) -> list[CommercialOperationRevenueModel]:
+        ids = [row.id for row in value]
         if len(ids) != len(set(ids)):
-            raise ValidationError({"rows": ["Each row must have a unique ID."]})
+            raise ValueError("Each row must have a unique ID.")
+        return value
+
+    @field_validator("subcontractors_hired", "subcontractor_insurance_required", "hazards_by_others")
+    @classmethod
+    def _unique_yes_no(cls, value: list[Literal["yes", "no"]]) -> list[Literal["yes", "no"]]:
+        if len(value) != len(set(value)):
+            raise ValueError("Each choice can only be selected once.")
+        return value
 
 
-class CurrentPoliciesSchema(CustomerRowsSchema):
-    rows = fields.List(fields.Nested(CurrentPolicyRowSchema), load_default=list)
-    new_venture = fields.Boolean(load_default=False)
-    currently_without_insurance = fields.Boolean(load_default=False)
-    other_explanation = fields.Boolean(load_default=False)
-    other_explanation_details = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
-
-    @validates_schema
-    def single_insurance_situation(self, data, **kwargs):
-        if sum(bool(data.get(key)) for key in ("new_venture", "currently_without_insurance", "other_explanation")) > 1:
-            raise ValidationError("Select only one current insurance situation.")
-
-
-class OtherPoliciesSchema(CustomerRowsSchema):
-    rows = fields.List(fields.Nested(OtherPolicyRowSchema), load_default=list)
-
-
-class LossPayeesSchema(CustomerRowsSchema):
-    rows = fields.List(fields.Nested(LossPayeeRowSchema), load_default=list)
-
-
-class CommercialInsuranceHistorySchema(CommercialCustomerInputSchema):
-    cancelled_declined_or_refused = fields.Boolean(allow_none=True, load_default=None)
-    explanation = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
-
-
-class ClaimsInformationSchema(CustomerRowsSchema):
-    rows = fields.List(fields.Nested(ClaimRowSchema), load_default=list)
-    new_venture = fields.Boolean(load_default=False)
-    no_losses = fields.Boolean(load_default=False)
-    additional_notes = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
-
-
-class CustomerInformationSchema(CommercialCustomerInputSchema):
-    website = fields.Nested(WebsiteSchema, load_default=lambda: WebsiteSchema().load({}))
-    experience = fields.Nested(ExperienceSchema, load_default=lambda: ExperienceSchema().load({}))
-    current_policies = fields.Nested(
-        CurrentPoliciesSchema, load_default=lambda: CurrentPoliciesSchema().load({}),
+class CommercialContractModel(StrictModel):
+    commercial_schema_version: StrictSchemaVersionOne
+    broker_declaration: BrokerDeclarationModel = Field(default_factory=BrokerDeclarationModel)
+    credit_consent: CreditConsentModel = Field(default_factory=CreditConsentModel)
+    postal_address: CommercialAddressModel = Field(default_factory=CommercialAddressModel)
+    customer_information: CustomerInformationModel = Field(
+        default_factory=CustomerInformationModel
     )
-    other_policies = fields.Nested(
-        OtherPoliciesSchema, load_default=lambda: OtherPoliciesSchema().load({}),
+    operations: CommercialOperationsModel = Field(default_factory=CommercialOperationsModel)
+    non_location_coverages: NonLocationCoveragesModel = Field(
+        default_factory=NonLocationCoveragesModel
     )
-    insurance_history = fields.Nested(
-        CommercialInsuranceHistorySchema,
-        load_default=lambda: CommercialInsuranceHistorySchema().load({}),
-    )
-    claims = fields.Nested(
-        ClaimsInformationSchema, load_default=lambda: ClaimsInformationSchema().load({}),
-    )
-    loss_payees = fields.Nested(
-        LossPayeesSchema, load_default=lambda: LossPayeesSchema().load({}),
-    )
+    liability: CommercialLiabilityModel = Field(default_factory=CommercialLiabilityModel)
+    locations: list[CommercialLocationModel] = Field(default_factory=list)
 
-
-class CommercialAmountCoverageSchema(CommercialCustomerInputSchema):
-    included = fields.Boolean()
-    deductible = fields.Float(allow_none=True, validate=validate.Range(min=0))
-    limit = fields.Float(allow_none=True, validate=validate.Range(min=0))
-
-
-def _coverage_rows(keys):
-    return fields.Dict(
-        keys=fields.String(validate=validate.OneOf(keys)),
-        values=fields.Nested(CommercialAmountCoverageSchema),
-        load_default=dict,
-    )
-
-
-def _optional_coverage_money():
-    return fields.Float(allow_none=True, load_default=None, validate=validate.Range(min=0))
-
-
-class CommercialInterruptionExtensionSchema(CommercialCustomerInputSchema):
-    included = fields.Boolean(load_default=False)
-    limit = _optional_coverage_money()
-
-
-class CommercialProfitFormSchema(CommercialCustomerInputSchema):
-    indemnity_months = fields.Integer(
-        strict=True, allow_none=True, load_default=None, validate=validate.OneOf([12, 18, 24]),
-    )
-    ordinary_payroll = fields.Boolean(load_default=False)
-    payroll_days = fields.Integer(
-        strict=True, allow_none=True, load_default=None, validate=validate.OneOf([90, 180]),
-    )
-    off_premises = fields.Nested(
-        CommercialInterruptionExtensionSchema,
-        load_default=lambda: CommercialInterruptionExtensionSchema().load({}),
-    )
-    recipient_properties = fields.Nested(
-        CommercialInterruptionExtensionSchema,
-        load_default=lambda: CommercialInterruptionExtensionSchema().load({}),
-    )
-    contributing_properties = fields.Nested(
-        CommercialInterruptionExtensionSchema,
-        load_default=lambda: CommercialInterruptionExtensionSchema().load({}),
-    )
-
-
-class CommercialSpecifiedProfitFormSchema(CommercialProfitFormSchema):
-    limit = _optional_coverage_money()
-    payroll_90_limit = _optional_coverage_money()
-    payroll_180_limit = _optional_coverage_money()
-
-
-class CommercialOtherInterruptionSchema(CommercialInterruptionExtensionSchema):
-    description = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5000))
-    co_insurance = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
-
-
-class CommercialBusinessInterruptionSchema(CommercialCustomerInputSchema):
-    basis = fields.String(
-        allow_none=True, load_default=None,
-        validate=validate.OneOf(["actual_loss_sustained", "specified_limit"]),
-    )
-    actual_loss_sustained = fields.Nested(
-        CommercialProfitFormSchema, load_default=lambda: CommercialProfitFormSchema().load({}),
-    )
-    specified_limit = fields.Nested(
-        CommercialSpecifiedProfitFormSchema,
-        load_default=lambda: CommercialSpecifiedProfitFormSchema().load({}),
-    )
-    gross_rent = fields.Nested(
-        CommercialInterruptionExtensionSchema,
-        load_default=lambda: CommercialInterruptionExtensionSchema().load({}),
-    )
-    extra_expense = fields.Nested(
-        CommercialInterruptionExtensionSchema,
-        load_default=lambda: CommercialInterruptionExtensionSchema().load({}),
-    )
-    other = fields.Nested(
-        CommercialOtherInterruptionSchema,
-        load_default=lambda: CommercialOtherInterruptionSchema().load({}),
-    )
-
-
-class CommercialEquipmentBreakdownSchema(CommercialCustomerInputSchema):
-    included = fields.Boolean(load_default=False)
-    deductible = _optional_coverage_money()
-    limit = _optional_coverage_money()
-    production_machinery = fields.Boolean(load_default=False)
-    consequential_loss = fields.Boolean(load_default=False)
-    spoilage_limit = _optional_coverage_money()
-    temperature_rise_alarms = fields.Boolean(allow_none=True, load_default=None)
-    alarms_monitored = fields.Boolean(allow_none=True, load_default=None)
-    backup_power = fields.Boolean(allow_none=True, load_default=None)
-    business_interruption_follows_forms = fields.Boolean(load_default=False)
-
-
-class NonLocationCoveragesSchema(CommercialCustomerInputSchema):
-    business_interruption = fields.Nested(CommercialBusinessInterruptionSchema)
-    equipment_breakdown = fields.Nested(CommercialEquipmentBreakdownSchema)
-    multi_peril = _coverage_rows((
-        "contractors_equipment", "equipment_replacement_cost", "rented_borrowed_equipment",
-        "rental_charge_reimbursement", "contractors_loss_of_income", "permission_to_rent",
-        "tool_floater", "tools_up_to_1000", "tools_over_1000", "tools_replacement_cost",
-        "installation_floater", "project_site", "transit", "other_location",
-    ))
-    crime = _coverage_rows((
-        "comprehensive_3d", "employee_dishonesty", "form_a", "form_b",
-        "third_party_extension", "inside_premises", "outside_premises",
-        "money_orders_counterfeit", "depositors_forgery", "social_engineering",
-    ))
-
-
-class CommercialOtherLiabilityPolicySchema(CommercialCustomerInputSchema):
-    included = fields.Boolean(load_default=False)
-    insurer = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    policy_number = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
-    effective_date = fields.Date(allow_none=True, load_default=None)
-    expiry_date = fields.Date(allow_none=True, load_default=None)
-
-
-class CommercialAutoInsuranceSchema(CommercialOtherLiabilityPolicySchema):
-    options = fields.Dict(
-        keys=fields.String(validate=validate.OneOf((
-            "described_automobiles", "all_owned_automobiles", "leased_automobiles",
-        ))),
-        values=fields.Boolean(), load_default=dict,
-    )
-    coverages = _coverage_rows((
-        "combined_liability", "bodily_injury_per_person",
-        "bodily_injury_per_accident", "property_damage",
-    ))
-
-
-class CommercialExcessInsuranceSchema(CommercialOtherLiabilityPolicySchema):
-    coverages = _coverage_rows(("each_occurrence", "aggregate"))
-
-
-class CommercialLiabilitySchema(CommercialCustomerInputSchema):
-    auto_insurance = fields.Nested(
-        CommercialAutoInsuranceSchema, load_default=lambda: CommercialAutoInsuranceSchema().load({}),
-    )
-    excess_insurance = fields.Nested(
-        CommercialExcessInsuranceSchema, load_default=lambda: CommercialExcessInsuranceSchema().load({}),
-    )
-    description_of_operations = fields.String(
-        allow_none=True, load_default=None, validate=validate.Length(max=5000),
-    )
-    commercial_liability_type = fields.List(
-        fields.String(validate=validate.OneOf(("claims_made", "occurrence"))),
-        load_default=list, validate=validate.Length(max=2),
-    )
-    options = fields.Dict(
-        keys=fields.String(validate=validate.OneOf((
-            "products_completed_operations", "employers_liability", "cross_liability",
-            "waiver_of_subrogation", "tenants_legal_liability", "pollution_extension",
-            "non_owned_automobiles", "hired_automobiles", "notice_30_days", "notice_60_days",
-            "hold_harmless", "waiver_in_favour", "employers_bodily_injury",
-            "voluntary_compensation", "employee_benefits_eo", "crane_hoist",
-            "rip_and_tear", "broad_form_completed_operations",
-        ))),
-        values=fields.Boolean(), load_default=dict,
-    )
-    coverages = _coverage_rows((
-        "general_aggregate", "each_occurrence", "products_completed_operations",
-        "personal_injury", "personal_advertising_injury", "medical_payments",
-        "tenants_legal_liability", "pollution_extension", "non_owned_automobiles",
-        "hired_automobiles",
-    ))
-    crane_jobs_per_year = fields.String(
-        allow_none=True, load_default=None, validate=validate.Length(max=256),
-    )
-    crane_max_limit = fields.String(
-        allow_none=True, load_default=None, validate=validate.Length(max=256),
-    )
-    crane_average_amount = fields.String(
-        allow_none=True, load_default=None, validate=validate.Length(max=256),
-    )
-    crane_required_limit = fields.String(
-        allow_none=True, load_default=None, validate=validate.Length(max=256),
-    )
-
-    @validates_schema
-    def unique_insurance_types(self, data, **kwargs):
-        types = data.get("commercial_liability_type", [])
-        if len(types) != len(set(types)):
-            raise ValidationError({"commercial_liability_type": ["Selections must be unique."]})
-
-
-def _location_text(choices=None):
-    validators = [validate.Length(max=5000)]
-    if choices is not None:
-        validators.append(validate.OneOf(choices))
-    return fields.String(allow_none=True, load_default=None, validate=validators)
-
-
-class CommercialLocationInformationSchema(CommercialCustomerInputSchema):
-    broker_visited = fields.Boolean(allow_none=True, load_default=None)
-    visit_areas = fields.List(
-        fields.String(validate=validate.OneOf(("inside", "outside"))),
-        load_default=list, validate=validate.Length(max=2),
-    )
-    visit_date = fields.Date(allow_none=True, load_default=None)
-    broker_assessment = _location_text(("excellent", "very_good", "good", "average", "fair"))
-    operational_on_effective_date = fields.Boolean(allow_none=True, load_default=None)
-    not_operational_explanation = _location_text()
-    exterior_walls = _location_text()
-    floors = _location_text()
-    basement = _location_text()
-    roof_construction = _location_text()
-    roof_covering = _location_text()
-    roof_update_year = _location_text()
-    roof_update_details = _location_text()
-    electrical_system = _location_text()
-    electrical_update_year = _location_text()
-    electrical_update_details = _location_text(("complete", "partial"))
-    plumbing = _location_text()
-    plumbing_update_year = _location_text()
-    plumbing_update_details = _location_text(("complete", "partial"))
-    primary_heating = _location_text()
-    heating_fuel = _location_text()
-    heating_update_year = _location_text()
-    heating_update_details = _location_text(("complete", "partial"))
-    other_protection = _location_text()
-    hydrant_distance = _location_text()
-    fire_hall_distance = _location_text()
-    portable_extinguishers = fields.Boolean(allow_none=True, load_default=None)
-    extinguishing_agent = _location_text()
-    sprinkler_system = fields.Boolean(allow_none=True, load_default=None)
-    sprinkler_design = _location_text()
-    fire_alarm_type = _location_text()
-    standpipe_hose = fields.Boolean(allow_none=True, load_default=None)
-    burglar_alarm_type = _location_text()
-    safe_type = _location_text()
-    safe_class_rating = _location_text()
-    insured_square_feet = _location_text()
-    occupied_as = _location_text()
-    others_square_feet = _location_text()
-    other_occupants = _location_text()
-    building_vacant = fields.Boolean(allow_none=True, load_default=None)
-    vacant_square_feet = _location_text()
-    vacancy_reason = _location_text()
-    vacancy_duration = _location_text()
-    left_distance = _location_text()
-    left_occupancy = _location_text()
-    right_distance = _location_text()
-    right_occupancy = _location_text()
-    behind_distance = _location_text()
-    behind_occupancy = _location_text()
-    front_description = _location_text()
-    front_distance = _location_text()
-    front_occupancy = _location_text()
-    renovations_planned = fields.Boolean(allow_none=True, load_default=None)
-    renovation_start_date = fields.Date(allow_none=True, load_default=None)
-    renovation_completion_date = fields.Date(allow_none=True, load_default=None)
-    renovation_description = _location_text()
-    structural_work = fields.Boolean(allow_none=True, load_default=None)
-    structural_work_details = _location_text()
-    renovation_value = _location_text()
-    occupied_during_renovations = fields.Boolean(allow_none=True, load_default=None)
-    renovation_occupancy_explanation = _location_text()
-    renovation_performer = _location_text(("insured", "contractor"))
-    insured_renovation_experience = _location_text()
-    contractor_cgl = fields.Boolean(allow_none=True, load_default=None)
-
-    @validates_schema
-    def unique_visit_areas(self, data, **kwargs):
-        areas = data.get("visit_areas", [])
-        if len(areas) != len(set(areas)):
-            raise ValidationError({"visit_areas": ["Selections must be unique."]})
-
-
-class CommercialLocationCoverageSchema(CommercialAmountCoverageSchema):
-    co_insurance = fields.String(allow_none=True, validate=validate.Length(max=128))
-
-
-class CommercialLocationCoveragesSchema(CommercialCustomerInputSchema):
-    coverages = fields.Dict(
-        keys=fields.String(validate=validate.OneOf((
-            "broad_form", "named_perils", "building", "contents", "equipment",
-            "tenants_improvements", "stock", "customers_goods", "actual_cash_value",
-            "replacement_cost", "delete_same_site_clause", "sewer_backup", "flood",
-            "earthquake", "blanket_coverage", "stated_amount", "bylaws",
-            "extension_endorsement", "condo_unit_owners", "condo_contingent_unit",
-            "condo_loss_assessments", "condo_betterments", "electronic_data_processing",
-            "off_premises_laptops", "sign_floater",
-        ))),
-        values=fields.Nested(CommercialLocationCoverageSchema), load_default=dict,
-    )
-    laptop_count = fields.Integer(
-        strict=True, allow_none=True, load_default=None, validate=validate.Range(min=0),
-    )
-    laptop_value = fields.Float(
-        allow_none=True, load_default=None, validate=validate.Range(min=0),
-    )
-
-
-class CommercialLocationSchema(CommercialCustomerInputSchema):
-    location_id = fields.String(required=True, validate=validate.Length(min=1, max=128))
-    address = fields.Nested(
-        CommercialAddressSchema, load_default=lambda: CommercialAddressSchema().load({}),
-    )
-    information = fields.Nested(
-        CommercialLocationInformationSchema,
-        load_default=lambda: CommercialLocationInformationSchema().load({}),
-    )
-    coverages = fields.Nested(
-        CommercialLocationCoveragesSchema,
-        load_default=lambda: CommercialLocationCoveragesSchema().load({}),
-    )
-
-
-class CommercialOperationRevenueSchema(CommercialCustomerInputSchema):
-    id = fields.String(required=True, validate=validate.Length(min=1, max=128))
-    description = _location_text()
-    estimated_gross_revenue = _location_text()
-
-
-class CommercialProfessionalLiabilitySchema(CommercialCustomerInputSchema):
-    covered_elsewhere = fields.Boolean(load_default=False)
-    seeking_coverage = fields.Boolean(load_default=False)
-    without_coverage = fields.Boolean(load_default=False)
-
-
-def _operation_yes_no_choices():
-    return fields.List(
-        fields.String(validate=validate.OneOf(["yes", "no"])),
-        load_default=list, validate=validate.Length(max=1),
-    )
-
-
-class CommercialOperationsSchema(CommercialCustomerInputSchema):
-    description = _location_text()
-    other_business_operations = fields.Boolean(allow_none=True, load_default=None)
-    other_business_details = _location_text()
-    revenue_rows = fields.List(
-        fields.Nested(CommercialOperationRevenueSchema),
-        load_default=lambda: [CommercialOperationRevenueSchema().load({"id": "initial-operation"})],
-        validate=validate.Length(min=1, max=10),
-    )
-    subcontractors_hired = _operation_yes_no_choices()
-    subcontractor_annual_gross_revenue = _location_text()
-    subcontractor_insurance_required = _operation_yes_no_choices()
-    subcontractor_minimum_limit = _location_text()
-    subcontractor_work = _location_text()
-    high_hazards = fields.Dict(
-        keys=fields.String(validate=validate.OneOf([
-            "airport", "alarm_systems", "asbestos", "blasting", "bridge_dam", "caisson",
-            "cranes", "demolition", "dock_wharf", "excavation", "explosives",
-            "fire_restoration", "gas_oil_field", "hot_tarring", "land_clearing",
-            "mould", "pesticides", "pile_driving", "moving_structures", "shoring",
-            "snow_removal", "sprinkler_systems", "tunnelling", "underpinning", "welding",
-        ])), values=fields.Boolean(), load_default=dict,
-    )
-    hazards_by_others = _operation_yes_no_choices()
-    hazards_by_others_details = _location_text()
-    registered_designer = fields.Boolean(allow_none=True, load_default=None)
-    registered_code_agent = fields.Boolean(allow_none=True, load_default=None)
-    xcu_exposure = fields.Boolean(allow_none=True, load_default=None)
-    xcu_details = _location_text()
-    usa_operations = fields.Boolean(allow_none=True, load_default=None)
-    usa_details = _location_text()
-    usa_revenue_percent = _location_text()
-    foreign_operations = _location_text()
-    foreign_details = _location_text()
-    foreign_revenue_percent = _location_text()
-    professional_liability = fields.Nested(
-        CommercialProfessionalLiabilitySchema,
-        load_default=lambda: CommercialProfessionalLiabilitySchema().load({}),
-    )
-    annual_gross_revenue = _location_text()
-    canada_revenue = _location_text()
-    usa_revenue = _location_text()
-    foreign_revenue = _location_text()
-
-    @validates_schema
-    def unique_answers_and_rows(self, data, **kwargs):
-        ids = [row["id"] for row in data.get("revenue_rows", [])]
+    @field_validator("locations")
+    @classmethod
+    def _unique_location_ids(
+        cls, value: list[CommercialLocationModel]
+    ) -> list[CommercialLocationModel]:
+        ids = [loc.location_id for loc in value]
         if len(ids) != len(set(ids)):
-            raise ValidationError({"revenue_rows": ["Each row must have a unique ID."]})
-        for key in ("subcontractors_hired", "subcontractor_insurance_required", "hazards_by_others"):
-            choices = data.get(key, [])
-            if len(choices) != len(set(choices)):
-                raise ValidationError({key: ["Each choice can only be selected once."]})
+            raise ValueError("Each location must have a unique ID.")
+        return value
 
-
-class CommercialContractSchema(CommercialCustomerInputSchema):
-    commercial_schema_version = fields.Integer(strict=True, required=True, validate=validate.Equal(1))
-    broker_declaration = fields.Nested(
-        BrokerDeclarationSchema, load_default=lambda: BrokerDeclarationSchema().load({}),
-    )
-    credit_consent = fields.Nested(CreditConsentSchema, load_default=lambda: CreditConsentSchema().load({}))
-    postal_address = fields.Nested(
-        CommercialAddressSchema, load_default=lambda: CommercialAddressSchema().load({}),
-    )
-    customer_information = fields.Nested(
-        CustomerInformationSchema, load_default=lambda: CustomerInformationSchema().load({}),
-    )
-    operations = fields.Nested(
-        CommercialOperationsSchema, load_default=lambda: CommercialOperationsSchema().load({}),
-    )
-    non_location_coverages = fields.Nested(
-        NonLocationCoveragesSchema, load_default=lambda: NonLocationCoveragesSchema().load({}),
-    )
-    liability = fields.Nested(
-        CommercialLiabilitySchema, load_default=lambda: CommercialLiabilitySchema().load({}),
-    )
-    locations = fields.List(fields.Nested(CommercialLocationSchema), load_default=list)
-
-    @validates_schema
-    def unique_location_ids(self, data, **kwargs):
-        ids = [location["location_id"] for location in data.get("locations", [])]
-        if len(ids) != len(set(ids)):
-            raise ValidationError({"locations": ["Each location must have a unique ID."]})
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "commercial_schema_version": self.commercial_schema_version,
+            "broker_declaration": self.broker_declaration.model_dump(mode="json"),
+            "credit_consent": self.credit_consent.model_dump(mode="json"),
+            "postal_address": self.postal_address.model_dump(mode="json"),
+            "customer_information": self.customer_information.model_dump(mode="json"),
+            "operations": self.operations.model_dump(mode="json"),
+            "non_location_coverages": self.non_location_coverages.to_dict(),
+            "liability": self.liability.to_dict(),
+            "locations": [loc.to_dict() for loc in self.locations],
+        }
 
 
 def broker_information(branch_id, writing_user_id):
@@ -588,31 +742,9 @@ def broker_information(branch_id, writing_user_id):
 
 def _load(contract):
     try:
-        loaded = CommercialContractSchema().load(contract or {})
-    except ValidationError as error:
-        raise PolicyRewriteQuoteError(f"Invalid commercial contract: {error.messages}", 422) from error
-    consent = loaded["credit_consent"]
-    if consent.get("date_of_birth"):
-        consent["date_of_birth"] = consent["date_of_birth"].isoformat()
-    for kind in ("auto_insurance", "excess_insurance"):
-        policy = loaded["liability"][kind]
-        for key in ("effective_date", "expiry_date"):
-            if policy[key]:
-                policy[key] = policy[key].isoformat()
-    details = loaded["customer_information"]
-    for location in loaded["locations"]:
-        information = location["information"]
-        for key in ("visit_date", "renovation_start_date", "renovation_completion_date"):
-            if information[key]:
-                information[key] = information[key].isoformat()
-    for group, date_key in (
-        ("current_policies", "expiry_date"), ("other_policies", "expiry_date"),
-        ("claims", "loss_date"),
-    ):
-        for row in details[group]["rows"]:
-            if row[date_key]:
-                row[date_key] = row[date_key].isoformat()
-    return loaded
+        return validate_payload(CommercialContractModel, contract or {}).to_dict()
+    except DomainValidationError as error:
+        raise PolicyRewriteQuoteError(f"Invalid commercial contract: {error.details}", 422) from error
 
 
 def _bind_line(line, contract):
@@ -630,50 +762,73 @@ def _snapshot(account, contract):
     return result
 
 
-def _document_shape(contract):
-    definitions = {}
+def _unwrap_type(annotation: Any) -> Any:
+    current = annotation
+    while True:
+        origin = get_origin(current)
+        if origin is Annotated:
+            current = get_args(current)[0]
+            continue
+        if origin in (Union, types.UnionType):
+            non_none = [arg for arg in get_args(current) if arg is not type(None)]
+            if len(non_none) == 1:
+                current = non_none[0]
+                continue
+        return current
 
-    def visit(field, value, path, key):
-        if isinstance(field, fields.Nested):
+
+def _is_model(candidate: Any) -> bool:
+    return isinstance(candidate, type) and issubclass(candidate, BaseModel)
+
+
+def _document_shape(contract):
+    definitions: dict[str, dict[str, str]] = {}
+
+    def visit(annotation: Any, value: Any, path: str, key: str) -> Any:
+        unwrapped = _unwrap_type(annotation)
+        origin = get_origin(unwrapped)
+
+        if _is_model(unwrapped):
             if value is not None and not isinstance(value, dict):
                 raise PolicyRewriteQuoteError("The saved commercial document source is invalid.", 409)
             source = value if isinstance(value, dict) else {}
             return {
-                name: visit(child, source.get(name), f"{path}.{name}", name)
-                for name, child in field.schema.fields.items()
+                name: visit(child.annotation, source.get(name), f"{path}.{name}", name)
+                for name, child in unwrapped.model_fields.items()
             }
-        if isinstance(field, fields.Dict):
+        if origin is dict:
             if value is not None and not isinstance(value, dict):
                 raise PolicyRewriteQuoteError("The saved commercial document source is invalid.", 409)
-            choices = next(
-                (validator.choices for validator in field.key_field.validators
-                 if isinstance(validator, validate.OneOf)),
-                (),
-            )
+            args = get_args(unwrapped)
+            key_ann = _unwrap_type(args[0]) if len(args) >= 1 else Any
+            val_ann = args[1] if len(args) >= 2 else Any
+            choices = get_args(key_ann) if get_origin(key_ann) is Literal else ()
             source = value if isinstance(value, dict) else {}
-            return {name: visit(field.value_field, source.get(name), f"{path}.{name}", name) for name in choices}
+            return {name: visit(val_ann, source.get(name), f"{path}.{name}", name) for name in choices}
         label = key.replace("_", " ").title()
-        if isinstance(field, fields.List):
+        if origin is list:
             if value is not None and not isinstance(value, list):
                 raise PolicyRewriteQuoteError("The saved commercial document source is invalid.", 409)
             definitions[path] = {"path": path, "label": label, "type": "array"}
-            if isinstance(field.inner, fields.Nested):
-                visit(field.inner, None, f"{path}[]", key)
-                return [visit(field.inner, item, f"{path}[]", key) for item in (value or [])]
+            args = get_args(unwrapped)
+            inner = _unwrap_type(args[0]) if args else Any
+            if _is_model(inner):
+                visit(inner, None, f"{path}[]", key)
+                return [visit(inner, item, f"{path}[]", key) for item in (value or [])]
             return deepcopy(value or [])
         kind = (
-            "boolean" if isinstance(field, fields.Boolean)
-            else "date" if isinstance(field, fields.Date)
-            else "currency" if isinstance(field, fields.Number) and any(
+            "boolean" if unwrapped is bool
+            else "date" if unwrapped is date
+            else "currency" if unwrapped in (int, float, Decimal) and any(
                 word in key for word in ("premium", "limit", "deductible", "amount", "reserve")
             )
-            else "number" if isinstance(field, fields.Number)
+            else "number" if unwrapped in (int, float, Decimal)
             else "string"
         )
         definitions[path] = {"path": path, "label": label, "type": kind}
         return deepcopy(value)
 
-    result = visit(fields.Nested(CommercialContractSchema), contract, "contract", "contract")
+    result = visit(CommercialContractModel, contract, "contract", "contract")
     consent = result["credit_consent"]
     if consent["received"] is not True:
         for key in ("first_name", "middle_name", "last_name", "date_of_birth", "phone"):
@@ -685,13 +840,24 @@ def _document_shape(contract):
         if consent["home_address"][key]
     ) or None
     situation = result["customer_information"]["current_policies"]
-    selected = [key for key in ("new_venture", "currently_without_insurance", "other_explanation") if situation[key]]
+    selected = [
+        key
+        for key in ("new_venture", "currently_without_insurance", "other_explanation")
+        if situation[key]
+    ]
     if len(selected) > 1:
-        raise PolicyRewriteQuoteError("Current insurance situation has conflicting saved answers. Correct it before generating documents.", 422)
+        raise PolicyRewriteQuoteError(
+            "Current insurance situation has conflicting saved answers. "
+            "Correct it before generating documents.",
+            422,
+        )
     situation["insurance_situation"] = selected[0] if selected else None
     for path, label in (
         ("contract.credit_consent.home_address_display", "Credit Consent Home Address (helper)"),
-        ("contract.customer_information.current_policies.insurance_situation", "Current Insurance Situation (helper)"),
+        (
+            "contract.customer_information.current_policies.insurance_situation",
+            "Current Insurance Situation (helper)",
+        ),
     ):
         definitions[path] = {"path": path, "label": label, "type": "string"}
     return result, list(definitions.values())

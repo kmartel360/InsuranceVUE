@@ -3,12 +3,15 @@
 from copy import deepcopy
 from decimal import Decimal, InvalidOperation
 
-from marshmallow import ValidationError
-
-from app.api.policy_rewrite_schemas import RewriteAutoContractInputSchema
+from app.schemas.policy_rewrite_contracts import (
+    RewriteAutoContractInputModel,
+    RewriteAutoVehicleRemarksModel,
+    validate_auto_contract_input,
+)
 from app.services.policy.rewrite_auto_quote_service import (
     PolicyRewriteQuoteError, snapshot_auto_drivers, validate_auto_contract,
 )
+from app.validation import DomainValidationError
 from .base import ANNUAL_OR_CUSTOM, LineAdapter, TermPolicy, register
 
 PERSONAL_AUTO_TERM = TermPolicy(label="Personal Auto", months=(6, 12), allow_custom_dates=False)
@@ -58,9 +61,9 @@ def _document_endorsements(coverages):
 
 def _load(contract):
     try:
-        return RewriteAutoContractInputSchema().load(contract)
-    except ValidationError as error:
-        raise PolicyRewriteQuoteError(f"Invalid Auto contract data: {error.messages}", 422) from error
+        return validate_auto_contract_input(contract)
+    except DomainValidationError as error:
+        raise PolicyRewriteQuoteError(f"Invalid Auto contract data: {error.details}", 422) from error
 
 
 def _term_policy(line, contract):
@@ -114,12 +117,11 @@ def _document_context(contract):
 
 def _document_field_definitions(contract):
     from .document_fields import schema_fields
-    from app.api.policy_rewrite_auto_remarks_schemas import RewriteAutoVehicleRemarksSchema
 
-    fields = schema_fields(RewriteAutoContractInputSchema())
+    fields = schema_fields(RewriteAutoContractInputModel)
     fields.extend(
         {**field, "path": "contract.vehicles[].application_remarks." + field["path"].removeprefix("contract.")}
-        for field in schema_fields(RewriteAutoVehicleRemarksSchema())
+        for field in schema_fields(RewriteAutoVehicleRemarksModel)
         if field["path"] != "contract.vehicle_key"
     )
     fields.append({

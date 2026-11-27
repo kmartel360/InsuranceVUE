@@ -3,11 +3,13 @@
 from copy import deepcopy
 from decimal import Decimal, InvalidOperation
 
-from marshmallow import ValidationError
-
-from app.api.policy_rewrite_home_schemas import PolicyRewriteHomeContractInputSchema
+from app.schemas.policy_rewrite_contracts import (
+    PolicyRewriteHomeContractInputModel,
+    validate_home_contract_input,
+)
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_home.coverage_catalogue import PROPERTY_FIELDS
+from app.validation import DomainValidationError
 from .base import ANNUAL_OR_CUSTOM, LineAdapter, register
 
 _DOCUMENT_LIMITS = (
@@ -35,9 +37,9 @@ def _document_money(value, label):
 
 def _load(contract):
     try:
-        return PolicyRewriteHomeContractInputSchema().load(contract)
-    except ValidationError as error:
-        raise PolicyRewriteQuoteError(f"Invalid Home contract data: {error.messages}", 422) from error
+        return validate_home_contract_input(contract)
+    except DomainValidationError as error:
+        raise PolicyRewriteQuoteError(f"Invalid Home contract data: {error.details}", 422) from error
 
 
 def _validate(account, named_insureds, contract, for_review):
@@ -143,7 +145,7 @@ def _document_field_definitions(contract):
     from .document_fields import schema_fields
 
     return [
-        *schema_fields(PolicyRewriteHomeContractInputSchema()),
+        *schema_fields(PolicyRewriteHomeContractInputModel),
         *[
             {"path": f"contract.locations[].{key}", "label": label + " (helper)", "type": kind}
             for key, label, kind in (

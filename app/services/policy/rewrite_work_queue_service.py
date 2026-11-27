@@ -6,7 +6,7 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import aliased
 
 import models
-from app.api.utils import apply_account_visibility, apply_activity_visibility
+from app.services.auth.rbac import apply_account_visibility, apply_activity_visibility
 from app.extensions import db
 from app.services.policy import rewrite_lines
 from app.services.policy.rewrite_prospect_service import effective_x_date, effective_x_date_expr

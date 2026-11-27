@@ -14,24 +14,11 @@ from typing import Any
 import structlog
 from fastapi import Body, Depends, status
 from fastapi.responses import JSONResponse
-from marshmallow import ValidationError as MarshmallowValidationError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 import models
-from app.api.coverage_builder_rewrite_form_schemas import (
-    RewriteFormDraftSchema,
-    RewriteFormSaveSchema,
-)
-from app.api.coverage_builder_rewrite_page_schemas import (
-    RewritePageDraftSchema,
-    RewritePageSaveSchema,
-)
-from app.api.coverage_builder_rewrite_schemas import (
-    RewriteDraftSchema,
-    RewriteSaveSchema,
-)
 from app.fastapi_deps import get_db, require_permission
 from app.routers.base import create_router
 from app.schemas.coverage_builder_rewrite import (
@@ -41,23 +28,27 @@ from app.schemas.coverage_builder_rewrite import (
     CoverageBuilderPublishRequest,
     CoverageBuilderSummaryListEnvelope,
 )
+from app.schemas.coverage_builder_rewrite_compositions import (
+    validate_form_draft,
+    validate_form_save,
+    validate_page_draft,
+    validate_page_save,
+)
+from app.schemas.coverage_builder_rewrite_definitions import (
+    validate_component_draft,
+    validate_component_save,
+)
 from app.services import coverage_builder_rewrite as service
 from app.services import coverage_builder_rewrite_forms as forms_service
 from app.services import coverage_builder_rewrite_pages as pages_service
 from app.services import coverage_builder_rewrite_source as source_service
 from app.services.auth.rbac import account_in_scope
 from app.utils.audit import get_operator
+from app.validation import DomainValidationError
 
 logger = structlog.get_logger(__name__)
 
 router = create_router(prefix="/api/coverage-builder-rewrite", tags=["coverage-builder-rewrite"])
-
-_create_schema = RewriteDraftSchema()
-_save_schema = RewriteSaveSchema()
-_page_create_schema = RewritePageDraftSchema()
-_page_save_schema = RewritePageSaveSchema()
-_form_create_schema = RewriteFormDraftSchema()
-_form_save_schema = RewriteFormSaveSchema()
 
 
 def _failure(
@@ -73,12 +64,12 @@ def _failure(
     return JSONResponse(status_code=status_code, content=body)
 
 
-def _validation_failure(error: MarshmallowValidationError, subject: str = "component") -> JSONResponse:
+def _validation_failure(error: DomainValidationError, subject: str = "component") -> JSONResponse:
     return _failure(
         f"The {subject} definition is invalid.",
         422,
         label="Validation failed",
-        details=error.messages,
+        details=error.details,
     )
 
 
@@ -122,7 +113,7 @@ def _library_write(
             actor_id=actor_id,
         )
         return JSONResponse(status_code=status_code, content={"success": True, "data": serialized})
-    except MarshmallowValidationError as validation_error:
+    except DomainValidationError as validation_error:
         return _validation_failure(validation_error, subject)
     except service.CoverageBuilderRewriteError as service_error:
         return _service_failure(service_error)
@@ -190,7 +181,7 @@ def create_component_route(
         outcome="created",
         subject_id=None,
         operation=lambda: service.create_component(
-            _create_schema.load(payload), _operator_for(actor)
+            validate_component_draft(payload), _operator_for(actor)
         ),
         status_code=201,
         actor_id=actor.id,
@@ -224,7 +215,7 @@ def save_component_route(
         outcome="saved",
         subject_id=component_id,
         operation=lambda: service.save_component(
-            component_id, _save_schema.load(payload), _operator_for(actor)
+            component_id, validate_component_save(payload), _operator_for(actor)
         ),
         actor_id=actor.id,
     )
@@ -322,7 +313,7 @@ def create_page_route(
         outcome="created",
         subject_id=None,
         operation=lambda: pages_service.create_page(
-            _page_create_schema.load(payload), _operator_for(actor)
+            validate_page_draft(payload), _operator_for(actor)
         ),
         status_code=201,
         actor_id=actor.id,
@@ -356,7 +347,7 @@ def save_page_route(
         outcome="saved",
         subject_id=page_id,
         operation=lambda: pages_service.save_page(
-            page_id, _page_save_schema.load(payload), _operator_for(actor)
+            page_id, validate_page_save(payload), _operator_for(actor)
         ),
         actor_id=actor.id,
     )
@@ -427,7 +418,7 @@ def create_form_route(
         outcome="created",
         subject_id=None,
         operation=lambda: forms_service.create_form(
-            _form_create_schema.load(payload), _operator_for(actor)
+            validate_form_draft(payload), _operator_for(actor)
         ),
         status_code=201,
         actor_id=actor.id,
@@ -461,7 +452,7 @@ def save_form_route(
         outcome="saved",
         subject_id=form_id,
         operation=lambda: forms_service.save_form(
-            form_id, _form_save_schema.load(payload), _operator_for(actor)
+            form_id, validate_form_save(payload), _operator_for(actor)
         ),
         actor_id=actor.id,
     )

@@ -4,7 +4,7 @@ import re
 
 import models
 from app.extensions import db
-from app.api.coverage_builder_rewrite_schemas import PROVINCES
+from app.schemas.coverage_builder_rewrite_definitions import PROVINCES
 from app.services import member_service
 
 

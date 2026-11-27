@@ -15,7 +15,6 @@ from math import ceil
 from typing import Any, cast
 
 import sqlalchemy as sa
-from marshmallow import ValidationError as MarshmallowValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -318,10 +317,7 @@ def update_prospect(
     ownership_changes: dict[str, Any] = {}
     if any(key in updates for key in (*OWNERSHIP_FIELDS, "assigned_user_id")):
         ownership_input = _resolve_ownership_payload(updates)
-        try:
-            ownership = validated_ownership_update(client, ownership_input, actor)
-        except MarshmallowValidationError as exc:
-            raise DomainValidationError(exc.messages) from exc
+        ownership = validated_ownership_update(client, ownership_input, actor)
         ownership_changes = {
             key: {"old": getattr(client, key), "new": value}
             for key, value in ownership.items()

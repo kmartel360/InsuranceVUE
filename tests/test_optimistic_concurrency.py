@@ -6,13 +6,12 @@ from threading import Barrier
 
 import pytest
 import sqlalchemy as sa
-from flask import Flask
-from flask_migrate import downgrade, upgrade
+from alembic import command as alembic_command
+from alembic.config import Config as AlembicConfig
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 import models
-from app.extensions import db as application_db, migrate
 from app.schemas.crm_internal import dump_member, validate_member_profile
 from app.utils.core.optimistic_locking import check_version, increment_version
 from app.validation import DomainValidationError
@@ -197,60 +196,58 @@ def test_http_mapper_conflicts_return_409_and_roll_back(client, asgi_client, db,
 
 
 def test_member_version_migration_preserves_profiles_and_references():
-    migrations = str(Path(__file__).resolve().parents[1] / "migrations")
+    migrations = Path(__file__).resolve().parents[1] / "migrations"
     with temporary_database() as url:
-        app = Flask(__name__)
-        app.config["SQLALCHEMY_DATABASE_URI"] = url
-        application_db.init_app(app)
-        migrate.init_app(app, application_db, directory=migrations)
-        with app.app_context():
-            try:
-                restore_baseline(application_db.engine)
-                upgrade(directory=migrations, revision="drop_marketing_module_001")
-                with application_db.engine.begin() as connection:
-                    connection.execute(sa.text(
-                        "INSERT INTO account (customer_code, name, _version) "
-                        "VALUES ('445566', 'Migration profile', 1)"
-                    ))
-                    member_id = connection.execute(sa.text(
-                        "INSERT INTO account_members (first_name, notes, addresses, is_primary, created_at, updated_at) "
-                        "VALUES ('Keep', 'Original notes', '[]', false, now(), now()) RETURNING id"
-                    )).scalar_one()
-                    connection.execute(sa.text(
-                        "INSERT INTO account_member_links (customer_code, member_id, member_type, is_primary, created_at, updated_at) "
-                        "VALUES ('445566', :member_id, 'insured', false, now(), now())"
-                    ), {"member_id": member_id})
-                references = sa.inspect(application_db.engine).get_foreign_keys("account_member_links")
-                upgrade(directory=migrations, revision="member_version_001")
-                columns = {column["name"]: column for column in sa.inspect(application_db.engine).get_columns("account_members")}
-                assert columns["_version"]["nullable"] is False
-                assert columns["_version"]["default"] is None
-                assert sa.inspect(application_db.engine).get_foreign_keys("account_member_links") == references
-                with Session(application_db.engine) as first, Session(application_db.engine) as second:
-                    left = first.get(models.AccountMember, member_id)
-                    right = second.get(models.AccountMember, member_id)
-                    assert left.version == right.version == 1
-                    assert left.first_name == "Keep" and left.notes == "Original notes" and left.addresses == []
-                    left.notes = "Retained update"
-                    first.commit()
-                    right.notes = "Stale overwrite"
-                    with pytest.raises(StaleDataError):
-                        second.commit()
-                    second.rollback()
-                downgrade(directory=migrations, revision="drop_marketing_module_001")
-                assert "_version" not in {
-                    column["name"] for column in sa.inspect(application_db.engine).get_columns("account_members")
-                }
-                with application_db.engine.connect() as connection:
-                    assert connection.execute(sa.text(
-                        "SELECT notes FROM account_members WHERE id = :member_id"
-                    ), {"member_id": member_id}).scalar_one() == "Retained update"
-                    assert connection.execute(sa.text(
-                        "SELECT member_id FROM account_member_links"
-                    )).scalar_one() == member_id
-                upgrade(directory=migrations, revision="member_version_001")
-                with Session(application_db.engine) as session:
-                    assert session.get(models.AccountMember, member_id).version == 1
-            finally:
-                application_db.session.remove()
-                application_db.engine.dispose()
+        engine = sa.create_engine(url)
+        cfg = AlembicConfig(str(migrations / "alembic.ini"))
+        cfg.set_main_option("script_location", str(migrations))
+        cfg.attributes["engine"] = engine
+        try:
+            restore_baseline(engine)
+            alembic_command.upgrade(cfg, "drop_marketing_module_001")
+            with engine.begin() as connection:
+                connection.execute(sa.text(
+                    "INSERT INTO account (customer_code, name, _version) "
+                    "VALUES ('445566', 'Migration profile', 1)"
+                ))
+                member_id = connection.execute(sa.text(
+                    "INSERT INTO account_members (first_name, notes, addresses, is_primary, created_at, updated_at) "
+                    "VALUES ('Keep', 'Original notes', '[]', false, now(), now()) RETURNING id"
+                )).scalar_one()
+                connection.execute(sa.text(
+                    "INSERT INTO account_member_links (customer_code, member_id, member_type, is_primary, created_at, updated_at) "
+                    "VALUES ('445566', :member_id, 'insured', false, now(), now())"
+                ), {"member_id": member_id})
+            references = sa.inspect(engine).get_foreign_keys("account_member_links")
+            alembic_command.upgrade(cfg, "member_version_001")
+            columns = {column["name"]: column for column in sa.inspect(engine).get_columns("account_members")}
+            assert columns["_version"]["nullable"] is False
+            assert columns["_version"]["default"] is None
+            assert sa.inspect(engine).get_foreign_keys("account_member_links") == references
+            with Session(engine) as first, Session(engine) as second:
+                left = first.get(models.AccountMember, member_id)
+                right = second.get(models.AccountMember, member_id)
+                assert left.version == right.version == 1
+                assert left.first_name == "Keep" and left.notes == "Original notes" and left.addresses == []
+                left.notes = "Retained update"
+                first.commit()
+                right.notes = "Stale overwrite"
+                with pytest.raises(StaleDataError):
+                    second.commit()
+                second.rollback()
+            alembic_command.downgrade(cfg, "drop_marketing_module_001")
+            assert "_version" not in {
+                column["name"] for column in sa.inspect(engine).get_columns("account_members")
+            }
+            with engine.connect() as connection:
+                assert connection.execute(sa.text(
+                    "SELECT notes FROM account_members WHERE id = :member_id"
+                ), {"member_id": member_id}).scalar_one() == "Retained update"
+                assert connection.execute(sa.text(
+                    "SELECT member_id FROM account_member_links"
+                )).scalar_one() == member_id
+            alembic_command.upgrade(cfg, "member_version_001")
+            with Session(engine) as session:
+                assert session.get(models.AccountMember, member_id).version == 1
+        finally:
+            engine.dispose()

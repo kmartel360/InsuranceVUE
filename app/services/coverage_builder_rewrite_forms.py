@@ -8,14 +8,17 @@ never changes a form.
 from copy import deepcopy
 from datetime import UTC, datetime
 
-from marshmallow import ValidationError
 from sqlalchemy import tuple_
 from sqlalchemy.exc import SQLAlchemyError
 
 import models
 from app.extensions import db
-from app.api.coverage_builder_rewrite_form_schemas import validate_published_form_definition
-from app.api.coverage_builder_rewrite_schemas import DISPLAY_FIELD_TYPES, validate_condition_value
+from app.schemas.coverage_builder_rewrite_compositions import validate_published_form_definition
+from app.schemas.coverage_builder_rewrite_definitions import (
+    DISPLAY_FIELD_TYPES,
+    validate_condition_value,
+)
+from app.validation import DomainValidationError as ValidationError
 from app.services.coverage_builder_rewrite import (
     CoverageBuilderRewriteError,
     fingerprint,

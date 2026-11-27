@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from marshmallow import ValidationError
+from app.validation import DomainValidationError as ValidationError
 
 import models
 from app.schemas.crm_internal import validate_prospect_auto_quote_intake

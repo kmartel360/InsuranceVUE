@@ -2,12 +2,14 @@
   <div class="min-h-screen bg-surface-ground flex items-center justify-center p-4">
     <div class="w-full max-w-sm">
       <!-- Logo -->
-      <div class="text-center mb-8">
-        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-primary mb-4">
-          <i class="pi pi-shield text-white text-xl" />
+      <div class="text-center mb-6">
+        <div
+          class="inline-flex items-center justify-center w-11 h-11 rounded-[2px] bg-navy-900 border border-navy-700 mb-3"
+        >
+          <i class="pi pi-shield text-white text-lg" aria-hidden="true" />
         </div>
-        <h1 class="text-2xl font-bold text-surface-900 m-0">InsureManager</h1>
-        <p class="text-surface-500 mt-1 text-sm">Sign in to your account</p>
+        <h1 class="text-xl font-semibold tracking-tight text-surface-900 m-0">InsureManager</h1>
+        <p class="text-surface-500 mt-1 text-xs">Sign in to your brokerage desk</p>
       </div>
 
       <!-- Card -->

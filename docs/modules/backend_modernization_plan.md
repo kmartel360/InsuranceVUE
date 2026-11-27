@@ -40,19 +40,15 @@ Transition the backend from organically grown, untyped Flask + Marshmallow code 
 
 ---
 
-## Deprecated / Pending Cleanup Registry
+## Completion Status & Cleanup Registry
 
-All superseded code left in place as a compatibility bridge during migration is tagged in source with `DEPRECATED(modernization)` so `grep -rn "DEPRECATED(modernization)" app/ models.py` produces the exact cleanup backlog.
+> **Backend Modernization Roadmap 100% Complete (2026-11-26):**
+> - **Pure FastAPI Runtime:** 100% of `/api/*` routes, root health (`GET /`), and `GET /.well-known/security.txt` run natively on FastAPI (`app/asgi.py`). `app/api/`, `app/views.py`, `app/auth.py`, `app/admin_views.py`, and `app/utils/{pagination,filters}.py` have been deleted.
+> - **Native SQLAlchemy 2.0 & Native Alembic:** `Flask-SQLAlchemy` and `Flask-Migrate` have been replaced by `app/db.py` (`Database` with `ContextVar`-scoped `scoped_session` and `DeclarativeBase`) and native `alembic.command` in `migrations/env.py`, `scripts/run_migrations.py`, and `scripts/init_postgres_db.py`.
+> - **Pydantic v2 Validation:** 100% of request/response and internal domain schemas use Pydantic v2; `DomainValidationError` subclasses `Exception` directly.
+> - **Zero Legacy Web/Schema Dependencies:** `Flask`, `a2wsgi`, `Flask-SQLAlchemy`, `Flask-Migrate`, `Flask-CORS`, `Flask-Admin`, `Flask-Session`, `Flask-HTTPAuth`, `Flask-Limiter`, `marshmallow`, `flask-marshmallow`, `marshmallow-sqlalchemy`, and `APIFairy` have all been removed from `requirements.txt` and runtime imports.
+> - **OpenAPI → TypeScript:** `scripts/export_openapi.py` exports `frontend-primevue/openapi.json` → `frontend-primevue/src/api/generated/schema.d.ts`, wired across all frontend API services.
 
-> **Batch M1 Complete — `app/api/schemas.py` & `app/api/policy_rewrite_intake_schemas.py` Deleted (2026-11-26):** All 100% of `/api/*` routes run natively on FastAPI, and all remaining internal CRM, Account, Member, Driver, Auth, and Prospect Intake Marshmallow schemas have been ported to Pydantic v2 in `app/schemas/crm_internal.py` (with `app/auth.py` using `app/schemas/auth.py`). Remaining Marshmallow schemas live solely inside `app/api/coverage_builder_rewrite*_schemas.py`, `app/api/policy_rewrite*_schemas.py`, and inline schemas in `app/services/policy/rewrite_lines/*` & `rewrite_documents/*`.
-
-| Legacy File / Symbol | Replaced By | Why Kept Temporarily | Removal Trigger |
-| :--- | :--- | :--- | :--- |
-| `app/auth.py` (`auth_bp` routes + token/cookie shims) | `app/routers/auth.py`, `app/services/auth/auth_service.py` | `tests/auth_support.py` & Flask-Admin compatibility helpers | Remove whole file when Flask is retired |
-| `app/api/coverage_builder_rewrite*_schemas.py`, `app/api/policy_rewrite*_schemas.py`, inline `rewrite_lines/*` & `rewrite_documents/*` schemas | Pydantic v2 schemas in `app/schemas/*` | Internal validation for rewrite coverage builder & policy rewrite services | Port in Batches M2 & M3 to remove Marshmallow |
-| `app/api/utils.py` (RBAC re-exports: `user_is_admin`, `account_in_scope`, etc.) | `app/services/auth/rbac.py` | Imported by unmigrated Flask API modules | Remove once Flask API modules are retired |
-| `models.py` (root re-export barrel) | `app/models/*` domain package | Preserves `import models` across legacy modules, scripts, and Alembic migrations | Keep until all imports use `app.models.*` (optional) |
-| `app/validation/errors.py` (`DomainValidationError` inheriting `marshmallow.ValidationError`) | Standalone `Exception` subclass | Lets legacy Flask `except ValidationError` blocks catch domain errors seamlessly | Switch base class to `Exception` when Marshmallow is removed |
-| `app/config.py` (`get_config` / `get_instance_path` Flask `current_app` fallback) | Direct typed settings / env config | Supports `app.config[...]` overrides in Flask tests | Remove Flask fallback once Flask is retired |
-| `app/fastapi_deps.py` (`get_db` entering `flask_app.app_context()`) | Native SQLAlchemy `sessionmaker` engine | Lets FastAPI routes share Flask-SQLAlchemy's pool and legacy `db.session` services | Replace with pure SQLAlchemy `SessionLocal` once `Flask-SQLAlchemy` is removed |
-| `APIFairy`, `flask-marshmallow`, `marshmallow`, `marshmallow-sqlalchemy`, `Flask-Admin`, `Flask-Session` | FastAPI + Pydantic v2 + SQLAlchemy 2.0 | Powers remaining legacy Flask routes & `/admin` | Remove in Phase 3 Tier 4 cleanup |
+| Optional Compatibility Shim | Replaced By | Notes |
+| :--- | :--- | :--- |
+| `models.py` (root re-export barrel) | `app/models/*` domain package | Preserves `import models` across services, scripts, and Alembic migrations; safe to keep indefinitely or retire opportunistically. |

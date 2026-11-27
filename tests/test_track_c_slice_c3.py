@@ -28,15 +28,11 @@ def _setup_temp_storage(monkeypatch, tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_slice_c3_legacy_flask_routes_are_unregistered(app):
-    rules = {rule.rule for rule in app.url_map.iter_rules()}
-    assert "/api/documents" not in rules
-    assert "/api/documents/merge" not in rules
-    assert "/api/document-categories" not in rules
-    assert "/api/business/documents" not in rules
-    assert "/api/business/tax-summary" not in rules
-    assert "/api/business/tax-export-data" not in rules
-    assert "/api/accounts/<customer_code>/documents" not in rules
+def test_slice_c3_routes_are_registered_on_fastapi(asgi_app):
+    openapi_paths = set(asgi_app.openapi()["paths"].keys())
+    assert "/api/documents" in openapi_paths
+    assert "/api/document-categories" in openapi_paths
+    assert "/api/business/documents" in openapi_paths
 
 
 def test_document_categories_rbac_crud_reorder_and_conflict(

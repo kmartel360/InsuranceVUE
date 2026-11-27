@@ -7,27 +7,32 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from marshmallow import ValidationError
 
 import models
-from app.api.policy_rewrite_schemas import RewriteAutoDriverInputSchema
+from app.schemas.policy_rewrite_contracts import (
+    RewriteAutoDriverDetailsModel,
+    RewriteAutoDriverInputModel,
+    validate_auto_contract_input,
+    validate_auto_coverage_input,
+    validate_auto_driver_input,
+)
+from app.validation import DomainValidationError as ValidationError
 from tests.factories import make_account, make_auto_policy, make_branch, make_member
 
 
 def test_rewrite_schemas_do_not_inherit_legacy_driver_validation():
-    from app.api.policy_rewrite_schemas import RewriteAutoDriverDetailsSchema
     from app.schemas.crm_internal import AutoDriverDetailsModel
 
-    assert not issubclass(RewriteAutoDriverInputSchema, AutoDriverDetailsModel)
-    assert issubclass(RewriteAutoDriverInputSchema, RewriteAutoDriverDetailsSchema)
-    loaded = RewriteAutoDriverInputSchema().load({
+    assert not issubclass(RewriteAutoDriverInputModel, AutoDriverDetailsModel)
+    assert issubclass(RewriteAutoDriverInputModel, RewriteAutoDriverDetailsModel)
+    loaded = validate_auto_driver_input({
         "member_id": 1,
         "suspensions": [{"date": "2025-01-01", "reinstate_date": "2025-02-01"}],
         "vehicle_assignments": [{"vehicle_key": "one", "role": "excluded"}],
     })
     assert loaded["suspensions"][0]["date"] == date(2025, 1, 1)
     with pytest.raises(ValidationError):
-        RewriteAutoDriverInputSchema().load({
+        validate_auto_driver_input({
             "member_id": 1,
             "suspensions": [{"date": "2025-02-01", "reinstate_date": "2025-01-01"}],
         })
@@ -80,9 +85,8 @@ def test_auto_remarks_bind_to_vehicle_keys_without_changing_coverages_or_renewal
     ({"bound_time": "25:00"}, "bound_time"),
 ])
 def test_auto_remarks_reject_invalid_answers_and_unknown_vehicle_references(remarks, field):
-    from app.api.policy_rewrite_schemas import RewriteAutoContractInputSchema
     with pytest.raises(ValidationError) as error:
-        RewriteAutoContractInputSchema().load({
+        validate_auto_contract_input({
             "vehicles": [{"vehicle_key": "one", "year": 2026, "make": "Example", "model": "Auto"}],
             "application_remarks": remarks,
         })
@@ -339,8 +343,7 @@ def test_rewrite_preview_attaches_next_page_vehicle1_breakdown_and_pembridge_var
     assert v2_cov["dcpd"]["quoted_premium"] == 417.0
     assert v2_cov["accident_benefits"]["quoted_premium"] == 564.0
 
-    from app.api.policy_rewrite_schemas import RewriteAutoCoverageInputSchema
-    loaded_ab = RewriteAutoCoverageInputSchema().load({
+    loaded_ab = validate_auto_coverage_input({
         "coverage_code": "accident_benefits",
         "state": "included",
         "quoted_premium": v1_cov["accident_benefits"]["quoted_premium"],
@@ -387,7 +390,6 @@ def test_rewrite_preview_still_flags_unfamiliar_lost_education_limit(monkeypatch
 def test_rewrite_preview_parses_endorsement_packages_combos_and_bundled_coverages(monkeypatch):
     from app.services.policy.rewrite_auto import quote_preview
     from app.services.policy.rewrite_auto.pak_catalogue import PAK_DEFINITIONS
-    from app.api.policy_rewrite_schemas import RewriteAutoContractInputSchema
 
     assert set(PAK_DEFINITIONS) == {
         *(f"PAK{n}" for n in range(1, 15)),
@@ -475,7 +477,7 @@ def test_rewrite_preview_parses_endorsement_packages_combos_and_bundled_coverage
     }]
 
     # 4. Schema validation normalizes code/items and rejects unknown or duplicate PAKs
-    loaded = RewriteAutoContractInputSchema().load({
+    loaded = validate_auto_contract_input({
         "vehicles": [{
             "vehicle_key": "veh-1",
             "year": 2022,
@@ -499,7 +501,7 @@ def test_rewrite_preview_parses_endorsement_packages_combos_and_bundled_coverage
         "quoted_premium": Decimal("190.00"),
     }]
     with pytest.raises(ValidationError):
-        RewriteAutoContractInputSchema().load({
+        validate_auto_contract_input({
             "vehicles": [{
                 "vehicle_key": "veh-1",
                 "year": 2022,
@@ -509,7 +511,7 @@ def test_rewrite_preview_parses_endorsement_packages_combos_and_bundled_coverage
             }],
         })
     with pytest.raises(ValidationError):
-        RewriteAutoContractInputSchema().load({
+        validate_auto_contract_input({
             "vehicles": [{
                 "vehicle_key": "veh-1",
                 "year": 2022,
@@ -522,7 +524,7 @@ def test_rewrite_preview_parses_endorsement_packages_combos_and_bundled_coverage
 
 def test_rewrite_reference_services_are_independent():
     import ast
-    import app.api.policy_rewrite_schemas as schemas
+    import app.schemas.policy_rewrite_contracts as schemas
     import app.routers.policy_rewrite as router
     from app.services.policy import rewrite_auto
 
@@ -1003,10 +1005,8 @@ def test_quote_create_and_update_reject_auto_contract_alias(
     assert models.PolicyRewriteQuote.query.one().version == quote["version"]
 
 
-def test_auto_quote_api_routes_are_not_registered(app, asgi_app):
-    flask_rules = [rule.rule for rule in app.url_map.iter_rules()]
+def test_auto_quote_api_routes_are_not_registered(asgi_app):
     openapi_paths = set(asgi_app.openapi()["paths"].keys())
-    assert not any("/policy-rewrite/auto-quotes" in rule for rule in flask_rules)
     assert not any("/policy-rewrite/auto-quotes" in path for path in openapi_paths)
     assert "/api/accounts/{customer_code}/policy-rewrite/quotes" in openapi_paths
 
@@ -1490,7 +1490,7 @@ def test_finalize_rewrite_financials_is_authenticated_and_account_scoped(
 
 @pytest.mark.parametrize("licence_class", ["G", "G1", "G2", "M1", "M2", "M"])
 def test_rewrite_driver_accepts_the_six_editor_licence_classes(licence_class):
-    loaded = RewriteAutoDriverInputSchema().load({
+    loaded = validate_auto_driver_input({
         "member_id": 1, "licence_class": licence_class,
     })
     assert loaded["licence_class"] == licence_class
@@ -1499,7 +1499,7 @@ def test_rewrite_driver_accepts_the_six_editor_licence_classes(licence_class):
 @pytest.mark.parametrize("licence_class", ["A", "B", "C", "D", "E", "F", "Other"])
 def test_rewrite_driver_rejects_unsupported_licence_classes(licence_class):
     with pytest.raises(ValidationError):
-        RewriteAutoDriverInputSchema().load({
+        validate_auto_driver_input({
             "member_id": 1, "licence_class": licence_class,
         })
 

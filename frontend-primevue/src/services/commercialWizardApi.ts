@@ -1,4 +1,13 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
+
+type ApiSchemas = components["schemas"];
+
+export type FormComponentResponse = ApiSchemas["FormComponentResponse"];
+export type FormComponentCreateRequest = ApiSchemas["FormComponentCreateRequest"];
+export type FormComponentUpdateRequest = ApiSchemas["FormComponentUpdateRequest"];
+export type FormComponentListSchema = ApiSchemas["FormComponentListResponse"];
+export type ComponentLibraryMessageResponse = ApiSchemas["ComponentLibraryMessageResponse"];
 
 // ─── Raw API shapes ────────────────────────────────────────────────────────────
 
@@ -269,12 +278,16 @@ export const commercialWizardApi = {
 
   /** Soft-delete a form component. */
   deleteSectionLibraryItem(id: number) {
-    return api.delete(`/template-management/section-library/${id}`);
+    return api.delete<ComponentLibraryMessageResponse>(
+      `/template-management/section-library/${id}`,
+    );
   },
 
   /** Hard-delete a form component — permanent, removes all step links. */
   permanentlyDeleteSectionLibraryItem(id: number) {
-    return api.delete(`/template-management/section-library/${id}/permanent`);
+    return api.delete<ComponentLibraryMessageResponse>(
+      `/template-management/section-library/${id}/permanent`,
+    );
   },
 
   /** Alias for getSectionLibraryList — used by Component Library UI. */

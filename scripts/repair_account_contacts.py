@@ -7,12 +7,14 @@ import json
 import os
 from pathlib import Path
 import sys
-from uuid import uuid4
+from typing import Literal
+from uuid import UUID, uuid4
 
-from marshmallow import Schema, ValidationError, fields, validate, validates_schema
+from pydantic import Field, StrictStr, field_validator
 import sqlalchemy as sa
 
 import models
+from app.validation import DomainValidationError as ValidationError, PositiveStrictInt, StrictModel, validate_payload
 
 
 CONTACT_FIELDS = ("phones", "emails")
@@ -25,38 +27,39 @@ class RepairConflict(RuntimeError):
     pass
 
 
-class TargetSchema(Schema):
-    database = fields.String(required=True)
-    address = fields.String(required=True, allow_none=True)
-    port = fields.Integer(required=True, allow_none=True)
-    schema = fields.String(required=True)
+class TargetModel(StrictModel):
+    database: StrictStr
+    address: StrictStr | None
+    port: int | None
+    schema_name: StrictStr = Field(alias="schema")
 
 
-class RowSchema(Schema):
-    customer_code = fields.String(required=True, validate=validate.Regexp(r"^[0-9]{6}$"))
-    version = fields.Integer(required=True, strict=True, validate=validate.Range(min=1))
-    fields = fields.List(
-        fields.String(validate=validate.OneOf(CONTACT_FIELDS)),
-        required=True, validate=validate.Length(min=1, max=2),
-    )
+class RowModel(StrictModel):
+    customer_code: StrictStr = Field(pattern=r"^[0-9]{6}$")
+    version: PositiveStrictInt
+    fields: list[Literal["phones", "emails"]] = Field(min_length=1, max_length=2)
 
-    @validates_schema
-    def unique_fields(self, data, **kwargs):
-        if len(set(data["fields"])) != len(data["fields"]):
-            raise ValidationError("Duplicate contact fields.")
+    @field_validator("fields")
+    @classmethod
+    def _unique_fields(cls, value: list[Literal["phones", "emails"]]) -> list[Literal["phones", "emails"]]:
+        if len(set(value)) != len(value):
+            raise ValueError("Duplicate contact fields.")
+        return value
 
 
-class PreviewSchema(Schema):
-    format = fields.String(required=True, validate=validate.Equal("account-json-null-v1"))
-    operation_id = fields.UUID(required=True)
-    target = fields.Nested(TargetSchema, required=True)
-    rows = fields.List(fields.Nested(RowSchema), required=True)
+class PreviewModel(StrictModel):
+    format: Literal["account-json-null-v1"]
+    operation_id: UUID
+    target: TargetModel
+    rows: list[RowModel]
 
-    @validates_schema
-    def unique_accounts(self, data, **kwargs):
-        codes = [row["customer_code"] for row in data["rows"]]
+    @field_validator("rows")
+    @classmethod
+    def _unique_accounts(cls, value: list[RowModel]) -> list[RowModel]:
+        codes = [row.customer_code for row in value]
         if len(codes) != len(set(codes)):
-            raise ValidationError("Duplicate Accounts.")
+            raise ValueError("Duplicate Accounts.")
+        return value
 
 
 def target(connection):
@@ -88,11 +91,9 @@ def preview(connection):
 
 def apply(connection, manifest, operator):
     """Caller owns the transaction; any exception must roll the entire batch back."""
-    data = PreviewSchema().load(manifest)
-    operator = fields.String(
-        required=True, validate=validate.Length(min=1, max=128),
-    ).deserialize(operator)
-    if not operator.strip():
+    parsed = validate_payload(PreviewModel, manifest)
+    data = parsed.model_dump(by_alias=True)
+    if not isinstance(operator, str) or not operator.strip() or len(operator) > 128:
         raise ValidationError("An accountable operator is required.")
     if data["target"] != target(connection):
         raise RepairConflict("Preview target differs from the connected database/schema.")

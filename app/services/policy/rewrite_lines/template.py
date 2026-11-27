@@ -10,30 +10,29 @@ keep the questions they were answered against while the live template evolves.
 """
 
 from copy import deepcopy
+from typing import Any
 
-from marshmallow import EXCLUDE, Schema, ValidationError, fields
+from pydantic import Field, StrictInt
 
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_template import structure as templates
+from app.validation import DomainValidationError, LenientModel, validate_payload
 from .base import ANNUAL_OR_CUSTOM, TEMPLATE_KEY, LineAdapter, register
 
 CONTRACT_VERSION = 1
 
 
-class TemplateContractInputSchema(Schema):
-    class Meta:
-        unknown = EXCLUDE
-
-    specialty_step_ids = fields.List(fields.Integer(strict=True), load_default=None, allow_none=True)
-    values = fields.Dict(keys=fields.String(), load_default=dict)
-    use_current_template = fields.Boolean(load_default=False)
+class TemplateContractInputModel(LenientModel):
+    specialty_step_ids: list[StrictInt] | None = None
+    values: dict[str, Any] = Field(default_factory=dict)
+    use_current_template: bool = False
 
 
 def _load(contract):
     try:
-        return TemplateContractInputSchema().load(contract or {})
-    except ValidationError as error:
-        raise PolicyRewriteQuoteError(f"Invalid coverage data: {error.messages}", 422) from error
+        return validate_payload(TemplateContractInputModel, contract or {}).model_dump()
+    except DomainValidationError as error:
+        raise PolicyRewriteQuoteError(f"Invalid coverage data: {error.details}", 422) from error
 
 
 def _stored(structure, values):

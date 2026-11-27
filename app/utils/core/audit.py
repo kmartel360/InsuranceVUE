@@ -21,14 +21,6 @@ def get_operator():
     if actor_email:
         return actor_email
 
-    # Fallback for Flask contexts that set g.current_user directly
-    try:
-        from flask import g
-        if hasattr(g, 'current_user') and g.current_user:
-            return g.current_user.email
-    except Exception:
-        pass
-
     # Default to 'anonymous' for unauthenticated requests (public endpoints)
     return 'anonymous'
 

@@ -9,13 +9,13 @@ from datetime import UTC, datetime
 import hashlib
 import json
 
-from marshmallow import ValidationError
 from sqlalchemy import tuple_
 from sqlalchemy.exc import SQLAlchemyError
 
 import models
 from app.extensions import db
-from app.api.coverage_builder_rewrite_page_schemas import validate_published_page_definition
+from app.schemas.coverage_builder_rewrite_compositions import validate_published_page_definition
+from app.validation import DomainValidationError as ValidationError
 from app.services.coverage_builder_rewrite import (
     CoverageBuilderRewriteError,
     serialize_version_summary,

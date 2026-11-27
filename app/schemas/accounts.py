@@ -5,12 +5,79 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from pydantic import Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 
 from app.validation import LenientModel, PositiveStrictInt, StrictModel
 
 _SIX_DIGIT_RE = re.compile(r"^[0-9]{6}$")
 _SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+
+
+# ---------------------------------------------------------------------------
+# Account Core Records & Paginated Lists
+# ---------------------------------------------------------------------------
+
+
+class AccountRecordResponse(LenientModel):
+    """Account wire record supporting dynamic field projections (``include=...``)."""
+
+    model_config = ConfigDict(extra="allow", from_attributes=True)
+
+    customer_code: str
+    name: str
+    customer_type: str | None = None
+    contact: str | None = None
+    primary_phone: str | None = None
+    primary_email: str | None = None
+    phones: list[dict[str, Any]] | None = None
+    emails: list[dict[str, Any]] | None = None
+    address1: str | None = None
+    address2: str | None = None
+    city: str | None = None
+    province: str | None = None
+    postal_code: str | None = None
+    active: bool | None = None
+    is_prospect: bool | None = None
+    lifecycle_status: str | None = None
+    source: str | None = None
+    prospect_stage: str | None = None
+    created_at: str | None = None
+    updated_at: str | None = None
+    version: int | None = None
+    notes: str | None = None
+    brokerage_id: int | None = None
+    branch_id: int | None = None
+    writing_user_id: int | None = None
+    follow_up_date: str | None = None
+    do_not_solicit: bool | None = None
+    estimated_annual_premium: float | None = None
+    converted_from_prospect_id: int | None = None
+    policy_rewrite_enabled: bool | None = None
+    policy_rewrite_available: bool | None = None
+    policy_rewrite_global_enabled: bool | None = None
+    is_test_data: bool | None = None
+    policies: list[dict[str, Any]] | None = None
+    quotes: list[dict[str, Any]] | None = None
+    account_members: list[dict[str, Any]] | None = None
+    total_premium: float | None = None
+    total_premium_formatted: str | None = None
+    total_commission: float | None = None
+    total_commission_formatted: str | None = None
+
+
+class AccountPaginationMeta(LenientModel):
+    total: int
+    page: int
+    limit: int
+    pages: int
+
+
+class AccountListResponse(LenientModel):
+    data: list[AccountRecordResponse]
+    total: int
+    page: int | None = None
+    per_page: int | None = None
+    pagination: AccountPaginationMeta | None = None
 
 
 # ---------------------------------------------------------------------------

@@ -1077,9 +1077,7 @@ def validate_prospect_auto_quote_intake(payload: Any) -> dict[str, Any]:
 
 def validate_rewrite_prospect_quote_intake(payload: Any) -> dict[str, Any]:
     """Validate a rewrite prospect quote intake command (auto or home)."""
-    from marshmallow import ValidationError as MarshmallowValidationError
-
-    from app.api.policy_rewrite_schemas import PolicyRewriteQuoteInputSchema
+    from app.schemas.policy_rewrite import PolicyRewriteProspectQuoteInput
 
     model = validate_payload(RewriteProspectQuoteIntakeModel, payload)
     _validate_member_commands(model.members)
@@ -1091,11 +1089,9 @@ def validate_rewrite_prospect_quote_intake(payload: Any) -> dict[str, Any]:
         account_name=model.account_name,
     )
     try:
-        validated_quote = PolicyRewriteQuoteInputSchema(
-            exclude=("named_insured_ids",)
-        ).load(model.quote)
-    except MarshmallowValidationError as exc:
-        raise DomainValidationError({"quote": exc.messages}) from exc
+        validated_quote = validate_payload(PolicyRewriteProspectQuoteInput, model.quote).to_command_dict()
+    except DomainValidationError as exc:
+        raise DomainValidationError({"quote": exc.details}) from exc
 
     return {
         "existing_customer_code": model.existing_customer_code,

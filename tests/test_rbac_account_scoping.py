@@ -12,17 +12,13 @@ into the FastAPI Accounts list/search/get/update/delete/merge/financials routes:
 """
 from tests.factories import make_account, make_branch, make_brokerage
 
-from app.auth import generate_token
-from app.extensions import db as _db
 import models
+from app.services.auth.auth_service import generate_access_token as generate_token
 
 
 def _headers_for(app, user):
     """Build Bearer auth headers for an arbitrary User instance."""
-    with app.app_context():
-        token = generate_token(models.User.query.get(user.id))
-        _db.session.remove()
-    return {"Authorization": f"Bearer {token}"}
+    return {"Authorization": f"Bearer {generate_token(user)}"}
 
 
 def test_branch_agent_only_sees_own_branch(app, asgi_client, make_user, db):

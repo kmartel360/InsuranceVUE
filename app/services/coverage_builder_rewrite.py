@@ -5,17 +5,17 @@ from datetime import UTC, datetime
 import hashlib
 import json
 
-from marshmallow import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 import models
 from app.extensions import db
-from app.api.coverage_builder_rewrite_schemas import (
+from app.schemas.coverage_builder_rewrite_definitions import (
     CHOICE_FIELD_TYPES,
     DISPLAY_FIELD_TYPES,
     validate_definition,
     validate_published_definition,
 )
+from app.validation import DomainValidationError as ValidationError
 
 
 class CoverageBuilderRewriteError(Exception):

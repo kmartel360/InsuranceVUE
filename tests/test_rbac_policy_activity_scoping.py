@@ -9,16 +9,12 @@ RBAC — Policy / PolicyEvent / ClientActivity visibility scoping
   Account it's attached to (app/api/utils.py:apply_activity_visibility).
 """
 import models
-from app.auth import generate_token
-from app.extensions import db as _db
+from app.services.auth.auth_service import generate_access_token as generate_token
 from tests.factories import make_account, make_branch, make_brokerage
 
 
 def _headers_for(app, user):
-    with app.app_context():
-        token = generate_token(models.User.query.get(user.id))
-        _db.session.remove()
-    return {"Authorization": f"Bearer {token}"}
+    return {"Authorization": f"Bearer {generate_token(user)}"}
 
 
 def test_activity_scoped_via_owning_account_branch(app, asgi_client, make_user, db):

@@ -22,12 +22,14 @@ from typing import Any
 
 import jwt
 import sqlalchemy as sa
+from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 import models
 from app.config import get_config
 from app.observability import get_logger
 from app.services.auth.permissions import resolve_effective_access, resolve_user_permissions
+from app.services.auth.token_blacklist_cache import is_jti_revoked, mark_jti_revoked_in_cache
 from app.utils.core.password import check_needs_rehash, hash_password, verify_password
 
 logger = get_logger(__name__)
@@ -174,12 +176,8 @@ def verify_token_with_reason(
         return None, "TOKEN_INVALID"
 
     jti = payload.get("jti")
-    if jti:
-        blacklisted = session.execute(
-            sa.select(models.TokenBlacklist.id).where(models.TokenBlacklist.jti == jti).limit(1)
-        ).scalar_one_or_none()
-        if blacklisted is not None:
-            return None, "TOKEN_REVOKED"
+    if jti and is_jti_revoked(session, str(jti)):
+        return None, "TOKEN_REVOKED"
 
     return payload, None
 
@@ -195,7 +193,7 @@ def verify_token(
 
 
 def blacklist_access_token(session: Session, token: str) -> None:
-    """Persist a token's ``jti`` in ``token_blacklist`` if valid and not already listed."""
+    """Persist a token's ``jti`` in ``token_blacklist`` and mirror to Redis."""
     try:
         payload = jwt.decode(token, get_jwt_secret(), algorithms=[JWT_ALGORITHM])
     except jwt.InvalidTokenError:
@@ -204,23 +202,25 @@ def blacklist_access_token(session: Session, token: str) -> None:
     user_id = payload.get("user_id")
     if not jti or not isinstance(user_id, int):
         return
-    existing = session.execute(
-        sa.select(models.TokenBlacklist.id).where(models.TokenBlacklist.jti == jti).limit(1)
-    ).scalar_one_or_none()
-    if existing is not None:
-        return
     exp_ts = payload.get("exp")
     expires_at = (
         datetime.fromtimestamp(exp_ts, tz=UTC)
         if isinstance(exp_ts, (int, float))
         else _utc_now() + timedelta(hours=JWT_EXPIRATION_HOURS)
     )
+    existing = session.execute(
+        sa.select(models.TokenBlacklist.id).where(models.TokenBlacklist.jti == jti).limit(1)
+    ).scalar_one_or_none()
+    if existing is not None:
+        mark_jti_revoked_in_cache(str(jti), expires_at)
+        return
     entry = models.TokenBlacklist()
     entry.jti = str(jti)
     entry.user_id = user_id
     entry.revoked_at = _naive_utc(_utc_now())
     entry.expires_at = _naive_utc(expires_at)
     session.add(entry)
+    mark_jti_revoked_in_cache(str(jti), expires_at)
 
 
 def authenticate_user(
@@ -377,10 +377,19 @@ def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
     return new_access_token, new_refresh_token
 
 
-def _send_reset_email(to_email: str, reset_token: str) -> None:
+def _send_reset_email(
+    to_email: str,
+    reset_token: str,
+    *,
+    frontend_url: str | None = None,
+) -> None:
     gmail_user = os.environ.get("GMAIL_USER", "").strip()
     gmail_password = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
-    frontend_url = str(get_config("FRONTEND_URL", "http://localhost:5173")).rstrip("/")
+    resolved_frontend_url = (
+        frontend_url
+        if frontend_url is not None
+        else str(get_config("FRONTEND_URL", "http://localhost:5173"))
+    ).rstrip("/")
 
     if not gmail_user or not gmail_password:
         raise RuntimeError(
@@ -388,7 +397,7 @@ def _send_reset_email(to_email: str, reset_token: str) -> None:
             "to send password-reset emails."
         )
 
-    reset_link = f"{frontend_url}/reset-password?token={reset_token}"
+    reset_link = f"{resolved_frontend_url}/reset-password?token={reset_token}"
     msg = MIMEMultipart("alternative")
     msg["Subject"] = "InsureManager — Password Reset"
     msg["From"] = f"InsureManager <{gmail_user}>"
@@ -417,8 +426,34 @@ def _send_reset_email(to_email: str, reset_token: str) -> None:
         server.sendmail(gmail_user, to_email, msg.as_string())
 
 
-def request_password_reset(session: Session, *, email: str) -> str:
-    """Send a password reset email if ``email`` matches an account (never leaks existence)."""
+def _deliver_reset_email(
+    user_id: int,
+    to_email: str,
+    reset_token: str,
+    frontend_url: str,
+) -> None:
+    """Deliver a password-reset email safely (designed for FastAPI ``BackgroundTasks``)."""
+    try:
+        _send_reset_email(to_email, reset_token, frontend_url=frontend_url)
+        logger.info("auth.password_reset.requested", user_id=user_id, matched=True, sent=True)
+    except RuntimeError:
+        logger.error("auth.password_reset.smtp_unconfigured", user_id=user_id)
+    except Exception:
+        logger.exception("auth.password_reset.send_failed", user_id=user_id)
+
+
+def request_password_reset(
+    session: Session,
+    *,
+    email: str,
+    background_tasks: BackgroundTasks | None = None,
+) -> str:
+    """Send a password reset email if ``email`` matches an account (never leaks existence).
+
+    When ``background_tasks`` is provided, SMTP delivery runs after the HTTP
+    response is sent so ``POST /api/auth/forgot-password`` stays fast and does
+    not expose email-existence timing differences.
+    """
     normalized = email.strip()
     user = session.execute(
         sa.select(models.User).where(models.User.email == normalized)
@@ -430,19 +465,23 @@ def request_password_reset(session: Session, *, email: str) -> str:
         return generic_message
 
     reset_hours = password_reset_expiry_hours()
+    frontend_url = str(get_config("FRONTEND_URL", "http://localhost:5173")).rstrip("/")
 
     reset_token = generate_access_token(
         user,
         expiration_hours=reset_hours,
         token_type="password_reset",
     )
-    try:
-        _send_reset_email(user.email, reset_token)
-        logger.info("auth.password_reset.requested", user_id=user.id, matched=True, sent=True)
-    except RuntimeError:
-        logger.error("auth.password_reset.smtp_unconfigured", user_id=user.id)
-    except Exception:
-        logger.exception("auth.password_reset.send_failed", user_id=user.id)
+    if background_tasks is not None:
+        background_tasks.add_task(
+            _deliver_reset_email,
+            user.id,
+            user.email,
+            reset_token,
+            frontend_url,
+        )
+    else:
+        _deliver_reset_email(user.id, user.email, reset_token, frontend_url)
     return generic_message
 
 

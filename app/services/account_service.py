@@ -9,7 +9,7 @@ OWNERSHIP_FIELDS = ("brokerage_id", "branch_id", "writing_user_id")
 
 
 def assign_creation_ownership(account, user):
-    from app.api.utils import account_in_scope
+    from app.services.auth.rbac import account_in_scope
 
     branch_id = account.branch_id if account.branch_id is not None else user.branch_id
     branch = db.session.get(models.Branch, branch_id) if branch_id is not None else None

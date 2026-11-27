@@ -60,7 +60,7 @@ def quotes_for_accounts(accounts):
 
 
 def upcoming_x_dates(options, user):
-    from app.api.utils import apply_account_visibility
+    from app.services.auth.rbac import apply_account_visibility
 
     today = date.today()
     x_date_col = effective_x_date_expr()
@@ -111,7 +111,7 @@ def upcoming_x_dates(options, user):
 
 def apply_x_date_action(quote_id, data, user):
     """Dismiss an X-date or push its follow-up date forward by 1 year without altering quote dates."""
-    from app.api.utils import account_in_scope
+    from app.services.auth.rbac import account_in_scope
 
     quote = (
         models.PolicyRewriteQuote.query.filter_by(id=quote_id)

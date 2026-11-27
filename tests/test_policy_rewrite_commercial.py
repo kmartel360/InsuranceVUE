@@ -27,9 +27,9 @@ def test_document_consent_is_gated_without_changing_saved_data():
 
 
 def test_current_insurance_situation_rejects_conflicting_answers():
-    from marshmallow import ValidationError
-    with pytest.raises(ValidationError, match="one current insurance situation"):
-        commercial.CurrentPoliciesSchema().load({"new_venture": True, "currently_without_insurance": True})
+    from app.validation import DomainValidationError, validate_payload
+    with pytest.raises(DomainValidationError, match="one current insurance situation"):
+        validate_payload(commercial.CurrentPoliciesModel, {"new_venture": True, "currently_without_insurance": True})
     with pytest.raises(PolicyRewriteQuoteError, match="conflicting saved answers"):
         commercial._document_shape({"customer_information": {"current_policies": {
             "new_venture": True, "other_explanation": True,

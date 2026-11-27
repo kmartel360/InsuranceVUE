@@ -128,6 +128,64 @@ class PolicyRewriteQuoteUpdateRequest(PolicyRewriteQuoteCreateRequest):
     version: PositiveStrictInt
 
 
+class PolicyRewriteProspectQuoteInput(StrictModel):
+    """Line-neutral quote payload for prospect intake (named insureds resolved from members)."""
+
+    insurance_company_id: PositiveStrictInt
+    line_of_business_id: PositiveStrictInt
+    commission_agreement_id: PositiveStrictInt
+    start_date: date
+    expiry_date: date
+    contract_data: dict[str, Any]
+    contract_type: Literal["commercial"] | None = None
+    policy_information: RewritePolicyInformationInput | None = None
+    policy_number: str | None = Field(default=None, max_length=64)
+    premium: MoneyDecimal | None = Field(default=None, ge=Decimal("0"))
+    statement_month: str | None = None
+    notes: str | None = Field(default=None, max_length=4000)
+
+    @field_validator("statement_month")
+    @classmethod
+    def _validate_statement_month(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not _STATEMENT_MONTH_RE.fullmatch(value):
+            raise ValueError("statement_month must be in YYYY-MM format.")
+        return value
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_null_optional_nested(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "policy_information" in data and data["policy_information"] is None:
+            raise ValueError("policy_information may not be null.")
+        return data
+
+    @model_validator(mode="after")
+    def _validate_dates(self) -> PolicyRewriteProspectQuoteInput:
+        if self.expiry_date <= self.start_date:
+            raise ValueError("Expiry must be after the effective date.")
+        return self
+
+    def to_command_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "insurance_company_id": self.insurance_company_id,
+            "line_of_business_id": self.line_of_business_id,
+            "commission_agreement_id": self.commission_agreement_id,
+            "start_date": self.start_date,
+            "expiry_date": self.expiry_date,
+            "contract_data": dict(self.contract_data),
+            "policy_number": self.policy_number,
+            "premium": self.premium,
+            "statement_month": self.statement_month,
+            "notes": self.notes,
+        }
+        if "contract_type" in self.model_fields_set and self.contract_type is not None:
+            out["contract_type"] = self.contract_type
+        if "policy_information" in self.model_fields_set and self.policy_information is not None:
+            out["policy_information"] = self.policy_information.model_dump()
+        return out
+
+
 class PolicyRewriteAssetCorrectionRequest(StrictModel):
     version: PositiveStrictInt
     contract_data: dict[str, Any]

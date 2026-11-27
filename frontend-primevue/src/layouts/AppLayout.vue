@@ -34,12 +34,12 @@
         >
           <div
             v-if="isPulling || isRefreshing"
-            class="fixed left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2 rounded-full bg-surface-0 border border-surface-200 shadow-md text-xs text-surface-500"
-            :style="{ top: isPulling ? `${Math.min(pullPx, 64) + 72}px` : '80px' }"
+            class="fixed left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-3 py-1.5 rounded bg-surface-0 border border-surface-200 shadow-[0_4px_12px_rgba(0,0,0,0.08)] text-xs font-medium text-surface-700"
+            :style="{ top: isPulling ? `${Math.min(pullPx, 56) + 64}px` : '68px' }"
           >
             <i
               :class="isRefreshing ? 'pi pi-spin pi-spinner' : 'pi pi-arrow-down'"
-              class="text-primary"
+              class="text-surface-500 text-xs"
             />
             <span>{{ isRefreshing ? "Refreshing…" : "Release to refresh" }}</span>
           </div>

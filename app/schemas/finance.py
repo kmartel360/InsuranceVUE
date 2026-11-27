@@ -50,6 +50,20 @@ class BudgetResponse(LenientModel):
     monthly: list[BudgetMonthResponse] | None = None
 
 
+class BudgetPaginationMeta(LenientModel):
+    page: int
+    limit: int
+    total: int
+    pages: int
+    has_next: bool
+    has_prev: bool
+
+
+class BudgetPaginatedResponse(LenientModel):
+    data: list[BudgetResponse]
+    pagination: BudgetPaginationMeta
+
+
 class BudgetCreateRequest(LenientModel):
     category: str = Field(min_length=1, max_length=128)
     budget_type: BudgetTypeLiteral = "expense"

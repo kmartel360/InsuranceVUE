@@ -17,10 +17,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 import models
-from app.api.policy_rewrite_renewal_pipeline_schemas import (
-    RewriteRenewalPipelineQuerySchema,
-    RewriteRenewalPipelineStatusSchema,
-)
 from app.extensions import db
 from app.fastapi_deps import get_db, require_permission
 from app.routers.base import create_router
@@ -30,6 +26,10 @@ from app.schemas.policy_rewrite_lifecycle import (
     PolicyRewriteRenewalIssueRequest,
     PolicyRewriteRenewalOptionsQuery,
     RewriteRenewalPipelineStatusEnvelope,
+)
+from app.schemas.policy_rewrite_renewal_pipeline import (
+    RewriteRenewalPipelineQuerySchema,
+    RewriteRenewalPipelineStatusSchema,
 )
 from app.services.auth.permissions import user_can_manage_owned
 from app.services.policy import rewrite_renewal_pipeline_service as pipeline

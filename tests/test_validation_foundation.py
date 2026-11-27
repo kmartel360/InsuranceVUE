@@ -6,7 +6,6 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from marshmallow import ValidationError as MarshmallowValidationError
 from pydantic import Field, StrictBool, model_validator
 
 from app.validation import (
@@ -45,14 +44,18 @@ class _LenientSample(LenientModel):
     rate: FiniteDecimal | None = None
 
 
-def test_domain_validation_error_bridges_marshmallow_and_normalizes():
+def test_domain_validation_error_normalizes_details_and_messages():
     err = DomainValidationError({"branch_id": ["Select a valid branch."]})
-    assert isinstance(err, MarshmallowValidationError)
+    assert isinstance(err, Exception)
     assert err.status_code == 422
     assert err.details == {"branch_id": ["Select a valid branch."]}
+    assert err.messages == {"branch_id": ["Select a valid branch."]}
 
     root_err = DomainValidationError("Provide exactly one option.")
     assert root_err.details == {"_schema": ["Provide exactly one option."]}
+
+    field_err = DomainValidationError("Invalid phone.", field_name="phones")
+    assert field_err.details == {"phones": ["Invalid phone."]}
 
 
 def test_validate_payload_strict_and_error_dict_shape():

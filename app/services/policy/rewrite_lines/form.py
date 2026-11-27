@@ -1,12 +1,19 @@
 """Coverage Builder Rewrite form-backed commercial policy contracts."""
 
 from copy import deepcopy
+from typing import Annotated, Any
 
-from marshmallow import RAISE, Schema, ValidationError, fields, validate
+from pydantic import Field, StrictInt, StrictStr
 
-from app.api.coverage_builder_rewrite_schemas import PROVINCES
+from app.schemas.coverage_builder_rewrite_definitions import (
+    PROVINCES,
+    ProvinceCode,
+    StrictSchemaVersionOne,
+    UuidStr,
+)
 from app.services import coverage_builder_rewrite_forms
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.validation import DomainValidationError, StrictModel, validate_payload
 from .base import ANNUAL_OR_CUSTOM, LineAdapter, register
 from .form_documents import build_form_documents
 
@@ -20,59 +27,38 @@ _ADDRESS_FIELDS = {
 }
 
 
-class CoverageFormAddressSchema(Schema):
-    class Meta:
-        unknown = RAISE
-
-    address1 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    address2 = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=256))
-    city = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=128))
-    province = fields.String(
-        allow_none=True,
-        load_default=None,
-        validate=[validate.Length(equal=2), validate.OneOf(PROVINCES)],
-    )
-    postal_code = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=10))
+class CoverageFormAddressModel(StrictModel):
+    address1: StrictStr | None = Field(default=None, max_length=256)
+    address2: StrictStr | None = Field(default=None, max_length=256)
+    city: StrictStr | None = Field(default=None, max_length=128)
+    province: ProvinceCode | None = None
+    postal_code: StrictStr | None = Field(default=None, max_length=10)
 
 
-class CoverageFormLocationSchema(Schema):
-    class Meta:
-        unknown = RAISE
-
-    location_id = fields.String(required=True, validate=validate.Length(equal=36))
-    address = fields.Nested(CoverageFormAddressSchema, load_default=dict)
-    answers = fields.Dict(keys=fields.String(), values=fields.Dict(), load_default=dict)
-    locked_answers = fields.Dict(keys=fields.String(), values=fields.Dict(), load_default=dict)
-    specialty_pages = fields.List(
-        fields.String(validate=validate.Length(equal=36)),
-        load_default=list,
-    )
+class CoverageFormLocationModel(StrictModel):
+    location_id: UuidStr
+    address: CoverageFormAddressModel = Field(default_factory=CoverageFormAddressModel)
+    answers: dict[StrictStr, dict[str, Any]] = Field(default_factory=dict)
+    locked_answers: dict[StrictStr, dict[str, Any]] = Field(default_factory=dict)
+    specialty_pages: list[UuidStr] = Field(default_factory=list)
 
 
-class CoverageFormContractSchema(Schema):
-    class Meta:
-        unknown = RAISE
-
-    schema_version = fields.Integer(strict=True, load_default=1, validate=validate.Equal(1))
-    form_id = fields.Integer(strict=True, allow_none=True, load_default=None)
-    form_version = fields.Integer(strict=True, allow_none=True, load_default=None)
-    policy_answers = fields.Dict(keys=fields.String(), values=fields.Dict(), load_default=dict)
-    policy_locked_answers = fields.Dict(
-        keys=fields.String(), values=fields.Dict(), load_default=dict
-    )
-    policy_specialty_pages = fields.List(
-        fields.String(validate=validate.Length(equal=36)),
-        load_default=list,
-    )
-    locations = fields.List(fields.Nested(CoverageFormLocationSchema), load_default=list)
+class CoverageFormContractModel(StrictModel):
+    schema_version: StrictSchemaVersionOne = 1
+    form_id: StrictInt | None = None
+    form_version: StrictInt | None = None
+    policy_answers: dict[StrictStr, dict[str, Any]] = Field(default_factory=dict)
+    policy_locked_answers: dict[StrictStr, dict[str, Any]] = Field(default_factory=dict)
+    policy_specialty_pages: list[UuidStr] = Field(default_factory=list)
+    locations: list[CoverageFormLocationModel] = Field(default_factory=list)
 
 
 def _load(contract):
     try:
-        return CoverageFormContractSchema().load(contract or {})
-    except ValidationError as error:
+        return validate_payload(CoverageFormContractModel, contract or {}).model_dump()
+    except DomainValidationError as error:
         raise PolicyRewriteQuoteError(
-            f"Invalid Coverage Builder Rewrite contract: {error.messages}", 422
+            f"Invalid Coverage Builder Rewrite contract: {error.details}", 422
         ) from error
 
 

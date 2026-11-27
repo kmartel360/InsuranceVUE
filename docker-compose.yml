@@ -36,6 +36,7 @@ services:
       SECRET_KEY: ${SECRET_KEY}
       SECURITY_PASSWORD_SALT: ${SECURITY_PASSWORD_SALT}
       DATABASE_URL: postgresql+psycopg://insurance_user:${DB_PASSWORD}@db:5432/insurance_db
+      REDIS_URL: ${REDIS_URL:-}
       FLASK_ENV: production
       SESSION_TYPE: sqlalchemy
       SESSION_SQLALCHEMY_TABLE: sessions
@@ -63,6 +64,18 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/healthz', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     networks:
       - app-network
     restart: unless-stopped

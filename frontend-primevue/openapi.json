@@ -60,6 +60,59 @@
         "title": "AccountFinancialsResponse",
         "type": "object"
       },
+      "AccountListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AccountRecordResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "pagination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountPaginationMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "per_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Page"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ],
+        "title": "AccountListResponse",
+        "type": "object"
+      },
       "AccountMergePreviewResponse": {
         "properties": {
           "dry_run": {
@@ -152,6 +205,34 @@
         "title": "AccountMergeResultResponse",
         "type": "object"
       },
+      "AccountPaginationMeta": {
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "pages"
+        ],
+        "title": "AccountPaginationMeta",
+        "type": "object"
+      },
       "AccountPolicyRewriteEnrollmentData": {
         "properties": {
           "policy_rewrite_available": {
@@ -215,6 +296,464 @@
           "data"
         ],
         "title": "AccountPolicyRewriteEnrollmentResponse",
+        "type": "object"
+      },
+      "AccountRecordResponse": {
+        "additionalProperties": true,
+        "description": "Account wire record supporting dynamic field projections (``include=...``).",
+        "properties": {
+          "account_members": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Members"
+          },
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "address1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address1"
+          },
+          "address2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address2"
+          },
+          "branch_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Id"
+          },
+          "brokerage_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brokerage Id"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "converted_from_prospect_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Converted From Prospect Id"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "customer_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Type"
+          },
+          "do_not_solicit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Do Not Solicit"
+          },
+          "emails": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emails"
+          },
+          "estimated_annual_premium": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Annual Premium"
+          },
+          "follow_up_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Date"
+          },
+          "is_prospect": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Prospect"
+          },
+          "is_test_data": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Test Data"
+          },
+          "lifecycle_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifecycle Status"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "phones": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phones"
+          },
+          "policies": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policies"
+          },
+          "policy_rewrite_available": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Rewrite Available"
+          },
+          "policy_rewrite_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Rewrite Enabled"
+          },
+          "policy_rewrite_global_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Rewrite Global Enabled"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "primary_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Email"
+          },
+          "primary_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Phone"
+          },
+          "prospect_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Stage"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          },
+          "quotes": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quotes"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "total_commission": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Commission"
+          },
+          "total_commission_formatted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Commission Formatted"
+          },
+          "total_premium": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Premium"
+          },
+          "total_premium_formatted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Premium Formatted"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "writing_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writing User Id"
+          }
+        },
+        "required": [
+          "customer_code",
+          "name"
+        ],
+        "title": "AccountRecordResponse",
         "type": "object"
       },
       "AccountSearchResultResponse": {
@@ -5616,6 +6155,64 @@
           }
         },
         "title": "BudgetMonthUpdateRequest",
+        "type": "object"
+      },
+      "BudgetPaginatedResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/BudgetPaginationMeta"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "title": "BudgetPaginatedResponse",
+        "type": "object"
+      },
+      "BudgetPaginationMeta": {
+        "properties": {
+          "has_next": {
+            "title": "Has Next",
+            "type": "boolean"
+          },
+          "has_prev": {
+            "title": "Has Prev",
+            "type": "boolean"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "limit",
+          "total",
+          "pages",
+          "has_next",
+          "has_prev"
+        ],
+        "title": "BudgetPaginationMeta",
         "type": "object"
       },
       "BudgetProjectionResponse": {
@@ -25552,6 +26149,94 @@
         "title": "UserAgreementsListResponse",
         "type": "object"
       },
+      "UserCommissionSummaryMetrics": {
+        "properties": {
+          "agent_share": {
+            "title": "Agent Share",
+            "type": "number"
+          },
+          "average_commission_per_policy": {
+            "title": "Average Commission Per Policy",
+            "type": "number"
+          },
+          "by_transaction_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Transaction Type",
+            "type": "object"
+          },
+          "total_commission_earned": {
+            "title": "Total Commission Earned",
+            "type": "number"
+          },
+          "total_policies": {
+            "title": "Total Policies",
+            "type": "integer"
+          },
+          "total_premium": {
+            "title": "Total Premium",
+            "type": "number"
+          },
+          "ytd_policies": {
+            "title": "Ytd Policies",
+            "type": "integer"
+          },
+          "ytd_total": {
+            "title": "Ytd Total",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_policies",
+          "by_transaction_type",
+          "total_premium",
+          "total_commission_earned",
+          "agent_share",
+          "average_commission_per_policy",
+          "ytd_total",
+          "ytd_policies"
+        ],
+        "title": "UserCommissionSummaryMetrics",
+        "type": "object"
+      },
+      "UserCommissionSummaryResponse": {
+        "properties": {
+          "monthly_target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserMonthlyTargetAchievement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/UserCommissionSummaryMetrics"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "period",
+          "summary"
+        ],
+        "title": "UserCommissionSummaryResponse",
+        "type": "object"
+      },
       "UserDetailEnvelope": {
         "properties": {
           "data": {
@@ -25562,6 +26247,118 @@
           "data"
         ],
         "title": "UserDetailEnvelope",
+        "type": "object"
+      },
+      "UserMonthlyTargetAchievement": {
+        "properties": {
+          "achievement_policies": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achievement Policies"
+          },
+          "achievement_revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achievement Revenue"
+          },
+          "target_policies": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Policies"
+          },
+          "target_revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Revenue"
+          }
+        },
+        "title": "UserMonthlyTargetAchievement",
+        "type": "object"
+      },
+      "UserMonthlyTargetPerformance": {
+        "properties": {
+          "achievement_policies": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achievement Policies"
+          },
+          "achievement_revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achievement Revenue"
+          },
+          "policies": {
+            "title": "Policies",
+            "type": "integer"
+          },
+          "revenue": {
+            "title": "Revenue",
+            "type": "number"
+          },
+          "target_policies": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Policies"
+          },
+          "target_revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Revenue"
+          }
+        },
+        "required": [
+          "policies",
+          "revenue"
+        ],
+        "title": "UserMonthlyTargetPerformance",
         "type": "object"
       },
       "UserMutationResponse": {
@@ -25672,6 +26469,123 @@
           "data"
         ],
         "title": "UserSessionsEnvelope",
+        "type": "object"
+      },
+      "UserTargetsConfig": {
+        "properties": {
+          "monthly_target_policies": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Target Policies"
+          },
+          "monthly_target_revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Target Revenue"
+          }
+        },
+        "title": "UserTargetsConfig",
+        "type": "object"
+      },
+      "UserTargetsResponse": {
+        "properties": {
+          "performance": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/UserMonthlyTargetPerformance"
+            },
+            "title": "Performance",
+            "type": "object"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "targets": {
+            "$ref": "#/components/schemas/UserTargetsConfig"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "ytd_summary": {
+            "$ref": "#/components/schemas/UserTargetsYtdSummary"
+          }
+        },
+        "required": [
+          "user_id",
+          "year",
+          "targets",
+          "performance",
+          "ytd_summary"
+        ],
+        "title": "UserTargetsResponse",
+        "type": "object"
+      },
+      "UserTargetsYtdSummary": {
+        "properties": {
+          "achievement_policies": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achievement Policies"
+          },
+          "achievement_revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achievement Revenue"
+          },
+          "target_policies": {
+            "title": "Target Policies",
+            "type": "integer"
+          },
+          "target_revenue": {
+            "title": "Target Revenue",
+            "type": "number"
+          },
+          "total_policies": {
+            "title": "Total Policies",
+            "type": "integer"
+          },
+          "total_revenue": {
+            "title": "Total Revenue",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_policies",
+          "total_revenue",
+          "target_policies",
+          "target_revenue"
+        ],
+        "title": "UserTargetsYtdSummary",
         "type": "object"
       },
       "UsersByBranchResponse": {
@@ -27114,7 +28028,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response List Accounts Route Api Accounts Get"
+                  "$ref": "#/components/schemas/AccountListResponse"
                 }
               }
             },
@@ -27155,7 +28069,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Create Account Route Api Accounts Post"
+                  "$ref": "#/components/schemas/AccountRecordResponse"
                 }
               }
             },
@@ -27348,7 +28262,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get Account Route Api Accounts  Customer Code  Get"
+                  "$ref": "#/components/schemas/AccountRecordResponse"
                 }
               }
             },
@@ -27400,7 +28314,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Update Account Route Api Accounts  Customer Code  Put"
+                  "$ref": "#/components/schemas/AccountRecordResponse"
                 }
               }
             },
@@ -32448,6 +33362,17 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BudgetPaginatedResponse"
+                    },
+                    {
+                      "items": {
+                        "$ref": "#/components/schemas/BudgetResponse"
+                      },
+                      "type": "array"
+                    }
+                  ],
                   "title": "Response Get Budgets Api Budgets Get"
                 }
               }
@@ -45572,7 +46497,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get User Commission Summary Endpoint Api Users  User Id  Commission Summary Get"
+                  "$ref": "#/components/schemas/UserCommissionSummaryResponse"
                 }
               }
             },
@@ -45734,7 +46659,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get User Targets Endpoint Api Users  User Id  Targets Get"
+                  "$ref": "#/components/schemas/UserTargetsResponse"
                 }
               }
             },

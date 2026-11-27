@@ -13,7 +13,6 @@ from typing import Annotated, Any
 import sqlalchemy as sa
 from fastapi import Body, Depends, File, Query, UploadFile, status
 from fastapi.responses import JSONResponse
-from marshmallow import ValidationError as MarshmallowValidationError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
@@ -69,6 +68,7 @@ from app.services.policy.rewrite_quote_api_service import (
 )
 from app.utils.core.audit import create_audit_log
 from app.utils.core.optimistic_locking import VersionMismatchError, check_version
+from app.validation import DomainValidationError
 
 logger = get_logger(__name__)
 
@@ -135,13 +135,12 @@ def import_policy_rewrite_prospect_quote_route(
             member_in_scope=member_in_scope,
         )
         session.commit()
-    except MarshmallowValidationError as exc:
+    except DomainValidationError as exc:
         session.rollback()
-        details = exc.messages if isinstance(exc.messages, dict) else {"_schema": [str(exc)]}
         return _error_response(
             "Review the account, member and quote details.",
             422,
-            details=details,
+            details=exc.details,
         )
     except PolicyRewriteQuoteError as exc:
         session.rollback()
@@ -199,12 +198,11 @@ def get_prospect_quote_options_route(
         account = _AccountModel()
         try:
             assign_creation_ownership(account, user)
-        except MarshmallowValidationError as exc:
-            details = exc.messages if isinstance(exc.messages, dict) else {"_schema": [str(exc)]}
+        except DomainValidationError as exc:
             return _error_response(
                 "Review the quote options and account ownership.",
                 422,
-                details=details,
+                details=exc.details,
             )
 
     return {

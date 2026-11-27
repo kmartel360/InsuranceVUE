@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 import stat
 
-from marshmallow import ValidationError
+from app.validation import DomainValidationError as ValidationError
 import pytest
 import sqlalchemy as sa
 

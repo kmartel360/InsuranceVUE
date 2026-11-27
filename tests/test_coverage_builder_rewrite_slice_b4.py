@@ -35,12 +35,7 @@ def _user_with_permissions(
     return user, established_session_headers(user)
 
 
-def test_slice_b4_legacy_flask_routes_are_unregistered(app, asgi_app):
-    flask_rules = {rule.rule for rule in app.url_map.iter_rules()}
-    assert not any(
-        rule.startswith("/api/coverage-builder-rewrite/") for rule in flask_rules
-    ), f"Legacy Flask Coverage Builder routes still registered: {flask_rules}"
-
+def test_slice_b4_routes_are_registered_on_fastapi(asgi_app):
     openapi_paths = set(asgi_app.openapi()["paths"].keys())
     expected = {
         "/api/coverage-builder-rewrite/components",

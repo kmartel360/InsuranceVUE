@@ -10,8 +10,8 @@ from typing import Any
 from uuid import uuid4
 
 from copilot import CopilotClient
-from flask import current_app
 
+from app.extensions import db
 from app.services.copilot.github_oauth_service import (
     CopilotIntegrationError,
     provide_github_token,
@@ -40,10 +40,8 @@ Return only the requested structured fields. Do not include an explanation outsi
 
 
 def generate_campaign_copy(user_id: int, brief: dict[str, Any]) -> dict[str, str]:
-    app = current_app._get_current_object()
-
     def token_provider(args):
-        with app.app_context():
+        with db.session_scope():
             return provide_github_token(user_id, args)
 
     prompt = "\n".join((

@@ -6,7 +6,7 @@ import os
 import secrets
 from typing import Any, Literal
 
-from fastapi import Body, Depends, HTTPException, Request, Response, status
+from fastapi import BackgroundTasks, Body, Depends, HTTPException, Request, Response, status
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
@@ -235,9 +235,14 @@ def refresh(
 )
 def forgot_password(
     payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
     session: Session = Depends(get_db),
 ) -> dict[str, str]:
-    message = request_password_reset(session, email=payload.email)
+    message = request_password_reset(
+        session,
+        email=payload.email,
+        background_tasks=background_tasks,
+    )
     return {"message": message}
 
 

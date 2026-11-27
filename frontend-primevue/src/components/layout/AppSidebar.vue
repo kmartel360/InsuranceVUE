@@ -1,68 +1,106 @@
 <template>
   <aside
     :class="[
-      'flex flex-col bg-navy-900 transition-all duration-300',
+      'flex flex-col bg-navy-900 border-r border-white/10 transition-all duration-200',
       // Mobile: fixed overlay controlled by transform and shadow
-      'fixed inset-y-0 left-0 z-50 w-[260px]',
-      mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full',
+      'fixed inset-y-0 left-0 z-50 w-[248px]',
+      mobileOpen ? 'translate-x-0 shadow-[0_4px_20px_rgba(0,0,0,0.28)]' : '-translate-x-full',
       // Desktop: back to normal flow
       'md:static md:z-auto md:translate-x-0 md:shadow-none md:h-full md:shrink-0',
-      collapsed ? 'md:w-[68px]' : 'md:w-[260px]',
+      collapsed ? 'md:w-[60px]' : 'md:w-[248px]',
     ]"
-    style="border-right: 1px solid rgba(255, 255, 255, 0.08)"
+    aria-label="Primary navigation"
   >
-    <!-- Logo -->
+    <!-- Brand Lockup -->
     <div
-      class="flex items-center gap-3 px-4 h-16 shrink-0"
-      style="border-bottom: 1px solid rgba(255, 255, 255, 0.08)"
+      :class="[
+        'flex items-center h-14 shrink-0 border-b border-white/10',
+        collapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5',
+      ]"
     >
-      <div class="w-8 h-8 rounded-lg bg-navy-300 flex items-center justify-center shrink-0">
-        <i class="pi pi-shield text-navy-900 text-sm" />
+      <div
+        class="w-7 h-7 rounded-[2px] bg-navy-700 border border-white/15 flex items-center justify-center shrink-0"
+      >
+        <i class="pi pi-shield text-white text-xs" aria-hidden="true" />
       </div>
-      <span v-if="!collapsed" class="font-semibold text-white truncate text-sm flex-1">
-        InsureManager
-      </span>
+      <div v-if="!collapsed" class="min-w-0 flex-1">
+        <span class="block font-semibold text-white tracking-tight truncate text-sm leading-tight">
+          InsureManager
+        </span>
+      </div>
       <!-- Close button — mobile only -->
       <button
-        class="md:hidden ml-auto flex items-center justify-center w-8 h-8 rounded-lg text-navy-300 hover:text-white hover:bg-white/10 border-none cursor-pointer bg-transparent shrink-0"
+        type="button"
+        aria-label="Close navigation"
+        class="md:hidden ml-auto flex items-center justify-center w-7 h-7 rounded text-navy-300 hover:text-white hover:bg-navy-800 border-none cursor-pointer bg-transparent shrink-0 transition-colors"
         @click.stop="emit('close')"
       >
-        <i class="pi pi-times text-sm" />
+        <i class="pi pi-times text-xs" aria-hidden="true" />
       </button>
     </div>
 
     <!-- Navigation: clicking any item closes the mobile drawer -->
-    <nav class="flex-1 overflow-y-auto py-3" @click="emit('close')">
+    <nav class="flex-1 overflow-y-auto py-2.5" @click="emit('close')">
       <ul class="list-none m-0 p-0 space-y-0.5 px-2">
         <li v-for="item in navItems" :key="item.to">
           <RouterLink :to="item.to" custom v-slot="{ navigate, isActive }">
             <button
+              type="button"
+              :title="collapsed ? item.label : undefined"
+              :aria-current="isActive ? 'page' : undefined"
               @click="navigate"
               :class="[
-                'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer border-none',
+                'relative w-full flex items-center rounded-[2px] text-[13px] transition-colors cursor-pointer border-none text-left',
+                collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-2',
                 isActive
-                  ? 'bg-navy-600 text-white'
-                  : 'bg-transparent text-navy-300 hover:bg-white/10 hover:text-white',
+                  ? 'bg-navy-700 text-white font-semibold'
+                  : 'bg-transparent text-navy-300 font-medium hover:bg-navy-800 hover:text-white',
               ]"
             >
-              <i :class="['pi', item.icon, 'text-base shrink-0']" />
+              <!-- Crisp 2px architectural active indicator -->
+              <span
+                v-if="isActive"
+                class="absolute inset-y-1 left-0 w-[2px] bg-white"
+                aria-hidden="true"
+              />
+              <i
+                :class="[
+                  'pi text-sm shrink-0',
+                  item.icon,
+                  isActive ? 'text-white' : 'text-navy-300',
+                ]"
+                aria-hidden="true"
+              />
               <span v-if="!collapsed" class="truncate flex-1">{{ item.label }}</span>
+
+              <!-- Collapsed micro-indicator for active counts -->
+              <span
+                v-if="collapsed && item.to === '/activities' && workQueueBadgeCount > 0"
+                class="absolute top-1.5 right-2 h-1.5 w-1.5 rounded-none"
+                :class="workQueueOverdue > 0 ? 'bg-red-500' : 'bg-navy-200'"
+                aria-hidden="true"
+              />
+              <span
+                v-if="collapsed && item.to === '/prospects' && xDateCount > 0"
+                class="absolute top-1.5 right-2 h-1.5 w-1.5 rounded-none bg-amber-500"
+                aria-hidden="true"
+              />
+
               <!-- Work queue badge on To-Do & Activities -->
               <span
                 v-if="!collapsed && item.to === '/activities' && workQueueBadgeCount > 0"
-                class="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center"
+                class="shrink-0 min-w-[20px] h-[18px] px-1 rounded-[2px] text-[11px] font-semibold tabular-nums inline-flex items-center justify-center"
                 :class="
                   workQueueOverdue > 0
-                    ? 'bg-red-500 text-white'
-                    : 'bg-white/15 text-white'
+                    ? 'bg-red-600 text-white'
+                    : 'bg-white/10 border border-white/15 text-navy-100'
                 "
                 >{{ workQueueBadgeCount }}</span
               >
               <!-- X-Dates badge -->
               <span
                 v-if="!collapsed && item.to === '/prospects' && xDateCount > 0"
-                class="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center"
-                :class="xDateCount > 0 ? 'bg-orange-500 text-white' : 'bg-white/10 text-navy-300'"
+                class="shrink-0 min-w-[20px] h-[18px] px-1 rounded-[2px] text-[11px] font-semibold tabular-nums inline-flex items-center justify-center border border-amber-400/35 bg-amber-500/20 text-amber-300"
                 >{{ xDateCount }}</span
               >
             </button>
@@ -71,31 +109,36 @@
 
         <!-- Admin item (admin-only) -->
         <template v-if="auth.isAdmin">
-          <li class="pt-2 pb-1 px-1">
+          <li class="pt-3 pb-1">
             <div
               v-if="!collapsed"
-              class="text-xs font-semibold uppercase tracking-widest px-2"
-              style="color: rgba(255, 255, 255, 0.25)"
+              class="text-[10px] font-semibold uppercase tracking-wider px-2.5 text-navy-400"
             >
               Admin
             </div>
-            <div
-              v-else
-              style="border-top: 1px solid rgba(255, 255, 255, 0.12); margin: 4px 4px 0"
-            />
+            <div v-else class="border-t border-white/10 mx-1.5" />
           </li>
           <li>
             <RouterLink :to="adminItem.to" custom v-slot="{ navigate, isActive }">
               <button
+                type="button"
+                :title="collapsed ? adminItem.label : undefined"
+                :aria-current="isActive ? 'page' : undefined"
                 @click="navigate"
                 :class="[
-                  'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer border-none',
+                  'relative w-full flex items-center rounded-[2px] text-[13px] transition-colors cursor-pointer border-none text-left',
+                  collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-2',
                   isActive
-                    ? 'bg-amber-500/20 text-amber-300'
-                    : 'bg-transparent text-amber-400/80 hover:bg-amber-500/15 hover:text-amber-300',
+                    ? 'bg-amber-500/15 text-amber-300 font-semibold'
+                    : 'bg-transparent text-amber-400/80 font-medium hover:bg-amber-500/10 hover:text-amber-300',
                 ]"
               >
-                <i :class="['pi', adminItem.icon, 'text-base shrink-0']" />
+                <span
+                  v-if="isActive"
+                  class="absolute inset-y-1 left-0 w-[2px] bg-amber-400"
+                  aria-hidden="true"
+                />
+                <i :class="['pi text-sm shrink-0', adminItem.icon]" aria-hidden="true" />
                 <span v-if="!collapsed" class="truncate">{{ adminItem.label }}</span>
               </button>
             </RouterLink>
@@ -103,16 +146,24 @@
           <li v-for="sub in adminSubItems" :key="sub.to">
             <RouterLink :to="sub.to" custom v-slot="{ navigate, isActive }">
               <button
+                type="button"
+                :title="collapsed ? sub.label : undefined"
+                :aria-current="isActive ? 'page' : undefined"
                 @click="navigate"
                 :class="[
-                  'w-full flex items-center gap-3 rounded-lg text-sm font-medium transition-colors cursor-pointer border-none',
-                  collapsed ? 'px-3 py-2.5' : 'pl-9 pr-3 py-2',
+                  'relative w-full flex items-center rounded-[2px] text-[13px] transition-colors cursor-pointer border-none text-left',
+                  collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 pl-8 pr-2.5 py-1.5',
                   isActive
-                    ? 'bg-amber-500/20 text-amber-300'
-                    : 'bg-transparent text-amber-400/60 hover:bg-amber-500/10 hover:text-amber-300',
+                    ? 'bg-amber-500/15 text-amber-300 font-semibold'
+                    : 'bg-transparent text-amber-400/65 font-medium hover:bg-amber-500/10 hover:text-amber-300',
                 ]"
               >
-                <i :class="['pi', sub.icon, 'text-sm shrink-0']" />
+                <span
+                  v-if="isActive"
+                  class="absolute inset-y-1 left-0 w-[2px] bg-amber-400"
+                  aria-hidden="true"
+                />
+                <i :class="['pi text-xs shrink-0', sub.icon]" aria-hidden="true" />
                 <span v-if="!collapsed" class="truncate">{{ sub.label }}</span>
               </button>
             </RouterLink>
@@ -122,15 +173,21 @@
     </nav>
 
     <!-- User / logout -->
-    <div class="p-3" style="border-top: 1px solid rgba(255, 255, 255, 0.08)">
-      <div v-if="!collapsed && auth.user" class="px-3 py-1.5 mb-1">
-        <p class="text-xs text-navy-400 m-0 truncate">{{ auth.user.username }}</p>
+    <div class="p-2 border-t border-white/10">
+      <div v-if="!collapsed && auth.user" class="px-2.5 py-1 mb-0.5">
+        <p class="text-[11px] font-medium text-navy-400 m-0 truncate">{{ auth.user.username }}</p>
       </div>
       <button
+        type="button"
+        :title="collapsed ? 'Sign out' : undefined"
+        :aria-label="collapsed ? 'Sign out' : undefined"
         @click="handleLogout"
-        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer border-none bg-transparent text-navy-300 hover:bg-red-500/20 hover:text-red-300"
+        :class="[
+          'w-full flex items-center rounded-[2px] text-[13px] font-medium transition-colors cursor-pointer border-none bg-transparent text-navy-300 hover:bg-red-600/20 hover:text-red-300',
+          collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-2',
+        ]"
       >
-        <i class="pi pi-sign-out text-base shrink-0" />
+        <i class="pi pi-sign-out text-sm shrink-0" aria-hidden="true" />
         <span v-if="!collapsed">Sign out</span>
       </button>
     </div>

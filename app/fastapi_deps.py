@@ -7,7 +7,6 @@ from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 import jwt
-import sqlalchemy as sa
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.orm import Session
@@ -18,6 +17,7 @@ from app.extensions import db
 from app.observability import bind_actor, get_logger
 from app.services.auth.permissions import user_has_permission
 from app.services.auth.rbac import user_is_admin
+from app.services.auth.token_blacklist_cache import is_jti_revoked
 from app.validation.errors import _clean_message, _insert_error
 
 logger = get_logger(__name__)
@@ -44,23 +44,16 @@ def request_validation_errors_to_dict(exc: RequestValidationError) -> dict[str, 
     return result or {"_schema": ["Validation failed."]}
 
 
-async def get_db(request: Request) -> AsyncIterator[Session]:
-    """Yield the shared SQLAlchemy session inside the mounted Flask app context.
+async def get_db(_request: Request) -> AsyncIterator[Session]:
+    """Yield a request-scoped SQLAlchemy 2.0 session shared with ``db.session``.
 
-    Defined as an ``async`` generator so ``flask_app.app_context()`` is entered
-    and popped on the same asyncio task ``contextvars.Context`` while all
-    downstream sync dependencies and sync route handlers inherit that context
-    in Starlette's threadpool.
+    Defined as an ``async`` generator so ``db.session_scope()`` sets the
+    ``ContextVar`` on the request's asyncio task while downstream sync
+    dependencies and sync route handlers inherit that context in Starlette's
+    threadpool.
     """
-    flask_app = request.app.state.flask_app
-    with flask_app.app_context():
-        try:
-            yield db.session()
-        except Exception:
-            db.session.rollback()
-            raise
-        finally:
-            db.session.remove()
+    with db.session_scope() as session:
+        yield session
 
 
 def _extract_access_token(request: Request) -> tuple[str, bool]:
@@ -110,13 +103,9 @@ def resolve_user_from_request(request: Request, session: Session) -> models.User
         return None
 
     jti = payload.get("jti")
-    if jti:
-        revoked = session.execute(
-            sa.select(models.TokenBlacklist.id).where(models.TokenBlacklist.jti == jti).limit(1)
-        ).scalar_one_or_none()
-        if revoked is not None:
-            logger.warning("auth.token.revoked", user_id=payload.get("user_id"))
-            return None
+    if jti and is_jti_revoked(session, str(jti)):
+        logger.warning("auth.token.revoked", user_id=payload.get("user_id"))
+        return None
 
     user_id = payload.get("user_id")
     if not isinstance(user_id, int):

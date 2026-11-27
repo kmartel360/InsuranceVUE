@@ -1,4 +1,22 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
+
+type ApiSchemas = components["schemas"];
+
+export type DocumentTemplateListResponse = ApiSchemas["DocumentTemplateListResponse"];
+export type DocumentTemplateSummaryResponse = ApiSchemas["DocumentTemplateSummaryResponse"];
+export type DocumentTemplateDetailResponse = ApiSchemas["DocumentTemplateDetailResponse"];
+export type DocumentTemplateUpdateRequest = ApiSchemas["DocumentTemplateUpdateRequest"];
+export type DocumentTemplateUpdateResponse = ApiSchemas["DocumentTemplateUpdateResponse"];
+export type DocumentTemplateUploadResponse = ApiSchemas["DocumentTemplateUploadResponse"];
+export type DocumentTemplateDeleteResponse = ApiSchemas["DocumentTemplateDeleteResponse"];
+export type DocumentTemplateFieldMappingsRequest =
+  ApiSchemas["DocumentTemplateFieldMappingsRequest"];
+export type GenerateTemplateDocumentRequest = ApiSchemas["GenerateTemplateDocumentRequest"];
+export type GenerateTemplateDocumentEnvelope = ApiSchemas["GenerateTemplateDocumentEnvelope"];
+export type GeneratedTemplateDocumentResponse = ApiSchemas["GeneratedTemplateDocumentResponse"];
+export type TemplateAvailableTablesResponse = ApiSchemas["TemplateAvailableTablesResponse"];
+export type TemplateTableFieldsResponse = ApiSchemas["TemplateTableFieldsResponse"];
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -148,25 +166,29 @@ export const templateApi = {
   async list(
     params: { is_active?: boolean; category?: string; search?: string } = {},
   ): Promise<DocumentTemplate[]> {
-    const res = await api.get("/document-templates", { params });
-    // Backend returns { templates: [...], total, page, per_page, pages }
-    return (res.data as any).templates ?? (res.data as any).data ?? [];
+    const res = await api.get<
+      DocumentTemplateListResponse & { templates?: DocumentTemplate[] }
+    >("/document-templates", { params });
+    return (res.data.templates ?? res.data.data ?? []) as unknown as DocumentTemplate[];
   },
 
   /**
    * Fetch a single template with full field mappings and custom fields.
    */
   async get(id: number): Promise<DocumentTemplate> {
-    const res = await api.get(`/document-templates/${id}`);
-    return res.data as DocumentTemplate;
+    const res = await api.get<DocumentTemplateDetailResponse>(`/document-templates/${id}`);
+    return res.data as unknown as DocumentTemplate;
   },
 
   /**
    * Generate a document from a template.
    */
   async generate(templateId: number, payload: GeneratePayload): Promise<GeneratedDocument> {
-    const res = await api.post(`/document-templates/${templateId}/generate`, payload);
-    return (res.data as any).document as GeneratedDocument;
+    const res = await api.post<GenerateTemplateDocumentEnvelope>(
+      `/document-templates/${templateId}/generate`,
+      payload,
+    );
+    return res.data.document as unknown as GeneratedDocument;
   },
 
   /**
@@ -198,35 +220,37 @@ export const templateApi = {
     if (metadata.template_purpose) form.append("template_purpose", metadata.template_purpose);
     if (metadata.coverage_template_id)
       form.append("coverage_template_id", String(metadata.coverage_template_id));
-    const res = await api.post("/document-templates/upload", form, {
+    const res = await api.post<DocumentTemplateUploadResponse>("/document-templates/upload", form, {
       headers: { "Content-Type": "multipart/form-data" },
     });
-    // Backend returns { template: {...} } or template directly
-    return ((res.data as any).template ?? res.data) as DocumentTemplate;
+    return (res.data.template ?? res.data) as unknown as DocumentTemplate;
   },
 
   /**
    * Update template metadata.
    */
   async update(id: number, payload: TemplateUpdatePayload): Promise<DocumentTemplate> {
-    const res = await api.put(`/document-templates/${id}`, payload);
-    return ((res.data as any).template ?? res.data) as DocumentTemplate;
+    const res = await api.put<DocumentTemplateUpdateResponse>(`/document-templates/${id}`, payload);
+    return (res.data.template ?? res.data) as unknown as DocumentTemplate;
   },
 
   /**
    * Delete a template.
    */
-  async delete(id: number): Promise<{ message: string }> {
-    const res = await api.delete(`/document-templates/${id}`);
-    return res.data as { message: string };
+  async delete(id: number): Promise<DocumentTemplateDeleteResponse> {
+    const res = await api.delete<DocumentTemplateDeleteResponse>(`/document-templates/${id}`);
+    return res.data;
   },
 
   /**
    * Save field mappings (database + custom) for a template.
    */
   async saveFieldMappings(id: number, mappings: FieldMappingsPayload): Promise<DocumentTemplate> {
-    const res = await api.post(`/document-templates/${id}/field-mappings`, mappings);
-    return res.data as DocumentTemplate;
+    const res = await api.post<DocumentTemplateDetailResponse>(
+      `/document-templates/${id}/field-mappings`,
+      mappings,
+    );
+    return res.data as unknown as DocumentTemplate;
   },
 
   /**
@@ -234,10 +258,13 @@ export const templateApi = {
    * id to scope the commercial sources to its assigned CoverageTemplate, if any.
    */
   async getAvailableTables(documentTemplateId?: number): Promise<TableInfo[]> {
-    const res = await api.get("/template-fields/available-tables", {
-      params: documentTemplateId ? { document_template_id: documentTemplateId } : {},
-    });
-    return (res.data as any).tables as TableInfo[];
+    const res = await api.get<TemplateAvailableTablesResponse>(
+      "/template-fields/available-tables",
+      {
+        params: documentTemplateId ? { document_template_id: documentTemplateId } : {},
+      },
+    );
+    return res.data.tables as unknown as TableInfo[];
   },
 
   /**
@@ -245,10 +272,13 @@ export const templateApi = {
    * 'commercial_policy_coverage' fields to its assigned CoverageTemplate, if any.
    */
   async getTableFields(tableName: string, documentTemplateId?: number): Promise<FieldInfo[]> {
-    const res = await api.get(`/template-fields/table/${tableName}/fields`, {
-      params: documentTemplateId ? { document_template_id: documentTemplateId } : {},
-    });
-    return (res.data as any).fields as FieldInfo[];
+    const res = await api.get<TemplateTableFieldsResponse>(
+      `/template-fields/table/${tableName}/fields`,
+      {
+        params: documentTemplateId ? { document_template_id: documentTemplateId } : {},
+      },
+    );
+    return res.data.fields as unknown as FieldInfo[];
   },
 
   /**

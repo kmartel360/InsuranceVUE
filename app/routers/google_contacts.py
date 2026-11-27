@@ -33,7 +33,6 @@ import structlog
 from fastapi import Body, Depends, Query, status
 from fastapi.responses import JSONResponse
 from google.auth.exceptions import RefreshError
-from marshmallow import ValidationError as MarshmallowValidationError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -1723,16 +1722,6 @@ def sync_update(
                     "success": False,
                     "error": "Validation failed",
                     "details": exc.details,
-                },
-            )
-        except MarshmallowValidationError as exc:
-            session.rollback()
-            return JSONResponse(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                content={
-                    "success": False,
-                    "error": "Validation failed",
-                    "details": exc.messages,
                 },
             )
         except VersionMismatchError as exc:

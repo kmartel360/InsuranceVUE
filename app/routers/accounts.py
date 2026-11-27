@@ -21,11 +21,13 @@ from app.observability import get_logger
 from app.routers.base import create_router
 from app.schemas.accounts import (
     AccountFinancialsResponse,
+    AccountListResponse,
     AccountMergePreviewResponse,
     AccountMergeRequest,
     AccountMergeResultResponse,
     AccountPolicyRewriteEnrollmentRequest,
     AccountPolicyRewriteEnrollmentResponse,
+    AccountRecordResponse,
     AccountSearchResultResponse,
     ChangeCustomerCodeRequest,
     ChangeCustomerCodeResponse,
@@ -85,7 +87,11 @@ def _test_reset_error_response(message: str, status_code: int) -> JSONResponse:
 # ---------------------------------------------------------------------------
 
 
-@router.get("/accounts")
+@router.get(
+    "/accounts",
+    response_model=AccountListResponse,
+    response_model_exclude_unset=True,
+)
 def list_accounts_route(
     request: Request,
     page: int | None = Query(default=None, ge=1),
@@ -135,7 +141,12 @@ def generate_account_code_route(
     return {"success": True, "data": {"customer_code": generate_unique_customer_code()}}
 
 
-@router.post("/accounts", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/accounts",
+    response_model=AccountRecordResponse,
+    response_model_exclude_unset=True,
+    status_code=status.HTTP_201_CREATED,
+)
 def create_account_route(
     payload: dict[str, Any] = Body(...),
     actor: models.User = Depends(require_permission("clients.write")),
@@ -153,7 +164,11 @@ def create_account_route(
 # ---------------------------------------------------------------------------
 
 
-@router.get("/accounts/{customer_code}")
+@router.get(
+    "/accounts/{customer_code}",
+    response_model=AccountRecordResponse,
+    response_model_exclude_unset=True,
+)
 def get_account_route(
     customer_code: str,
     include: str = Query(default=""),
@@ -171,7 +186,11 @@ def get_account_route(
         return _crm_error_response(exc)
 
 
-@router.put("/accounts/{customer_code}")
+@router.put(
+    "/accounts/{customer_code}",
+    response_model=AccountRecordResponse,
+    response_model_exclude_unset=True,
+)
 def update_account_route(
     customer_code: str,
     payload: dict[str, Any] = Body(...),

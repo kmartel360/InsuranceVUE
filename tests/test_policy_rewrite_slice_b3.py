@@ -26,30 +26,11 @@ def _user_with_permissions(db, make_user, *, email: str, permissions: list[str],
     return user, established_session_headers(user)
 
 
-def test_slice_b3_legacy_flask_routes_are_unregistered(app):
-    rules = {rule.rule for rule in app.url_map.iter_rules()}
-    removed = {
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/changes",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/changes/<int:change_id>",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/changes/<int:change_id>/<action>",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/changes/transactions/<int:transaction_id>/finalize",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/cancellations",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/cancellations/preview",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/cancellations/<int:cancellation_id>/restore",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/cancellations/transactions/<int:transaction_id>/finalize",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/cancellations/transactions/<int:transaction_id>/adjust",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/renewal-cancellation",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/renewal-cancellation/preview",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/corrections",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/transactions/<ledger>/<int:transaction_id>",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/policy-number",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/renewals",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/renewals/options",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/renewals/issue",
-        "/api/policy-rewrite/renewals",
-        "/api/policy-rewrite/renewals/<int:quote_id>/status",
-    }
-    assert rules.isdisjoint(removed), f"Legacy Slice B3 Flask routes still registered: {rules & removed}"
+def test_slice_b3_routes_are_registered_on_fastapi(asgi_app):
+    openapi_paths = set(asgi_app.openapi()["paths"].keys())
+    assert "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes" in openapi_paths
+    assert "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/cancellations" in openapi_paths
+    assert "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/renewals" in openapi_paths
 
 
 def test_slice_b3_iam_permissions_enforced_across_lifecycle_routers(

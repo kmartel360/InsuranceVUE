@@ -37,18 +37,7 @@ def _user_with_permissions(
     return user, established_session_headers(user)
 
 
-def test_slice_c1_legacy_flask_routes_are_unregistered(app, asgi_app):
-    flask_rules = {rule.rule for rule in app.url_map.iter_rules()}
-    for prefix in (
-        "/api/places/",
-        "/api/commapp-signoffs/",
-        "/api/email-templates",
-        "/api/social-content/",
-    ):
-        assert not any(rule.startswith(prefix) for rule in flask_rules), (
-            f"Legacy Flask routes still registered for {prefix}: {flask_rules}"
-        )
-
+def test_slice_c1_routes_are_registered_on_fastapi(asgi_app):
     openapi_paths = set(asgi_app.openapi()["paths"].keys())
     assert "/api/email-templates" in openapi_paths
     assert "/api/email-templates/available-variables" in openapi_paths

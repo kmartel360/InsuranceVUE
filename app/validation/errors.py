@@ -1,16 +1,9 @@
-"""App-owned validation errors and Marshmallow-compatible wire formatting.
-
-During Phases 1–3 of the modernization plan, ``DomainValidationError`` subclasses
-``marshmallow.ValidationError`` so existing Flask routes and tests that catch
-``ValidationError`` keep working without a flag-day rewrite. Once Marshmallow is
-removed in Phase 3, switch the base class to ``Exception``.
-"""
+"""App-owned validation errors and Marshmallow-compatible dict wire formatting."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from marshmallow import ValidationError as _MarshmallowValidationError
 from pydantic import ValidationError as PydanticValidationError
 
 _PYDANTIC_MSG_PREFIXES = (
@@ -19,10 +12,10 @@ _PYDANTIC_MSG_PREFIXES = (
 )
 
 
-class DomainValidationError(_MarshmallowValidationError):
+class DomainValidationError(Exception):
     """Structured domain or schema validation failure.
 
-    ``messages`` always follows the wire contract expected by ``frontend-primevue``:
+    ``messages`` and ``details`` follow the wire contract expected by ``frontend-primevue``:
     a mapping of field names (or ``"_schema"`` for cross-field/root errors) to
     lists of human-readable messages or nested field/index dicts.
     """
@@ -34,7 +27,15 @@ class DomainValidationError(_MarshmallowValidationError):
         status_code: int = 422,
     ) -> None:
         self.status_code = status_code
-        super().__init__(message, field_name=field_name)
+        self.field_name = field_name
+        if isinstance(message, dict):
+            normalized: list[str] | dict[str, Any] = message
+        elif isinstance(message, list):
+            normalized = message if field_name == "_schema" else {field_name: message}
+        else:
+            normalized = [str(message)] if field_name == "_schema" else {field_name: [str(message)]}
+        self.messages: list[str] | dict[str, Any] = normalized
+        super().__init__(str(self.messages))
 
     @property
     def details(self) -> dict[str, Any]:
@@ -50,7 +51,7 @@ class DomainValidationError(_MarshmallowValidationError):
 def _clean_message(msg: str) -> str:
     for prefix in _PYDANTIC_MSG_PREFIXES:
         if msg.startswith(prefix):
-            return msg[len(prefix):]
+            return msg[len(prefix) :]
     return msg
 
 
@@ -82,7 +83,7 @@ def _insert_error(target: dict[Any, Any], loc: tuple[str | int, ...], message: s
 
 
 def pydantic_errors_to_dict(exc: PydanticValidationError) -> dict[str, Any]:
-    """Convert Pydantic v2 ``ValidationError.errors()`` to Marshmallow's dict contract.
+    """Convert Pydantic v2 ``ValidationError.errors()`` to the wire error dict contract.
 
     Examples:
         - Root error ``loc=()`` -> ``{"_schema": ["..."]}``

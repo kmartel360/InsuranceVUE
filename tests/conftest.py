@@ -92,29 +92,25 @@ def db(app):
 
 
 @pytest.fixture
-def client(app, db):
-    return app.test_client()
+def client(compat_asgi_client):
+    return compat_asgi_client
 
 
-def get_asgi_app(flask_app):
-    cached = getattr(flask_app, "_cached_asgi_app", None)
+def get_asgi_app(runtime):
+    cached = getattr(runtime, "_cached_asgi_app", None)
     if cached is None:
         from app.asgi import create_asgi_app
 
-        cached = create_asgi_app(flask_app)
-        flask_app._cached_asgi_app = cached
+        cached = create_asgi_app(runtime)
+        runtime._cached_asgi_app = cached
     return cached
 
 
-def compat_client_for(flask_app):
-    """Build a Flask-compatible ASGI TestClient from a Flask ``app`` fixture.
-
-    Useful inside shared helper functions (e.g. ``_financial_policy(app, ...)``)
-    that are called by dozens of tests without changing their signature.
-    """
+def compat_client_for(runtime):
+    """Build a compat ASGI TestClient from an ``AppRuntime`` fixture."""
     from fastapi.testclient import TestClient
 
-    return _FlaskCompatAsgiClient(TestClient(get_asgi_app(flask_app)))
+    return _FlaskCompatAsgiClient(TestClient(get_asgi_app(runtime)))
 
 
 @pytest.fixture(scope="session")
@@ -270,22 +266,14 @@ def test_user(make_user, db):
 
 
 @pytest.fixture
-def auth_headers(app, test_user):
-    with app.app_context():
-        user = _db.session.get(models.User, test_user.id)
-        headers = established_session_headers(user)
-        _db.session.remove()
-    return headers
+def auth_headers(test_user):
+    return established_session_headers(test_user)
 
 
 @pytest.fixture
-def admin_headers(app, make_user):
+def admin_headers(make_user):
     admin = make_user(email="admin@example.com", is_admin=True)
-    with app.app_context():
-        user = _db.session.get(models.User, admin.id)
-        headers = established_session_headers(user)
-        _db.session.remove()
-    return headers
+    return established_session_headers(admin)
 
 
 @pytest.fixture

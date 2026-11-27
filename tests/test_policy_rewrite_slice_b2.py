@@ -29,29 +29,11 @@ def _user_with_permissions(db, make_user, *, email: str, permissions: list[str],
     return user, established_session_headers(user)
 
 
-def test_slice_b2_legacy_flask_routes_are_unregistered(app):
-    rules = {rule.rule for rule in app.url_map.iter_rules()}
-    removed = {
-        "/api/policy-rewrite/prospects/import-quote",
-        "/api/policy-rewrite/prospects/quote-options",
-        "/api/policy-rewrite/auto/coverage-catalogue",
-        "/api/policy-rewrite/auto/parse-quote",
-        "/api/policy-rewrite/auto/members/<int:member_id>/driver-history",
-        "/api/policy-rewrite/home/coverage-catalogue",
-        "/api/policy-rewrite/home/parse-quote",
-        "/api/accounts/<customer_code>/policy-rewrite/quote-options",
-        "/api/accounts/<customer_code>/policy-rewrite/lines/<int:line_id>/coverage-form",
-        "/api/policy-rewrite/quotes/<int:quote_id>/coverage-form",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/withdraw",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/revisions",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/review",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/issue",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/finalize-financials",
-        "/api/accounts/<customer_code>/policy-rewrite/quotes/<int:quote_id>/assets",
-    }
-    assert rules.isdisjoint(removed), f"Legacy Flask routes still registered: {rules & removed}"
+def test_slice_b2_routes_are_registered_on_fastapi(asgi_app):
+    openapi_paths = set(asgi_app.openapi()["paths"].keys())
+    assert "/api/policy-rewrite/prospects/import-quote" in openapi_paths
+    assert "/api/policy-rewrite/prospects/quote-options" in openapi_paths
+    assert "/api/accounts/{customer_code}/policy-rewrite/quotes" in openapi_paths
 
 
 def test_slice_b2_iam_permissions_enforced_across_quote_lifecycle(

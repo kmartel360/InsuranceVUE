@@ -59,7 +59,7 @@ def coverage_state(quote, now=None):
 
 
 def preview(quote, data, user):
-    from app.api.utils import user_is_admin
+    from app.services.auth.rbac import user_is_admin
 
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Only an issued policy can be cancelled.", 409)

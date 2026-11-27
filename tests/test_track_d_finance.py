@@ -7,17 +7,10 @@ from tests.auth_support import established_session_headers
 from tests.factories import make_branch, make_brokerage
 
 
-def test_track_d_legacy_flask_routes_are_unregistered(app):
-    rules = {rule.rule for rule in app.url_map.iter_rules()}
-    for legacy_prefix in (
-        "/api/budgets",
-        "/api/debts",
-        "/api/tax-categories",
-        "/api/tax-profiles",
-        "/api/vehicle-expenses",
-        "/api/home-office-expenses",
-    ):
-        assert not any(rule.startswith(legacy_prefix) for rule in rules), legacy_prefix
+def test_track_d_routes_are_registered_on_fastapi(asgi_app):
+    openapi_paths = set(asgi_app.openapi()["paths"].keys())
+    for prefix in ("/api/budgets", "/api/debts", "/api/tax-categories"):
+        assert any(path.startswith(prefix) for path in openapi_paths), prefix
 
 
 def test_track_d_requires_finance_personal_permission(asgi_client, db, make_user):

@@ -15,7 +15,7 @@ import pdfplumber
 import pytest
 
 import models
-from app.api.policy_rewrite_schemas import RewriteAutoVehicleInputSchema
+from app.schemas.policy_rewrite_contracts import RewriteAutoVehicleInputModel
 from app.services.policy.rewrite_auto.quote_preview import parse_auto_quote_preview
 from tests.factories import make_account, make_member
 from tests.test_account_reset import enable, preview, reset
@@ -92,7 +92,7 @@ def anonymized_contract(parsed, members):
     for index, source in enumerate(parsed["vehicles"]):
         vehicle = {
             key: deepcopy(value) for key, value in source.items()
-            if key in RewriteAutoVehicleInputSchema().fields and key != "coverages"
+            if key in RewriteAutoVehicleInputModel.model_fields and key != "coverages"
         }
         vehicle.update(
             vehicle_key=f"test-vehicle-{index + 1}", vin=f"TESTVIN{index + 1:010d}",

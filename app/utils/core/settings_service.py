@@ -4,11 +4,12 @@ Service for managing system settings with caching.
 This service provides a high-performance interface for retrieving and managing
 application configuration settings stored in the database.
 """
+import logging
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from flask import current_app
+logger = logging.getLogger(__name__)
 
 
 class SettingsService:
@@ -147,8 +148,7 @@ class SettingsService:
     def clear_cache(cls):
         """Clear the settings cache."""
         cls._cache.clear()
-        if current_app:
-            current_app.logger.info("Settings cache cleared")
+        logger.info("Settings cache cleared")
     
     @classmethod
     def get_setting_object(cls, key, category=None):

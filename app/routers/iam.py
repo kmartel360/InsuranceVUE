@@ -44,12 +44,14 @@ from app.schemas.iam import (
     UpdateRoleRequest,
     UpdateSelfProfileRequest,
     UpdateUserOrganizationalRequest,
+    UserCommissionSummaryResponse,
     UserDetailEnvelope,
     UserMutationResponse,
     UserOrganizationalResponse,
     UsersByBranchResponse,
     UserSessionsEnvelope,
     UsersListResponse,
+    UserTargetsResponse,
 )
 from app.services.auth.iam_service import (
     IamError,
@@ -471,7 +473,7 @@ def update_user_branch_access_endpoint(
     }
 
 
-@router.get("/users/{user_id}/commission-summary")
+@router.get("/users/{user_id}/commission-summary", response_model=UserCommissionSummaryResponse)
 def get_user_commission_summary_endpoint(
     user_id: int,
     period: str | None = Query(default=None),
@@ -493,7 +495,7 @@ def get_user_commission_summary_endpoint(
     return {"success": True, "user_id": user_id, **result}
 
 
-@router.get("/users/{user_id}/targets")
+@router.get("/users/{user_id}/targets", response_model=UserTargetsResponse)
 def get_user_targets_endpoint(
     user_id: int,
     year: int | None = Query(default=None),

@@ -38,6 +38,7 @@ from app.schemas.finance import (
     BudgetCreateRequest,
     BudgetMonthActualRequest,
     BudgetMonthUpdateRequest,
+    BudgetPaginatedResponse,
     BudgetProjectionResponse,
     BudgetResponse,
     BudgetUpdateRequest,
@@ -358,7 +359,11 @@ def _apply_budget_filters(stmt: Any, query_params: Any) -> Any:
 # =============================================================================
 
 
-@router.get("/budgets")
+@router.get(
+    "/budgets",
+    response_model=BudgetPaginatedResponse | list[BudgetResponse],
+    response_model_exclude_unset=True,
+)
 def get_budgets(
     request: Request,
     include_monthly: bool = Query(default=False),

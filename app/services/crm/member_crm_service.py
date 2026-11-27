@@ -12,11 +12,9 @@ from __future__ import annotations
 from typing import Any, cast
 
 import sqlalchemy as sa
-from marshmallow import ValidationError as MarshmallowValidationError
 from sqlalchemy.dialects.postgresql import JSONB, JSONPATH
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
-from werkzeug.exceptions import HTTPException as WerkzeugHTTPException
 
 import models
 from app.extensions import db
@@ -577,12 +575,12 @@ def update_member_global(
             member_version=expected_version,
         )
         session.commit()
-    except MarshmallowValidationError as exc:
+    except DomainValidationError:
         session.rollback()
-        raise DomainValidationError(exc.messages) from exc
-    except WerkzeugHTTPException as exc:
+        raise
+    except member_service.MemberLinkNotFoundError as exc:
         session.rollback()
-        raise CrmServiceError("Member not found.", status_code=exc.code or 404) from exc
+        raise CrmServiceError("Member not found.", status_code=404) from exc
 
     logger.info("crm.member.updated_global", member_id=member_id, actor_id=actor.id)
     return _dump_member(member)
@@ -614,10 +612,7 @@ def preview_member_merge(
     ):
         raise CrmServiceError("Member not found.", status_code=404)
 
-    try:
-        contact_preview = member_merge_plan(survivor, duplicate)[0]
-    except MarshmallowValidationError as exc:
-        raise DomainValidationError(exc.messages) from exc
+    contact_preview = member_merge_plan(survivor, duplicate)[0]
 
     field_diffs: list[dict[str, Any]] = []
     for field in _MERGE_SCALAR_FIELDS:
@@ -737,14 +732,13 @@ def execute_member_merge(
             status_code=400,
             error="Merge preview changed",
         ) from exc
-    except MarshmallowValidationError as exc:
+    except DomainValidationError as exc:
         session.rollback()
-        details = exc.messages if isinstance(exc.messages, dict) else {"_schema": [str(exc)]}
         raise CrmServiceError(
             "Review the merge contact selections.",
             status_code=422,
             error="Validation failed",
-            details=details,
+            details=exc.details,
         ) from exc
 
     logger.info(
@@ -848,12 +842,12 @@ def create_or_link_account_member(
                 error="Already linked",
             )
         session.commit()
-    except MarshmallowValidationError as exc:
+    except DomainValidationError:
         session.rollback()
-        raise DomainValidationError(exc.messages) from exc
-    except WerkzeugHTTPException as exc:
+        raise
+    except member_service.MemberLinkNotFoundError as exc:
         session.rollback()
-        raise CrmServiceError("Not found.", status_code=exc.code or 404) from exc
+        raise CrmServiceError("Not found.", status_code=404) from exc
 
     logger.info(
         "crm.member.linked_to_account",
@@ -902,12 +896,12 @@ def update_account_member(
             account_version=account_version,
         )
         session.commit()
-    except MarshmallowValidationError as exc:
+    except DomainValidationError:
         session.rollback()
-        raise DomainValidationError(exc.messages) from exc
-    except WerkzeugHTTPException as exc:
+        raise
+    except member_service.MemberLinkNotFoundError as exc:
         session.rollback()
-        raise CrmServiceError("Member link not found.", status_code=exc.code or 404) from exc
+        raise CrmServiceError("Member link not found.", status_code=404) from exc
 
     refreshed_link = session.execute(
         sa.select(models.AccountMemberLink).where(
@@ -949,12 +943,12 @@ def unlink_account_member(
         account_version = required_version(body, "account_version")
         member_service.end_link(customer_code, member_id, account_version)
         session.commit()
-    except MarshmallowValidationError as exc:
+    except DomainValidationError:
         session.rollback()
-        raise DomainValidationError(exc.messages) from exc
-    except WerkzeugHTTPException as exc:
+        raise
+    except member_service.MemberLinkNotFoundError as exc:
         session.rollback()
-        raise CrmServiceError("Member link not found.", status_code=exc.code or 404) from exc
+        raise CrmServiceError("Member link not found.", status_code=404) from exc
 
     logger.info(
         "crm.member.unlinked_from_account",

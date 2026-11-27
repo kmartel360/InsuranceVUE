@@ -20,7 +20,6 @@ mkdir -p /app/instance/document_templates
 mkdir -p /app/instance/generated_documents
 mkdir -p /app/docs/clientcertificates
 mkdir -p /app/docs/clientdocuments
-mkdir -p /app/flask_session
 mkdir -p $HOME/.cache
 mkdir -p $HOME/.config/libreoffice/4/user
 mkdir -p /app/instance/fonts
@@ -38,8 +37,8 @@ fi
 
 # Set ownership and permissions of application directories
 echo "Setting ownership and permissions of /app directories"
-chown -R $PUID:$PGID /app/instance /app/docs /app/flask_session $HOME 2>/dev/null || true
-chmod -R 777 /app/instance /app/docs /app/flask_session $HOME 2>/dev/null || true
+chown -R $PUID:$PGID /app/instance /app/docs $HOME 2>/dev/null || true
+chmod -R 777 /app/instance /app/docs $HOME 2>/dev/null || true
 
 echo "Running database migrations..."
 if [ "${SKIP_MIGRATIONS}" != "true" ]; then

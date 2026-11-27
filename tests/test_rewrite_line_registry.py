@@ -2,11 +2,11 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
-from marshmallow import ValidationError
 
-from app.api.policy_rewrite_schemas import PolicyRewriteChangeUpdateSchema
+from app.schemas.policy_rewrite_lifecycle import PolicyRewriteChangeUpdateRequest
 from app.services.policy import rewrite_lines
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.validation import DomainValidationError as ValidationError, validate_payload
 
 
 def line(coverage_type, segment="personal", active=True):
@@ -191,6 +191,6 @@ def test_contract_of_requires_canonical_snapshot_field():
 
 def test_change_input_rejects_removed_contract_alias():
     with pytest.raises(ValidationError) as error:
-        PolicyRewriteChangeUpdateSchema().load({"auto_contract": {}})
-    assert error.value.messages["auto_contract"] == ["Unknown field."]
-    assert error.value.messages["contract_data"] == ["Missing data for required field."]
+        validate_payload(PolicyRewriteChangeUpdateRequest, {"auto_contract": {}})
+    assert "auto_contract" in error.value.details
+    assert "contract_data" in error.value.details

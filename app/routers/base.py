@@ -9,7 +9,6 @@ from typing import Any
 
 from fastapi import APIRouter, Request, Response
 from fastapi.routing import APIRoute
-from flask import Flask
 
 from app.extensions import db
 from app.observability import get_logger
@@ -58,13 +57,13 @@ def apply_cors_headers(request: Request, response: Response, allowed: list[str])
         response.headers["Vary"] = "Origin"
 
 
-def _log_fastapi_mutation(flask_app: Flask, request: Request, status_code: int) -> None:
+def _log_fastapi_mutation(request: Request, status_code: int) -> None:
     if request.method in _SAFE_METHODS or not request.url.path.startswith("/api/"):
         return
     try:
         from app.utils.audit import create_audit_log
 
-        with flask_app.app_context():
+        with db.session_scope() as session:
             create_audit_log(
                 db,
                 operation=request.method.lower(),
@@ -72,20 +71,13 @@ def _log_fastapi_mutation(flask_app: Flask, request: Request, status_code: int) 
                 entity_id=request.url.path[:128],
                 note=f"status={status_code}",
             )
-            db.session.commit()
+            session.commit()
     except Exception:
-        with flask_app.app_context():
-            db.session.rollback()
         logger.exception("Failed to write FastAPI API audit log entry")
 
 
 class AuditedAPIRoute(APIRoute):
-    """Route class applied exclusively to FastAPI-native endpoints.
-
-    Because mounted Flask routes bypass FastAPI's ``APIRoute`` layer, security
-    headers, CORS headers, and mutation audit logs are never duplicated on
-    legacy Flask-proxied requests.
-    """
+    """Route class applied to all FastAPI endpoints for headers and mutation auditing."""
 
     def get_route_handler(self) -> Callable[..., Any]:
         original = super().get_route_handler()
@@ -95,7 +87,7 @@ class AuditedAPIRoute(APIRoute):
             response = await original(request)
             apply_security_headers(request, response)
             apply_cors_headers(request, response, request.app.state.cors_origins)
-            _log_fastapi_mutation(request.app.state.flask_app, request, response.status_code)
+            _log_fastapi_mutation(request, response.status_code)
             return response
 
         return custom_route_handler

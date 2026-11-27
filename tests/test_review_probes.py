@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from marshmallow import ValidationError
+from app.validation import DomainValidationError as ValidationError
 from sqlalchemy import event as sa_event
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -30,7 +30,7 @@ from app.schemas.crm_internal import (
     validate_member_profile,
     validate_policy_term_input,
 )
-from app.api.utils import account_in_scope
+from app.services.auth.rbac import account_in_scope
 from app.services import member_service
 from app.services.crm import account_crm_service, member_crm_service
 from app.services.crm.additional_interest_service import CrmServiceError

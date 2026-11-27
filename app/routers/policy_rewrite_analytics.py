@@ -8,7 +8,10 @@ from fastapi import Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 import models
-from app.api.policy_rewrite_analytics_schemas import (
+from app.extensions import db
+from app.fastapi_deps import get_current_user, get_db
+from app.routers.base import create_router
+from app.schemas.policy_rewrite_analytics import (
     RewriteBookOfBusinessEnvelope,
     RewriteBookOfBusinessPdfQuerySchema,
     RewriteBookOfBusinessQuerySchema,
@@ -25,9 +28,6 @@ from app.api.policy_rewrite_analytics_schemas import (
     RewriteReconcileSchema,
     RewriteReconciliationEnvelope,
 )
-from app.extensions import db
-from app.fastapi_deps import get_current_user, get_db
-from app.routers.base import create_router
 from app.services.policy import rewrite_analytics as reporting
 from app.services.policy import rewrite_dashboard_service as dashboard_service
 from app.utils.core.audit import create_audit_log

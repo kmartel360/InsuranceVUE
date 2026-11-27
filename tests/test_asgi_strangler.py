@@ -6,7 +6,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 import models
-from app.auth import generate_token
+from app.services.auth.auth_service import generate_access_token as generate_token
 from tests.factories import make_account
 
 

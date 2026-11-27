@@ -1,10 +1,10 @@
 from types import SimpleNamespace
 
 import pytest
-from marshmallow import ValidationError
 
-from app.api.policy_rewrite_home_schemas import PolicyRewriteHomeContractInputSchema
+from app.schemas.policy_rewrite_contracts import validate_home_contract_input
 from app.services.policy.rewrite_lines import prepare_contract as prepare_contract_data
+from app.validation import DomainValidationError as ValidationError
 
 
 def homeowner_contract():
@@ -58,7 +58,7 @@ def homeowner_contract():
 def test_home_contract_schema_preserves_catalogued_and_unclassified_source_rows():
     data = homeowner_contract()
 
-    loaded = PolicyRewriteHomeContractInputSchema().load(data)
+    loaded = validate_home_contract_input(data)
 
     assert loaded["schema_version"] == 2
     assert len(loaded["locations"]) == 1
@@ -80,7 +80,7 @@ def test_home_contract_schema_rejects_mortgage_entries_without_a_company_name():
     data["mortgages"] = [{"name": "  "}]
 
     with pytest.raises(ValidationError):
-        PolicyRewriteHomeContractInputSchema().load(data)
+        validate_home_contract_input(data)
 
 
 @pytest.mark.parametrize(
@@ -96,7 +96,7 @@ def test_home_contract_schema_always_adds_policy_type_required_coverages(policy_
     data["policy_type"] = policy_type
     data["coverages"] = []
 
-    loaded = PolicyRewriteHomeContractInputSchema().load(data)
+    loaded = validate_home_contract_input(data)
 
     coverages = {row["code"]: row for row in loaded["locations"][0]["coverages"]}
     assert required <= set(coverages)
@@ -113,14 +113,14 @@ def test_home_contract_schema_rejects_coverages_not_applicable_to_policy_type(po
     data["coverages"] = [{"code": code, "label": code, "status": "included"}]
 
     with pytest.raises(ValidationError, match="do not apply"):
-        PolicyRewriteHomeContractInputSchema().load(data)
+        validate_home_contract_input(data)
 
 
 def test_home_contract_schema_forces_required_coverage_status_to_included():
     data = homeowner_contract()
     data["coverages"][0]["status"] = "unavailable"
 
-    loaded = PolicyRewriteHomeContractInputSchema().load(data)
+    loaded = validate_home_contract_input(data)
 
     assert next(
         row for row in loaded["locations"][0]["coverages"] if row["code"] == "dwelling"
@@ -148,7 +148,7 @@ def test_home_contract_schema_supports_different_types_and_coverages_per_locatio
         ],
     }
 
-    loaded = PolicyRewriteHomeContractInputSchema().load(data)
+    loaded = validate_home_contract_input(data)
 
     assert [location["policy_type"] for location in loaded["locations"]] == [
         "homeowner",
@@ -173,7 +173,7 @@ def test_home_contract_schema_rejects_duplicate_location_ids():
     data = {"schema_version": 2, "locations": [location, dict(location)]}
 
     with pytest.raises(ValidationError, match="Location IDs must be unique"):
-        PolicyRewriteHomeContractInputSchema().load(data)
+        validate_home_contract_input(data)
 
 
 def test_home_contract_dispatch_requires_named_insured_for_review():

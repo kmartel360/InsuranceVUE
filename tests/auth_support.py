@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import jwt
 
-from app.auth import JWT_ALGORITHM, JWT_SECRET
+from app.services.auth.auth_service import JWT_ALGORITHM, get_jwt_secret
 
 
 def established_session_headers(user):
@@ -20,7 +20,7 @@ def established_session_headers(user):
             "iat": datetime(2020, 1, 1, tzinfo=timezone.utc),
             "exp": datetime.now(timezone.utc) + timedelta(hours=1),
         },
-        JWT_SECRET,
+        get_jwt_secret(),
         algorithm=JWT_ALGORITHM,
     )
     return {"Authorization": f"Bearer {token}"}

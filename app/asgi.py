@@ -1,28 +1,31 @@
-"""ASGI entrypoint mounting the legacy Flask app behind FastAPI (Phase 2 Strangler).
+"""Pure FastAPI ASGI entrypoint (zero Flask / WSGI dependencies).
 
 Production runs via:
     gunicorn -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:5000 app.asgi:app
 
-Tests call ``create_asgi_app(flask_app)`` directly so importing this module
+Tests call ``create_asgi_app(runtime)`` directly so importing this module
 never triggers production ``create_app()`` initialization as a side effect.
 """
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
-from a2wsgi import WSGIMiddleware
+import sqlalchemy as sa
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from flask import Flask
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app import AppRuntime
 from app.extensions import db
 from app.fastapi_deps import (
     is_admin_user,
@@ -37,12 +40,88 @@ from app.observability import (
 )
 from app.routers import all_routers
 from app.routers.base import allowed_cors_origins, apply_cors_headers, apply_security_headers
-from app.services.redis_client import log_redis_startup_status
+from app.services.redis_client import check_redis_connection, log_redis_startup_status
 from app.utils.core.optimistic_locking import VersionMismatchError
 from app.validation import DomainValidationError
 
 logger = get_logger(__name__)
 _DOCS_PATHS = ("/docs", "/openapi.json")
+_DEFAULT_MAX_BODY_BYTES = 10 * 1024 * 1024
+
+_SECURITY_TXT = """\
+Contact: mailto:security@kmartel.com
+Expires: 2027-10-16T00:00:00.000Z
+Preferred-Languages: en
+"""
+
+
+class _BodyTooLargeError(Exception):
+    """Internal signal raised when a streamed request body exceeds max bytes."""
+
+
+class _MaxBodySizeMiddleware:
+    """Pure ASGI middleware enforcing a global maximum request body size."""
+
+    def __init__(self, app: ASGIApp, *, max_bytes: int, cors_origins: list[str]) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+        self.cors_origins = cors_origins
+
+    def _build_413(self, scope: Scope) -> JSONResponse:
+        request = Request(scope)
+        limit_mb = max(1, round(self.max_bytes / (1024 * 1024)))
+        response = JSONResponse(
+            {
+                "success": False,
+                "error": "Payload Too Large",
+                "message": f"Request body exceeds maximum allowed size ({limit_mb} MB).",
+            },
+            status_code=413,
+        )
+        apply_security_headers(request, response)
+        apply_cors_headers(request, response, self.cors_origins)
+        return response
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or self.max_bytes <= 0:
+            await self.app(scope, receive, send)
+            return
+
+        for header_name, header_val in scope.get("headers", ()):
+            if header_name.lower() == b"content-length":
+                try:
+                    if int(header_val.decode("ascii")) > self.max_bytes:
+                        response = self._build_413(scope)
+                        await response(scope, receive, send)
+                        return
+                except ValueError:
+                    pass
+                break
+
+        bytes_seen = 0
+        response_started = False
+
+        async def _limited_receive() -> Message:
+            nonlocal bytes_seen
+            message = await receive()
+            if message["type"] == "http.request":
+                bytes_seen += len(message.get("body", b""))
+                if bytes_seen > self.max_bytes:
+                    raise _BodyTooLargeError
+            return message
+
+        async def _tracking_send(message: Message) -> None:
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, _limited_receive, _tracking_send)
+        except _BodyTooLargeError:
+            if not response_started:
+                response = self._build_413(scope)
+                await response(scope, receive, send)
 
 
 def _preflight_response(request: Request, allowed: list[str]) -> Response:
@@ -65,11 +144,7 @@ def _preflight_response(request: Request, allowed: list[str]) -> Response:
 
 
 def build_openapi_schema() -> dict[str, Any]:
-    """Build the FastAPI OpenAPI 3.1 schema without initializing Flask or PostgreSQL.
-
-    Used by ``scripts/export_openapi.py`` and CI drift checks so TypeScript
-    contracts can be generated in any environment without a live database.
-    """
+    """Build the FastAPI OpenAPI 3.1 schema without initializing PostgreSQL."""
     spec_app = FastAPI(
         title="Insurance Client Management API",
         version="2.0",
@@ -82,15 +157,15 @@ def build_openapi_schema() -> dict[str, Any]:
     return spec_app.openapi()
 
 
-def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
-    """Create the FastAPI ASGI application mounting ``flask_app`` at ``/``."""
-    if flask_app is None:
+def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
+    """Create the native FastAPI ASGI application."""
+    if runtime is None:
         env_path = Path(__file__).resolve().parents[1] / ".env"
         if env_path.exists():
             load_dotenv(env_path)
         from app import create_app
 
-        flask_app = create_app()
+        runtime = create_app()
 
     fastapi_app = FastAPI(
         title="Insurance Client Management API",
@@ -99,10 +174,10 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json",
     )
-    fastapi_app.state.flask_app = flask_app
+    fastapi_app.state.runtime = runtime
     fastapi_app.state.cors_origins = allowed_cors_origins()
 
-    if not flask_app.config.get("TESTING"):
+    if not runtime.config.get("TESTING"):
         log_redis_startup_status()
 
     @fastapi_app.middleware("http")
@@ -116,12 +191,9 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
             if request.method == "OPTIONS" and request.url.path.startswith("/api/"):
                 response = _preflight_response(request, fastapi_app.state.cors_origins)
             elif request.url.path in _DOCS_PATHS:
-                with flask_app.app_context():
-                    try:
-                        user = resolve_user_from_request(request, db.session())
-                        allowed = is_admin_user(user)
-                    finally:
-                        db.session.remove()
+                with db.session_scope() as session:
+                    user = resolve_user_from_request(request, session)
+                    allowed = is_admin_user(user)
                 if not allowed:
                     response = JSONResponse(
                         {"error": "Admin authentication required to view API docs"},
@@ -136,13 +208,13 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
             logger.exception(
                 "http.request.unhandled_error",
                 duration_ms=duration_ms,
-                handler=getattr(request.state, "handled_by", "flask"),
+                handler=getattr(request.state, "handled_by", "fastapi"),
             )
             clear_request_context()
             raise
 
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
-        handler = getattr(request.state, "handled_by", "flask")
+        handler = getattr(request.state, "handled_by", "fastapi")
         response.headers["X-Request-ID"] = req_id
 
         if request.method != "OPTIONS":
@@ -163,7 +235,8 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
 
     @fastapi_app.exception_handler(RequestValidationError)
     async def handle_request_validation_error(
-        request: Request, exc: RequestValidationError,
+        request: Request,
+        exc: RequestValidationError,
     ) -> JSONResponse:
         response = JSONResponse(
             {
@@ -180,7 +253,8 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
 
     @fastapi_app.exception_handler(DomainValidationError)
     async def handle_domain_validation_error(
-        request: Request, exc: DomainValidationError,
+        request: Request,
+        exc: DomainValidationError,
     ) -> JSONResponse:
         response = JSONResponse(
             {
@@ -197,7 +271,8 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
 
     @fastapi_app.exception_handler(VersionMismatchError)
     async def handle_version_mismatch_error(
-        request: Request, exc: VersionMismatchError,
+        request: Request,
+        exc: VersionMismatchError,
     ) -> JSONResponse:
         response = JSONResponse(
             {
@@ -215,10 +290,10 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
 
     @fastapi_app.exception_handler(StaleDataError)
     async def handle_stale_data_error(
-        request: Request, _exc: StaleDataError,
+        request: Request,
+        _exc: StaleDataError,
     ) -> JSONResponse:
-        with flask_app.app_context():
-            db.session.rollback()
+        db.session.rollback()
         response = JSONResponse(
             {
                 "success": False,
@@ -233,7 +308,8 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
 
     @fastapi_app.exception_handler(StarletteHTTPException)
     async def handle_http_exception(
-        request: Request, exc: StarletteHTTPException,
+        request: Request,
+        exc: StarletteHTTPException,
     ) -> JSONResponse:
         if isinstance(exc.detail, dict):
             body: dict[str, Any] = exc.detail
@@ -246,10 +322,10 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
 
     @fastapi_app.exception_handler(Exception)
     async def handle_unhandled_exception(
-        request: Request, _exc: Exception,
+        request: Request,
+        _exc: Exception,
     ) -> JSONResponse:
-        with flask_app.app_context():
-            db.session.rollback()
+        db.session.rollback()
         response = JSONResponse(
             {
                 "success": False,
@@ -265,11 +341,73 @@ def create_asgi_app(flask_app: Flask | None = None) -> FastAPI:
         apply_cors_headers(request, response, fastapi_app.state.cors_origins)
         return response
 
+    @fastapi_app.get("/", include_in_schema=False)
+    def root_index() -> PlainTextResponse:
+        return PlainTextResponse("Insurance Client Management API")
+
+    @fastapi_app.get("/.well-known/security.txt", include_in_schema=False)
+    def security_txt() -> PlainTextResponse:
+        return PlainTextResponse(_SECURITY_TXT)
+
+    @fastapi_app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        """Liveness probe for Docker / load balancers (no external I/O)."""
+        return {"status": "ok"}
+
+    @fastapi_app.get("/readyz", include_in_schema=False)
+    def readyz(strict: bool = Query(default=False)) -> JSONResponse:
+        """Readiness probe verifying PostgreSQL and (when configured) Redis."""
+        db_ok = False
+        db_error: str | None = None
+        with db.session_scope() as session:
+            try:
+                session.execute(sa.text("SELECT 1"))
+                db_ok = True
+            except Exception as exc:
+                db_error = exc.__class__.__name__
+
+        redis_status = check_redis_connection()
+        redis_degraded = bool(redis_status["configured"] and not redis_status["connected"])
+
+        if not db_ok or (strict and redis_degraded):
+            overall = "unavailable"
+            status_code = 503
+        elif redis_degraded:
+            overall = "degraded"
+            status_code = 200
+        else:
+            overall = "ok"
+            status_code = 200
+
+        return JSONResponse(
+            {
+                "status": overall,
+                "checks": {
+                    "database": {"connected": db_ok, "error": db_error},
+                    "redis": redis_status,
+                },
+            },
+            status_code=status_code,
+        )
+
     for router in all_routers():
         fastapi_app.include_router(router)
 
-    # Mount the legacy Flask application as the fallback for all unmigrated routes.
-    fastapi_app.mount("/", cast(Any, WSGIMiddleware(cast(Any, flask_app))))
+    # Response compression for JSON/text payloads >= 1 KB (large analytics/lists/OpenAPI)
+    fastapi_app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+    # Global request body-size limit
+    raw_max_body = os.getenv("MAX_REQUEST_BODY_BYTES", "").strip()
+    if raw_max_body.isdigit():
+        max_body_bytes = int(raw_max_body)
+    else:
+        max_body_bytes = int(runtime.config.get("MAX_CONTENT_LENGTH") or _DEFAULT_MAX_BODY_BYTES)
+    fastapi_app.add_middleware(
+        _MaxBodySizeMiddleware,
+        max_bytes=max_body_bytes,
+        cors_origins=fastapi_app.state.cors_origins,
+    )
+
     return fastapi_app
 
 

@@ -7,10 +7,11 @@ from unittest.mock import Mock
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from flask import Flask
 from google.auth.exceptions import RefreshError
 from google.oauth2.credentials import Credentials
 
+from app import AppRuntime
+from app.config import load_config_object
 from app.fastapi_deps import get_current_user, get_db
 from app.routers.google_calendar import router as google_calendar_router
 from app.routers.google_contacts import router as google_contacts_router
@@ -36,11 +37,13 @@ def google_user():
 
 
 @pytest.fixture
-def google_app(monkeypatch, google_user):
-    application = Flask(__name__)
-    application.config.update(
-        TESTING=True, GOOGLE_CLIENT_ID='client-id', GOOGLE_CLIENT_SECRET='client-secret',
-    )
+def google_app(monkeypatch, google_user, tmp_path):
+    config = load_config_object({
+        "TESTING": True,
+        "GOOGLE_CLIENT_ID": "client-id",
+        "GOOGLE_CLIENT_SECRET": "client-secret",
+    })
+    application = AppRuntime(config=config, instance_path=tmp_path)
     monkeypatch.setenv('GOOGLE_CLIENT_ID', 'client-id')
     monkeypatch.setenv('GOOGLE_CLIENT_SECRET', 'client-secret')
     monkeypatch.setattr(oauth_service, 'db', SimpleNamespace(session=Mock()))
@@ -52,7 +55,7 @@ def google_app(monkeypatch, google_user):
 def google_client(google_app, google_user):
     fastapi_app = FastAPI()
     fastapi_app.state.cors_origins = []
-    fastapi_app.state.flask_app = google_app
+    fastapi_app.state.runtime = google_app
     fastapi_app.include_router(google_calendar_router)
     fastapi_app.include_router(google_contacts_router)
     fastapi_app.dependency_overrides[get_current_user] = lambda: google_user

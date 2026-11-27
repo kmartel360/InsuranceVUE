@@ -18,6 +18,10 @@ LINK_FIELDS = ("member_type", "relationship", "is_primary")
 ADDRESS_FIELDS = ("address1", "address2", "city", "province", "postal_code")
 
 
+class MemberLinkNotFoundError(LookupError):
+    """Raised when an active account-member link does not exist."""
+
+
 def lock_context(member_ids=(), account_codes=()):
     """Account merges lock Accounts before Members; use the same ordering."""
     associated = sa.select(models.AccountMemberLink.customer_code).where(
@@ -150,7 +154,9 @@ def update_profile(
     if customer_code is not None:
         link = models.AccountMemberLink.query.filter_by(
             customer_code=customer_code, member_id=member_id, end_date=None,
-        ).populate_existing().with_for_update().first_or_404()
+        ).populate_existing().with_for_update().first()
+        if link is None:
+            raise MemberLinkNotFoundError("Member link not found.")
         before = {field: getattr(link, field) for field in LINK_FIELDS}
         for field, value in link_data.items():
             setattr(link, field, value)
@@ -237,7 +243,9 @@ def end_link(customer_code, member_id, account_version):
     had_address_source = address_source_link(account, defining_links(account)) is not None
     link = models.AccountMemberLink.query.filter_by(
         customer_code=customer_code, member_id=member_id, end_date=None,
-    ).populate_existing().with_for_update().first_or_404()
+    ).populate_existing().with_for_update().first()
+    if link is None:
+        raise MemberLinkNotFoundError("Member link not found.")
     link.end_date = date.today()
     db.session.flush()
     projection_changes = sync_account(account, clear_missing_address=had_address_source)

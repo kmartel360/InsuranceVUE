@@ -46,11 +46,9 @@ def connect_test_account(app, asgi_client, test_user, monkeypatch):
     )
     assert response.status_code == 302
     assert "copilot_connected=1" in response.headers["location"]
-    from flask import has_app_context
     from app.extensions import db as _db
 
-    if has_app_context():
-        _db.session.remove()
+    _db.session.remove()
 
 
 def test_copilot_github_endpoints_require_authentication(asgi_client):
@@ -107,6 +105,7 @@ def test_callback_encrypts_tokens_and_status_never_returns_credentials(
     assert "copilot_connected=1" in callback.headers["location"]
 
     with app.app_context():
+        db.session.expire_all()
         user = db.session.get(models.User, test_user.id)
         assert user.github_copilot_access_token != "github-access-secret"
         assert user.github_copilot_refresh_token != "github-refresh-secret"
@@ -174,6 +173,7 @@ def test_disconnect_clears_all_linked_credentials(
 ):
     configure_copilot(app, monkeypatch)
     with app.app_context():
+        db.session.expire_all()
         user = db.session.get(models.User, test_user.id)
         user.github_copilot_access_token = github_oauth_service.encrypt_token("access")
         user.github_copilot_refresh_token = github_oauth_service.encrypt_token("refresh")
@@ -304,8 +304,6 @@ def test_campaign_copy_uses_isolated_tool_free_copilot_session(app, monkeypatch)
     fake_client = FakeClient()
     monkeypatch.setattr(campaign_copy_service, "CopilotClient", lambda **kwargs: captured.update(client=kwargs) or fake_client)
     def provide_token(user_id, args):
-        from flask import current_app
-        assert current_app._get_current_object() is app
         assert user_id == 17
         return {"kind": "token", "accessToken": "test-only-token", "expiresIn": 3600}
 
@@ -336,6 +334,7 @@ def test_github_token_provider_refreshes_and_reencrypts_expiring_access_token(
 ):
     configure_copilot(app, monkeypatch)
     with app.app_context():
+        db.session.expire_all()
         user = db.session.get(models.User, test_user.id)
         user.github_copilot_access_token = github_oauth_service.encrypt_token("old-access")
         user.github_copilot_refresh_token = github_oauth_service.encrypt_token("old-refresh")

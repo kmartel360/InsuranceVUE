@@ -3,7 +3,7 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from app.auth import generate_token
+from app.services.auth.auth_service import generate_access_token as generate_token
 import models
 
 

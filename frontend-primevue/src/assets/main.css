@@ -41,8 +41,9 @@
 
 /* ─── App-level custom properties ──────────────────────────────── */
 :root {
-  --app-sidebar-width: 260px;
-  --app-header-height: 64px;
+  --app-sidebar-width: 248px;
+  --app-header-height: 56px;
+  --p-surface-ground: #f6f7f9;
   --surface-card: var(--p-surface-0);
 }
 
@@ -155,6 +156,7 @@
 
 /* Dark mode — explicit overrides for vars that don't auto-flip via surface scale */
 .app-dark {
+  --p-surface-ground: var(--p-surface-950);
   --vf-bg-disabled: var(--p-surface-800);
   --vf-bg-btn-secondary: var(--p-surface-700);
   --vf-color-btn-secondary: var(--p-surface-200);
@@ -193,11 +195,9 @@
 [class*="form-dropdown"],
 .form-multiselect-dropdown,
 .vf-dropdown {
-  border-color: var(--p-surface-300);
-  border-radius: 0.375rem;
-  box-shadow:
-    0 4px 6px -1px rgb(0 0 0 / 0.1),
-    0 2px 4px -2px rgb(0 0 0 / 0.1);
+  border-color: var(--p-surface-200);
+  border-radius: 0.25rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 *::before,
@@ -354,6 +354,12 @@ body {
 .app-dark .im-kpi-strip {
   background-color: var(--p-surface-700);
   border-color: var(--p-surface-700);
+}
+.app-dark .im-alert-bar {
+  background-color: color-mix(in srgb, #78350f 30%, var(--p-surface-900));
+  border-color: color-mix(in srgb, #d97706 45%, transparent);
+  border-left-color: #f59e0b;
+  color: #fde68a;
 }
 
 /* Field mismatch highlight (Google sync dialogs) */

@@ -8,43 +8,41 @@
   >
     <template #header>
       <div class="flex items-center gap-2">
-        <i class="pi pi-exclamation-circle text-red-500 text-lg" />
-        <span class="text-base font-semibold text-surface-900">
+        <i class="pi pi-exclamation-circle text-red-600 text-base" aria-hidden="true" />
+        <span class="text-sm font-semibold text-surface-900">
           {{ errorState.status === 409 ? "Record Changed" : "Request Failed" }}
         </span>
         <Tag
           v-if="errorState.status"
           :value="String(errorState.status)"
           severity="danger"
-          class="ml-1"
+          class="ml-1 tabular-nums"
         />
       </div>
     </template>
 
     <div class="space-y-3 pt-1">
-      <div
-        v-if="errorState.status === 409"
-        class="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
-        role="status"
-      >
+      <div v-if="errorState.status === 409" class="im-alert-bar" role="status">
         Your unsaved form input is preserved. Dismiss this message, reload the latest record, and
         review it before applying your changes again.
       </div>
       <div v-if="errorState.url">
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-1">URL</p>
+        <p class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider m-0 mb-1">
+          URL
+        </p>
         <p
-          class="text-sm font-mono text-surface-700 m-0 break-all bg-surface-50 rounded px-2 py-1.5 border border-surface-200"
+          class="text-xs tabular-nums text-surface-700 m-0 break-all bg-surface-50 rounded-[2px] px-2.5 py-1.5 border border-surface-200"
         >
           {{ errorState.url }}
         </p>
       </div>
 
       <div>
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-1">
+        <p class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider m-0 mb-1">
           Error Detail
         </p>
         <pre
-          class="text-xs text-red-700 bg-red-50 border border-red-100 rounded p-3 m-0 overflow-auto max-h-48 whitespace-pre-wrap break-all"
+          class="font-sans text-xs tabular-nums text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 rounded-[2px] p-3 m-0 overflow-auto max-h-48 whitespace-pre-wrap break-all"
           >{{ formattedDetail }}</pre>
       </div>
     </div>

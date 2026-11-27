@@ -7,11 +7,10 @@ from tests.auth_support import established_session_headers
 from tests.factories import make_account, make_branch, make_brokerage
 
 
-def test_zero_api_routes_remain_on_flask(app):
-    flask_api_rules = [
-        rule.rule for rule in app.url_map.iter_rules() if rule.rule.startswith("/api/")
-    ]
-    assert flask_api_rules == [], f"Expected zero Flask /api/* routes, found: {flask_api_rules}"
+def test_all_api_routes_served_natively_by_fastapi(asgi_app):
+    paths = set(asgi_app.openapi()["paths"].keys())
+    assert "/api/document-templates" in paths
+    assert "/api/template-management/section-library" in paths
 
 
 def test_document_templates_rbac_crud_mappings_scope_and_audit(

@@ -217,19 +217,11 @@ def test_asgi_echoes_request_id_and_records_verified_audit_operator(
     assert api_audit.operator == test_user.email
 
 
-def test_wsgi_compat_wrapper_routes_auth_through_fastapi(app, db):
-    """Verify legacy WSGI entrypoints (`gunicorn ... run:app`) still reach FastAPI routes."""
-    from a2wsgi import ASGIMiddleware
-    from werkzeug.test import Client
-
-    from app.asgi import create_asgi_app
-
-    wsgi_app = ASGIMiddleware(create_asgi_app(app))
-    wsgi_client = Client(wsgi_app)
-
-    providers = wsgi_client.get("/api/auth/providers")
+def test_fastapi_asgi_routes_auth_directly(asgi_client, db):
+    """Verify native FastAPI ASGI app serves auth providers and guards verify."""
+    providers = asgi_client.get("/api/auth/providers")
     assert providers.status_code == 200
-    assert "providers" in json.loads(providers.get_data(as_text=True))
+    assert "providers" in providers.json()
 
-    verify = wsgi_client.get("/api/auth/verify")
+    verify = asgi_client.get("/api/auth/verify")
     assert verify.status_code == 401

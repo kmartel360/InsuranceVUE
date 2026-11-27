@@ -9,9 +9,9 @@ from uuid import uuid4
 
 from copilot import CopilotClient
 from copilot.rpc import PermissionDecisionApproveOnce, PermissionDecisionReject
-from flask import current_app
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+from app.extensions import db
 from app.services.copilot.github_oauth_service import CopilotIntegrationError, provide_github_token
 
 logger = logging.getLogger(__name__)
@@ -30,10 +30,8 @@ def image_permission(request, invocation):
 
 
 def generate_image(user_id, prompt, image_format, guidelines=''):
-    app = current_app._get_current_object()
-
     def token_provider(args):
-        with app.app_context():
+        with db.session_scope():
             return provide_github_token(user_id, args)
 
     async def run():

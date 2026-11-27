@@ -5000,6 +5000,18 @@ export interface components {
              */
             success: boolean;
         };
+        /** AccountListResponse */
+        AccountListResponse: {
+            /** Data */
+            data: components["schemas"]["AccountRecordResponse"][];
+            /** Page */
+            page?: number | null;
+            pagination?: components["schemas"]["AccountPaginationMeta"] | null;
+            /** Per Page */
+            per_page?: number | null;
+            /** Total */
+            total: number;
+        };
         /** AccountMergePreviewResponse */
         AccountMergePreviewResponse: {
             /**
@@ -5042,6 +5054,17 @@ export interface components {
              */
             status: "merged";
         };
+        /** AccountPaginationMeta */
+        AccountPaginationMeta: {
+            /** Limit */
+            limit: number;
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Total */
+            total: number;
+        };
         /** AccountPolicyRewriteEnrollmentData */
         AccountPolicyRewriteEnrollmentData: {
             /** Policy Rewrite Available */
@@ -5068,6 +5091,104 @@ export interface components {
              * @default true
              */
             success: boolean;
+        };
+        /**
+         * AccountRecordResponse
+         * @description Account wire record supporting dynamic field projections (``include=...``).
+         */
+        AccountRecordResponse: {
+            /** Account Members */
+            account_members?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Active */
+            active?: boolean | null;
+            /** Address1 */
+            address1?: string | null;
+            /** Address2 */
+            address2?: string | null;
+            /** Branch Id */
+            branch_id?: number | null;
+            /** Brokerage Id */
+            brokerage_id?: number | null;
+            /** City */
+            city?: string | null;
+            /** Contact */
+            contact?: string | null;
+            /** Converted From Prospect Id */
+            converted_from_prospect_id?: number | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Customer Code */
+            customer_code: string;
+            /** Customer Type */
+            customer_type?: string | null;
+            /** Do Not Solicit */
+            do_not_solicit?: boolean | null;
+            /** Emails */
+            emails?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Estimated Annual Premium */
+            estimated_annual_premium?: number | null;
+            /** Follow Up Date */
+            follow_up_date?: string | null;
+            /** Is Prospect */
+            is_prospect?: boolean | null;
+            /** Is Test Data */
+            is_test_data?: boolean | null;
+            /** Lifecycle Status */
+            lifecycle_status?: string | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+            /** Phones */
+            phones?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Policies */
+            policies?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Policy Rewrite Available */
+            policy_rewrite_available?: boolean | null;
+            /** Policy Rewrite Enabled */
+            policy_rewrite_enabled?: boolean | null;
+            /** Policy Rewrite Global Enabled */
+            policy_rewrite_global_enabled?: boolean | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Primary Email */
+            primary_email?: string | null;
+            /** Primary Phone */
+            primary_phone?: string | null;
+            /** Prospect Stage */
+            prospect_stage?: string | null;
+            /** Province */
+            province?: string | null;
+            /** Quotes */
+            quotes?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Source */
+            source?: string | null;
+            /** Total Commission */
+            total_commission?: number | null;
+            /** Total Commission Formatted */
+            total_commission_formatted?: string | null;
+            /** Total Premium */
+            total_premium?: number | null;
+            /** Total Premium Formatted */
+            total_premium_formatted?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Version */
+            version?: number | null;
+            /** Writing User Id */
+            writing_user_id?: number | null;
+        } & {
+            [key: string]: unknown;
         };
         /** AccountSearchResultResponse */
         AccountSearchResultResponse: {
@@ -6495,6 +6616,27 @@ export interface components {
              * @default
              */
             notes: string;
+        };
+        /** BudgetPaginatedResponse */
+        BudgetPaginatedResponse: {
+            /** Data */
+            data: components["schemas"]["BudgetResponse"][];
+            pagination: components["schemas"]["BudgetPaginationMeta"];
+        };
+        /** BudgetPaginationMeta */
+        BudgetPaginationMeta: {
+            /** Has Next */
+            has_next: boolean;
+            /** Has Prev */
+            has_prev: boolean;
+            /** Limit */
+            limit: number;
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Total */
+            total: number;
         };
         /** BudgetProjectionResponse */
         BudgetProjectionResponse: {
@@ -12570,9 +12712,70 @@ export interface components {
              */
             success: boolean;
         };
+        /** UserCommissionSummaryMetrics */
+        UserCommissionSummaryMetrics: {
+            /** Agent Share */
+            agent_share: number;
+            /** Average Commission Per Policy */
+            average_commission_per_policy: number;
+            /** By Transaction Type */
+            by_transaction_type: {
+                [key: string]: number;
+            };
+            /** Total Commission Earned */
+            total_commission_earned: number;
+            /** Total Policies */
+            total_policies: number;
+            /** Total Premium */
+            total_premium: number;
+            /** Ytd Policies */
+            ytd_policies: number;
+            /** Ytd Total */
+            ytd_total: number;
+        };
+        /** UserCommissionSummaryResponse */
+        UserCommissionSummaryResponse: {
+            monthly_target?: components["schemas"]["UserMonthlyTargetAchievement"] | null;
+            /** Period */
+            period: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            summary: components["schemas"]["UserCommissionSummaryMetrics"];
+            /** User Id */
+            user_id: number;
+        };
         /** UserDetailEnvelope */
         UserDetailEnvelope: {
             data: components["schemas"]["IamUserResponse"];
+        };
+        /** UserMonthlyTargetAchievement */
+        UserMonthlyTargetAchievement: {
+            /** Achievement Policies */
+            achievement_policies?: number | null;
+            /** Achievement Revenue */
+            achievement_revenue?: number | null;
+            /** Target Policies */
+            target_policies?: number | null;
+            /** Target Revenue */
+            target_revenue?: number | null;
+        };
+        /** UserMonthlyTargetPerformance */
+        UserMonthlyTargetPerformance: {
+            /** Achievement Policies */
+            achievement_policies?: number | null;
+            /** Achievement Revenue */
+            achievement_revenue?: number | null;
+            /** Policies */
+            policies: number;
+            /** Revenue */
+            revenue: number;
+            /** Target Policies */
+            target_policies?: number | null;
+            /** Target Revenue */
+            target_revenue?: number | null;
         };
         /** UserMutationResponse */
         UserMutationResponse: {
@@ -12618,6 +12821,46 @@ export interface components {
             data: components["schemas"]["UserSessionResponse"][];
             /** User Id */
             user_id: number;
+        };
+        /** UserTargetsConfig */
+        UserTargetsConfig: {
+            /** Monthly Target Policies */
+            monthly_target_policies?: number | null;
+            /** Monthly Target Revenue */
+            monthly_target_revenue?: number | null;
+        };
+        /** UserTargetsResponse */
+        UserTargetsResponse: {
+            /** Performance */
+            performance: {
+                [key: string]: components["schemas"]["UserMonthlyTargetPerformance"];
+            };
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            targets: components["schemas"]["UserTargetsConfig"];
+            /** User Id */
+            user_id: number;
+            /** Year */
+            year: number;
+            ytd_summary: components["schemas"]["UserTargetsYtdSummary"];
+        };
+        /** UserTargetsYtdSummary */
+        UserTargetsYtdSummary: {
+            /** Achievement Policies */
+            achievement_policies?: number | null;
+            /** Achievement Revenue */
+            achievement_revenue?: number | null;
+            /** Target Policies */
+            target_policies: number;
+            /** Target Revenue */
+            target_revenue: number;
+            /** Total Policies */
+            total_policies: number;
+            /** Total Revenue */
+            total_revenue: number;
         };
         /** UsersByBranchResponse */
         UsersByBranchResponse: {
@@ -13118,7 +13361,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AccountListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -13153,7 +13396,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AccountRecordResponse"];
                 };
             };
             /** @description Validation Error */
@@ -13239,7 +13482,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AccountRecordResponse"];
                 };
             };
             /** @description Validation Error */
@@ -13276,7 +13519,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AccountRecordResponse"];
                 };
             };
             /** @description Validation Error */
@@ -16255,7 +16498,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["BudgetPaginatedResponse"] | components["schemas"]["BudgetResponse"][];
                 };
             };
             /** @description Validation Error */
@@ -24858,7 +25101,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UserCommissionSummaryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -24961,7 +25204,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UserTargetsResponse"];
                 };
             };
             /** @description Validation Error */

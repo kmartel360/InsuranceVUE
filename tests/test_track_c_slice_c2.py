@@ -23,10 +23,10 @@ def _make_company(db, name: str) -> models.InsuranceCompany:
     return company
 
 
-def test_slice_c2_legacy_flask_routes_are_unregistered(app):
-    rules = {rule.rule for rule in app.url_map.iter_rules()}
-    assert not any(rule.startswith("/api/google-calendar") for rule in rules)
-    assert not any(rule.startswith("/api/google-contacts") for rule in rules)
+def test_slice_c2_routes_are_registered_on_fastapi(asgi_app):
+    openapi_paths = set(asgi_app.openapi()["paths"].keys())
+    assert any(path.startswith("/api/google-calendar") for path in openapi_paths)
+    assert any(path.startswith("/api/google-contacts") for path in openapi_paths)
 
 
 def test_google_calendar_status_auth_url_events_and_disconnect_audit(

@@ -1,3 +1,4 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
 import type {
   AccountMember,
@@ -12,6 +13,15 @@ import type {
   MemberRelationshipType,
   AuditMembersPage,
 } from "@/services/accountsApi";
+
+type ApiSchemas = components["schemas"];
+
+export type MemberEnvelopeResponse = ApiSchemas["MemberEnvelopeResponse"];
+export type MembersListEnvelopeResponse = ApiSchemas["MembersListEnvelopeResponse"];
+export type MemberDetailEnvelopeResponse = ApiSchemas["MemberDetailEnvelopeResponse"];
+export type MemberSearchEnvelopeResponse = ApiSchemas["MemberSearchEnvelopeResponse"];
+export type MemberRelationshipTypesListResponse = ApiSchemas["MemberRelationshipTypesListResponse"];
+export type MemberMergeRequest = ApiSchemas["MemberMergeRequest"];
 
 // Re-export all member types so consumers can import from a single place
 export type {

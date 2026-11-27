@@ -9,12 +9,12 @@ import unicodedata
 import uuid
 import zipfile
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from docxtpl import DocxTemplate
 from jinja2 import StrictUndefined
 from jinja2.sandbox import SandboxedEnvironment
-from marshmallow import RAISE, Schema, ValidationError, fields, validate
 from pypdf.errors import PdfReadError
 from werkzeug.utils import secure_filename
 
@@ -24,7 +24,10 @@ from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteErr
 from app.services.policy.rewrite_documents.context import (
     build_document_context, build_field_catalogue, coverage_form_version, document_adapter, validate_selection_type,
 )
-from app.services.policy.rewrite_documents.mapping import mapping_paths, mapping_source, pdf_values, transform_value, value_key
+from app.services.policy.rewrite_documents.mapping import (
+    mapping_paths, mapping_source, pdf_values, transform_value, validate_mapping_rule, value_key,
+)
+from app.validation import DomainValidationError
 from app.utils.documents.pdf_forms import inspect_pdf
 from app.utils.core.audit import create_audit_log, get_operator
 from app.utils.document_service import DocumentService
@@ -199,11 +202,10 @@ def _validate_mappings(mappings, file_type, purpose, input_fields=None):
         if not isinstance(mapping, (str, dict)) or isinstance(mapping, dict) and file_type != "pdf_form":
             raise PolicyRewriteQuoteError("Structured mapping rules are only supported for PDF templates.", 422)
         if isinstance(mapping, dict):
-            from app.services.policy.rewrite_documents.mapping import MappingRuleSchema
             try:
-                MappingRuleSchema().load(mapping)
-            except ValidationError as error:
-                raise PolicyRewriteQuoteError(f"Invalid PDF mapping rule for {target}: {error.messages}", 422) from error
+                validate_mapping_rule(mapping)
+            except DomainValidationError as error:
+                raise PolicyRewriteQuoteError(f"Invalid PDF mapping rule for {target}: {error.details}", 422) from error
         for path in mapping_paths(mapping):
             root = path.split(".", 1)[0].split("[", 1)[0]
             if not _MAPPING_PATH.fullmatch(path) or root not in _CONTEXT_ROOTS:
@@ -536,72 +538,93 @@ def effective_template(template_id):
     return template
 
 
-class _TransientNumber(fields.Decimal):
-    def _deserialize(self, value, attr, data, **kwargs):
-        if isinstance(value, bool) or len(str(value)) > 100:
-            raise ValidationError("Must be a finite number of at most 24 digits.")
-        number = super()._deserialize(value, attr, data, **kwargs)
-        if not number.is_finite() or len(number.as_tuple().digits) > 24 or abs(number.adjusted()) > 24:
-            raise ValidationError("Must be a finite number of at most 24 digits.")
-        return number
-
-
-class _TransientBoolean(fields.Boolean):
-    def _deserialize(self, value, attr, data, **kwargs):
-        if type(value) is not bool:
-            raise ValidationError("Must be true or false.")
-        return value
-
-
-def _validate_whole_number(value):
-    if value != int(value):
-        raise ValidationError("Must be a whole number.")
+def _parse_transient_number(value, definition):
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal, str)) or len(str(value)) > 100:
+        raise ValueError("Must be a finite number of at most 24 digits.")
+    try:
+        number = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError("Must be a finite number of at most 24 digits.") from exc
+    if not number.is_finite() or len(number.as_tuple().digits) > 24 or abs(number.adjusted()) > 24:
+        raise ValueError("Must be a finite number of at most 24 digits.")
+    min_val = definition.get("min")
+    max_val = definition.get("max")
+    if min_val is not None and number < Decimal(str(min_val)):
+        raise ValueError("Below minimum.")
+    if max_val is not None and number > Decimal(str(max_val)):
+        raise ValueError("Above maximum.")
+    if definition.get("integer") and number != int(number):
+        raise ValueError("Must be a whole number.")
+    return number
 
 
 def _validate_inputs(template, raw_inputs):
     definitions = template.input_fields or []
-    schema_fields = {}
-    for definition in definitions:
-        required = definition.get("required", False)
-        options = {"required": required, "allow_none": not required}
-        if not required:
-            options["load_default"] = None
-        kind = definition["type"]
-        if kind == "text":
-            field = fields.String(validate=[
-                validate.Length(max=4000),
-                validate.Regexp(r"(?s).*\S", error="Must not be blank.") if required else validate.Length(min=0),
-            ], **options)
-        elif kind == "date":
-            field = fields.Date(format="%Y-%m-%d", **options)
-        elif kind == "number":
-            validators = []
-            if "min" in definition or "max" in definition:
-                validators.append(validate.Range(min=definition.get("min"), max=definition.get("max")))
-            if definition.get("integer"):
-                validators.append(_validate_whole_number)
-            field = _TransientNumber(allow_nan=False, validate=validators, **options)
-        elif kind == "choice":
-            field = fields.String(
-                validate=validate.OneOf([option["value"] for option in definition["options"]]), **options,
-            )
-        elif kind == "checkbox":
-            field = _TransientBoolean(**options)
-        elif kind == "entity" and definition.get("entity_type") == "additional_interest":
-            field = fields.Integer(strict=True, validate=validate.Range(min=1), **options)
-        else:
-            raise PolicyRewriteQuoteError("The document template contains an unsupported input field.", 409)
-        schema_fields[definition["key"]] = field
+    if not isinstance(raw_inputs, dict):
+        raise PolicyRewriteQuoteError("Document inputs must be an object.", 422)
 
-    try:
-        values = Schema.from_dict(schema_fields)().load(raw_inputs, unknown=RAISE)
-    except ValidationError as error:
-        if not isinstance(raw_inputs, dict):
-            raise PolicyRewriteQuoteError("Document inputs must be an object.", 422) from None
+    allowed_keys = {definition["key"] for definition in definitions}
+    invalid_keys = [key for key in raw_inputs if key not in allowed_keys]
+    values = {}
+
+    for definition in definitions:
+        key = definition["key"]
+        kind = definition["type"]
+        if kind not in {"text", "date", "number", "choice", "checkbox"} and not (
+            kind == "entity" and definition.get("entity_type") == "additional_interest"
+        ):
+            raise PolicyRewriteQuoteError("The document template contains an unsupported input field.", 409)
+
+        required = definition.get("required", False)
+        if key not in raw_inputs:
+            if required:
+                invalid_keys.append(key)
+            else:
+                values[key] = None
+            continue
+
+        raw_val = raw_inputs[key]
+        if raw_val is None:
+            if required:
+                invalid_keys.append(key)
+            else:
+                values[key] = None
+            continue
+
+        try:
+            if kind == "text":
+                if not isinstance(raw_val, str) or len(raw_val) > 4000:
+                    raise ValueError("Invalid text.")
+                if required and not raw_val.strip():
+                    raise ValueError("Must not be blank.")
+                values[key] = raw_val
+            elif kind == "date":
+                if not isinstance(raw_val, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_val):
+                    raise ValueError("Invalid date.")
+                values[key] = date.fromisoformat(raw_val)
+            elif kind == "number":
+                values[key] = _parse_transient_number(raw_val, definition)
+            elif kind == "choice":
+                allowed_options = {option["value"] for option in definition["options"]}
+                if not isinstance(raw_val, str) or raw_val not in allowed_options:
+                    raise ValueError("Invalid choice.")
+                values[key] = raw_val
+            elif kind == "checkbox":
+                if type(raw_val) is not bool:
+                    raise ValueError("Must be true or false.")
+                values[key] = raw_val
+            else:
+                if isinstance(raw_val, bool) or not isinstance(raw_val, int) or raw_val < 1:
+                    raise ValueError("Invalid entity ID.")
+                values[key] = raw_val
+        except ValueError:
+            invalid_keys.append(key)
+
+    if invalid_keys:
         # Never include invalid values or renderer exceptions in a response or log.
         labels = {definition["key"]: definition["label"] for definition in definitions}
-        names = ", ".join(labels.get(key, "Unrecognized input") for key in error.messages)
-        raise PolicyRewriteQuoteError(f"Invalid or missing document inputs: {names}.", 422) from None
+        names = ", ".join(labels.get(key, "Unrecognized input") for key in invalid_keys)
+        raise PolicyRewriteQuoteError(f"Invalid or missing document inputs: {names}.", 422)
 
     for definition in definitions:
         key = definition["key"]

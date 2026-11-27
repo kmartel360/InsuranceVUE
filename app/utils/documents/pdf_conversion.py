@@ -15,10 +15,12 @@ Platform strategy
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import platform
 import subprocess
+import tempfile
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -104,10 +106,8 @@ def convert_image_to_pdf(image_path: Path | str, pdf_path: Path | str) -> bool:
 
         # Clean up temp JPEG if we created one
         if source != image_path:
-            try:
+            with contextlib.suppress(OSError):
                 source.unlink()
-            except OSError:
-                pass
 
         return True
 
@@ -133,26 +133,31 @@ def _docx_to_pdf_windows(docx_path: Path, pdf_path: Path) -> bool:
 
 
 def _docx_to_pdf_libreoffice(docx_path: Path, pdf_path: Path) -> bool:
-    """Convert DOCX→PDF on Linux/Docker using LibreOffice in headless mode."""
+    """Convert DOCX→PDF on Linux/Docker using LibreOffice in headless mode.
+
+    Allocates an isolated temporary user profile per invocation so concurrent
+    Gunicorn workers never collide on LibreOffice's shared profile lock.
+    """
     output_dir = pdf_path.parent
-    user_profile = os.environ.get('HOME', '/tmp') + '/.config/libreoffice/4/user'
 
     try:
-        result = subprocess.run(
-            [
-                'soffice',
-                '--headless',
-                '--norestore',
-                '--nofirststartwizard',
-                f'-env:UserInstallation=file://{user_profile}',
-                '--convert-to', 'pdf',
-                '--outdir', str(output_dir),
-                str(docx_path),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
+        with tempfile.TemporaryDirectory(prefix="libreoffice-profile-") as profile_dir:
+            profile_uri = Path(profile_dir).resolve().as_uri()
+            result = subprocess.run(
+                [
+                    'soffice',
+                    '--headless',
+                    '--norestore',
+                    '--nofirststartwizard',
+                    f'-env:UserInstallation={profile_uri}',
+                    '--convert-to', 'pdf',
+                    '--outdir', str(output_dir),
+                    str(docx_path),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
     except FileNotFoundError:
         logger.error("LibreOffice not found. Install with: apt-get install libreoffice-writer")
         return False

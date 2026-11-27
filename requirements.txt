@@ -1,19 +1,8 @@
-# Core Flask & FastAPI (Phase 2 ASGI Strangler)
-Flask==3.1.3
+# Core FastAPI & ASGI
 fastapi==0.165.0
 python-multipart==0.0.34
 uvicorn[standard]==0.54.0
-a2wsgi==1.10.10
-Flask-SQLAlchemy==3.1.1
-flask-marshmallow==1.5.0
-marshmallow==4.3.1
-marshmallow-sqlalchemy==1.5.0
-Flask-Migrate==4.1.0
-Flask-CORS==6.0.5
-Flask-Admin==2.2.1
-APIFairy==1.5.1
 pydantic==2.14.3
-Flask-Session==0.8.0
 Werkzeug==3.1.9
 
 # Database & Cache
@@ -29,8 +18,6 @@ httpx2==2.16.2
 cryptography==50.0.0
 github-copilot-sdk==1.0.28
 PyJWT==2.15.1
-Flask-HTTPAuth==4.8.1
-Flask-Limiter==4.1.1
 python-magic==0.4.27
 requests==2.34.2
 

@@ -20,7 +20,11 @@ venv = ".venv"
 typeCheckingMode = "standard"
 # Ratchet upward: add each newly modernized package/module here as Phase 1–3 progresses.
 include = [
+    "app/__init__.py",
     "app/asgi.py",
+    "app/config.py",
+    "app/db.py",
+    "app/extensions.py",
     "app/fastapi_deps.py",
     "app/observability",
     "app/routers",
@@ -36,8 +40,6 @@ include = [
     "app/services/system_settings_service.py",
     "app/validation",
     "app/utils/core/optimistic_locking.py",
-    "app/api/policy_rewrite_analytics_schemas.py",
-    "app/api/policy_rewrite_renewal_pipeline_schemas.py",
     "scripts/export_openapi.py",
 ]
 reportMissingTypeStubs = false

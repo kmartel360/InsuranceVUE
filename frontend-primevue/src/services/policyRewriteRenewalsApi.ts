@@ -1,4 +1,7 @@
+import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
+
+type ApiSchemas = components["schemas"];
 
 export type RewriteRenewalStatus =
   | "pending"
@@ -7,6 +10,20 @@ export type RewriteRenewalStatus =
   | "renewed"
   | "lost"
   | "non_renewed";
+
+export type RewriteRenewalStatusUpdatePayload = Omit<
+  ApiSchemas["RewriteRenewalPipelineStatusSchema"],
+  "renewal_status"
+> & {
+  renewal_status: RewriteRenewalStatus;
+};
+
+export type RewriteRenewalStatusUpdateResult = Omit<
+  ApiSchemas["RewriteRenewalPipelineStatusData"],
+  "renewal_status"
+> & {
+  renewal_status: RewriteRenewalStatus;
+};
 
 export interface RewriteRenewalTerm {
   id: number;
@@ -35,7 +52,7 @@ export interface RewriteRenewalsResponse {
   range_end: string;
 }
 
-type ApiEnvelope<T> = { success: boolean; data: T };
+type ApiEnvelope<T> = Omit<ApiSchemas["RewriteEnvelope"], "data"> & { data: T };
 
 export const policyRewriteRenewalsApi = {
   async list(params: { month: string } | { window: "30" | "60" | "90" }) {
@@ -46,13 +63,11 @@ export const policyRewriteRenewalsApi = {
     return response.data.data;
   },
 
-  async updateStatus(
-    quoteId: number,
-    payload: { version: number; renewal_status: RewriteRenewalStatus },
-  ) {
-    const response = await api.patch<
-      ApiEnvelope<{ id: number; version: number; renewal_status: RewriteRenewalStatus }>
-    >(`/policy-rewrite/renewals/${quoteId}/status`, payload);
+  async updateStatus(quoteId: number, payload: RewriteRenewalStatusUpdatePayload) {
+    const response = await api.patch<ApiEnvelope<RewriteRenewalStatusUpdateResult>>(
+      `/policy-rewrite/renewals/${quoteId}/status`,
+      payload,
+    );
     return response.data.data;
   },
 };

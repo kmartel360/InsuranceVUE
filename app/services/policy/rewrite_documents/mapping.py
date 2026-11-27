@@ -3,39 +3,35 @@
 import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from typing import Literal
 
-from marshmallow import RAISE, Schema, ValidationError, fields, validate, validates_schema
+from pydantic import Field, StrictStr, model_validator
 
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.validation import DomainValidationError, StrictModel, validate_payload
 
 
-class MappingRuleSchema(Schema):
-    class Meta:
-        unknown = RAISE
+class MappingRuleModel(StrictModel):
+    source: StrictStr = Field(min_length=1, max_length=512)
+    format: Literal[
+        "raw", "yes_no", "day", "month", "year", "date", "currency", "number", "join"
+    ] = "raw"
+    contains: StrictStr = Field(default="", min_length=1, max_length=256)
+    when: StrictStr = Field(default="", min_length=1, max_length=512)
+    when_value: StrictStr = Field(default="", min_length=1, max_length=512)
+    blank_if_missing: bool = False
+    option_map: dict[StrictStr, StrictStr] = Field(default_factory=dict, max_length=100)
 
-    source = fields.String(required=True, validate=validate.Length(min=1, max=512))
-    format = fields.String(validate=validate.OneOf(
-        ["raw", "yes_no", "day", "month", "year", "date", "currency", "number", "join"],
-    ))
-    contains = fields.String(validate=validate.Length(min=1, max=256))
-    when = fields.String(validate=validate.Length(min=1, max=512))
-    when_value = fields.String(validate=validate.Length(min=1, max=512))
-    blank_if_missing = fields.Boolean()
-    option_map = fields.Dict(keys=fields.String(), values=fields.String(), validate=validate.Length(max=100))
-
-    @validates_schema
-    def condition_value_requires_source(self, data, **kwargs):
-        if "when_value" in data and "when" not in data:
-            raise ValidationError({"when_value": ["Choose the condition's source field."]})
+    @model_validator(mode="after")
+    def _condition_value_requires_source(self) -> "MappingRuleModel":
+        if "when_value" in self.model_fields_set and "when" not in self.model_fields_set:
+            raise DomainValidationError({"when_value": ["Choose the condition's source field."]})
+        return self
 
 
-class MappingValue(fields.Field):
-    def _deserialize(self, value, attr, data, **kwargs):
-        if isinstance(value, str) and 1 <= len(value) <= 512:
-            return value
-        if isinstance(value, dict):
-            return MappingRuleSchema().load(value)
-        raise ValidationError("Use a source path or a PDF mapping rule.")
+def validate_mapping_rule(mapping):
+    model = validate_payload(MappingRuleModel, mapping)
+    return model.model_dump(exclude_unset=True)
 
 
 def mapping_source(mapping):

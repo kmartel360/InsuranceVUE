@@ -1,13 +1,15 @@
 from datetime import date, datetime
 from copy import deepcopy
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 
 import sqlalchemy as sa
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from flask import Flask
+
+from app import AppRuntime
 
 import models
 from app.services.policy import rewrite_analytics
@@ -660,7 +662,7 @@ def test_legacy_import_cli_is_registered(app):
 
 
 def test_legacy_import_cli_option_bindings(monkeypatch):
-    app = Flask("legacy-import-cli-test")
+    app = AppRuntime({}, Path("."))
     legacy_import_cli.register_cli(app)
     runner = app.test_cli_runner()
     import_calls = []

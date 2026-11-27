@@ -18,7 +18,6 @@ from math import ceil
 from typing import Any, cast
 
 import sqlalchemy as sa
-from marshmallow import ValidationError as MarshmallowValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -507,9 +506,9 @@ def create_account(
     client = _AccountModel(**data)
     try:
         assign_creation_ownership(client, actor)
-    except MarshmallowValidationError as exc:
+    except DomainValidationError:
         session.rollback()
-        raise DomainValidationError(exc.messages) from exc
+        raise
 
     try:
         session.add(client)
@@ -541,14 +540,13 @@ def create_account(
                 )
             session.flush()
         session.commit()
-    except MarshmallowValidationError as exc:
+    except DomainValidationError as exc:
         session.rollback()
-        details = exc.messages if isinstance(exc.messages, dict) else {"_schema": [str(exc)]}
         raise CrmServiceError(
             "The Account and its initial Members were not saved.",
             status_code=422,
             error="Validation failed",
-            details=details,
+            details=exc.details,
         ) from exc
     except IntegrityError as exc:
         session.rollback()
@@ -602,9 +600,9 @@ def update_account(
             for key, value in ownership.items()
             if getattr(existing_client, key) != value
         }
-    except MarshmallowValidationError as exc:
+    except DomainValidationError:
         session.rollback()
-        raise DomainValidationError(exc.messages) from exc
+        raise
 
     old_name = existing_client.name
     changes: dict[str, Any] = {}
@@ -649,9 +647,9 @@ def update_account(
             if "customer_type" in data:
                 sync_account(existing_client, clear_missing_address=had_address_source)
         session.commit()
-    except MarshmallowValidationError as exc:
+    except DomainValidationError:
         session.rollback()
-        raise DomainValidationError(exc.messages) from exc
+        raise
 
     # Rename client document directory on disk if name changed
     new_name = existing_client.name
@@ -711,10 +709,7 @@ def deactivate_account(
     if client is None or not account_in_scope(actor, client):
         raise CrmServiceError("Client not found.", status_code=404)
 
-    try:
-        expected_version = required_version(body)
-    except MarshmallowValidationError as exc:
-        raise DomainValidationError(exc.messages) from exc
+    expected_version = required_version(body)
 
     lock_context(account_codes=[customer_code])
     check_version(client, expected_version)
@@ -850,9 +845,9 @@ def merge_or_preview_accounts(
         raise CrmServiceError(
             str(exc), status_code=400, error="Merge preview changed"
         ) from exc
-    except MarshmallowValidationError as exc:
+    except DomainValidationError:
         session.rollback()
-        raise DomainValidationError(exc.messages) from exc
+        raise
 
     session.commit()
     logger.info(

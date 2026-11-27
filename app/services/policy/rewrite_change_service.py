@@ -76,7 +76,7 @@ def issued_snapshot(quote, change=None):
 
 
 def validate_sequence(quote, change, user):
-    from app.api.utils import user_is_admin
+    from app.services.auth.rbac import user_is_admin
     from .rewrite_cancellation_service import require_change_allowed
 
     require_change_allowed(quote, change)
