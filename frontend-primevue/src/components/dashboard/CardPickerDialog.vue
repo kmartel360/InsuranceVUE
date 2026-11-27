@@ -19,22 +19,20 @@
         <Button
           v-if="activeIds.includes(card.id)"
           icon="pi pi-minus"
-          rounded
           text
           severity="danger"
           size="small"
-          class="shrink-0"
+          class="h-7! w-7! shrink-0"
           aria-label="Remove dashboard card"
           @click="$emit('remove', card.id)"
         />
         <Button
           v-else
           icon="pi pi-plus"
-          rounded
           text
           severity="success"
           size="small"
-          class="shrink-0"
+          class="h-7! w-7! shrink-0"
           aria-label="Add dashboard card"
           @click="$emit('add', card.id)"
         />

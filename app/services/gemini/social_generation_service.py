@@ -121,7 +121,7 @@ def validate_api_key(api_key: str) -> dict[str, str]:
     if response.status_code in (400, 401, 403):
         raise GeminiIntegrationError(
             "Google Gemini rejected this API key. Check the key in Google AI Studio.",
-            status_code=401,
+            status_code=422,
         )
     if response.status_code == 429:
         raise GeminiIntegrationError(
@@ -172,7 +172,7 @@ def _generate_content(
     if response.status_code in (401, 403):
         raise GeminiIntegrationError(
             "Google Gemini rejected your API key. Update it in Account Settings.",
-            status_code=401,
+            status_code=422,
         )
     if response.status_code == 429:
         raise GeminiIntegrationError(

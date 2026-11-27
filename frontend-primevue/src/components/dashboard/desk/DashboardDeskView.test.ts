@@ -307,9 +307,10 @@ const sampleSummary: DeskDashboardSummary = {
 describe("DashboardDeskView", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    localStorage.clear();
   });
 
-  it("renders all 3 zones, merges today schedule with Google events, and emits switch-classic", async () => {
+  it("renders all 3 zones with separate Monthly & Yearly Earnings panels, merges today schedule, and emits switch-classic", async () => {
     vi.spyOn(dashboardDeskApi, "getSummary").mockResolvedValue(sampleSummary);
     vi.spyOn(googleCalendarApi, "getStatus").mockResolvedValue({
       data: { data: { connected: true, email: "broker@example.com" } },
@@ -340,7 +341,12 @@ describe("DashboardDeskView", () => {
     const wrapper = mount(DashboardDeskView, {
       global: {
         plugins: [PrimeVue, ToastService],
+        directives: { tooltip: () => {} },
         stubs: {
+          Dialog: {
+            props: ["visible"],
+            template: '<div v-if="visible"><slot /></div>',
+          },
           RouterLink: {
             props: ["to"],
             template: '<a :href="typeof to === \'string\' ? to : \'#\'"><slot /></a>',
@@ -368,11 +374,15 @@ describe("DashboardDeskView", () => {
     expect(wrapper.text()).toContain("92.5% 90d retention");
     expect(wrapper.text()).toContain("Dec 2026");
 
-    // Zone 2 Right: Today schedule + Earnings (with unreconciled callout)
+    // Zone 2 Right: Today schedule + separate Monthly Earnings & Yearly Earnings panels
     expect(wrapper.text()).toContain("Lunch with Aviva rep");
     expect(wrapper.text()).toContain("Call underwriter");
+    expect(wrapper.text()).toContain("Monthly Earnings");
+    expect(wrapper.text()).toContain("Yearly Earnings");
     expect(wrapper.text()).toContain("+14% YoY");
     expect(wrapper.text()).toContain("22 unreconciled");
+    expect(wrapper.find('[data-widget-id="monthly-earnings"]').exists()).toBe(true);
+    expect(wrapper.find('[data-widget-id="yearly-earnings"]').exists()).toBe(true);
 
     // Zone 3 Bottom: All 4 operational review cards
     expect(wrapper.text()).toContain("Work in Progress");
@@ -384,6 +394,28 @@ describe("DashboardDeskView", () => {
     expect(wrapper.text()).toContain("Cross-Sell Opportunities");
     expect(wrapper.text()).toContain("Fiona Brooks");
     expect(wrapper.text()).toContain("Pitch Home");
+
+    // Customize mode enables drag handles, hides a card, persists layout, and resets to default
+    const customizeBtn = wrapper.findAll("button").find((b) => b.text().includes("Customize"))!;
+    await customizeBtn.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="desk-customize-banner"]').exists()).toBe(true);
+    const hideYearlyBtn = wrapper.find('button[aria-label="Hide Yearly Earnings"]');
+    expect(hideYearlyBtn.exists()).toBe(true);
+    await hideYearlyBtn.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-widget-id="yearly-earnings"]').exists()).toBe(false);
+    const saved = JSON.parse(localStorage.getItem("dashboardDeskLayout") || "{}") as {
+      rail?: string[];
+    };
+    expect(saved.rail).not.toContain("yearly-earnings");
+
+    const resetBtn = wrapper.findAll("button").find((b) => b.text().includes("Reset Default"))!;
+    await resetBtn.trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-widget-id="yearly-earnings"]').exists()).toBe(true);
 
     // A/B toggle emits switch-classic
     const classicBtn = wrapper.findAll("button").find((b) => b.text().trim() === "Classic");

@@ -586,8 +586,8 @@ def buffer_integration_connect(
         return JSONResponse(status_code=404, content={"error": "User not found."})
 
     user.buffer_api_key = encrypted
-    user.buffer_organization_id = info["organization_id"]
-    user.buffer_organization_name = info["organization_name"]
+    user.buffer_organization_id = (info["organization_id"] or "")[:128] or None
+    user.buffer_organization_name = (info["organization_name"] or "")[:255] or None
     user.buffer_connected_at = now
     create_audit_log(
         db,

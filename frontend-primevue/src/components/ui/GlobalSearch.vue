@@ -1,5 +1,5 @@
 <template>
-  <div class="relative w-full">
+  <div role="search" class="relative w-full">
     <i
       class="pi pi-search pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 z-10 text-xs text-surface-400"
       aria-hidden="true"
@@ -7,6 +7,8 @@
     <AutoComplete
       ref="acRef"
       v-model="query"
+      input-id="global-workspace-search"
+      name="global-workspace-search"
       :suggestions="groupedResults"
       option-label="label"
       option-group-label="label"
@@ -24,7 +26,17 @@
             class:
               'w-full h-9 pl-8 pr-14 text-[13px] rounded bg-surface-50 focus:bg-surface-0 border-surface-200 hover:border-surface-300 transition-colors',
             style: 'width: 100%',
+            type: 'search',
+            name: 'global-workspace-search',
             autocomplete: 'off',
+            autocorrect: 'off',
+            autocapitalize: 'off',
+            spellcheck: 'false',
+            'data-1p-ignore': 'true',
+            'data-lpignore': 'true',
+            'data-bwignore': 'true',
+            'data-protonpass-ignore': 'true',
+            'data-form-type': 'other',
             'aria-label': 'Global search for clients, members, and policies',
           },
         },
@@ -32,7 +44,14 @@
           class:
             'w-full h-9 pl-8 pr-14 text-[13px] rounded bg-surface-50 focus:bg-surface-0 border-surface-200 hover:border-surface-300 transition-colors',
           style: 'width: 100%',
+          type: 'search',
+          name: 'global-workspace-search',
           autocomplete: 'off',
+          'data-1p-ignore': 'true',
+          'data-lpignore': 'true',
+          'data-bwignore': 'true',
+          'data-protonpass-ignore': 'true',
+          'data-form-type': 'other',
         },
         overlay: {
           class:
@@ -413,5 +432,9 @@ onUnmounted(() => document.removeEventListener("keydown", onGlobalKey));
 }
 :deep(.p-autocomplete-input) {
   width: 100%;
+}
+:deep(.p-autocomplete-input::-webkit-search-cancel-button) {
+  -webkit-appearance: none;
+  appearance: none;
 }
 </style>

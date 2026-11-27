@@ -24,16 +24,11 @@ ALLOWED_MODES: tuple[str, ...] = ("draft", "add_to_queue", "custom_scheduled")
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 _ORGANIZATIONS_QUERY = """
-query GetOrganizationsAndChannels {
+query GetOrganizations {
   account {
     organizations {
       id
       name
-      channels {
-        id
-        name
-        service
-      }
     }
   }
 }
@@ -61,7 +56,7 @@ mutation CreatePost($input: CreatePostInput!) {
 class BufferIntegrationError(Exception):
     """Raised when Buffer credentials are invalid or a GraphQL request fails."""
 
-    def __init__(self, message: str, status_code: int = 502) -> None:
+    def __init__(self, message: str, status_code: int = 400) -> None:
         super().__init__(message)
         self.status_code = status_code
 
@@ -112,13 +107,13 @@ def _graphql_request(
         logger.warning("buffer.request_failed", exc_type=type(exc).__name__)
         raise BufferIntegrationError(
             "Could not reach Buffer right now. Please try again.",
-            status_code=502,
+            status_code=503,
         ) from exc
 
     if response.status_code in (401, 403):
         raise BufferIntegrationError(
-            "Buffer rejected this API key. Verify the key in Account Settings.",
-            status_code=401,
+            "Buffer rejected this API key. Verify your Personal API Key from publish.buffer.com/settings/api.",
+            status_code=422,
         )
     if response.status_code == 429:
         raise BufferIntegrationError(
@@ -126,21 +121,27 @@ def _graphql_request(
             status_code=429,
         )
     if response.status_code >= 400:
-        raise BufferIntegrationError(
-            f"Buffer returned an error (HTTP {response.status_code}).",
-            status_code=502,
-        )
+        detail = f"Buffer returned an error (HTTP {response.status_code})."
+        try:
+            err_body = response.json()
+            if isinstance(err_body, dict) and isinstance(err_body.get("errors"), list) and err_body["errors"]:
+                first = err_body["errors"][0]
+                if isinstance(first, dict) and first.get("message"):
+                    detail = str(first["message"])
+        except ValueError:
+            pass
+        raise BufferIntegrationError(detail, status_code=400)
 
     try:
         body = response.json()
     except ValueError as exc:
         raise BufferIntegrationError(
             "Buffer returned an unexpected response.",
-            status_code=502,
+            status_code=503,
         ) from exc
 
     if not isinstance(body, dict):
-        raise BufferIntegrationError("Buffer returned an unexpected response.", status_code=502)
+        raise BufferIntegrationError("Buffer returned an unexpected response.", status_code=503)
 
     errors = body.get("errors")
     if isinstance(errors, list) and errors:
@@ -151,12 +152,12 @@ def _graphql_request(
             else "Buffer rejected the request."
         )
         lowered = msg.lower()
-        code = 401 if ("unauthorized" in lowered or "unauthenticated" in lowered) else 502
+        code = 422 if ("unauthorized" in lowered or "unauthenticated" in lowered or "token" in lowered) else 400
         raise BufferIntegrationError(msg, status_code=code)
 
     data = body.get("data")
     if not isinstance(data, dict):
-        raise BufferIntegrationError("Buffer returned an empty response.", status_code=502)
+        raise BufferIntegrationError("Buffer returned an empty response.", status_code=503)
     return data
 
 
@@ -201,6 +202,23 @@ def parse_buffer_datetime(value: Any) -> datetime | None:
     return parsed
 
 
+def _list_org_channels(api_key: str, organization_id: str) -> list[dict[str, Any]]:
+    if not _SAFE_ID_RE.fullmatch(organization_id):
+        return []
+    query = f"""
+    query GetChannels {{
+      channels(input: {{ organizationId: {json.dumps(organization_id)} }}) {{
+        id
+        name
+        service
+      }}
+    }}
+    """.strip()
+    data = _graphql_request(api_key, query)
+    raw = data.get("channels")
+    return raw if isinstance(raw, list) else []
+
+
 def validate_and_list_channels(
     api_key: str,
     *,
@@ -212,7 +230,7 @@ def validate_and_list_channels(
     if not isinstance(account, dict):
         raise BufferIntegrationError(
             "Buffer returned no account data for this API key.",
-            status_code=401,
+            status_code=422,
         )
 
     organizations = account.get("organizations") or []
@@ -221,12 +239,19 @@ def validate_and_list_channels(
     channels: list[dict[str, Any]] = []
 
     for org in organizations:
-        if not isinstance(org, dict):
+        if not isinstance(org, dict) or not org.get("id"):
             continue
-        if org_id is None and org.get("id"):
-            org_id = str(org["id"])
-            org_name = str(org.get("name") or "") or None
-        for channel in org.get("channels") or []:
+        current_org_id = str(org["id"])
+        current_org_name = str(org.get("name") or "") or None
+        if org_id is None:
+            org_id = current_org_id
+            org_name = current_org_name
+
+        raw_channels = org.get("channels")
+        if not isinstance(raw_channels, list):
+            raw_channels = _list_org_channels(api_key, current_org_id)
+
+        for channel in raw_channels:
             if not isinstance(channel, dict) or not channel.get("id"):
                 continue
             service = normalize_service(channel.get("service"))
@@ -237,8 +262,8 @@ def validate_and_list_channels(
                     "id": str(channel["id"]),
                     "name": str(channel.get("name") or service.title()),
                     "service": service,
-                    "organization_id": str(org.get("id") or "") or None,
-                    "organization_name": str(org.get("name") or "") or None,
+                    "organization_id": current_org_id,
+                    "organization_name": current_org_name,
                 }
             )
 

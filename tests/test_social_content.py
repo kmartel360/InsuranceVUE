@@ -356,7 +356,7 @@ def test_buffer_connect_send_public_media_and_sync_workflow(
         assert url == buffer_service.BUFFER_GRAPHQL_URL
         assert headers['Authorization'] == 'Bearer buf_test_secret_key_999'
         query = json.get('query', '')
-        if 'GetOrganizationsAndChannels' in query:
+        if 'GetOrganizations' in query:
             return SimpleNamespace(
                 status_code=200,
                 json=lambda: {
@@ -365,13 +365,22 @@ def test_buffer_connect_send_public_media_and_sync_workflow(
                             'organizations': [{
                                 'id': 'org_1',
                                 'name': 'Martel Insurance',
-                                'channels': [
-                                    {'id': 'ch_fb_1', 'name': 'All-Risks FB', 'service': 'facebook'},
-                                    {'id': 'ch_ig_1', 'name': 'All-Risks IG', 'service': 'instagram'},
-                                    {'id': 'ch_li_1', 'name': 'LinkedIn Ignored', 'service': 'linkedin'},
-                                ],
                             }],
                         },
+                    },
+                },
+            )
+        if 'GetChannels' in query:
+            assert 'org_1' in query
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {
+                    'data': {
+                        'channels': [
+                            {'id': 'ch_fb_1', 'name': 'All-Risks FB', 'service': 'facebook'},
+                            {'id': 'ch_ig_1', 'name': 'All-Risks IG', 'service': 'instagram'},
+                            {'id': 'ch_li_1', 'name': 'LinkedIn Ignored', 'service': 'linkedin'},
+                        ],
                     },
                 },
             )

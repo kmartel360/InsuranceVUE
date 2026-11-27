@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
 import GlobalSearch from "./GlobalSearch.vue";
 
 const routerPush = vi.fn();
@@ -129,6 +130,29 @@ describe("GlobalSearch", () => {
       await flushPromises();
 
       expect(routerPush).toHaveBeenCalledWith("/members/42");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("renders a search-typed input with password-manager autofill suppression attributes", () => {
+    const wrapper = mount(GlobalSearch, {
+      global: {
+        plugins: [PrimeVue],
+      },
+    });
+    try {
+      expect(wrapper.find('[role="search"]').exists()).toBe(true);
+      const input = wrapper.find("input");
+      expect(input.exists()).toBe(true);
+      expect(input.attributes("type")).toBe("search");
+      expect(input.attributes("name")).toBe("global-workspace-search");
+      expect(input.attributes("autocomplete")).toBe("off");
+      expect(input.attributes("data-1p-ignore")).toBe("true");
+      expect(input.attributes("data-lpignore")).toBe("true");
+      expect(input.attributes("data-bwignore")).toBe("true");
+      expect(input.attributes("data-protonpass-ignore")).toBe("true");
+      expect(input.attributes("data-form-type")).toBe("other");
     } finally {
       wrapper.unmount();
     }

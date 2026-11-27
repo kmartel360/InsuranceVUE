@@ -31,59 +31,112 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5">
+        <template v-if="!editMode">
+          <Button
+            label="Client"
+            icon="pi pi-plus"
+            size="small"
+            class="h-8!"
+            @click="showAddClientDialog = true"
+          />
+          <Button
+            label="Prospect"
+            icon="pi pi-user-plus"
+            size="small"
+            severity="secondary"
+            outlined
+            class="h-8!"
+            @click="showAddProspectDialog = true"
+          />
+          <Button
+            label="Task"
+            icon="pi pi-check-square"
+            size="small"
+            severity="secondary"
+            outlined
+            class="h-8!"
+            @click="openNewActivity"
+          />
+          <Button
+            v-if="gcalConnected"
+            label="Event"
+            icon="pi pi-calendar-plus"
+            size="small"
+            severity="secondary"
+            outlined
+            class="h-8!"
+            @click="openCreateGcalEvent"
+          />
+          <Button
+            icon="pi pi-refresh"
+            size="small"
+            severity="secondary"
+            outlined
+            class="h-8! w-8!"
+            :loading="loadingSummary"
+            aria-label="Refresh desk"
+            @click="refreshAll"
+          />
+        </template>
+        <template v-else>
+          <Button
+            label="Add / Hide Cards"
+            icon="pi pi-th-large"
+            size="small"
+            severity="secondary"
+            outlined
+            class="h-8!"
+            @click="showCardPicker = true"
+          />
+          <Button
+            label="Reset Default"
+            icon="pi pi-undo"
+            size="small"
+            severity="secondary"
+            outlined
+            class="h-8!"
+            @click="resetLayout"
+          />
+        </template>
         <Button
-          label="Client"
-          icon="pi pi-plus"
+          :label="editMode ? 'Done' : 'Customize'"
+          :icon="editMode ? 'pi pi-check' : 'pi pi-sliders-h'"
           size="small"
+          :severity="editMode ? 'success' : 'secondary'"
+          :outlined="!editMode"
           class="h-8!"
-          @click="showAddClientDialog = true"
-        />
-        <Button
-          label="Prospect"
-          icon="pi pi-user-plus"
-          size="small"
-          severity="secondary"
-          outlined
-          class="h-8!"
-          @click="showAddProspectDialog = true"
-        />
-        <Button
-          label="Task"
-          icon="pi pi-check-square"
-          size="small"
-          severity="secondary"
-          outlined
-          class="h-8!"
-          @click="openNewActivity"
-        />
-        <Button
-          v-if="gcalConnected"
-          label="Event"
-          icon="pi pi-calendar-plus"
-          size="small"
-          severity="secondary"
-          outlined
-          class="h-8!"
-          @click="openCreateGcalEvent"
-        />
-        <Button
-          icon="pi pi-refresh"
-          size="small"
-          severity="secondary"
-          outlined
-          class="h-8! w-8!"
-          :loading="loadingSummary"
-          aria-label="Refresh desk"
-          @click="refreshAll"
+          @click="toggleEditMode"
         />
       </div>
+    </div>
+
+    <!-- Customize Helper Strip -->
+    <div
+      v-if="editMode"
+      data-testid="desk-customize-banner"
+      class="im-panel border-l-[3px]! border-l-navy-900! dark:border-l-surface-0! flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs text-surface-700"
+    >
+      <span>
+        <strong class="font-semibold text-surface-900">Customize My Desk:</strong>
+        Drag any card by its grip bar to reorder or move between Full-Width Top, Main Column, Right
+        Rail, and Bottom Grid. Changes save automatically.
+      </span>
+      <span class="tabular-nums text-surface-500">
+        {{ activeWidgetIds.length }} of {{ allWidgetDefs.length }} cards visible
+      </span>
     </div>
 
     <!-- Error banner -->
     <Message v-if="summaryError" severity="error" :closable="false">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <span>{{ summaryError }}</span>
-        <Button label="Retry" icon="pi pi-refresh" size="small" severity="secondary" @click="loadSummary" />
+        <Button
+          label="Retry"
+          icon="pi pi-refresh"
+          size="small"
+          severity="secondary"
+          @click="loadSummary"
+        />
       </div>
     </Message>
 
@@ -94,65 +147,230 @@
       :loading="loadingSummary"
     />
 
-    <!-- ── Zone 2: Asymmetric 2-Column Operational Workspace ──────────────── -->
-    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-      <!-- Left (Primary Action & Pipeline): 8/12 cols -->
-      <div class="xl:col-span-8 space-y-4">
-        <DeskActionQueue
-          :work-queue="summary?.work_queue ?? null"
-          :loading="loadingSummary"
+    <!-- ── Zone 1B: Optional Full-Width Top Draggable Zone ────────────────── -->
+    <div v-if="editMode || topWidgets.length > 0" class="space-y-1.5">
+      <div
+        v-if="editMode"
+        class="text-[11px] font-semibold uppercase tracking-wider text-surface-400"
+      >
+        Full-Width Top
+      </div>
+      <VueDraggable
+        v-model="topWidgets"
+        :group="{ name: 'desk-widgets' }"
+        :animation="180"
+        :disabled="!editMode"
+        handle=".desk-drag-handle"
+        ghost-class="desk-drag-ghost"
+        class="space-y-4"
+        :class="
+          editMode
+            ? 'min-h-14 rounded-[2px] border border-dashed border-surface-300 bg-surface-50/50 p-2.5'
+            : ''
+        "
+      >
+        <div
+          v-if="editMode && topWidgets.length === 0"
+          class="pointer-events-none flex min-h-9 items-center justify-center text-xs text-surface-400"
+        >
+          Drop a card here to span full width
+        </div>
+        <DeskWidgetSlot
+          v-for="id in topWidgets"
+          :key="id"
+          :widget-id="id"
+          :title="widgetTitleMap[id]"
+          :edit-mode="editMode"
+          :summary="summary"
+          :loading-summary="loadingSummary"
+          :loading-schedule="loadingSchedule"
+          :gcal-connected="gcalConnected"
+          :gcal-events="gcalEvents"
+          :recent-clients="recentClients"
           :busy-ids="busyIds"
+          :month-label="monthLabel"
+          @remove="removeWidget"
           @close-activity="openCloseActivity"
           @edit-activity="openEditActivity"
           @renewal-status="onUpdateRenewalStatus"
           @xdate-action="onXDateAction"
+          @create-event="openCreateGcalEvent"
+          @edit-google-event="openEditGcalEvent"
         />
-        <DeskRenewalPulse
-          :pulse="summary?.renewal_pulse ?? null"
-          :month-label="monthLabel"
-          :loading="loadingSummary"
-        />
+      </VueDraggable>
+    </div>
+
+    <!-- ── Zone 2: Asymmetric 2-Column Operational Workspace ──────────────── -->
+    <div
+      v-if="editMode || mainWidgets.length > 0 || railWidgets.length > 0"
+      class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start"
+    >
+      <!-- Left (Primary Action & Pipeline): 8/12 cols -->
+      <div
+        v-if="editMode || mainWidgets.length > 0"
+        class="space-y-1.5"
+        :class="editMode || railWidgets.length > 0 ? 'xl:col-span-8' : 'xl:col-span-12'"
+      >
+        <div
+          v-if="editMode"
+          class="text-[11px] font-semibold uppercase tracking-wider text-surface-400"
+        >
+          Primary Column (Wide)
+        </div>
+        <VueDraggable
+          v-model="mainWidgets"
+          :group="{ name: 'desk-widgets' }"
+          :animation="180"
+          :disabled="!editMode"
+          handle=".desk-drag-handle"
+          ghost-class="desk-drag-ghost"
+          class="space-y-4"
+          :class="
+            editMode
+              ? 'min-h-24 rounded-[2px] border border-dashed border-surface-300 bg-surface-50/50 p-2.5'
+              : ''
+          "
+        >
+          <div
+            v-if="editMode && mainWidgets.length === 0"
+            class="pointer-events-none flex min-h-16 items-center justify-center text-xs text-surface-400"
+          >
+            Drop cards here for the primary column
+          </div>
+          <DeskWidgetSlot
+            v-for="id in mainWidgets"
+            :key="id"
+            :widget-id="id"
+            :title="widgetTitleMap[id]"
+            :edit-mode="editMode"
+            :summary="summary"
+            :loading-summary="loadingSummary"
+            :loading-schedule="loadingSchedule"
+            :gcal-connected="gcalConnected"
+            :gcal-events="gcalEvents"
+            :recent-clients="recentClients"
+            :busy-ids="busyIds"
+            :month-label="monthLabel"
+            @remove="removeWidget"
+            @close-activity="openCloseActivity"
+            @edit-activity="openEditActivity"
+            @renewal-status="onUpdateRenewalStatus"
+            @xdate-action="onXDateAction"
+            @create-event="openCreateGcalEvent"
+            @edit-google-event="openEditGcalEvent"
+          />
+        </VueDraggable>
       </div>
 
       <!-- Right (My Day & Numbers): 4/12 cols -->
-      <div class="xl:col-span-4 space-y-4">
-        <DeskTodaySchedule
-          :gcal-connected="gcalConnected"
-          :gcal-events="gcalEvents"
-          :queue-items="summary?.work_queue.items ?? []"
-          :loading="loadingSchedule"
-          @create-event="openCreateGcalEvent"
-          @edit-google-event="openEditGcalEvent"
-          @edit-activity="openEditActivity"
-        />
-        <DeskEarningsPanel
-          :earnings="summary?.earnings ?? null"
-          :commission-watch="summary?.commission_watch ?? null"
-          :month-label="monthLabel"
-          :loading="loadingSummary"
-        />
-        <DeskRecentClients :clients="recentClients" />
+      <div
+        v-if="editMode || railWidgets.length > 0"
+        class="space-y-1.5"
+        :class="editMode || mainWidgets.length > 0 ? 'xl:col-span-4' : 'xl:col-span-12'"
+      >
+        <div
+          v-if="editMode"
+          class="text-[11px] font-semibold uppercase tracking-wider text-surface-400"
+        >
+          Side Rail
+        </div>
+        <VueDraggable
+          v-model="railWidgets"
+          :group="{ name: 'desk-widgets' }"
+          :animation="180"
+          :disabled="!editMode"
+          handle=".desk-drag-handle"
+          ghost-class="desk-drag-ghost"
+          class="space-y-4"
+          :class="
+            editMode
+              ? 'min-h-24 rounded-[2px] border border-dashed border-surface-300 bg-surface-50/50 p-2.5'
+              : ''
+          "
+        >
+          <div
+            v-if="editMode && railWidgets.length === 0"
+            class="pointer-events-none flex min-h-16 items-center justify-center text-xs text-surface-400"
+          >
+            Drop cards here for the side rail
+          </div>
+          <DeskWidgetSlot
+            v-for="id in railWidgets"
+            :key="id"
+            :widget-id="id"
+            :title="widgetTitleMap[id]"
+            :edit-mode="editMode"
+            :summary="summary"
+            :loading-summary="loadingSummary"
+            :loading-schedule="loadingSchedule"
+            :gcal-connected="gcalConnected"
+            :gcal-events="gcalEvents"
+            :recent-clients="recentClients"
+            :busy-ids="busyIds"
+            :month-label="monthLabel"
+            @remove="removeWidget"
+            @close-activity="openCloseActivity"
+            @edit-activity="openEditActivity"
+            @renewal-status="onUpdateRenewalStatus"
+            @xdate-action="onXDateAction"
+            @create-event="openCreateGcalEvent"
+            @edit-google-event="openEditGcalEvent"
+          />
+        </VueDraggable>
       </div>
     </div>
 
-    <!-- ── Zone 3: Operational Review Cards (2x2 Grid) ───────────────────── -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-      <DeskWorkInProgress
-        :wip="summary?.work_in_progress ?? null"
-        :loading="loadingSummary"
-      />
-      <DeskCommissionWatch
-        :watch-data="summary?.commission_watch ?? null"
-        :loading="loadingSummary"
-      />
-      <DeskRecentActivity
-        :items="summary?.recent_activity ?? null"
-        :loading="loadingSummary"
-      />
-      <DeskCrossSellPanel
-        :cross-sell="summary?.cross_sell ?? null"
-        :loading="loadingSummary"
-      />
+    <!-- ── Zone 3: Operational Review Grid (2 Columns) ────────────────────── -->
+    <div v-if="editMode || bottomWidgets.length > 0" class="space-y-1.5">
+      <div
+        v-if="editMode"
+        class="text-[11px] font-semibold uppercase tracking-wider text-surface-400"
+      >
+        Bottom 2-Column Grid
+      </div>
+      <VueDraggable
+        v-model="bottomWidgets"
+        :group="{ name: 'desk-widgets' }"
+        :animation="180"
+        :disabled="!editMode"
+        handle=".desk-drag-handle"
+        ghost-class="desk-drag-ghost"
+        class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start"
+        :class="
+          editMode
+            ? 'min-h-20 rounded-[2px] border border-dashed border-surface-300 bg-surface-50/50 p-2.5'
+            : ''
+        "
+      >
+        <div
+          v-if="editMode && bottomWidgets.length === 0"
+          class="pointer-events-none col-span-full flex min-h-14 items-center justify-center text-xs text-surface-400"
+        >
+          Drop cards here for the 2-column bottom grid
+        </div>
+        <DeskWidgetSlot
+          v-for="id in bottomWidgets"
+          :key="id"
+          :widget-id="id"
+          :title="widgetTitleMap[id]"
+          :edit-mode="editMode"
+          :summary="summary"
+          :loading-summary="loadingSummary"
+          :loading-schedule="loadingSchedule"
+          :gcal-connected="gcalConnected"
+          :gcal-events="gcalEvents"
+          :recent-clients="recentClients"
+          :busy-ids="busyIds"
+          :month-label="monthLabel"
+          @remove="removeWidget"
+          @close-activity="openCloseActivity"
+          @edit-activity="openEditActivity"
+          @renewal-status="onUpdateRenewalStatus"
+          @xdate-action="onXDateAction"
+          @create-event="openCreateGcalEvent"
+          @edit-google-event="openEditGcalEvent"
+        />
+      </VueDraggable>
     </div>
 
     <!-- ── Dialogs ────────────────────────────────────────────────────────── -->
@@ -180,30 +398,33 @@
       @saved="loadSchedule"
       @deleted="loadSchedule"
     />
+    <CardPickerDialog
+      v-model:visible="showCardPicker"
+      :all-card-defs="allWidgetDefs"
+      :active-ids="activeWidgetIds"
+      @add="addWidget"
+      @remove="removeWidgetByString"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
+import { VueDraggable } from "vue-draggable-plus";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import Message from "primevue/message";
 import ClientFormDialog from "@/components/accounts/ClientFormDialog.vue";
 import ActivityDialog from "@/components/ActivityDialog.vue";
-import CloseActivityDialog, { type CloseActivityTarget } from "@/components/CloseActivityDialog.vue";
+import CloseActivityDialog, {
+  type CloseActivityTarget,
+} from "@/components/CloseActivityDialog.vue";
 import GoogleEventDialog, {
   type EditableGoogleEvent,
 } from "@/components/calendar/GoogleEventDialog.vue";
+import CardPickerDialog, { type CardDef } from "@/components/dashboard/CardPickerDialog.vue";
 import DeskKpiStrip from "./DeskKpiStrip.vue";
-import DeskActionQueue from "./DeskActionQueue.vue";
-import DeskRenewalPulse from "./DeskRenewalPulse.vue";
-import DeskTodaySchedule from "./DeskTodaySchedule.vue";
-import DeskEarningsPanel from "./DeskEarningsPanel.vue";
-import DeskRecentClients from "./DeskRecentClients.vue";
-import DeskWorkInProgress from "./DeskWorkInProgress.vue";
-import DeskCommissionWatch from "./DeskCommissionWatch.vue";
-import DeskRecentActivity from "./DeskRecentActivity.vue";
-import DeskCrossSellPanel from "./DeskCrossSellPanel.vue";
+import DeskWidgetSlot, { type DeskWidgetId } from "./DeskWidgetSlot.vue";
 import { activitiesApi, type ClientActivity } from "@/services/activitiesApi";
 import { dashboardDeskApi, type DeskDashboardSummary } from "@/services/dashboardDeskApi";
 import { googleCalendarApi, type GoogleCalendarEvent } from "@/services/googleCalendarApi";
@@ -218,6 +439,220 @@ import { getRecentClients, type RecentClientRecord } from "@/utils/recentClients
 const emit = defineEmits<{ "switch-classic": [] }>();
 const toast = useToast();
 
+// ─── Desk Widget Registry & Persistent Drag-and-Drop Layout ──────────────────
+
+const DESK_LAYOUT_STORAGE_KEY = "dashboardDeskLayout";
+
+interface DeskWidgetDef extends CardDef {
+  id: DeskWidgetId;
+  defaultZone: "top" | "main" | "rail" | "bottom";
+}
+
+const allWidgetDefs: DeskWidgetDef[] = [
+  {
+    id: "action-queue",
+    title: "Action Queue",
+    description: "Pending financials, open tasks, renewals within 20d, and X-dates",
+    defaultZone: "main",
+  },
+  {
+    id: "renewal-pulse",
+    title: "Renewal Pulse",
+    description: "Current month expiring book progress, 90d retention, and next-month look-ahead",
+    defaultZone: "main",
+  },
+  {
+    id: "today-schedule",
+    title: "Today & Tomorrow",
+    description: "Merged Google Calendar meetings, tasks, renewals, and X-dates",
+    defaultZone: "rail",
+  },
+  {
+    id: "monthly-earnings",
+    title: "Monthly Earnings",
+    description: "Current statement month NBS/RWL breakdown, next payment estimate, and unreconciled alert",
+    defaultZone: "rail",
+  },
+  {
+    id: "yearly-earnings",
+    title: "Yearly Earnings",
+    description: "YTD commission vs prior year, 6-month trend sparkline, and YTD NBS/RWL split",
+    defaultZone: "rail",
+  },
+  {
+    id: "recent-clients",
+    title: "Recently Viewed",
+    description: "1-click return to recently opened client accounts",
+    defaultZone: "rail",
+  },
+  {
+    id: "work-in-progress",
+    title: "Work in Progress",
+    description: "Open draft quotes and unbound policy changes",
+    defaultZone: "bottom",
+  },
+  {
+    id: "commission-watch",
+    title: "Commission & Statement Watch",
+    description: "Reconciliation status for the last 3 prior statement months",
+    defaultZone: "bottom",
+  },
+  {
+    id: "recent-activity",
+    title: "Recent Book Activity",
+    description: "Issued policies, endorsements, and cancellations from the last 30 days",
+    defaultZone: "bottom",
+  },
+  {
+    id: "cross-sell",
+    title: "Cross-Sell Opportunities",
+    description: "Mono-line Auto/Home clients prioritized by upcoming renewal",
+    defaultZone: "bottom",
+  },
+  {
+    id: "book-breakdown",
+    title: "Book Breakdown",
+    description: "Active policies grouped by line of business and top insurers",
+    defaultZone: "bottom",
+  },
+];
+
+const validWidgetIds = new Set<DeskWidgetId>(allWidgetDefs.map((w) => w.id));
+const widgetTitleMap = Object.fromEntries(
+  allWidgetDefs.map((w) => [w.id, w.title]),
+) as Record<DeskWidgetId, string>;
+const widgetDefaultZoneMap = Object.fromEntries(
+  allWidgetDefs.map((w) => [w.id, w.defaultZone]),
+) as Record<DeskWidgetId, DeskWidgetDef["defaultZone"]>;
+
+interface DeskLayoutV1 {
+  version: 1;
+  top: DeskWidgetId[];
+  main: DeskWidgetId[];
+  rail: DeskWidgetId[];
+  bottom: DeskWidgetId[];
+}
+
+function createDefaultLayout(): DeskLayoutV1 {
+  return {
+    version: 1,
+    top: [],
+    main: ["action-queue", "renewal-pulse"],
+    rail: ["today-schedule", "monthly-earnings", "yearly-earnings", "recent-clients"],
+    bottom: ["work-in-progress", "commission-watch", "recent-activity", "cross-sell"],
+  };
+}
+
+function isDeskWidgetId(value: unknown): value is DeskWidgetId {
+  return typeof value === "string" && validWidgetIds.has(value as DeskWidgetId);
+}
+
+function loadDeskLayout(): DeskLayoutV1 {
+  try {
+    const raw = localStorage.getItem(DESK_LAYOUT_STORAGE_KEY);
+    if (!raw) return createDefaultLayout();
+    const parsed = JSON.parse(raw) as Partial<DeskLayoutV1>;
+    if (parsed.version !== 1) return createDefaultLayout();
+
+    const seen = new Set<DeskWidgetId>();
+    const sanitize = (list: unknown): DeskWidgetId[] => {
+      if (!Array.isArray(list)) return [];
+      const out: DeskWidgetId[] = [];
+      for (const item of list) {
+        if (isDeskWidgetId(item) && !seen.has(item)) {
+          seen.add(item);
+          out.push(item);
+        }
+      }
+      return out;
+    };
+
+    const layout: DeskLayoutV1 = {
+      version: 1,
+      top: sanitize(parsed.top),
+      main: sanitize(parsed.main),
+      rail: sanitize(parsed.rail),
+      bottom: sanitize(parsed.bottom),
+    };
+    const total =
+      layout.top.length + layout.main.length + layout.rail.length + layout.bottom.length;
+    return total > 0 ? layout : createDefaultLayout();
+  } catch {
+    return createDefaultLayout();
+  }
+}
+
+const initialLayout = loadDeskLayout();
+const topWidgets = ref<DeskWidgetId[]>(initialLayout.top);
+const mainWidgets = ref<DeskWidgetId[]>(initialLayout.main);
+const railWidgets = ref<DeskWidgetId[]>(initialLayout.rail);
+const bottomWidgets = ref<DeskWidgetId[]>(initialLayout.bottom);
+
+const editMode = ref(false);
+const showCardPicker = ref(false);
+
+const activeWidgetIds = computed<DeskWidgetId[]>(() => [
+  ...topWidgets.value,
+  ...mainWidgets.value,
+  ...railWidgets.value,
+  ...bottomWidgets.value,
+]);
+
+function persistDeskLayout() {
+  const payload: DeskLayoutV1 = {
+    version: 1,
+    top: topWidgets.value,
+    main: mainWidgets.value,
+    rail: railWidgets.value,
+    bottom: bottomWidgets.value,
+  };
+  try {
+    localStorage.setItem(DESK_LAYOUT_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Storage unavailable
+  }
+}
+
+watch([topWidgets, mainWidgets, railWidgets, bottomWidgets], persistDeskLayout, { deep: true });
+
+function toggleEditMode() {
+  editMode.value = !editMode.value;
+  if (!editMode.value) {
+    showCardPicker.value = false;
+  }
+}
+
+function removeWidget(id: DeskWidgetId) {
+  topWidgets.value = topWidgets.value.filter((w) => w !== id);
+  mainWidgets.value = mainWidgets.value.filter((w) => w !== id);
+  railWidgets.value = railWidgets.value.filter((w) => w !== id);
+  bottomWidgets.value = bottomWidgets.value.filter((w) => w !== id);
+}
+
+function removeWidgetByString(id: string) {
+  if (isDeskWidgetId(id)) removeWidget(id);
+}
+
+function addWidget(id: string) {
+  if (!isDeskWidgetId(id) || activeWidgetIds.value.includes(id)) return;
+  const zone = widgetDefaultZoneMap[id];
+  if (zone === "top") topWidgets.value = [...topWidgets.value, id];
+  else if (zone === "main") mainWidgets.value = [...mainWidgets.value, id];
+  else if (zone === "rail") railWidgets.value = [...railWidgets.value, id];
+  else bottomWidgets.value = [...bottomWidgets.value, id];
+}
+
+function resetLayout() {
+  const def = createDefaultLayout();
+  topWidgets.value = def.top;
+  mainWidgets.value = def.main;
+  railWidgets.value = def.rail;
+  bottomWidgets.value = def.bottom;
+  toast.add({ severity: "success", summary: "Dashboard layout reset", life: 2200 });
+}
+
+// ─── Desk Data & Dialogs ─────────────────────────────────────────────────────
+
 const summary = ref<DeskDashboardSummary | null>(null);
 const loadingSummary = ref(false);
 const summaryError = ref<string | null>(null);
@@ -228,7 +663,6 @@ const loadingSchedule = ref(false);
 const recentClients = ref<RecentClientRecord[]>(getRecentClients());
 const busyIds = ref(new Set<string>());
 
-// Dialog state
 const showAddClientDialog = ref(false);
 const showAddProspectDialog = ref(false);
 const showActivityDialog = ref(false);
@@ -377,3 +811,9 @@ onActivated(() => {
   if (Date.now() - lastLoaded > 60_000) void refreshAll();
 });
 </script>
+
+<style scoped>
+:deep(.desk-drag-ghost) {
+  opacity: 0.45;
+}
+</style>
