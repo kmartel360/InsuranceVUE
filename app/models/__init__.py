@@ -111,6 +111,7 @@ from .finance import (
     SocialContentAsset,
     SocialBrandProfile,
     SocialPostDraft,
+    SocialPostBufferDelivery,
 )
 from .seeds import (
     TAX_CATEGORIES_SEED,
@@ -216,6 +217,7 @@ __all__ = [
     "SocialContentAsset",
     "SocialBrandProfile",
     "SocialPostDraft",
+    "SocialPostBufferDelivery",
     "TAX_CATEGORIES_SEED",
     "seed_tax_categories",
     "INSURANCE_COMPANIES_SEED",

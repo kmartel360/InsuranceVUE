@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import base64
 import math
+import re
+import secrets
 import warnings
 from datetime import UTC, datetime
 from io import BytesIO
@@ -18,14 +20,14 @@ from uuid import uuid4
 
 import sqlalchemy as sa
 import structlog
-from fastapi import Depends, File, Form, Query, UploadFile, status
+from fastapi import Depends, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
 from werkzeug.utils import secure_filename
 
 import models
-from app.config import get_instance_path
+from app.config import get_config, get_instance_path
 from app.extensions import db
 from app.fastapi_deps import get_db, require_permission
 from app.routers.base import create_router
@@ -33,6 +35,9 @@ from app.schemas.social_content import (
     GeneratedSocialImageEnvelope,
     SocialBrandProfileEnvelope,
     SocialBrandProfileRequest,
+    SocialBufferChannelsEnvelope,
+    SocialCampaignCopyEnvelope,
+    SocialCampaignCopyRequest,
     SocialContentAssetEnvelope,
     SocialContentAssetPageResponse,
     SocialImageGenerationRequest,
@@ -41,9 +46,13 @@ from app.schemas.social_content import (
     SocialPostDraftPageResponse,
     SocialPostDraftUpdateRequest,
     SocialPostPublishRequest,
+    SocialSendToBufferEnvelope,
+    SocialSendToBufferRequest,
     SocialSuccessResponse,
     StarterPackImportEnvelope,
 )
+from app.services.buffer import buffer_service
+from app.services.gemini import social_generation_service as gemini_service
 from app.utils.core.audit import create_audit_log
 
 logger = structlog.get_logger(__name__)
@@ -91,6 +100,27 @@ def _asset_to_dict(asset: Any) -> dict[str, Any]:
     }
 
 
+_PUBLIC_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{24,96}$")
+
+
+def _delivery_to_dict(delivery: Any) -> dict[str, Any]:
+    return {
+        "id": delivery.id,
+        "channel_id": delivery.channel_id,
+        "channel_name": delivery.channel_name,
+        "service": delivery.service,
+        "buffer_post_id": delivery.buffer_post_id,
+        "mode": delivery.mode,
+        "status": delivery.status,
+        "due_at": delivery.due_at.isoformat() if delivery.due_at else None,
+        "sent_at": delivery.sent_at.isoformat() if delivery.sent_at else None,
+        "external_link": delivery.external_link,
+        "error_message": delivery.error_message,
+        "created_at": delivery.created_at.isoformat() if delivery.created_at else None,
+        "updated_at": delivery.updated_at.isoformat() if delivery.updated_at else None,
+    }
+
+
 def _draft_to_dict(draft: Any) -> dict[str, Any]:
     return {
         "id": draft.id,
@@ -103,7 +133,22 @@ def _draft_to_dict(draft: Any) -> dict[str, Any]:
         "created_at": draft.created_at.isoformat() if draft.created_at else None,
         "updated_at": draft.updated_at.isoformat() if draft.updated_at else None,
         "asset": _asset_to_dict(draft.asset) if draft.asset else None,
+        "buffer_deliveries": [
+            _delivery_to_dict(delivery) for delivery in (draft.buffer_deliveries or [])
+        ],
     }
+
+
+def _resolve_public_api_base(request: Request) -> str:
+    configured = str(get_config("PUBLIC_API_URL", "") or "").strip().rstrip("/")
+    if configured:
+        return configured
+    forwarded_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip()
+    forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip()
+    if forwarded_host:
+        scheme = forwarded_proto if forwarded_proto in ("http", "https") else "https"
+        return f"{scheme}://{forwarded_host}".rstrip("/")
+    return str(request.base_url).rstrip("/")
 
 
 def _owned_asset(session: Session, asset_id: int, user_id: int) -> Any | None:
@@ -217,17 +262,48 @@ def save_branding_route(
     return {"success": True, "data": {**settings, "logo_asset_id": logo_id}}
 
 
+@router.post("/generate-copy", response_model=SocialCampaignCopyEnvelope)
+def generate_social_copy_route(
+    payload: SocialCampaignCopyRequest,
+    actor: models.User = Depends(require_permission("marketing.manage")),
+    session: Session = Depends(get_db),
+) -> Any:
+    try:
+        api_key = gemini_service.require_gemini_api_key(actor)
+        generated = gemini_service.generate_campaign_copy(api_key, payload.model_dump())
+    except gemini_service.GeminiIntegrationError as exc:
+        return _error(str(exc), exc.status_code)
+
+    create_audit_log(
+        db,
+        operation="generate",
+        entity_type="social_content_copy",
+        entity_id=actor.id,
+        note=(
+            f"Generated Gemini campaign copy for {payload.audience} audience "
+            f"on {', '.join(payload.platforms)}."
+        ),
+    )
+    session.commit()
+    logger.info(
+        "social_content.copy_generated",
+        actor_id=actor.id,
+        provider="gemini",
+        platforms=payload.platforms,
+    )
+    return {"success": True, "data": generated}
+
+
 @router.post("/generate-image", response_model=GeneratedSocialImageEnvelope)
 def generate_social_image_route(
     payload: SocialImageGenerationRequest,
     actor: models.User = Depends(require_permission("marketing.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
-    from app.services.copilot import image_generation_service
-    from app.services.copilot.github_oauth_service import CopilotIntegrationError
-
-    if not actor.github_copilot_access_token:
-        return _error("Connect your GitHub Copilot account in Account Settings first.", 400)
+    try:
+        api_key = gemini_service.require_gemini_api_key(actor)
+    except gemini_service.GeminiIntegrationError as exc:
+        return _error(str(exc), exc.status_code)
 
     profile = session.get(models.SocialBrandProfile, actor.id)
     settings = profile.settings if profile and payload.apply_branding else None
@@ -242,36 +318,41 @@ def generate_social_image_route(
                 logo_content = logo_path.read_bytes()
 
     try:
-        content = image_generation_service.generate_image(
-            actor.id,
+        content = gemini_service.generate_image(
+            api_key,
             payload.prompt,
             payload.format,
             profile.settings.get("guidelines", "") if profile else "",
         )
         if len(content) > _MAX_ASSET_BYTES or _inspect_image(content) is None:
             return _error("The image service returned an invalid or oversized image.", 502)
-        composed = image_generation_service.compose_branding(
+        composed = gemini_service.compose_branding(
             content, payload.format, settings, logo_content
         )
-    except CopilotIntegrationError as exc:
-        return _error(str(exc), 503)
+    except gemini_service.GeminiIntegrationError as exc:
+        return _error(str(exc), exc.status_code)
 
     create_audit_log(
         db,
         operation="generate",
         entity_type="social_content_image",
         entity_id=actor.id,
-        note="Generated an image preview; not saved to the asset library.",
+        note="Generated a Gemini image preview; not saved to the asset library.",
     )
     session.commit()
-    logger.info("social_content.image_generated", actor_id=actor.id, format=payload.format)
+    logger.info(
+        "social_content.image_generated",
+        actor_id=actor.id,
+        provider="gemini",
+        format=payload.format,
+    )
     return {
         "success": True,
         "data": {
             "image_base64": base64.b64encode(composed).decode("ascii"),
             "mime_type": "image/png",
-            "width": image_generation_service.FORMATS[payload.format][0],
-            "height": image_generation_service.FORMATS[payload.format][1],
+            "width": gemini_service.FORMATS[payload.format][0],
+            "height": gemini_service.FORMATS[payload.format][1],
         },
     }
 
@@ -471,7 +552,7 @@ def list_drafts_route(
     session: Session = Depends(get_db),
 ) -> Any:
     filters = [models.SocialPostDraft.user_id == actor.id]
-    if status_filter in ("draft", "ready", "published"):
+    if status_filter in ("draft", "ready", "scheduled", "published"):
         filters.append(models.SocialPostDraft.status == status_filter)
 
     total = int(
@@ -610,7 +691,7 @@ def mark_draft_published_route(
     ).scalar_one_or_none()
     if draft is None:
         return _error("Post draft not found.", 404)
-    if draft.status != "ready":
+    if draft.status not in ("ready", "scheduled"):
         return _error("Mark the post ready before recording it as published.", 409)
 
     now = datetime.now(UTC).replace(tzinfo=None)
@@ -658,3 +739,261 @@ def delete_draft_route(
     session.commit()
     logger.info("social_content.draft_deleted", actor_id=actor.id, draft_id=draft_id)
     return {"success": True}
+
+
+# ===========================================================================
+# Buffer Publishing & Public Media Delivery
+# ===========================================================================
+
+
+@router.get("/public-media/{token}", include_in_schema=False)
+def get_public_media_route(
+    token: str,
+    session: Session = Depends(get_db),
+) -> Any:
+    """Serve tokenized campaign artwork for Buffer media fetching over HTTPS."""
+    if not _PUBLIC_TOKEN_RE.fullmatch(token):
+        return _error("Image not found.", 404)
+    asset = session.execute(
+        sa.select(models.SocialContentAsset).where(
+            models.SocialContentAsset.public_share_token == token
+        )
+    ).scalar_one_or_none()
+    if asset is None:
+        return _error("Image not found.", 404)
+    path = get_instance_path() / "social-content" / str(asset.user_id) / asset.storage_key
+    if not path.is_file():
+        return _error("Image file is missing.", 404)
+    return FileResponse(
+        path=str(path),
+        media_type=asset.mime_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=3600",
+        },
+    )
+
+
+@router.get("/buffer/channels", response_model=SocialBufferChannelsEnvelope)
+def list_buffer_channels_route(
+    actor: models.User = Depends(require_permission("marketing.manage")),
+) -> Any:
+    if not actor.buffer_api_key:
+        return {
+            "success": True,
+            "data": {
+                "connected": False,
+                "organization_name": None,
+                "publish_now_enabled": bool(get_config("BUFFER_ALLOW_PUBLISH_NOW", False)),
+                "channels": [],
+            },
+        }
+    try:
+        api_key = buffer_service.get_user_buffer_api_key(actor)
+        info = buffer_service.validate_and_list_channels(api_key, supported_only=True)
+    except buffer_service.BufferIntegrationError as exc:
+        return _error(str(exc), exc.status_code)
+
+    return {
+        "success": True,
+        "data": {
+            "connected": True,
+            "organization_name": info["organization_name"] or actor.buffer_organization_name,
+            "publish_now_enabled": bool(get_config("BUFFER_ALLOW_PUBLISH_NOW", False)),
+            "channels": info["channels"],
+        },
+    }
+
+
+@router.post("/drafts/{draft_id}/send-to-buffer", response_model=SocialSendToBufferEnvelope)
+def send_draft_to_buffer_route(
+    draft_id: int,
+    payload: SocialSendToBufferRequest,
+    request: Request,
+    actor: models.User = Depends(require_permission("marketing.manage")),
+    session: Session = Depends(get_db),
+) -> Any:
+    draft = session.execute(
+        sa.select(models.SocialPostDraft).where(
+            models.SocialPostDraft.id == draft_id,
+            models.SocialPostDraft.user_id == actor.id,
+        )
+    ).scalar_one_or_none()
+    if draft is None:
+        return _error("Post draft not found.", 404)
+    if draft.status == "published":
+        return _error("Published posts cannot be sent to Buffer again.", 409)
+    if not (draft.caption or "").strip() and draft.asset is None:
+        return _error("Add a caption or image before sending to Buffer.", 422)
+
+    due_at_dt: datetime | None = None
+    if payload.mode == "custom_scheduled":
+        due_at_dt = buffer_service.parse_buffer_datetime(payload.due_at)
+        if due_at_dt is None:
+            return _error("Provide a valid ISO-8601 scheduled date and time.", 422)
+
+    try:
+        api_key = buffer_service.get_user_buffer_api_key(actor)
+        channel_info = buffer_service.validate_and_list_channels(api_key, supported_only=True)
+    except buffer_service.BufferIntegrationError as exc:
+        return _error(str(exc), exc.status_code)
+
+    available_by_id = {ch["id"]: ch for ch in channel_info["channels"]}
+    selected_channels: list[dict[str, Any]] = []
+    for ch_id in payload.channel_ids:
+        channel = available_by_id.get(ch_id)
+        if channel is None:
+            return _error(
+                "One or more selected channels are unavailable or not supported (Facebook/Instagram only).",
+                422,
+            )
+        selected_channels.append(channel)
+
+    if any(ch["service"] == "instagram" for ch in selected_channels) and draft.asset is None:
+        return _error(
+            "Instagram posts require an image from your Asset Library before sending to Buffer.",
+            422,
+        )
+
+    image_url: str | None = None
+    if draft.asset is not None:
+        asset_path = (
+            get_instance_path() / "social-content" / str(draft.asset.user_id) / draft.asset.storage_key
+        )
+        if not asset_path.is_file():
+            return _error("The attached image file is missing from storage.", 404)
+        if not draft.asset.public_share_token:
+            draft.asset.public_share_token = secrets.token_urlsafe(32)
+            session.flush()
+        public_base = _resolve_public_api_base(request)
+        image_url = f"{public_base}/api/social-content/public-media/{draft.asset.public_share_token}"
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    deliveries: list[Any] = []
+    errors: list[str] = []
+    succeeded = 0
+
+    for channel in selected_channels:
+        delivery: Any = models.SocialPostBufferDelivery()
+        delivery.draft_id = draft.id
+        delivery.user_id = actor.id
+        delivery.channel_id = channel["id"]
+        delivery.channel_name = channel["name"]
+        delivery.service = channel["service"]
+        delivery.mode = payload.mode
+        delivery.due_at = due_at_dt
+        try:
+            created = buffer_service.create_post(
+                api_key,
+                channel_id=channel["id"],
+                text=(draft.caption or "").strip(),
+                service=channel["service"],
+                mode=payload.mode,
+                due_at=due_at_dt,
+                image_url=image_url,
+            )
+            delivery.buffer_post_id = created["buffer_post_id"]
+            delivery.status = created["status"]
+            delivery.due_at = created["due_at"] or due_at_dt
+            succeeded += 1
+        except buffer_service.BufferIntegrationError as exc:
+            delivery.status = "error"
+            delivery.error_message = str(exc)[:1000]
+            errors.append(f"{channel['name']}: {exc}")
+        session.add(delivery)
+        deliveries.append(delivery)
+
+    if succeeded > 0 and payload.mode in ("add_to_queue", "custom_scheduled"):
+        draft.status = "scheduled"
+        draft.updated_at = now
+    elif succeeded > 0:
+        draft.updated_at = now
+
+    session.flush()
+    create_audit_log(
+        db,
+        operation="send_to_buffer",
+        entity_type="social_post_draft",
+        entity_id=draft.id,
+        changes={
+            "mode": payload.mode,
+            "channels": [ch["service"] for ch in selected_channels],
+            "succeeded": succeeded,
+            "failed": len(errors),
+        },
+    )
+    session.commit()
+    session.refresh(draft)
+
+    if succeeded == 0:
+        return _error(errors[0] if errors else "Could not send this post to Buffer.", 502)
+
+    logger.info(
+        "social_content.sent_to_buffer",
+        actor_id=actor.id,
+        draft_id=draft.id,
+        mode=payload.mode,
+        succeeded=succeeded,
+        failed=len(errors),
+    )
+    return {
+        "success": True,
+        "data": {
+            "draft": _draft_to_dict(draft),
+            "deliveries": [_delivery_to_dict(item) for item in deliveries],
+            "errors": errors,
+        },
+    }
+
+
+@router.post("/drafts/{draft_id}/sync-buffer-status", response_model=SocialPostDraftEnvelope)
+def sync_buffer_status_route(
+    draft_id: int,
+    actor: models.User = Depends(require_permission("marketing.manage")),
+    session: Session = Depends(get_db),
+) -> Any:
+    draft = session.execute(
+        sa.select(models.SocialPostDraft).where(
+            models.SocialPostDraft.id == draft_id,
+            models.SocialPostDraft.user_id == actor.id,
+        )
+    ).scalar_one_or_none()
+    if draft is None:
+        return _error("Post draft not found.", 404)
+
+    tracked = [d for d in (draft.buffer_deliveries or []) if d.buffer_post_id]
+    if not tracked:
+        return _error("This draft has not been sent to Buffer yet.", 409)
+
+    try:
+        api_key = buffer_service.get_user_buffer_api_key(actor)
+    except buffer_service.BufferIntegrationError as exc:
+        return _error(str(exc), exc.status_code)
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    for delivery in tracked:
+        try:
+            latest = buffer_service.get_post_status(api_key, delivery.buffer_post_id)
+            delivery.status = latest["status"]
+            delivery.due_at = latest["due_at"] or delivery.due_at
+            delivery.sent_at = latest["sent_at"] or delivery.sent_at
+            delivery.external_link = latest["external_link"] or delivery.external_link
+            delivery.error_message = None
+            delivery.updated_at = now
+        except buffer_service.BufferIntegrationError as exc:
+            delivery.error_message = str(exc)[:1000]
+            delivery.updated_at = now
+
+    if all(delivery.status == "sent" for delivery in tracked):
+        draft.status = "published"
+        sent_times = [d.sent_at for d in tracked if d.sent_at]
+        draft.published_at = draft.published_at or (max(sent_times) if sent_times else now)
+        first_link = next((d.external_link for d in tracked if d.external_link), None)
+        if first_link and not draft.published_url:
+            draft.published_url = first_link
+        draft.updated_at = now
+
+    session.commit()
+    session.refresh(draft)
+    logger.info("social_content.buffer_synced", actor_id=actor.id, draft_id=draft.id)
+    return {"success": True, "data": _draft_to_dict(draft)}

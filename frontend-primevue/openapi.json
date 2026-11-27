@@ -6497,6 +6497,129 @@
         "title": "BudgetUpdateRequest",
         "type": "object"
       },
+      "BufferChannelResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "service"
+        ],
+        "title": "BufferChannelResponse",
+        "type": "object"
+      },
+      "BufferConnectRequest": {
+        "properties": {
+          "api_key": {
+            "maxLength": 512,
+            "minLength": 8,
+            "title": "Api Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_key"
+        ],
+        "title": "BufferConnectRequest",
+        "type": "object"
+      },
+      "BufferIntegrationStatusResponse": {
+        "properties": {
+          "channel_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Error"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/BufferChannelResponse"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
+          "publish_now_enabled": {
+            "default": false,
+            "title": "Publish Now Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "configured",
+          "connected"
+        ],
+        "title": "BufferIntegrationStatusResponse",
+        "type": "object"
+      },
       "BusinessDocumentListResponse": {
         "properties": {
           "data": {
@@ -11421,6 +11544,70 @@
           "used_in_components"
         ],
         "title": "FormComponentUsageResponse",
+        "type": "object"
+      },
+      "GeminiConnectRequest": {
+        "properties": {
+          "api_key": {
+            "maxLength": 512,
+            "minLength": 10,
+            "title": "Api Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_key"
+        ],
+        "title": "GeminiConnectRequest",
+        "type": "object"
+      },
+      "GeminiIntegrationStatusResponse": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "image_model": {
+            "title": "Image Model",
+            "type": "string"
+          },
+          "source": {
+            "default": "none",
+            "enum": [
+              "user",
+              "server",
+              "none"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text_model": {
+            "title": "Text Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "connected",
+          "text_model",
+          "image_model"
+        ],
+        "title": "GeminiIntegrationStatusResponse",
         "type": "object"
       },
       "GenerateTemplateDocumentEnvelope": {
@@ -23337,6 +23524,312 @@
         "title": "SocialBrandProfileResponse",
         "type": "object"
       },
+      "SocialBufferChannelItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "service"
+        ],
+        "title": "SocialBufferChannelItem",
+        "type": "object"
+      },
+      "SocialBufferChannelsData": {
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/SocialBufferChannelItem"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
+          "publish_now_enabled": {
+            "default": false,
+            "title": "Publish Now Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connected"
+        ],
+        "title": "SocialBufferChannelsData",
+        "type": "object"
+      },
+      "SocialBufferChannelsEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SocialBufferChannelsData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "SocialBufferChannelsEnvelope",
+        "type": "object"
+      },
+      "SocialBufferDeliveryResponse": {
+        "properties": {
+          "buffer_post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buffer Post Id"
+          },
+          "channel_id": {
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "channel_name": {
+            "title": "Channel Name",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "external_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Link"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "channel_id",
+          "channel_name",
+          "service",
+          "buffer_post_id",
+          "mode",
+          "status",
+          "due_at",
+          "sent_at",
+          "external_link",
+          "error_message",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SocialBufferDeliveryResponse",
+        "type": "object"
+      },
+      "SocialCampaignCopyData": {
+        "properties": {
+          "caption": {
+            "title": "Caption",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "caption"
+        ],
+        "title": "SocialCampaignCopyData",
+        "type": "object"
+      },
+      "SocialCampaignCopyEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SocialCampaignCopyData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "SocialCampaignCopyEnvelope",
+        "type": "object"
+      },
+      "SocialCampaignCopyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "home",
+              "auto",
+              "commercial",
+              "general"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "brief": {
+            "maxLength": 500,
+            "minLength": 4,
+            "title": "Brief",
+            "type": "string"
+          },
+          "platforms": {
+            "items": {
+              "enum": [
+                "facebook",
+                "instagram"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Platforms",
+            "type": "array"
+          },
+          "tone": {
+            "default": "professional",
+            "enum": [
+              "professional",
+              "friendly",
+              "educational"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "brief",
+          "audience",
+          "platforms"
+        ],
+        "title": "SocialCampaignCopyRequest",
+        "type": "object"
+      },
       "SocialContentAssetEnvelope": {
         "properties": {
           "data": {
@@ -23608,6 +24101,13 @@
               }
             ]
           },
+          "buffer_deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/SocialBufferDeliveryResponse"
+            },
+            "title": "Buffer Deliveries",
+            "type": "array"
+          },
           "caption": {
             "title": "Caption",
             "type": "string"
@@ -23785,6 +24285,89 @@
           }
         },
         "title": "SocialPostPublishRequest",
+        "type": "object"
+      },
+      "SocialSendToBufferData": {
+        "properties": {
+          "deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/SocialBufferDeliveryResponse"
+            },
+            "title": "Deliveries",
+            "type": "array"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/SocialPostDraftResponse"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "title": "SocialSendToBufferData",
+        "type": "object"
+      },
+      "SocialSendToBufferEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SocialSendToBufferData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "SocialSendToBufferEnvelope",
+        "type": "object"
+      },
+      "SocialSendToBufferRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Channel Ids",
+            "type": "array"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "mode": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "add_to_queue",
+              "custom_scheduled"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_ids"
+        ],
+        "title": "SocialSendToBufferRequest",
         "type": "object"
       },
       "SocialSuccessResponse": {
@@ -39221,6 +39804,194 @@
         ]
       }
     },
+    "/api/integrations/buffer/connect": {
+      "post": {
+        "operationId": "buffer_integration_connect_api_integrations_buffer_connect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BufferConnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BufferIntegrationStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Buffer Integration Connect",
+        "tags": [
+          "OAuth & Integrations"
+        ]
+      }
+    },
+    "/api/integrations/buffer/disconnect": {
+      "delete": {
+        "operationId": "buffer_integration_disconnect_api_integrations_buffer_disconnect_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Buffer Integration Disconnect",
+        "tags": [
+          "OAuth & Integrations"
+        ]
+      }
+    },
+    "/api/integrations/buffer/status": {
+      "get": {
+        "operationId": "buffer_integration_status_api_integrations_buffer_status_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_channels",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Channels",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BufferIntegrationStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Buffer Integration Status",
+        "tags": [
+          "OAuth & Integrations"
+        ]
+      }
+    },
+    "/api/integrations/gemini/connect": {
+      "post": {
+        "operationId": "gemini_integration_connect_api_integrations_gemini_connect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeminiConnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeminiIntegrationStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gemini Integration Connect",
+        "tags": [
+          "OAuth & Integrations"
+        ]
+      }
+    },
+    "/api/integrations/gemini/disconnect": {
+      "delete": {
+        "operationId": "gemini_integration_disconnect_api_integrations_gemini_disconnect_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Gemini Integration Disconnect",
+        "tags": [
+          "OAuth & Integrations"
+        ]
+      }
+    },
+    "/api/integrations/gemini/status": {
+      "get": {
+        "operationId": "gemini_integration_status_api_integrations_gemini_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeminiIntegrationStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Gemini Integration Status",
+        "tags": [
+          "OAuth & Integrations"
+        ]
+      }
+    },
     "/api/line-of-business": {
       "get": {
         "operationId": "list_lobs_endpoint_api_line_of_business_get",
@@ -44430,6 +45201,27 @@
         ]
       }
     },
+    "/api/social-content/buffer/channels": {
+      "get": {
+        "operationId": "list_buffer_channels_route_api_social_content_buffer_channels_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialBufferChannelsEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Buffer Channels Route",
+        "tags": [
+          "social-content"
+        ]
+      }
+    },
     "/api/social-content/drafts": {
       "get": {
         "operationId": "list_drafts_route_api_social_content_drafts_get",
@@ -44727,6 +45519,141 @@
           }
         },
         "summary": "Mark Draft Published Route",
+        "tags": [
+          "social-content"
+        ]
+      }
+    },
+    "/api/social-content/drafts/{draft_id}/send-to-buffer": {
+      "post": {
+        "operationId": "send_draft_to_buffer_route_api_social_content_drafts__draft_id__send_to_buffer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "title": "Draft Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialSendToBufferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialSendToBufferEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Draft To Buffer Route",
+        "tags": [
+          "social-content"
+        ]
+      }
+    },
+    "/api/social-content/drafts/{draft_id}/sync-buffer-status": {
+      "post": {
+        "operationId": "sync_buffer_status_route_api_social_content_drafts__draft_id__sync_buffer_status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "title": "Draft Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialPostDraftEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Buffer Status Route",
+        "tags": [
+          "social-content"
+        ]
+      }
+    },
+    "/api/social-content/generate-copy": {
+      "post": {
+        "operationId": "generate_social_copy_route_api_social_content_generate_copy_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialCampaignCopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialCampaignCopyEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Social Copy Route",
         "tags": [
           "social-content"
         ]

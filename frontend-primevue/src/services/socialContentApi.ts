@@ -2,9 +2,26 @@ import { api } from "@/services/api";
 import type { components } from "@/api/generated/schema";
 
 export type SocialPlatform = "facebook" | "instagram";
-export type SocialPostStatus = "draft" | "ready" | "published";
+export type SocialPostStatus = "draft" | "ready" | "scheduled" | "published";
+export type BufferDeliveryMode = "draft" | "add_to_queue" | "custom_scheduled";
 
 export type SocialContentAsset = components["schemas"]["SocialContentAssetResponse"];
+
+export interface SocialBufferDelivery {
+  id: number;
+  channel_id: string;
+  channel_name: string;
+  service: string;
+  buffer_post_id: string | null;
+  mode: string;
+  status: string;
+  due_at: string | null;
+  sent_at: string | null;
+  external_link: string | null;
+  error_message: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
 
 export interface SocialPostDraft {
   id: number;
@@ -17,6 +34,7 @@ export interface SocialPostDraft {
   created_at: string | null;
   updated_at: string | null;
   asset: SocialContentAsset | null;
+  buffer_deliveries?: SocialBufferDelivery[];
 }
 
 export interface SocialContentPage<T> {
@@ -26,16 +44,47 @@ export interface SocialContentPage<T> {
   pages: number;
 }
 
-export interface CopilotCampaignBrief {
+export interface SocialCampaignBrief {
   brief: string;
   audience: "home" | "auto" | "commercial" | "general";
   platforms: SocialPlatform[];
   tone: "professional" | "friendly" | "educational";
 }
 
-export interface CopilotCampaignCopy {
+export type CopilotCampaignBrief = SocialCampaignBrief;
+
+export interface SocialCampaignCopy {
   title: string;
   caption: string;
+}
+
+export type CopilotCampaignCopy = SocialCampaignCopy;
+
+export interface SocialBufferChannel {
+  id: string;
+  name: string;
+  service: string;
+  organization_id: string | null;
+  organization_name: string | null;
+}
+
+export interface SocialBufferChannelsData {
+  connected: boolean;
+  organization_name: string | null;
+  publish_now_enabled: boolean;
+  channels: SocialBufferChannel[];
+}
+
+export interface SocialSendToBufferPayload {
+  channel_ids: string[];
+  mode: BufferDeliveryMode;
+  due_at?: string | null;
+}
+
+export interface SocialSendToBufferResult {
+  draft: SocialPostDraft;
+  deliveries: SocialBufferDelivery[];
+  errors: string[];
 }
 
 export type SocialBrandProfile = components["schemas"]["SocialBrandProfileResponse"];
@@ -59,8 +108,14 @@ export const socialContentApi = {
     return api.put<{ data: SocialBrandProfile }>("/social-content/branding", profile).then(unwrap);
   },
 
-  generateImage(payload: { prompt: string; format: "square" | "portrait"; apply_branding: boolean }): Promise<GeneratedSocialImage> {
-    return api.post<{ data: GeneratedSocialImage }>("/social-content/generate-image", payload).then(unwrap);
+  generateImage(payload: {
+    prompt: string;
+    format: "square" | "portrait";
+    apply_branding: boolean;
+  }): Promise<GeneratedSocialImage> {
+    return api
+      .post<{ data: GeneratedSocialImage }>("/social-content/generate-image", payload)
+      .then(unwrap);
   },
 
   listAssets(page = 1, perPage = 50): Promise<SocialContentPage<SocialContentAsset>> {
@@ -82,7 +137,10 @@ export const socialContentApi = {
 
   importStarterPack(): Promise<{ imported: number; skipped: number }> {
     return api
-      .post<{ success: boolean; data: { imported: number; skipped: number } }>("/social-content/assets/import-starter-pack")
+      .post<{
+        success: boolean;
+        data: { imported: number; skipped: number };
+      }>("/social-content/assets/import-starter-pack")
       .then(unwrap);
   },
 
@@ -138,9 +196,32 @@ export const socialContentApi = {
       .then(unwrap);
   },
 
-  generateCampaignCopy(brief: CopilotCampaignBrief): Promise<CopilotCampaignCopy> {
+  generateCampaignCopy(brief: SocialCampaignBrief): Promise<SocialCampaignCopy> {
     return api
-      .post<{ success: boolean; data: CopilotCampaignCopy }>("/copilot/github/campaign-copy", brief)
+      .post<{ success: boolean; data: SocialCampaignCopy }>("/social-content/generate-copy", brief)
+      .then(unwrap);
+  },
+
+  listBufferChannels(): Promise<SocialBufferChannelsData> {
+    return api
+      .get<{ success: boolean; data: SocialBufferChannelsData }>("/social-content/buffer/channels")
+      .then(unwrap);
+  },
+
+  sendToBuffer(id: number, payload: SocialSendToBufferPayload): Promise<SocialSendToBufferResult> {
+    return api
+      .post<{
+        success: boolean;
+        data: SocialSendToBufferResult;
+      }>(`/social-content/drafts/${id}/send-to-buffer`, payload)
+      .then(unwrap);
+  },
+
+  syncBufferStatus(id: number): Promise<SocialPostDraft> {
+    return api
+      .post<{ success: boolean; data: SocialPostDraft }>(
+        `/social-content/drafts/${id}/sync-buffer-status`,
+      )
       .then(unwrap);
   },
 };

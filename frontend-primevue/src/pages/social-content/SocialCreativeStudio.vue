@@ -161,7 +161,7 @@ onMounted(load);
         <Message v-if="isDirty && applyBranding" severity="warn" :closable="false">Save your branding changes before generating.</Message>
         <Message v-if="imageError" severity="error" :closable="false">{{ imageError }}</Message>
         <Button label="Generate Image" icon="pi pi-sparkles" :loading="generating" :disabled="loading || saving || savingImage || prompt.trim().length < 10 || (applyBranding && isDirty)" @click="generate" />
-        <p class="m-0 text-sm text-surface-500">Uses your Copilot account. Image-model access is required and usage may be billed to your plan.</p>
+        <p class="m-0 text-sm text-surface-500">Uses Google Gemini to generate campaign artwork. Connect your Gemini API key in Account Settings → Integrations.</p>
       </div>
       <div class="flex min-w-0 flex-col gap-3">
         <div class="flex min-h-64 items-center justify-center rounded border border-surface-200 bg-surface-50 p-3">

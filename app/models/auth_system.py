@@ -93,6 +93,14 @@ class User(db.Model):
     github_copilot_username = db.Column(db.String(39), nullable=True)
     github_copilot_connected_at = db.Column(db.DateTime, nullable=True)
 
+    # Buffer & Google Gemini per-user API connections (Fernet-encrypted at rest).
+    buffer_api_key = db.Column(db.Text, nullable=True)
+    buffer_organization_id = db.Column(db.String(128), nullable=True)
+    buffer_organization_name = db.Column(db.String(255), nullable=True)
+    buffer_connected_at = db.Column(db.DateTime, nullable=True)
+    gemini_api_key = db.Column(db.Text, nullable=True)
+    gemini_connected_at = db.Column(db.DateTime, nullable=True)
+
     # One-to-one relationship to PersonalInfo and HomeOfficeSettings
     personal_info = db.relationship(
         "PersonalInfo", uselist=False, backref="user", foreign_keys="PersonalInfo.user_id"

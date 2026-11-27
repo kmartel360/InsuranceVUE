@@ -3078,6 +3078,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/buffer/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Buffer Integration Connect */
+        post: operations["buffer_integration_connect_api_integrations_buffer_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/buffer/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Buffer Integration Disconnect */
+        delete: operations["buffer_integration_disconnect_api_integrations_buffer_disconnect_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/buffer/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Buffer Integration Status */
+        get: operations["buffer_integration_status_api_integrations_buffer_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/gemini/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gemini Integration Connect */
+        post: operations["gemini_integration_connect_api_integrations_gemini_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/gemini/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Gemini Integration Disconnect */
+        delete: operations["gemini_integration_disconnect_api_integrations_gemini_disconnect_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/gemini/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gemini Integration Status */
+        get: operations["gemini_integration_status_api_integrations_gemini_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/line-of-business": {
         parameters: {
             query?: never;
@@ -4282,6 +4384,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/social-content/buffer/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Buffer Channels Route */
+        get: operations["list_buffer_channels_route_api_social_content_buffer_channels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/social-content/drafts": {
         parameters: {
             query?: never;
@@ -4330,6 +4449,57 @@ export interface paths {
         put?: never;
         /** Mark Draft Published Route */
         post: operations["mark_draft_published_route_api_social_content_drafts__draft_id__mark_published_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/social-content/drafts/{draft_id}/send-to-buffer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Draft To Buffer Route */
+        post: operations["send_draft_to_buffer_route_api_social_content_drafts__draft_id__send_to_buffer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/social-content/drafts/{draft_id}/sync-buffer-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Buffer Status Route */
+        post: operations["sync_buffer_status_route_api_social_content_drafts__draft_id__sync_buffer_status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/social-content/generate-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Social Copy Route */
+        post: operations["generate_social_copy_route_api_social_content_generate_copy_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6704,6 +6874,44 @@ export interface components {
             /** Year */
             year?: number | null;
         };
+        /** BufferChannelResponse */
+        BufferChannelResponse: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Organization Id */
+            organization_id?: string | null;
+            /** Organization Name */
+            organization_name?: string | null;
+            /** Service */
+            service: string;
+        };
+        /** BufferConnectRequest */
+        BufferConnectRequest: {
+            /** Api Key */
+            api_key: string;
+        };
+        /** BufferIntegrationStatusResponse */
+        BufferIntegrationStatusResponse: {
+            /** Channel Error */
+            channel_error?: string | null;
+            /** Channels */
+            channels?: components["schemas"]["BufferChannelResponse"][];
+            /** Configured */
+            configured: boolean;
+            /** Connected */
+            connected: boolean;
+            /** Connected At */
+            connected_at?: string | null;
+            /** Organization Name */
+            organization_name?: string | null;
+            /**
+             * Publish Now Enabled
+             * @default false
+             */
+            publish_now_enabled: boolean;
+        };
         /** BusinessDocumentListResponse */
         BusinessDocumentListResponse: {
             /** Data */
@@ -8187,6 +8395,30 @@ export interface components {
             usage_count: number;
             /** Used In Components */
             used_in_components: components["schemas"]["FormComponentUsageEntryResponse"][];
+        };
+        /** GeminiConnectRequest */
+        GeminiConnectRequest: {
+            /** Api Key */
+            api_key: string;
+        };
+        /** GeminiIntegrationStatusResponse */
+        GeminiIntegrationStatusResponse: {
+            /** Configured */
+            configured: boolean;
+            /** Connected */
+            connected: boolean;
+            /** Connected At */
+            connected_at?: string | null;
+            /** Image Model */
+            image_model: string;
+            /**
+             * Source
+             * @default none
+             * @enum {string}
+             */
+            source: "user" | "server" | "none";
+            /** Text Model */
+            text_model: string;
         };
         /** GenerateTemplateDocumentEnvelope */
         GenerateTemplateDocumentEnvelope: {
@@ -11843,6 +12075,105 @@ export interface components {
             /** Website */
             website: string;
         };
+        /** SocialBufferChannelItem */
+        SocialBufferChannelItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Organization Id */
+            organization_id?: string | null;
+            /** Organization Name */
+            organization_name?: string | null;
+            /** Service */
+            service: string;
+        };
+        /** SocialBufferChannelsData */
+        SocialBufferChannelsData: {
+            /** Channels */
+            channels?: components["schemas"]["SocialBufferChannelItem"][];
+            /** Connected */
+            connected: boolean;
+            /** Organization Name */
+            organization_name?: string | null;
+            /**
+             * Publish Now Enabled
+             * @default false
+             */
+            publish_now_enabled: boolean;
+        };
+        /** SocialBufferChannelsEnvelope */
+        SocialBufferChannelsEnvelope: {
+            data: components["schemas"]["SocialBufferChannelsData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** SocialBufferDeliveryResponse */
+        SocialBufferDeliveryResponse: {
+            /** Buffer Post Id */
+            buffer_post_id: string | null;
+            /** Channel Id */
+            channel_id: string;
+            /** Channel Name */
+            channel_name: string;
+            /** Created At */
+            created_at: string | null;
+            /** Due At */
+            due_at: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /** External Link */
+            external_link: string | null;
+            /** Id */
+            id: number;
+            /** Mode */
+            mode: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Service */
+            service: string;
+            /** Status */
+            status: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** SocialCampaignCopyData */
+        SocialCampaignCopyData: {
+            /** Caption */
+            caption: string;
+            /** Title */
+            title: string;
+        };
+        /** SocialCampaignCopyEnvelope */
+        SocialCampaignCopyEnvelope: {
+            data: components["schemas"]["SocialCampaignCopyData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** SocialCampaignCopyRequest */
+        SocialCampaignCopyRequest: {
+            /**
+             * Audience
+             * @enum {string}
+             */
+            audience: "home" | "auto" | "commercial" | "general";
+            /** Brief */
+            brief: string;
+            /** Platforms */
+            platforms: ("facebook" | "instagram")[];
+            /**
+             * Tone
+             * @default professional
+             * @enum {string}
+             */
+            tone: "professional" | "friendly" | "educational";
+        };
         /** SocialContentAssetEnvelope */
         SocialContentAssetEnvelope: {
             data: components["schemas"]["SocialContentAssetResponse"];
@@ -11952,6 +12283,8 @@ export interface components {
         /** SocialPostDraftResponse */
         SocialPostDraftResponse: {
             asset: components["schemas"]["SocialContentAssetResponse"] | null;
+            /** Buffer Deliveries */
+            buffer_deliveries?: components["schemas"]["SocialBufferDeliveryResponse"][];
             /** Caption */
             caption: string;
             /** Created At */
@@ -11988,6 +12321,36 @@ export interface components {
         SocialPostPublishRequest: {
             /** Published Url */
             published_url?: string | null;
+        };
+        /** SocialSendToBufferData */
+        SocialSendToBufferData: {
+            /** Deliveries */
+            deliveries?: components["schemas"]["SocialBufferDeliveryResponse"][];
+            draft: components["schemas"]["SocialPostDraftResponse"];
+            /** Errors */
+            errors?: string[];
+        };
+        /** SocialSendToBufferEnvelope */
+        SocialSendToBufferEnvelope: {
+            data: components["schemas"]["SocialSendToBufferData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** SocialSendToBufferRequest */
+        SocialSendToBufferRequest: {
+            /** Channel Ids */
+            channel_ids: string[];
+            /** Due At */
+            due_at?: string | null;
+            /**
+             * Mode
+             * @default draft
+             * @enum {string}
+             */
+            mode: "draft" | "add_to_queue" | "custom_scheduled";
         };
         /** SocialSuccessResponse */
         SocialSuccessResponse: {
@@ -20497,6 +20860,163 @@ export interface operations {
             };
         };
     };
+    buffer_integration_connect_api_integrations_buffer_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BufferConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BufferIntegrationStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buffer_integration_disconnect_api_integrations_buffer_disconnect_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+        };
+    };
+    buffer_integration_status_api_integrations_buffer_status_get: {
+        parameters: {
+            query?: {
+                include_channels?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BufferIntegrationStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gemini_integration_connect_api_integrations_gemini_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeminiConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeminiIntegrationStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gemini_integration_disconnect_api_integrations_gemini_disconnect_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+        };
+    };
+    gemini_integration_status_api_integrations_gemini_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeminiIntegrationStatusResponse"];
+                };
+            };
+        };
+    };
     list_lobs_endpoint_api_line_of_business_get: {
         parameters: {
             query?: {
@@ -23754,6 +24274,26 @@ export interface operations {
             };
         };
     };
+    list_buffer_channels_route_api_social_content_buffer_channels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialBufferChannelsEnvelope"];
+                };
+            };
+        };
+    };
     list_drafts_route_api_social_content_drafts_get: {
         parameters: {
             query?: {
@@ -23939,6 +24479,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SocialPostDraftEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_draft_to_buffer_route_api_social_content_drafts__draft_id__send_to_buffer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialSendToBufferRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialSendToBufferEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_buffer_status_route_api_social_content_drafts__draft_id__sync_buffer_status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialPostDraftEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_social_copy_route_api_social_content_generate_copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialCampaignCopyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialCampaignCopyEnvelope"];
                 };
             };
             /** @description Validation Error */

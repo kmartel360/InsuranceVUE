@@ -4,10 +4,26 @@
       <div>
         <h2 class="m-0 text-xl font-semibold text-surface-900">Social Content</h2>
         <p class="m-0 mt-0.5 text-sm text-surface-500">
-          Keep approved images and Facebook/Instagram drafts together.
+          Create Facebook and Instagram campaigns with Google Gemini and send drafts to Buffer.
         </p>
       </div>
-      <Button label="New Post" icon="pi pi-plus" @click="openCreate" />
+      <div class="flex flex-wrap items-center gap-2">
+        <Tag
+          v-if="bufferMeta.connected"
+          :value="`Buffer: ${bufferMeta.channels.length} channel${bufferMeta.channels.length === 1 ? '' : 's'}`"
+          severity="success"
+        />
+        <Button
+          v-else
+          label="Connect Buffer"
+          icon="pi pi-link"
+          severity="secondary"
+          outlined
+          size="small"
+          @click="openIntegrationsSettings"
+        />
+        <Button label="New Post" icon="pi pi-plus" @click="openCreate" />
+      </div>
     </header>
 
     <Message v-if="pageError" severity="error" :closable="false">{{ pageError }}</Message>
@@ -21,14 +37,17 @@
       <TabPanels>
         <TabPanel value="drafts">
           <section class="flex flex-wrap items-center justify-between gap-3 py-3">
-            <p class="m-0 text-sm text-surface-500">Write once, tailor the caption, then post manually.</p>
+            <p class="m-0 text-sm text-surface-500">
+              Draft copy with Gemini, attach approved artwork, then send to Buffer as a draft, queue
+              item, or scheduled post.
+            </p>
             <Select
               v-model="statusFilter"
               :options="statusOptions"
               option-label="label"
               option-value="value"
               aria-label="Filter post drafts by status"
-              class="w-full sm:w-48"
+              class="w-full sm:w-52"
               @change="loadDrafts"
             />
           </section>
@@ -58,6 +77,18 @@
                   <template #body="{ data }">
                     <p class="m-0 text-sm font-semibold text-surface-900">{{ data.title }}</p>
                     <p class="m-0 mt-1 line-clamp-2 text-sm text-surface-700">{{ data.caption || "No caption yet" }}</p>
+                    <div
+                      v-if="data.buffer_deliveries && data.buffer_deliveries.length"
+                      class="mt-2 flex flex-wrap items-center gap-1.5"
+                    >
+                      <Tag
+                        v-for="delivery in data.buffer_deliveries"
+                        :key="delivery.id"
+                        :value="deliveryLabel(delivery)"
+                        :severity="deliverySeverity(delivery.status)"
+                        :title="delivery.error_message || undefined"
+                      />
+                    </div>
                   </template>
                 </Column>
                 <Column header="Platforms" style="width: 155px">
@@ -67,22 +98,71 @@
                     </div>
                   </template>
                 </Column>
-                <Column field="status" header="Status" style="width: 120px">
+                <Column field="status" header="Status" style="width: 140px">
                   <template #body="{ data }">
                     <Tag :value="statusLabel(data.status)" :severity="statusSeverity(data.status)" />
                   </template>
                 </Column>
-                <Column field="updated_at" header="Updated" style="width: 150px">
+                <Column field="updated_at" header="Updated" style="width: 130px">
                   <template #body="{ data }">
                     <span class="text-sm text-surface-500">{{ formatDate(data.updated_at) }}</span>
                   </template>
                 </Column>
-                <Column header="" style="width: 150px">
+                <Column header="" style="width: 190px">
                   <template #body="{ data }">
                     <div class="flex justify-end gap-1">
-                      <Button v-if="data.status === 'ready'" icon="pi pi-check" text rounded size="small" title="Record as published" aria-label="Record as published" @click="openPublish(data)" />
-                      <Button v-if="data.status !== 'published'" icon="pi pi-pencil" text rounded size="small" title="Edit draft" aria-label="Edit draft" @click="openEdit(data)" />
-                      <Button v-if="data.status !== 'published'" icon="pi pi-trash" text rounded size="small" severity="danger" title="Delete draft" aria-label="Delete draft" @click="confirmDeleteDraft(data)" />
+                      <Button
+                        v-if="data.status !== 'published'"
+                        icon="pi pi-send"
+                        text
+                        rounded
+                        size="small"
+                        title="Send to Buffer"
+                        aria-label="Send to Buffer"
+                        @click="openBufferDialog(data)"
+                      />
+                      <Button
+                        v-if="hasTrackedBufferPost(data)"
+                        icon="pi pi-refresh"
+                        text
+                        rounded
+                        size="small"
+                        :loading="syncingDraftId === data.id"
+                        title="Sync Buffer status"
+                        aria-label="Sync Buffer status"
+                        @click="syncDraftBufferStatus(data)"
+                      />
+                      <Button
+                        v-if="data.status === 'ready' || data.status === 'scheduled'"
+                        icon="pi pi-check"
+                        text
+                        rounded
+                        size="small"
+                        title="Record as published"
+                        aria-label="Record as published"
+                        @click="openPublish(data)"
+                      />
+                      <Button
+                        v-if="data.status !== 'published'"
+                        icon="pi pi-pencil"
+                        text
+                        rounded
+                        size="small"
+                        title="Edit draft"
+                        aria-label="Edit draft"
+                        @click="openEdit(data)"
+                      />
+                      <Button
+                        v-if="data.status !== 'published'"
+                        icon="pi pi-trash"
+                        text
+                        rounded
+                        size="small"
+                        severity="danger"
+                        title="Delete draft"
+                        aria-label="Delete draft"
+                        @click="confirmDeleteDraft(data)"
+                      />
                     </div>
                   </template>
                 </Column>
@@ -104,8 +184,8 @@
             </div>
           </section>
           <Message v-if="assetError" severity="error" :closable="false">{{ assetError }}</Message>
-              <label for="social-asset-alt" class="mb-1 mt-3 block text-xs font-semibold uppercase tracking-wider text-surface-500">Image description <span class="font-normal normal-case text-surface-400">(optional)</span></label>
-              <InputText id="social-asset-alt" v-model="uploadAltText" class="w-full max-w-xl" maxlength="500" placeholder="Briefly describe the image" />
+          <label for="social-asset-alt" class="mb-1 mt-3 block text-xs font-semibold uppercase tracking-wider text-surface-500">Image description <span class="font-normal normal-case text-surface-400">(optional)</span></label>
+          <InputText id="social-asset-alt" v-model="uploadAltText" class="w-full max-w-xl" maxlength="500" placeholder="Briefly describe the image" />
           <Card>
             <template #content>
               <DataTable :value="assets" data-key="id" size="small" :loading="assetsLoading" striped-rows>
@@ -185,20 +265,20 @@
     <Dialog v-model:visible="editorVisible" :header="editingId ? 'Edit Post Draft' : 'New Post Draft'" :style="{ width: 'min(96vw, 760px)' }" modal>
       <div class="mb-4">
         <Button
-          :label="copilotBriefOpen ? 'Close Copilot brief' : 'Draft with Copilot'"
-          :icon="copilotBriefOpen ? 'pi pi-times' : 'pi pi-sparkles'"
+          :label="geminiBriefOpen ? 'Close Gemini brief' : 'Draft with Gemini'"
+          :icon="geminiBriefOpen ? 'pi pi-times' : 'pi pi-sparkles'"
           severity="secondary"
           outlined
           :disabled="Boolean(editingId)"
-          @click="copilotBriefOpen = !copilotBriefOpen"
+          @click="geminiBriefOpen = !geminiBriefOpen"
         />
-        <div v-if="copilotBriefOpen" class="mt-3 rounded border border-surface-200 bg-surface-50 p-3">
+        <div v-if="geminiBriefOpen" class="mt-3 rounded border border-surface-200 bg-surface-50 p-3">
           <div class="grid gap-3 md:grid-cols-2">
             <div class="md:col-span-2">
-              <label for="copilot-campaign-brief" class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">Campaign brief</label>
+              <label for="gemini-campaign-brief" class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">Campaign brief</label>
               <Textarea
-                id="copilot-campaign-brief"
-                v-model="copilotBrief"
+                id="gemini-campaign-brief"
+                v-model="geminiBrief"
                 class="w-full"
                 rows="3"
                 maxlength="500"
@@ -207,36 +287,36 @@
               <p class="m-0 mt-1 text-xs text-surface-500">Do not include customer names or private account details.</p>
             </div>
             <div>
-              <label for="copilot-campaign-audience" class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">Audience</label>
+              <label for="gemini-campaign-audience" class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">Audience</label>
               <Select
-                id="copilot-campaign-audience"
-                v-model="copilotAudience"
-                :options="copilotAudienceOptions"
+                id="gemini-campaign-audience"
+                v-model="geminiAudience"
+                :options="geminiAudienceOptions"
                 option-label="label"
                 option-value="value"
                 class="w-full"
               />
             </div>
             <div>
-              <label for="copilot-campaign-tone" class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">Tone</label>
+              <label for="gemini-campaign-tone" class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">Tone</label>
               <Select
-                id="copilot-campaign-tone"
-                v-model="copilotTone"
-                :options="copilotToneOptions"
+                id="gemini-campaign-tone"
+                v-model="geminiTone"
+                :options="geminiToneOptions"
                 option-label="label"
                 option-value="value"
                 class="w-full"
               />
             </div>
           </div>
-          <Message v-if="copilotError" class="mt-3" severity="error" :closable="false">{{ copilotError }}</Message>
+          <Message v-if="geminiError" class="mt-3" severity="error" :closable="false">{{ geminiError }}</Message>
           <div class="mt-3 flex justify-end">
             <Button
               label="Generate Draft"
               icon="pi pi-sparkles"
-              :loading="copilotGenerating"
-              :disabled="copilotBrief.trim().length < 4 || form.platforms.length === 0"
-              @click="generateWithCopilot"
+              :loading="geminiGenerating"
+              :disabled="geminiBrief.trim().length < 4 || form.platforms.length === 0"
+              @click="generateWithGemini"
             />
           </div>
         </div>
@@ -281,9 +361,132 @@
       </template>
     </Dialog>
 
+    <Dialog
+      v-model:visible="bufferVisible"
+      header="Send Draft to Buffer"
+      :style="{ width: 'min(96vw, 560px)' }"
+      modal
+    >
+      <div class="flex flex-col gap-4 pt-2">
+        <Message severity="info" :closable="false">
+          Immediate publishing (Publish Now) is disabled for safety while testing. Send posts to
+          your Buffer Drafts, Queue, or a scheduled date &amp; time.
+        </Message>
+
+        <Message v-if="bufferDialogError" severity="error" :closable="false">
+          {{ bufferDialogError }}
+        </Message>
+
+        <div v-if="bufferChannelsLoading" class="py-4 text-center text-sm text-surface-500">
+          Loading your Buffer channels...
+        </div>
+
+        <template v-else-if="!bufferMeta.connected">
+          <p class="m-0 text-sm text-surface-700">
+            Connect your personal Buffer API key in Account Settings → Integrations before sending
+            drafts.
+          </p>
+          <div>
+            <Button
+              label="Open Integrations Settings"
+              icon="pi pi-external-link"
+              @click="openIntegrationsSettings"
+            />
+          </div>
+        </template>
+
+        <template v-else-if="bufferMeta.channels.length === 0">
+          <Message severity="warn" :closable="false">
+            No Facebook or Instagram channels were found in your connected Buffer account. Connect a
+            Facebook Page or Instagram account in Buffer first.
+          </Message>
+        </template>
+
+        <template v-else>
+          <fieldset class="m-0 border-0 p-0">
+            <legend class="mb-2 text-xs font-semibold uppercase tracking-wider text-surface-500">
+              Buffer channels (Facebook &amp; Instagram)
+            </legend>
+            <div class="flex flex-col gap-2">
+              <label
+                v-for="channel in bufferMeta.channels"
+                :key="channel.id"
+                class="flex items-center gap-2 text-sm text-surface-800"
+              >
+                <Checkbox
+                  v-model="bufferSelectedChannels"
+                  :input-id="`buffer-ch-${channel.id}`"
+                  :value="channel.id"
+                />
+                <span class="font-medium">{{ channel.name }}</span>
+                <Tag
+                  :value="channel.service === 'instagram' ? 'Instagram' : 'Facebook'"
+                  severity="info"
+                />
+              </label>
+            </div>
+          </fieldset>
+
+          <Message v-if="instagramMissingImage" severity="warn" :closable="false">
+            Instagram requires an image. Attach an image from your Asset Library to this draft
+            before sending to an Instagram channel.
+          </Message>
+
+          <div>
+            <label
+              for="buffer-delivery-mode"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+            >
+              Delivery mode
+            </label>
+            <Select
+              id="buffer-delivery-mode"
+              v-model="bufferMode"
+              :options="bufferModeOptions"
+              option-label="label"
+              option-value="value"
+              class="w-full"
+            />
+          </div>
+
+          <div v-if="bufferMode === 'custom_scheduled'">
+            <label
+              for="buffer-schedule-at"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+            >
+              Scheduled date &amp; time (local)
+            </label>
+            <input
+              id="buffer-schedule-at"
+              v-model="bufferScheduleAt"
+              type="datetime-local"
+              class="w-full rounded border border-surface-300 bg-surface-0 px-3 py-2 text-sm text-surface-900"
+            />
+          </div>
+        </template>
+      </div>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" text @click="bufferVisible = false" />
+        <Button
+          v-if="bufferMeta.connected && bufferMeta.channels.length > 0"
+          label="Send to Buffer"
+          icon="pi pi-send"
+          :loading="bufferSending"
+          :disabled="
+            bufferSelectedChannels.length === 0 ||
+            instagramMissingImage ||
+            (bufferMode === 'custom_scheduled' && !bufferScheduleAt)
+          "
+          @click="submitSendToBuffer"
+        />
+      </template>
+    </Dialog>
+
     <Dialog v-model:visible="publishVisible" header="Record Manual Publishing" :style="{ width: 'min(96vw, 520px)' }" modal>
       <div class="flex flex-col gap-4 pt-2">
-        <Message severity="info" :closable="false">This records a post you published manually. InsureManager does not publish to Facebook or Instagram.</Message>
+        <Message severity="info" :closable="false">
+          Record a post you published manually outside Buffer, or paste its live URL.
+        </Message>
         <div>
           <label for="published-url" class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">Published post link (optional)</label>
           <InputText id="published-url" v-model="publishedUrl" class="w-full" placeholder="https://..." />
@@ -299,6 +502,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import { useRouter } from "vue-router";
 import { useConfirm } from "primevue/useconfirm";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -318,8 +522,19 @@ import Tabs from "primevue/tabs";
 import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
 import SocialCreativeStudio from "./SocialCreativeStudio.vue";
-import { socialContentApi, socialAssetUrl, type SocialContentAsset, type SocialPostDraft, type SocialPostStatus, type SocialPlatform } from "@/services/socialContentApi";
+import {
+  socialContentApi,
+  socialAssetUrl,
+  type BufferDeliveryMode,
+  type SocialBufferChannelsData,
+  type SocialBufferDelivery,
+  type SocialContentAsset,
+  type SocialPlatform,
+  type SocialPostDraft,
+  type SocialPostStatus,
+} from "@/services/socialContentApi";
 
+const router = useRouter();
 const toast = useToast();
 const confirm = useConfirm();
 const activeTab = ref("drafts");
@@ -343,47 +558,148 @@ const editingId = ref<number | null>(null);
 const publishingDraft = ref<SocialPostDraft | null>(null);
 const publishedUrl = ref("");
 
+// Buffer state
+const bufferMeta = ref<SocialBufferChannelsData>({
+  connected: false,
+  organization_name: null,
+  publish_now_enabled: false,
+  channels: [],
+});
+const bufferChannelsLoading = ref(false);
+const bufferVisible = ref(false);
+const bufferTargetDraft = ref<SocialPostDraft | null>(null);
+const bufferSelectedChannels = ref<string[]>([]);
+const bufferMode = ref<BufferDeliveryMode>("draft");
+const bufferScheduleAt = ref("");
+const bufferSending = ref(false);
+const bufferDialogError = ref("");
+const syncingDraftId = ref<number | null>(null);
+
 const statusOptions = [
   { label: "All posts", value: "all" },
   { label: "Draft", value: "draft" },
   { label: "Ready to post", value: "ready" },
+  { label: "Scheduled / Queued", value: "scheduled" },
   { label: "Published", value: "published" },
 ];
 const workflowOptions = [
   { label: "Draft", value: "draft" },
   { label: "Ready to post", value: "ready" },
 ];
-const form = reactive<{ title: string; caption: string; platforms: SocialPlatform[]; asset_id: number | null; status: "draft" | "ready" }>({
-  title: "", caption: "", platforms: ["facebook"], asset_id: null, status: "draft",
+const bufferModeOptions = [
+  { label: "Save to Buffer Draft (safest for testing)", value: "draft" },
+  { label: "Add to Buffer Queue", value: "add_to_queue" },
+  { label: "Schedule Date & Time", value: "custom_scheduled" },
+];
+
+const form = reactive<{
+  title: string;
+  caption: string;
+  platforms: SocialPlatform[];
+  asset_id: number | null;
+  status: "draft" | "ready";
+}>({
+  title: "",
+  caption: "",
+  platforms: ["facebook"],
+  asset_id: null,
+  status: "draft",
 });
-const copilotBriefOpen = ref(false);
-const copilotBrief = ref("");
-const copilotAudience = ref<"home" | "auto" | "commercial" | "general">("home");
-const copilotTone = ref<"professional" | "friendly" | "educational">("professional");
-const copilotGenerating = ref(false);
-const copilotError = ref("");
-const copilotAudienceOptions = [
+
+const geminiBriefOpen = ref(false);
+const geminiBrief = ref("");
+const geminiAudience = ref<"home" | "auto" | "commercial" | "general">("home");
+const geminiTone = ref<"professional" | "friendly" | "educational">("professional");
+const geminiGenerating = ref(false);
+const geminiError = ref("");
+const geminiAudienceOptions = [
   { label: "Home insurance", value: "home" },
   { label: "Auto insurance", value: "auto" },
   { label: "Commercial insurance", value: "commercial" },
   { label: "General", value: "general" },
 ];
-const copilotToneOptions = [
+const geminiToneOptions = [
   { label: "Professional", value: "professional" },
   { label: "Friendly", value: "friendly" },
   { label: "Educational", value: "educational" },
 ];
-const selectedAsset = computed(() => assets.value.find((asset) => asset.id === form.asset_id) ?? null);
+
+const selectedAsset = computed(
+  () => assets.value.find((asset) => asset.id === form.asset_id) ?? null,
+);
+
+const instagramMissingImage = computed(() => {
+  if (!bufferTargetDraft.value || bufferTargetDraft.value.asset) return false;
+  return bufferSelectedChannels.value.some((id) => {
+    const channel = bufferMeta.value.channels.find((ch) => ch.id === id);
+    return channel?.service === "instagram";
+  });
+});
 
 function apiMessage(error: unknown, fallback: string): string {
   const response = error as { response?: { data?: { error?: string; message?: string } } };
   return response.response?.data?.message ?? response.response?.data?.error ?? fallback;
 }
-function platformLabel(platform: SocialPlatform): string { return platform === "facebook" ? "Facebook" : "Instagram"; }
-function statusLabel(status: SocialPostStatus): string { return ({ draft: "Draft", ready: "Ready to post", published: "Published" })[status]; }
-function statusSeverity(status: SocialPostStatus) { return ({ draft: "secondary", ready: "info", published: "success" })[status]; }
-function formatDate(value: string | null) { return value ? new Date(value).toLocaleDateString() : "—"; }
-function formatBytes(bytes: number) { return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`; }
+function platformLabel(platform: SocialPlatform): string {
+  return platform === "facebook" ? "Facebook" : "Instagram";
+}
+function statusLabel(status: SocialPostStatus): string {
+  return (
+    {
+      draft: "Draft",
+      ready: "Ready to post",
+      scheduled: "Scheduled",
+      published: "Published",
+    }[status] ?? status
+  );
+}
+function statusSeverity(status: SocialPostStatus) {
+  return (
+    {
+      draft: "secondary",
+      ready: "info",
+      scheduled: "warn",
+      published: "success",
+    }[status] ?? "secondary"
+  );
+}
+function deliveryLabel(delivery: SocialBufferDelivery): string {
+  const platform = delivery.service === "instagram" ? "IG" : "FB";
+  const statusMap: Record<string, string> = {
+    draft: "Buffer Draft",
+    queued: "Queued",
+    scheduled: "Scheduled",
+    sent: "Published",
+    error: "Error",
+  };
+  return `${platform}: ${statusMap[delivery.status] ?? delivery.status}`;
+}
+function deliverySeverity(status: string) {
+  return (
+    {
+      draft: "secondary",
+      queued: "info",
+      scheduled: "warn",
+      sent: "success",
+      error: "danger",
+    }[status] ?? "secondary"
+  );
+}
+function hasTrackedBufferPost(draft: SocialPostDraft): boolean {
+  return Boolean(draft.buffer_deliveries?.some((d) => Boolean(d.buffer_post_id)));
+}
+function formatDate(value: string | null) {
+  return value ? new Date(value).toLocaleDateString() : "—";
+}
+function formatBytes(bytes: number) {
+  return bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+function openIntegrationsSettings() {
+  bufferVisible.value = false;
+  void router?.push({ path: "/account-settings", query: { tab: "integrations" } });
+}
 function openAssetPreview(asset: SocialContentAsset) {
   previewAsset.value = asset;
   assetPreviewVisible.value = true;
@@ -392,86 +708,251 @@ function openAssetPreview(asset: SocialContentAsset) {
 async function loadDrafts() {
   draftsLoading.value = true;
   pageError.value = "";
-  try { drafts.value = (await socialContentApi.listDrafts(statusFilter.value === "all" ? undefined : statusFilter.value)).data; }
-  catch (error) { pageError.value = apiMessage(error, "Could not load post drafts."); }
-  finally { draftsLoading.value = false; }
+  try {
+    drafts.value = (
+      await socialContentApi.listDrafts(
+        statusFilter.value === "all" ? undefined : statusFilter.value,
+      )
+    ).data;
+  } catch (error) {
+    pageError.value = apiMessage(error, "Could not load post drafts.");
+  } finally {
+    draftsLoading.value = false;
+  }
 }
 async function loadAssets() {
   assetsLoading.value = true;
   assetError.value = "";
-  try { assets.value = (await socialContentApi.listAssets()).data; }
-  catch (error) { assetError.value = apiMessage(error, "Could not load the asset library."); }
-  finally { assetsLoading.value = false; }
+  try {
+    assets.value = (await socialContentApi.listAssets()).data;
+  } catch (error) {
+    assetError.value = apiMessage(error, "Could not load the asset library.");
+  } finally {
+    assetsLoading.value = false;
+  }
+}
+async function loadBufferChannels() {
+  bufferChannelsLoading.value = true;
+  try {
+    bufferMeta.value = await socialContentApi.listBufferChannels();
+  } catch {
+    // non-fatal on initial page load
+  } finally {
+    bufferChannelsLoading.value = false;
+  }
 }
 function resetForm() {
   editingId.value = null;
-  Object.assign(form, { title: "", caption: "", platforms: ["facebook"], asset_id: null, status: "draft" });
+  Object.assign(form, {
+    title: "",
+    caption: "",
+    platforms: ["facebook"],
+    asset_id: null,
+    status: "draft",
+  });
 }
-function openCreate() { resetForm(); editorVisible.value = true; }
-async function generateWithCopilot() {
-  copilotGenerating.value = true;
-  copilotError.value = "";
+function openCreate() {
+  resetForm();
+  editorVisible.value = true;
+}
+async function generateWithGemini() {
+  geminiGenerating.value = true;
+  geminiError.value = "";
   try {
     const generated = await socialContentApi.generateCampaignCopy({
-      brief: copilotBrief.value.trim(),
-      audience: copilotAudience.value,
+      brief: geminiBrief.value.trim(),
+      audience: geminiAudience.value,
       platforms: [...form.platforms],
-      tone: copilotTone.value,
+      tone: geminiTone.value,
     });
     form.title = generated.title;
     form.caption = generated.caption;
-    copilotBriefOpen.value = false;
-    toast.add({ severity: "success", summary: "Draft generated", detail: "Review the copy before saving.", life: 3500 });
+    geminiBriefOpen.value = false;
+    toast.add({
+      severity: "success",
+      summary: "Draft generated",
+      detail: "Review the Gemini copy before saving.",
+      life: 3500,
+    });
   } catch (error) {
-    copilotError.value = apiMessage(error, "Could not generate copy. Check your Copilot connection and try again.");
+    geminiError.value = apiMessage(
+      error,
+      "Could not generate copy. Check your Google Gemini API key in Account Settings → Integrations.",
+    );
   } finally {
-    copilotGenerating.value = false;
+    geminiGenerating.value = false;
   }
 }
 function openEdit(draft: SocialPostDraft) {
   editingId.value = draft.id;
-  Object.assign(form, { title: draft.title, caption: draft.caption, platforms: [...draft.platforms], asset_id: draft.asset?.id ?? null, status: draft.status === "published" ? "draft" : draft.status });
+  Object.assign(form, {
+    title: draft.title,
+    caption: draft.caption,
+    platforms: [...draft.platforms],
+    asset_id: draft.asset?.id ?? null,
+    status: draft.status === "draft" || draft.status === "ready" ? draft.status : "ready",
+  });
   editorVisible.value = true;
 }
 async function saveDraft() {
   saving.value = true;
   pageError.value = "";
   try {
-    const payload = { title: form.title.trim(), caption: form.caption, platforms: form.platforms, asset_id: form.asset_id, status: form.status };
+    const payload = {
+      title: form.title.trim(),
+      caption: form.caption,
+      platforms: form.platforms,
+      asset_id: form.asset_id,
+      status: form.status,
+    };
     if (editingId.value) await socialContentApi.updateDraft(editingId.value, payload);
     else await socialContentApi.createDraft(payload);
     editorVisible.value = false;
     toast.add({ severity: "success", summary: "Post draft saved", life: 3000 });
     await loadDrafts();
-  } catch (error) { pageError.value = apiMessage(error, "Could not save this post draft."); }
-  finally { saving.value = false; }
+  } catch (error) {
+    pageError.value = apiMessage(error, "Could not save this post draft.");
+  } finally {
+    saving.value = false;
+  }
 }
 function confirmDeleteDraft(draft: SocialPostDraft) {
-  confirm.require({ message: `Delete “${draft.title}”?`, header: "Delete Post Draft", icon: "pi pi-exclamation-triangle", acceptLabel: "Delete", rejectLabel: "Cancel", acceptClass: "p-button-danger", accept: async () => {
-    try { await socialContentApi.deleteDraft(draft.id); await loadDrafts(); toast.add({ severity: "success", summary: "Draft deleted", life: 2500 }); }
-    catch (error) { pageError.value = apiMessage(error, "Could not delete the draft."); }
-  } });
+  confirm.require({
+    message: `Delete “${draft.title}”?`,
+    header: "Delete Post Draft",
+    icon: "pi pi-exclamation-triangle",
+    acceptLabel: "Delete",
+    rejectLabel: "Cancel",
+    acceptClass: "p-button-danger",
+    accept: async () => {
+      try {
+        await socialContentApi.deleteDraft(draft.id);
+        await loadDrafts();
+        toast.add({ severity: "success", summary: "Draft deleted", life: 2500 });
+      } catch (error) {
+        pageError.value = apiMessage(error, "Could not delete the draft.");
+      }
+    },
+  });
 }
 function confirmDeleteAsset(asset: SocialContentAsset) {
-  confirm.require({ message: `Remove “${asset.original_filename}”? Drafts using it will keep their captions but lose the image.`, header: "Remove Asset", icon: "pi pi-exclamation-triangle", acceptLabel: "Remove", rejectLabel: "Cancel", acceptClass: "p-button-danger", accept: async () => {
-    try { await socialContentApi.deleteAsset(asset.id); await Promise.all([loadAssets(), loadDrafts()]); toast.add({ severity: "success", summary: "Asset removed", life: 2500 }); }
-    catch (error) { assetError.value = apiMessage(error, "Could not remove the image."); }
-  } });
+  confirm.require({
+    message: `Remove “${asset.original_filename}”? Drafts using it will keep their captions but lose the image.`,
+    header: "Remove Asset",
+    icon: "pi pi-exclamation-triangle",
+    acceptLabel: "Remove",
+    rejectLabel: "Cancel",
+    acceptClass: "p-button-danger",
+    accept: async () => {
+      try {
+        await socialContentApi.deleteAsset(asset.id);
+        await Promise.all([loadAssets(), loadDrafts()]);
+        toast.add({ severity: "success", summary: "Asset removed", life: 2500 });
+      } catch (error) {
+        assetError.value = apiMessage(error, "Could not remove the image.");
+      }
+    },
+  });
 }
-function openPublish(draft: SocialPostDraft) { publishingDraft.value = draft; publishedUrl.value = ""; publishVisible.value = true; }
+async function openBufferDialog(draft: SocialPostDraft) {
+  bufferTargetDraft.value = draft;
+  bufferMode.value = "draft";
+  bufferScheduleAt.value = "";
+  bufferDialogError.value = "";
+  bufferVisible.value = true;
+  if (!bufferMeta.value.connected || bufferMeta.value.channels.length === 0) {
+    await loadBufferChannels();
+  }
+  bufferSelectedChannels.value = bufferMeta.value.channels
+    .filter((ch) => draft.platforms.includes(ch.service as SocialPlatform))
+    .map((ch) => ch.id);
+}
+async function submitSendToBuffer() {
+  if (!bufferTargetDraft.value) return;
+  bufferSending.value = true;
+  bufferDialogError.value = "";
+  try {
+    const dueAtIso =
+      bufferMode.value === "custom_scheduled" && bufferScheduleAt.value
+        ? new Date(bufferScheduleAt.value).toISOString()
+        : null;
+    const result = await socialContentApi.sendToBuffer(bufferTargetDraft.value.id, {
+      channel_ids: [...bufferSelectedChannels.value],
+      mode: bufferMode.value,
+      due_at: dueAtIso,
+    });
+    bufferVisible.value = false;
+    toast.add({
+      severity: result.errors.length ? "warn" : "success",
+      summary: "Sent to Buffer",
+      detail: result.errors.length
+        ? `Sent with warnings: ${result.errors.join("; ")}`
+        : "Your post has been sent to Buffer.",
+      life: 4500,
+    });
+    await loadDrafts();
+  } catch (error) {
+    bufferDialogError.value = apiMessage(error, "Could not send this post to Buffer.");
+  } finally {
+    bufferSending.value = false;
+  }
+}
+async function syncDraftBufferStatus(draft: SocialPostDraft) {
+  syncingDraftId.value = draft.id;
+  pageError.value = "";
+  try {
+    await socialContentApi.syncBufferStatus(draft.id);
+    await loadDrafts();
+    toast.add({
+      severity: "success",
+      summary: "Buffer status synced",
+      life: 2500,
+    });
+  } catch (error) {
+    pageError.value = apiMessage(error, "Could not sync Buffer status.");
+  } finally {
+    syncingDraftId.value = null;
+  }
+}
+function openPublish(draft: SocialPostDraft) {
+  publishingDraft.value = draft;
+  publishedUrl.value = "";
+  publishVisible.value = true;
+}
 async function recordPublished() {
   if (!publishingDraft.value) return;
   saving.value = true;
-  try { await socialContentApi.markPublished(publishingDraft.value.id, publishedUrl.value.trim() || null); publishVisible.value = false; toast.add({ severity: "success", summary: "Publishing recorded", life: 3000 }); await loadDrafts(); }
-  catch (error) { pageError.value = apiMessage(error, "Could not record this post."); }
-  finally { saving.value = false; }
+  try {
+    await socialContentApi.markPublished(
+      publishingDraft.value.id,
+      publishedUrl.value.trim() || null,
+    );
+    publishVisible.value = false;
+    toast.add({ severity: "success", summary: "Publishing recorded", life: 3000 });
+    await loadDrafts();
+  } catch (error) {
+    pageError.value = apiMessage(error, "Could not record this post.");
+  } finally {
+    saving.value = false;
+  }
 }
 async function importStarterPack() {
   importing.value = true;
   assetError.value = "";
-  try { const result = await socialContentApi.importStarterPack(); await loadAssets(); toast.add({ severity: "success", summary: "Attempt 5 assets imported", detail: `${result.imported} added, ${result.skipped} already present.`, life: 4000 }); }
-  catch (error) { assetError.value = apiMessage(error, "Could not import the Attempt 5 assets."); }
-  finally { importing.value = false; }
+  try {
+    const result = await socialContentApi.importStarterPack();
+    await loadAssets();
+    toast.add({
+      severity: "success",
+      summary: "Attempt 5 assets imported",
+      detail: `${result.imported} added, ${result.skipped} already present.`,
+      life: 4000,
+    });
+  } catch (error) {
+    assetError.value = apiMessage(error, "Could not import the Attempt 5 assets.");
+  } finally {
+    importing.value = false;
+  }
 }
 async function onFileSelected(event: Event) {
   const input = event.target as HTMLInputElement;
@@ -480,10 +961,19 @@ async function onFileSelected(event: Event) {
   if (!file) return;
   uploading.value = true;
   assetError.value = "";
-  try { await socialContentApi.uploadAsset(file, uploadAltText.value); uploadAltText.value = ""; await loadAssets(); toast.add({ severity: "success", summary: "Image uploaded", life: 2500 }); }
-  catch (error) { assetError.value = apiMessage(error, "Could not upload this image."); }
-  finally { uploading.value = false; }
+  try {
+    await socialContentApi.uploadAsset(file, uploadAltText.value);
+    uploadAltText.value = "";
+    await loadAssets();
+    toast.add({ severity: "success", summary: "Image uploaded", life: 2500 });
+  } catch (error) {
+    assetError.value = apiMessage(error, "Could not upload this image.");
+  } finally {
+    uploading.value = false;
+  }
 }
 
-onMounted(() => { void Promise.all([loadDrafts(), loadAssets()]); });
+onMounted(() => {
+  void Promise.all([loadDrafts(), loadAssets(), loadBufferChannels()]);
+});
 </script>

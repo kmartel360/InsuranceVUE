@@ -462,6 +462,7 @@ class SocialContentAsset(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     original_filename = db.Column(db.String(255), nullable=False)
     storage_key = db.Column(db.String(64), nullable=False, unique=True)
+    public_share_token = db.Column(db.String(96), nullable=True, unique=True, index=True)
     mime_type = db.Column(db.String(32), nullable=False)
     size_bytes = db.Column(db.Integer, nullable=False)
     width = db.Column(db.Integer, nullable=False)
@@ -497,3 +498,42 @@ class SocialPostDraft(db.Model):
 
     user = db.relationship("User", foreign_keys=[user_id])
     asset = db.relationship("SocialContentAsset", foreign_keys=[asset_id])
+    buffer_deliveries = db.relationship(
+        "SocialPostBufferDelivery",
+        back_populates="draft",
+        cascade="all, delete-orphan",
+        order_by="desc(SocialPostBufferDelivery.created_at), desc(SocialPostBufferDelivery.id)",
+    )
+
+
+class SocialPostBufferDelivery(db.Model):
+    __tablename__ = "social_post_buffer_deliveries"
+
+    id = db.Column(db.Integer, primary_key=True)
+    draft_id = db.Column(
+        db.Integer,
+        db.ForeignKey("social_post_drafts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    channel_id = db.Column(db.String(128), nullable=False)
+    channel_name = db.Column(db.String(255), nullable=False, default="")
+    service = db.Column(db.String(32), nullable=False)
+    buffer_post_id = db.Column(db.String(128), nullable=True, index=True)
+    mode = db.Column(db.String(32), nullable=False)
+    status = db.Column(db.String(32), nullable=False, default="queued")
+    due_at = db.Column(db.DateTime, nullable=True)
+    sent_at = db.Column(db.DateTime, nullable=True)
+    external_link = db.Column(db.String(2048), nullable=True)
+    error_message = db.Column(db.String(1000), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    draft = db.relationship("SocialPostDraft", back_populates="buffer_deliveries")
+    user = db.relationship("User", foreign_keys=[user_id])

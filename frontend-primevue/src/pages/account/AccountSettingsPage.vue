@@ -25,6 +25,11 @@ import { api } from "@/services/api";
 import iamApi, { type IamUser, type UserSession } from "@/services/iamApi";
 import { googleAuthApi, type GoogleSignInStatus } from "@/services/googleAuthApi";
 import { githubCopilotApi, type GitHubCopilotStatus } from "@/services/githubCopilotApi";
+import {
+  socialIntegrationsApi,
+  type BufferIntegrationStatus,
+  type GeminiIntegrationStatus,
+} from "@/services/socialIntegrationsApi";
 import { useAuthStore } from "@/stores/auth";
 import { fmtDate, fmtDateTime } from "@/utils/datetime";
 
@@ -402,6 +407,33 @@ const copilotLoading = ref(false);
 const copilotConnecting = ref(false);
 const copilotDisconnecting = ref(false);
 
+const bufferStatus = ref<BufferIntegrationStatus>({
+  configured: false,
+  connected: false,
+  organization_name: null,
+  connected_at: null,
+  publish_now_enabled: false,
+  channels: [],
+  channel_error: null,
+});
+const bufferLoading = ref(false);
+const bufferSaving = ref(false);
+const bufferDisconnecting = ref(false);
+const bufferApiKeyInput = ref("");
+
+const geminiStatus = ref<GeminiIntegrationStatus>({
+  configured: false,
+  connected: false,
+  source: "none",
+  connected_at: null,
+  text_model: "gemini-2.5-flash",
+  image_model: "gemini-2.5-flash-image",
+});
+const geminiLoading = ref(false);
+const geminiSaving = ref(false);
+const geminiDisconnecting = ref(false);
+const geminiApiKeyInput = ref("");
+
 const loadGoogleStatus = async () => {
   googleLoading.value = true;
   try {
@@ -657,12 +689,147 @@ const handleOAuthRedirect = () => {
   }
 };
 
+const loadBufferStatus = async () => {
+  bufferLoading.value = true;
+  try {
+    const { data } = await socialIntegrationsApi.getBufferStatus(true);
+    bufferStatus.value = data;
+  } catch {
+    // non-fatal
+  } finally {
+    bufferLoading.value = false;
+  }
+};
+
+const connectBuffer = async () => {
+  const key = bufferApiKeyInput.value.trim();
+  if (!key) return;
+  bufferSaving.value = true;
+  try {
+    const { data } = await socialIntegrationsApi.connectBuffer(key);
+    bufferStatus.value = data;
+    bufferApiKeyInput.value = "";
+    toast.add({
+      severity: "success",
+      summary: "Buffer connected",
+      detail: `Found ${data.channels.length} Facebook/Instagram channel${data.channels.length === 1 ? "" : "s"}.`,
+      life: 4000,
+    });
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Buffer connection failed",
+      detail: e.response?.data?.error ?? e.message ?? "Could not validate Buffer API key.",
+      life: 5000,
+    });
+  } finally {
+    bufferSaving.value = false;
+  }
+};
+
+const disconnectBuffer = async () => {
+  bufferDisconnecting.value = true;
+  try {
+    await socialIntegrationsApi.disconnectBuffer();
+    bufferStatus.value = {
+      ...bufferStatus.value,
+      connected: false,
+      organization_name: null,
+      connected_at: null,
+      channels: [],
+      channel_error: null,
+    };
+    toast.add({
+      severity: "success",
+      summary: "Buffer disconnected",
+      detail: "Your encrypted Buffer API key has been removed.",
+      life: 3000,
+    });
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Disconnect failed",
+      detail: e.response?.data?.error ?? e.message ?? "Could not disconnect Buffer.",
+      life: 5000,
+    });
+  } finally {
+    bufferDisconnecting.value = false;
+  }
+};
+
+const loadGeminiStatus = async () => {
+  geminiLoading.value = true;
+  try {
+    const { data } = await socialIntegrationsApi.getGeminiStatus();
+    geminiStatus.value = data;
+  } catch {
+    // non-fatal
+  } finally {
+    geminiLoading.value = false;
+  }
+};
+
+const connectGemini = async () => {
+  const key = geminiApiKeyInput.value.trim();
+  if (!key) return;
+  geminiSaving.value = true;
+  try {
+    const { data } = await socialIntegrationsApi.connectGemini(key);
+    geminiStatus.value = data;
+    geminiApiKeyInput.value = "";
+    toast.add({
+      severity: "success",
+      summary: "Google Gemini connected",
+      detail: "Your Gemini API key is saved and ready for Social Content generation.",
+      life: 4000,
+    });
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Gemini connection failed",
+      detail: e.response?.data?.error ?? e.message ?? "Could not validate Gemini API key.",
+      life: 5000,
+    });
+  } finally {
+    geminiSaving.value = false;
+  }
+};
+
+const disconnectGemini = async () => {
+  geminiDisconnecting.value = true;
+  try {
+    await socialIntegrationsApi.disconnectGemini();
+    await loadGeminiStatus();
+    toast.add({
+      severity: "success",
+      summary: "Google Gemini disconnected",
+      detail: "Your personal Gemini API key has been removed.",
+      life: 3000,
+    });
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Disconnect failed",
+      detail: e.response?.data?.error ?? e.message ?? "Could not disconnect Google Gemini.",
+      life: 5000,
+    });
+  } finally {
+    geminiDisconnecting.value = false;
+  }
+};
+
 onMounted(() => {
   loadProfile();
   loadMySessions();
   loadGoogleStatus();
   loadSignInStatus();
   loadCopilotStatus();
+  loadBufferStatus();
+  loadGeminiStatus();
   handleOAuthRedirect();
 });
 </script>
@@ -1495,6 +1662,250 @@ onMounted(() => {
                 <p class="text-xs text-surface-400 mt-3">
                   You must already be signed in with your password to link a Google account. Once
                   linked, you can use either your password or Google to sign in.
+                </p>
+              </template>
+            </Card>
+
+            <Card class="mt-4">
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+                  Buffer Social Publishing
+                </span>
+              </template>
+              <template #content>
+                <div class="flex flex-wrap items-start justify-between gap-4 py-3">
+                  <div class="flex items-start gap-4">
+                    <div
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-surface-200 bg-surface-50"
+                    >
+                      <i class="pi pi-send text-lg text-surface-700" />
+                    </div>
+                    <div>
+                      <p class="m-0 text-sm font-semibold text-surface-900">Buffer API key</p>
+                      <p class="m-0 mt-0.5 text-xs text-surface-500">
+                        Send Facebook and Instagram drafts from Social Content into your Buffer
+                        drafts, queue, or schedule.
+                      </p>
+                      <div v-if="bufferLoading" class="mt-1.5">
+                        <Skeleton width="180px" height="14px" />
+                      </div>
+                      <div
+                        v-else-if="bufferStatus.connected"
+                        class="mt-1.5 flex flex-col gap-1.5"
+                      >
+                        <div class="flex items-center gap-1.5">
+                          <i class="pi pi-check-circle text-emerald-600" style="font-size: 0.75rem" />
+                          <span class="text-xs text-emerald-700">
+                            Connected{{
+                              bufferStatus.organization_name
+                                ? ` to ${bufferStatus.organization_name}`
+                                : ""
+                            }}
+                          </span>
+                        </div>
+                        <div v-if="bufferStatus.channels.length" class="flex flex-wrap gap-1.5">
+                          <Tag
+                            v-for="ch in bufferStatus.channels"
+                            :key="ch.id"
+                            :value="`${ch.service === 'instagram' ? 'Instagram' : 'Facebook'}: ${ch.name}`"
+                            severity="info"
+                          />
+                        </div>
+                        <span
+                          v-else-if="bufferStatus.channel_error"
+                          class="text-xs text-amber-600"
+                        >
+                          {{ bufferStatus.channel_error }}
+                        </span>
+                        <span v-else class="text-xs text-surface-500">
+                          No Facebook or Instagram channels found in this Buffer account yet.
+                        </span>
+                      </div>
+                      <div v-else class="mt-1.5 flex items-center gap-1.5">
+                        <i class="pi pi-times-circle text-surface-400" style="font-size: 0.75rem" />
+                        <span class="text-xs text-surface-500">
+                          {{
+                            bufferStatus.configured
+                              ? "Not connected"
+                              : "Encryption key not configured by administrator"
+                          }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div v-if="bufferStatus.connected" class="flex items-center gap-2">
+                    <Button
+                      label="Refresh"
+                      icon="pi pi-refresh"
+                      severity="secondary"
+                      outlined
+                      size="small"
+                      :loading="bufferLoading"
+                      @click="loadBufferStatus"
+                    />
+                    <Button
+                      label="Disconnect"
+                      icon="pi pi-times"
+                      severity="danger"
+                      outlined
+                      size="small"
+                      :loading="bufferDisconnecting"
+                      @click="disconnectBuffer"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  v-if="bufferStatus.configured"
+                  class="mt-3 flex flex-wrap items-end gap-2 border-t border-surface-100 pt-3"
+                >
+                  <div class="min-w-64 flex-1">
+                    <label
+                      for="buffer-api-key-input"
+                      class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      {{ bufferStatus.connected ? "Replace Buffer API key" : "Buffer API key" }}
+                    </label>
+                    <InputText
+                      id="buffer-api-key-input"
+                      v-model="bufferApiKeyInput"
+                      type="password"
+                      autocomplete="off"
+                      class="w-full"
+                      placeholder="Paste your key from publish.buffer.com/settings/api"
+                    />
+                  </div>
+                  <Button
+                    :label="bufferStatus.connected ? 'Update Key' : 'Connect Buffer'"
+                    icon="pi pi-link"
+                    :loading="bufferSaving"
+                    :disabled="bufferApiKeyInput.trim().length < 8"
+                    @click="connectBuffer"
+                  />
+                </div>
+
+                <p class="m-0 mt-3 text-xs text-surface-500">
+                  Generate a personal key at
+                  <a
+                    href="https://publish.buffer.com/settings/api"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-primary underline"
+                  >
+                    publish.buffer.com/settings/api </a
+                  >. Your key is encrypted at rest and never shown again. Immediate publishing
+                  (Publish Now) is disabled for safety while testing.
+                </p>
+              </template>
+            </Card>
+
+            <Card class="mt-4">
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+                  Google Gemini (Social Content AI)
+                </span>
+              </template>
+              <template #content>
+                <div class="flex flex-wrap items-start justify-between gap-4 py-3">
+                  <div class="flex items-start gap-4">
+                    <div
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-surface-200 bg-surface-50"
+                    >
+                      <i class="pi pi-sparkles text-lg text-surface-700" />
+                    </div>
+                    <div>
+                      <p class="m-0 text-sm font-semibold text-surface-900">Google Gemini API</p>
+                      <p class="m-0 mt-0.5 text-xs text-surface-500">
+                        Generates editable campaign captions ({{ geminiStatus.text_model }}) and
+                        artwork previews ({{ geminiStatus.image_model }}) in Social Content.
+                      </p>
+                      <div v-if="geminiLoading" class="mt-1.5">
+                        <Skeleton width="180px" height="14px" />
+                      </div>
+                      <div
+                        v-else-if="geminiStatus.connected"
+                        class="mt-1.5 flex items-center gap-1.5"
+                      >
+                        <i class="pi pi-check-circle text-emerald-600" style="font-size: 0.75rem" />
+                        <span class="text-xs text-emerald-700">
+                          {{
+                            geminiStatus.source === "user"
+                              ? "Connected with your personal API key"
+                              : "Active via server-configured Gemini API key"
+                          }}
+                        </span>
+                      </div>
+                      <div v-else class="mt-1.5 flex items-center gap-1.5">
+                        <i class="pi pi-times-circle text-surface-400" style="font-size: 0.75rem" />
+                        <span class="text-xs text-surface-500">
+                          {{
+                            geminiStatus.configured
+                              ? "Not connected"
+                              : "Encryption key not configured by administrator"
+                          }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div v-if="geminiStatus.source === 'user'" class="flex items-center gap-2">
+                    <Button
+                      label="Disconnect"
+                      icon="pi pi-times"
+                      severity="danger"
+                      outlined
+                      size="small"
+                      :loading="geminiDisconnecting"
+                      @click="disconnectGemini"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  v-if="geminiStatus.configured"
+                  class="mt-3 flex flex-wrap items-end gap-2 border-t border-surface-100 pt-3"
+                >
+                  <div class="min-w-64 flex-1">
+                    <label
+                      for="gemini-api-key-input"
+                      class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      {{
+                        geminiStatus.source === "user"
+                          ? "Replace Gemini API key"
+                          : "Personal Gemini API key"
+                      }}
+                    </label>
+                    <InputText
+                      id="gemini-api-key-input"
+                      v-model="geminiApiKeyInput"
+                      type="password"
+                      autocomplete="off"
+                      class="w-full"
+                      placeholder="Paste your key from aistudio.google.com/apikey"
+                    />
+                  </div>
+                  <Button
+                    :label="geminiStatus.source === 'user' ? 'Update Key' : 'Connect Gemini'"
+                    icon="pi pi-link"
+                    :loading="geminiSaving"
+                    :disabled="geminiApiKeyInput.trim().length < 10"
+                    @click="connectGemini"
+                  />
+                </div>
+
+                <p class="m-0 mt-3 text-xs text-surface-500">
+                  Create an API key in
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-primary underline"
+                  >
+                    Google AI Studio </a
+                  >. Your key is encrypted at rest. Generated drafts and images are never saved or
+                  published automatically.
                 </p>
               </template>
             </Card>

@@ -6,9 +6,22 @@ import Button from "primevue/button";
 import SocialContentPage from "./SocialContentPage.vue";
 
 const mocks = vi.hoisted(() => ({
-  listAssets: vi.fn(), listDrafts: vi.fn(), uploadAsset: vi.fn(), importStarterPack: vi.fn(),
-  deleteAsset: vi.fn(), createDraft: vi.fn(), updateDraft: vi.fn(), deleteDraft: vi.fn(),
-  markPublished: vi.fn(), generateCampaignCopy: vi.fn(), toast: vi.fn(), confirm: vi.fn(),
+  listAssets: vi.fn(),
+  listDrafts: vi.fn(),
+  uploadAsset: vi.fn(),
+  importStarterPack: vi.fn(),
+  deleteAsset: vi.fn(),
+  createDraft: vi.fn(),
+  updateDraft: vi.fn(),
+  deleteDraft: vi.fn(),
+  markPublished: vi.fn(),
+  generateCampaignCopy: vi.fn(),
+  listBufferChannels: vi.fn(),
+  sendToBuffer: vi.fn(),
+  syncBufferStatus: vi.fn(),
+  routerPush: vi.fn(),
+  toast: vi.fn(),
+  confirm: vi.fn(),
 }));
 vi.mock("@/services/socialContentApi", () => ({
   socialContentApi: {
@@ -22,9 +35,13 @@ vi.mock("@/services/socialContentApi", () => ({
     deleteDraft: mocks.deleteDraft,
     markPublished: mocks.markPublished,
     generateCampaignCopy: mocks.generateCampaignCopy,
+    listBufferChannels: mocks.listBufferChannels,
+    sendToBuffer: mocks.sendToBuffer,
+    syncBufferStatus: mocks.syncBufferStatus,
   },
   socialAssetUrl: (asset: { content_url: string }) => asset.content_url,
 }));
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.routerPush }) }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
 vi.mock("primevue/useconfirm", () => ({ useConfirm: () => ({ require: mocks.confirm }) }));
 
@@ -58,6 +75,15 @@ beforeEach(() => {
   }));
   mocks.listAssets.mockResolvedValue(emptyPage);
   mocks.listDrafts.mockResolvedValue(emptyPage);
+  mocks.listBufferChannels.mockResolvedValue({
+    connected: true,
+    organization_name: "Martel Insurance",
+    publish_now_enabled: false,
+    channels: [
+      { id: "ch_fb_1", name: "All-Risks Facebook", service: "facebook", organization_id: "org_1", organization_name: "Martel Insurance" },
+      { id: "ch_ig_1", name: "All-Risks Instagram", service: "instagram", organization_id: "org_1", organization_name: "Martel Insurance" },
+    ],
+  });
   mocks.importStarterPack.mockResolvedValue({ imported: 12, skipped: 0 });
   mocks.uploadAsset.mockResolvedValue({ id: 2, original_filename: "asset.png" });
   mocks.createDraft.mockResolvedValue({ id: 3 });
@@ -69,6 +95,12 @@ beforeEach(() => {
     title: "Protect your home before winter",
     caption: "Talk with your broker about preparing your home coverage for winter.",
   });
+  mocks.sendToBuffer.mockResolvedValue({
+    draft: { id: 10, status: "ready" },
+    deliveries: [{ id: 1, channel_id: "ch_fb_1", channel_name: "All-Risks Facebook", service: "facebook", buffer_post_id: "buf_1", mode: "draft", status: "draft" }],
+    errors: [],
+  });
+  mocks.syncBufferStatus.mockResolvedValue({ id: 10, status: "published" });
   wrapper = mount(SocialContentPage, {
     global: { plugins: [PrimeVue, ConfirmationService], stubs: componentStubs },
   });
@@ -84,12 +116,14 @@ function button(label: string) {
 }
 
 describe("Social Content workspace", () => {
-  it("loads private draft and asset lists and shows the useful empty state", async () => {
+  it("loads private draft, asset, and Buffer channel lists and shows the useful empty state", async () => {
     await flushPromises();
     expect(mocks.listDrafts).toHaveBeenCalledOnce();
     expect(mocks.listAssets).toHaveBeenCalledOnce();
+    expect(mocks.listBufferChannels).toHaveBeenCalledOnce();
     expect(wrapper.text()).toContain("No posts in this view");
     expect(wrapper.text()).toContain("Your asset library is empty");
+    expect(wrapper.text()).toContain("Buffer: 2 channels");
   });
 
   it("creates a Facebook post draft without invoking publishing", async () => {
@@ -113,11 +147,11 @@ describe("Social Content workspace", () => {
     expect(mocks.markPublished).not.toHaveBeenCalled();
   });
 
-  it("uses Copilot to fill editable post fields without saving automatically", async () => {
+  it("uses Google Gemini to fill editable post fields without saving automatically", async () => {
     await flushPromises();
     await button("New Post").trigger("click");
-    await button("Draft with Copilot").trigger("click");
-    const brief = document.body.querySelector<HTMLTextAreaElement>("#copilot-campaign-brief")!;
+    await button("Draft with Gemini").trigger("click");
+    const brief = document.body.querySelector<HTMLTextAreaElement>("#gemini-campaign-brief")!;
     brief.value = "Encourage homeowners to review seasonal risks";
     brief.dispatchEvent(new Event("input", { bubbles: true }));
     await flushPromises();
@@ -135,6 +169,41 @@ describe("Social Content workspace", () => {
     expect(document.body.querySelector<HTMLTextAreaElement>("#social-post-caption")?.value)
       .toBe("Talk with your broker about preparing your home coverage for winter.");
     expect(mocks.createDraft).not.toHaveBeenCalled();
+  });
+
+  it("sends a draft to Buffer in safe draft mode without exposing Publish Now", async () => {
+    const sampleDraft = {
+      id: 10,
+      title: "Winter home checklist",
+      caption: "Check your pipes and talk to your broker.",
+      platforms: ["facebook"],
+      status: "ready",
+      published_at: null,
+      published_url: null,
+      created_at: "2026-11-26T12:00:00Z",
+      updated_at: "2026-11-26T12:00:00Z",
+      asset: null,
+      buffer_deliveries: [],
+    };
+    mocks.listDrafts.mockResolvedValue({ ...emptyPage, total: 1, data: [sampleDraft] });
+    wrapper.unmount();
+    wrapper = mount(SocialContentPage, {
+      global: { plugins: [PrimeVue, ConfirmationService], stubs: componentStubs },
+    });
+    await flushPromises();
+
+    await wrapper.find('button[aria-label="Send to Buffer"]').trigger("click");
+    await flushPromises();
+    expect(document.body.textContent).toContain("Immediate publishing (Publish Now) is disabled");
+    expect(document.body.textContent).toContain("All-Risks Facebook");
+
+    await button("Send to Buffer").trigger("click");
+    await flushPromises();
+    expect(mocks.sendToBuffer).toHaveBeenCalledWith(10, {
+      channel_ids: ["ch_fb_1"],
+      mode: "draft",
+      due_at: null,
+    });
   });
 
   it("imports the Attempt 5 starter assets", async () => {

@@ -3,8 +3,8 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from app.services.auth.auth_service import generate_access_token as generate_token
 import models
+from app.services.auth.auth_service import generate_access_token as generate_token
 
 
 @pytest.fixture
@@ -194,16 +194,22 @@ def test_branding_logo_must_belong_to_current_user(client, auth_headers, make_us
 
 
 def test_image_generation_returns_branded_preview_without_saving(
-    client, asgi_client, auth_headers, test_user, app, monkeypatch, db,
+    client, auth_headers, test_user, app, monkeypatch, db,
 ):
-    from tests.test_copilot_integration import connect_test_account
-    from app.services.copilot import image_generation_service
-    connect_test_account(app, asgi_client, test_user, monkeypatch)
+    from cryptography.fernet import Fernet
+
+    from app.services.gemini import social_generation_service as gemini_service
+    from app.services.integrations.crypto import encrypt_secret
+
+    monkeypatch.setitem(app.config, 'INTEGRATION_ENCRYPTION_KEY', Fernet.generate_key().decode())
+    test_user.gemini_api_key = encrypt_secret('AIzaSyTestGeminiKey123456')
+    db.session.commit()
+
     client.put('/api/social-content/branding', headers=auth_headers, json={
         'business_name': 'All-Risks', 'broker_name': 'Kevin Martel',
         'tagline': 'Protect what matters most.',
     })
-    monkeypatch.setattr(image_generation_service, 'generate_image', lambda *args: image_file().getvalue())
+    monkeypatch.setattr(gemini_service, 'generate_image', lambda *args: image_file().getvalue())
     response = client.post('/api/social-content/generate-image', headers=auth_headers, json={
         'prompt': 'Ontario home on a clear winter morning', 'format': 'portrait',
     })
@@ -217,59 +223,297 @@ def test_image_generation_returns_branded_preview_without_saving(
 
 
 def test_image_generation_validates_request_and_rejects_bad_provider_bytes(
-    client, asgi_client, auth_headers, test_user, app, monkeypatch,
+    client, auth_headers, test_user, app, monkeypatch, db,
 ):
-    from tests.test_copilot_integration import connect_test_account
-    from app.services.copilot import image_generation_service
+    from cryptography.fernet import Fernet
+
+    from app.services.gemini import social_generation_service as gemini_service
+    from app.services.integrations.crypto import encrypt_secret
+
     assert client.post('/api/social-content/generate-image', json={}).status_code == 401
     assert client.post('/api/social-content/generate-image', headers=auth_headers, json={}).status_code == 422
-    connect_test_account(app, asgi_client, test_user, monkeypatch)
-    monkeypatch.setattr(image_generation_service, 'generate_image', lambda *args: b'not an image')
+    monkeypatch.setitem(app.config, 'INTEGRATION_ENCRYPTION_KEY', Fernet.generate_key().decode())
+    test_user.gemini_api_key = encrypt_secret('AIzaSyTestGeminiKey123456')
+    db.session.commit()
+
+    monkeypatch.setattr(gemini_service, 'generate_image', lambda *args: b'not an image')
     response = client.post('/api/social-content/generate-image', headers=auth_headers, json={
         'prompt': 'Ontario home on a clear winter morning', 'format': 'square',
     })
     assert response.status_code == 502
 
 
-def test_image_generation_sdk_is_restricted_and_extracts_local_image(app, monkeypatch):
-    from pathlib import Path
+def test_gemini_connect_copy_and_image_generation(
+    client, auth_headers, test_user, app, monkeypatch, db,
+):
+    import base64
     from types import SimpleNamespace
-    from app.services.copilot import image_generation_service
-    captured = {}
 
-    class FakeSession:
-        async def __aenter__(self):
-            return self
+    from cryptography.fernet import Fernet
 
-        async def __aexit__(self, *args):
-            pass
+    from app.services.gemini import social_generation_service as gemini_service
 
-        async def send_and_wait(self, prompt, **kwargs):
-            destination = Path(captured['client']['base_directory']) / 'session-state' / 'test' / 'images'
-            destination.mkdir(parents=True)
-            (destination / 'art.png').write_bytes(image_file().getvalue())
+    monkeypatch.setitem(app.config, 'INTEGRATION_ENCRYPTION_KEY', Fernet.generate_key().decode())
+    monkeypatch.setitem(app.config, 'GEMINI_API_KEY', '')
 
-    class FakeClient:
-        def __init__(self, **kwargs):
-            captured['client'] = kwargs
+    def fake_get(url, headers=None, timeout=None):
+        assert headers['x-goog-api-key'] == 'AIzaSyPersonalGeminiKey1234'
+        return SimpleNamespace(status_code=200, json=lambda: {'name': 'models/gemini-2.5-flash'})
 
-        async def __aenter__(self):
-            return self
+    def fake_post(url, headers=None, json=None, timeout=None):
+        assert headers['x-goog-api-key'] == 'AIzaSyPersonalGeminiKey1234'
+        if 'gemini-2.5-flash-image' in url:
+            encoded = base64.b64encode(image_file().getvalue()).decode('ascii')
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {
+                    'candidates': [{
+                        'content': {
+                            'parts': [{'inlineData': {'mimeType': 'image/png', 'data': encoded}}],
+                        },
+                    }],
+                },
+            )
+        return SimpleNamespace(
+            status_code=200,
+            json=lambda: {
+                'candidates': [{
+                    'content': {
+                        'parts': [{
+                            'text': '{"title": "Winter Home Check", "caption": "Speak with your broker before winter arrives."}',
+                        }],
+                    },
+                }],
+            },
+        )
 
-        async def __aexit__(self, *args):
-            pass
+    monkeypatch.setattr(gemini_service.requests, 'get', fake_get)
+    monkeypatch.setattr(gemini_service.requests, 'post', fake_post)
 
-        async def create_session(self, **kwargs):
-            captured['session'] = kwargs
-            return FakeSession()
+    connect = client.post(
+        '/api/integrations/gemini/connect',
+        headers=auth_headers,
+        json={'api_key': 'AIzaSyPersonalGeminiKey1234'},
+    )
+    assert connect.status_code == 200, connect.get_json()
+    assert connect.get_json()['connected'] is True
+    assert connect.get_json()['source'] == 'user'
+    assert 'AIzaSyPersonalGeminiKey1234' not in str(connect.get_json())
 
-    monkeypatch.setattr(image_generation_service, 'CopilotClient', FakeClient)
-    with app.app_context():
-        result = image_generation_service.generate_image(42, 'Ontario home in winter', 'square')
-    assert result == image_file().getvalue()
-    assert captured['client']['mode'] == 'empty'
-    assert captured['session']['available_tools'] == ['image_generation']
-    assert captured['session']['image_generation']['enabled'] is True
-    assert not Path(captured['client']['base_directory']).exists()
-    assert image_generation_service.image_permission(SimpleNamespace(tool_name='bash'), {}).kind == 'reject'
-    assert image_generation_service.image_permission(SimpleNamespace(tool_name='image_generation'), {}).kind == 'approve-once'
+    db.session.expire_all()
+    stored_user = db.session.get(models.User, test_user.id)
+    assert stored_user.gemini_api_key is not None
+    assert stored_user.gemini_api_key != 'AIzaSyPersonalGeminiKey1234'
+
+    copy_resp = client.post(
+        '/api/social-content/generate-copy',
+        headers=auth_headers,
+        json={
+            'brief': 'Remind homeowners about winter water damage prevention',
+            'audience': 'home',
+            'platforms': ['facebook', 'instagram'],
+            'tone': 'professional',
+        },
+    )
+    assert copy_resp.status_code == 200, copy_resp.get_json()
+    assert copy_resp.get_json()['data'] == {
+        'title': 'Winter Home Check',
+        'caption': 'Speak with your broker before winter arrives.',
+    }
+
+    img_resp = client.post(
+        '/api/social-content/generate-image',
+        headers=auth_headers,
+        json={'prompt': 'Ontario home on a crisp winter morning', 'format': 'square', 'apply_branding': False},
+    )
+    assert img_resp.status_code == 200, img_resp.get_json()
+    assert img_resp.get_json()['data']['width'] == 1080
+    assert img_resp.get_json()['data']['height'] == 1080
+
+    disconnect = client.delete('/api/integrations/gemini/disconnect', headers=auth_headers)
+    assert disconnect.status_code == 200
+    status_after = client.get('/api/integrations/gemini/status', headers=auth_headers)
+    assert status_after.get_json()['connected'] is False
+
+
+def test_buffer_connect_send_public_media_and_sync_workflow(
+    client, auth_headers, test_user, make_user, app, monkeypatch, db, tmp_path,
+):
+    from types import SimpleNamespace
+
+    from cryptography.fernet import Fernet
+
+    from app.services.buffer import buffer_service
+
+    monkeypatch.setattr(app, 'instance_path', str(tmp_path))
+    monkeypatch.setitem(app.config, 'INTEGRATION_ENCRYPTION_KEY', Fernet.generate_key().decode())
+    monkeypatch.setitem(app.config, 'PUBLIC_API_URL', 'https://insurance.kmartel.com')
+    monkeypatch.setitem(app.config, 'BUFFER_ALLOW_PUBLISH_NOW', False)
+
+    captured_mutations = []
+
+    def fake_buffer_post(url, headers=None, json=None, timeout=None):
+        assert url == buffer_service.BUFFER_GRAPHQL_URL
+        assert headers['Authorization'] == 'Bearer buf_test_secret_key_999'
+        query = json.get('query', '')
+        if 'GetOrganizationsAndChannels' in query:
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {
+                    'data': {
+                        'account': {
+                            'organizations': [{
+                                'id': 'org_1',
+                                'name': 'Martel Insurance',
+                                'channels': [
+                                    {'id': 'ch_fb_1', 'name': 'All-Risks FB', 'service': 'facebook'},
+                                    {'id': 'ch_ig_1', 'name': 'All-Risks IG', 'service': 'instagram'},
+                                    {'id': 'ch_li_1', 'name': 'LinkedIn Ignored', 'service': 'linkedin'},
+                                ],
+                            }],
+                        },
+                    },
+                },
+            )
+        if 'CreatePost' in query:
+            post_input = json['variables']['input']
+            captured_mutations.append(post_input)
+            ch_id = post_input['channelId']
+            status_val = 'draft' if post_input.get('saveToDraft') else 'buffer'
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {
+                    'data': {
+                        'createPost': {
+                            '__typename': 'PostActionSuccess',
+                            'post': {
+                                'id': f'buf_post_{ch_id}',
+                                'status': status_val,
+                                'dueAt': post_input.get('dueAt'),
+                            },
+                        },
+                    },
+                },
+            )
+        if 'GetPostStatus' in query:
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {
+                    'data': {
+                        'post': {
+                            'id': 'buf_post_ch_fb_1',
+                            'status': 'sent',
+                            'dueAt': '2026-12-01T15:00:00.000Z',
+                            'sentAt': '2026-12-01T15:01:00.000Z',
+                            'externalLink': 'https://facebook.com/allrisks/posts/123',
+                        },
+                    },
+                },
+            )
+        raise AssertionError(f'Unexpected Buffer query: {query}')
+
+    monkeypatch.setattr(buffer_service.requests, 'post', fake_buffer_post)
+
+    # Connect per-user Buffer API key
+    connect = client.post(
+        '/api/integrations/buffer/connect',
+        headers=auth_headers,
+        json={'api_key': 'buf_test_secret_key_999'},
+    )
+    assert connect.status_code == 200, connect.get_json()
+    conn_data = connect.get_json()
+    assert conn_data['connected'] is True
+    assert conn_data['publish_now_enabled'] is False
+    assert [ch['service'] for ch in conn_data['channels']] == ['facebook', 'instagram']
+    assert 'buf_test_secret_key_999' not in str(conn_data)
+
+    # Other user does not share Buffer connection
+    other_user = make_user(email='buffer-other@example.test')
+    other_headers = {'Authorization': f'Bearer {generate_token(other_user)}'}
+    assert client.get('/api/social-content/buffer/channels', headers=other_headers).get_json()['data']['connected'] is False
+
+    # Create a text-only draft first; Instagram should require an image
+    text_draft = client.post(
+        '/api/social-content/drafts',
+        headers=auth_headers,
+        json={'title': 'Text only', 'caption': 'Hello Ontario!', 'platforms': ['instagram']},
+    ).get_json()['data']
+    ig_no_img = client.post(
+        f"/api/social-content/drafts/{text_draft['id']}/send-to-buffer",
+        headers=auth_headers,
+        json={'channel_ids': ['ch_ig_1'], 'mode': 'draft'},
+    )
+    assert ig_no_img.status_code == 422
+
+    # Immediate publish mode (share_now) is rejected both at API schema and service level
+    share_now_attempt = client.post(
+        f"/api/social-content/drafts/{text_draft['id']}/send-to-buffer",
+        headers=auth_headers,
+        json={'channel_ids': ['ch_fb_1'], 'mode': 'share_now'},
+    )
+    assert share_now_attempt.status_code == 422
+    with pytest.raises(buffer_service.BufferIntegrationError) as exc_info:
+        buffer_service.create_post(
+            'buf_test_secret_key_999',
+            channel_id='ch_fb_1',
+            text='Hello',
+            service='facebook',
+            mode='share_now',
+        )
+    assert exc_info.value.status_code == 403
+
+    # Upload an image and create a draft targeting Facebook & Instagram
+    uploaded = client.post(
+        '/api/social-content/assets',
+        headers=auth_headers,
+        data={'file': (image_file(), 'winter-home.png')},
+        content_type='multipart/form-data',
+    ).get_json()['data']
+    draft = client.post(
+        '/api/social-content/drafts',
+        headers=auth_headers,
+        json={
+            'title': 'Winter coverage tips',
+            'caption': 'Review your home insurance before snow season.',
+            'platforms': ['facebook', 'instagram'],
+            'asset_id': uploaded['id'],
+            'status': 'ready',
+        },
+    ).get_json()['data']
+
+    # Send to Buffer as Draft first
+    sent_draft = client.post(
+        f"/api/social-content/drafts/{draft['id']}/send-to-buffer",
+        headers=auth_headers,
+        json={'channel_ids': ['ch_fb_1', 'ch_ig_1'], 'mode': 'draft'},
+    )
+    assert sent_draft.status_code == 200, sent_draft.get_json()
+    sent_data = sent_draft.get_json()['data']
+    assert len(sent_data['deliveries']) == 2
+    assert sent_data['draft']['status'] == 'ready'
+    assert len(captured_mutations) == 2
+    assert captured_mutations[0]['saveToDraft'] is True
+    media_url = captured_mutations[0]['assets'][0]['image']['url']
+    assert media_url.startswith('https://insurance.kmartel.com/api/social-content/public-media/')
+
+    # Tokenized public media endpoint serves image without auth; unknown tokens 404
+    token = media_url.rsplit('/', 1)[-1]
+    public_resp = client.get(f'/api/social-content/public-media/{token}')
+    assert public_resp.status_code == 200
+    assert public_resp.mimetype == 'image/png'
+    assert client.get('/api/social-content/public-media/invalid_token_value_1234567890').status_code == 404
+
+    # Sync Buffer status marks draft published once all deliveries are sent
+    synced = client.post(
+        f"/api/social-content/drafts/{draft['id']}/sync-buffer-status",
+        headers=auth_headers,
+    )
+    assert synced.status_code == 200, synced.get_json()
+    synced_draft = synced.get_json()['data']
+    assert synced_draft['status'] == 'published'
+    assert synced_draft['published_url'] == 'https://facebook.com/allrisks/posts/123'
+
+    # Disconnect Buffer
+    disc = client.delete('/api/integrations/buffer/disconnect', headers=auth_headers)
+    assert disc.status_code == 200
+    assert client.get('/api/social-content/buffer/channels', headers=auth_headers).get_json()['data']['connected'] is False

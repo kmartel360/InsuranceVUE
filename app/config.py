@@ -84,6 +84,18 @@ class Config:
         "http://localhost:5000/api/copilot/github/callback",
     )
     COPILOT_TOKEN_ENCRYPTION_KEY = os.getenv("COPILOT_TOKEN_ENCRYPTION_KEY", "")
+    INTEGRATION_ENCRYPTION_KEY = os.getenv("INTEGRATION_ENCRYPTION_KEY", "")
+
+    # Buffer & Google Gemini social content integrations
+    PUBLIC_API_URL = os.getenv("PUBLIC_API_URL", "").rstrip("/")
+    BUFFER_ALLOW_PUBLISH_NOW = os.getenv("BUFFER_ALLOW_PUBLISH_NOW", "false").lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_TEXT_MODEL = os.getenv("GEMINI_TEXT_MODEL", "gemini-2.5-flash")
+    GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
 
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 

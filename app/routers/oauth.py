@@ -27,16 +27,27 @@ from app.routers.auth import _set_auth_cookies
 from app.routers.base import create_router
 from app.schemas.auth import MessageResponse
 from app.schemas.oauth import (
+    BufferConnectRequest,
+    BufferIntegrationStatusResponse,
     CopilotCampaignBriefRequest,
     CopilotCampaignCopyResponse,
+    GeminiConnectRequest,
+    GeminiIntegrationStatusResponse,
     GitHubCopilotConnectUrlResponse,
     GitHubCopilotStatusResponse,
 )
 from app.services.auth.auth_service import generate_access_token, generate_refresh_token
+from app.services.buffer import buffer_service
 from app.services.copilot import campaign_copy_service
 from app.services.copilot import github_oauth_service as github_oauth
+from app.services.gemini import social_generation_service as gemini_service
 from app.services.google import oauth_service
 from app.services.google.logging_setup import get_google_auth_logger
+from app.services.integrations.crypto import (
+    IntegrationCryptoError,
+    encrypt_secret,
+    is_encryption_configured,
+)
 from app.utils.core.audit import create_audit_log
 
 logger = get_logger(__name__)
@@ -506,3 +517,226 @@ def copilot_github_disconnect(
     session.commit()
     logger.info("copilot.github.disconnected", user_id=current_user.id)
     return {"message": "GitHub Copilot account disconnected."}
+
+
+# ===========================================================================
+# Buffer Per-User API Integration (/api/integrations/buffer/*)
+# ===========================================================================
+
+
+@router.get("/api/integrations/buffer/status", response_model=BufferIntegrationStatusResponse)
+def buffer_integration_status(
+    include_channels: bool = Query(default=True),
+    current_user: models.User = Depends(get_current_user),
+) -> Any:
+    connected = bool(current_user.buffer_api_key)
+    channels: list[dict[str, Any]] = []
+    channel_error: str | None = None
+    org_name = current_user.buffer_organization_name
+
+    if connected and include_channels:
+        try:
+            api_key = buffer_service.get_user_buffer_api_key(current_user)
+            info = buffer_service.validate_and_list_channels(api_key, supported_only=True)
+            channels = info["channels"]
+            org_name = info["organization_name"] or org_name
+        except buffer_service.BufferIntegrationError as exc:
+            channel_error = str(exc)
+
+    return {
+        "configured": is_encryption_configured(),
+        "connected": connected,
+        "organization_name": org_name,
+        "connected_at": (
+            current_user.buffer_connected_at.isoformat()
+            if current_user.buffer_connected_at
+            else None
+        ),
+        "publish_now_enabled": bool(get_config("BUFFER_ALLOW_PUBLISH_NOW", False)),
+        "channels": channels,
+        "channel_error": channel_error,
+    }
+
+
+@router.post("/api/integrations/buffer/connect", response_model=BufferIntegrationStatusResponse)
+def buffer_integration_connect(
+    payload: BufferConnectRequest,
+    current_user: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    if not is_encryption_configured():
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": "Integration encryption is not configured on the server.",
+            },
+        )
+
+    try:
+        info = buffer_service.validate_and_list_channels(payload.api_key, supported_only=True)
+        encrypted = encrypt_secret(payload.api_key)
+    except buffer_service.BufferIntegrationError as exc:
+        return JSONResponse(status_code=exc.status_code, content={"error": str(exc)})
+    except IntegrationCryptoError as exc:
+        return JSONResponse(status_code=503, content={"error": str(exc)})
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    user = session.get(models.User, current_user.id)
+    if user is None:
+        return JSONResponse(status_code=404, content={"error": "User not found."})
+
+    user.buffer_api_key = encrypted
+    user.buffer_organization_id = info["organization_id"]
+    user.buffer_organization_name = info["organization_name"]
+    user.buffer_connected_at = now
+    create_audit_log(
+        db,
+        operation="connect",
+        entity_type="user_buffer",
+        entity_id=user.id,
+        note=f"Connected Buffer account ({len(info['channels'])} supported channels).",
+    )
+    session.commit()
+    logger.info(
+        "integrations.buffer.connected",
+        user_id=user.id,
+        channel_count=len(info["channels"]),
+    )
+    return {
+        "configured": True,
+        "connected": True,
+        "organization_name": user.buffer_organization_name,
+        "connected_at": user.buffer_connected_at.isoformat(),
+        "publish_now_enabled": bool(get_config("BUFFER_ALLOW_PUBLISH_NOW", False)),
+        "channels": info["channels"],
+        "channel_error": None,
+    }
+
+
+@router.delete("/api/integrations/buffer/disconnect", response_model=MessageResponse)
+def buffer_integration_disconnect(
+    current_user: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    session.execute(
+        sa.update(models.User)
+        .where(models.User.id == current_user.id)
+        .values(
+            buffer_api_key=None,
+            buffer_organization_id=None,
+            buffer_organization_name=None,
+            buffer_connected_at=None,
+        )
+    )
+    create_audit_log(
+        db,
+        operation="disconnect",
+        entity_type="user_buffer",
+        entity_id=current_user.id,
+        note="Buffer account disconnected.",
+    )
+    session.commit()
+    logger.info("integrations.buffer.disconnected", user_id=current_user.id)
+    return {"message": "Buffer account disconnected."}
+
+
+# ===========================================================================
+# Google Gemini Per-User API Integration (/api/integrations/gemini/*)
+# ===========================================================================
+
+
+@router.get("/api/integrations/gemini/status", response_model=GeminiIntegrationStatusResponse)
+def gemini_integration_status(
+    current_user: models.User = Depends(get_current_user),
+) -> Any:
+    try:
+        api_key, source = gemini_service.resolve_gemini_api_key(current_user)
+    except gemini_service.GeminiIntegrationError:
+        api_key, source = None, "none"
+
+    server_key = bool(str(get_config("GEMINI_API_KEY", "") or "").strip())
+    return {
+        "configured": is_encryption_configured() or server_key,
+        "connected": bool(api_key),
+        "source": source,
+        "connected_at": (
+            current_user.gemini_connected_at.isoformat()
+            if current_user.gemini_connected_at and source == "user"
+            else None
+        ),
+        "text_model": gemini_service.get_text_model(),
+        "image_model": gemini_service.get_image_model(),
+    }
+
+
+@router.post("/api/integrations/gemini/connect", response_model=GeminiIntegrationStatusResponse)
+def gemini_integration_connect(
+    payload: GeminiConnectRequest,
+    current_user: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    if not is_encryption_configured():
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": "Integration encryption is not configured on the server.",
+            },
+        )
+
+    try:
+        models_info = gemini_service.validate_api_key(payload.api_key)
+        encrypted = encrypt_secret(payload.api_key)
+    except gemini_service.GeminiIntegrationError as exc:
+        return JSONResponse(status_code=exc.status_code, content={"error": str(exc)})
+    except IntegrationCryptoError as exc:
+        return JSONResponse(status_code=503, content={"error": str(exc)})
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    user = session.get(models.User, current_user.id)
+    if user is None:
+        return JSONResponse(status_code=404, content={"error": "User not found."})
+
+    user.gemini_api_key = encrypted
+    user.gemini_connected_at = now
+    create_audit_log(
+        db,
+        operation="connect",
+        entity_type="user_gemini",
+        entity_id=user.id,
+        note="Connected personal Google Gemini API key.",
+    )
+    session.commit()
+    logger.info("integrations.gemini.connected", user_id=user.id)
+    return {
+        "configured": True,
+        "connected": True,
+        "source": "user",
+        "connected_at": user.gemini_connected_at.isoformat(),
+        "text_model": models_info["text_model"],
+        "image_model": models_info["image_model"],
+    }
+
+
+@router.delete("/api/integrations/gemini/disconnect", response_model=MessageResponse)
+def gemini_integration_disconnect(
+    current_user: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    session.execute(
+        sa.update(models.User)
+        .where(models.User.id == current_user.id)
+        .values(
+            gemini_api_key=None,
+            gemini_connected_at=None,
+        )
+    )
+    create_audit_log(
+        db,
+        operation="disconnect",
+        entity_type="user_gemini",
+        entity_id=current_user.id,
+        note="Google Gemini API key removed.",
+    )
+    session.commit()
+    logger.info("integrations.gemini.disconnected", user_id=current_user.id)
+    return {"message": "Google Gemini API key disconnected."}
