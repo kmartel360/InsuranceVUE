@@ -24,7 +24,7 @@ import {
   documentFieldKind,
   existingInputBindingOptions,
   humanizeFieldName,
-  importReviewedMappings,
+  importTemplateConfiguration,
   indexLabels,
   mappingOptionGroups,
   mappingSuggestions,
@@ -444,12 +444,26 @@ async function importFile(event: Event) {
   importError.value = "";
   try {
     const raw: unknown = JSON.parse(await file.text());
-    const result = importReviewedMappings(raw, props.rows, allowed.value);
-    const nextBlanks = props.blankFields.filter(
-      (target) => !result.rows.some((row) => row.target === target && row.source !== null),
+    const result = importTemplateConfiguration(
+      raw,
+      props.rows,
+      props.inputFields,
+      props.blankFields,
+      props.catalogue,
+      props.purpose,
+      props.fileType,
     );
-    emitState(result.rows, props.inputFields, nextBlanks);
-    importMessage.value = `${result.added} mappings imported; ${result.skipped} skipped. Review and Save to apply.`;
+    emitState(result.rows, result.inputs, result.blankFields);
+    const parts = [
+      `${result.addedMappings} ${result.addedMappings === 1 ? "mapping" : "mappings"}`,
+      ...(result.addedInputs > 0
+        ? [`${result.addedInputs} ${result.addedInputs === 1 ? "question" : "questions"}`]
+        : []),
+      ...(result.addedBlanks > 0
+        ? [`${result.addedBlanks} blank ${result.addedBlanks === 1 ? "field" : "fields"}`]
+        : []),
+    ];
+    importMessage.value = `Imported ${parts.join(", ")}${result.skippedMappings > 0 ? ` (${result.skippedMappings} skipped)` : ""}. Review and click Save changes.`;
   } catch (cause) {
     importError.value =
       cause instanceof Error ? cause.message : "The mapping file could not be read.";
@@ -469,7 +483,7 @@ const overflowItems = computed(() => {
   }
   if (props.fileType === "pdf_form") {
     items.push({
-      label: "Import mappings (JSON)",
+      label: "Import template JSON",
       icon: "pi pi-upload",
       command: () => importInput.value?.click(),
     });

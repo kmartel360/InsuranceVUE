@@ -83,6 +83,57 @@ class DocumentService(FileStorageService):
         'ods':  {'application/vnd.oasis.opendocument.spreadsheet', 'application/zip'},
     }
 
+    # Canonical safe MIME types by allowlisted extension (never trust client Content-Type).
+    CANONICAL_MIME_BY_EXTENSION: dict[str, str] = {
+        'pdf':  'application/pdf',
+        'jpg':  'image/jpeg',
+        'jpeg': 'image/jpeg',
+        'png':  'image/png',
+        'gif':  'image/gif',
+        'bmp':  'image/bmp',
+        'webp': 'image/webp',
+        'tif':  'image/tiff',
+        'tiff': 'image/tiff',
+        'doc':  'application/msword',
+        'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'xls':  'application/vnd.ms-excel',
+        'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'txt':  'text/plain',
+        'csv':  'text/csv',
+        'odt':  'application/vnd.oasis.opendocument.text',
+        'ods':  'application/vnd.oasis.opendocument.spreadsheet',
+    }
+
+    # Only these MIME types are safe to render inline in a browser tab.
+    SAFE_INLINE_MIME_TYPES: frozenset[str] = frozenset({
+        'application/pdf',
+        'image/jpeg',
+        'image/png',
+        'image/gif',
+        'image/webp',
+    })
+
+    @classmethod
+    def resolve_safe_mime_type(
+        cls,
+        extension: str,
+        file_path: Path | None = None,
+    ) -> str:
+        """Derive a trusted MIME type from extension + libmagic (never client headers)."""
+        ext = extension.lstrip('.').lower()
+        canonical = cls.CANONICAL_MIME_BY_EXTENSION.get(ext, 'application/octet-stream')
+        if _MAGIC_AVAILABLE and file_path is not None and file_path.is_file():
+            try:
+                with open(file_path, 'rb') as fh:
+                    header = fh.read(2048)
+                detected = _magic.from_buffer(header, mime=True)
+                allowed = cls.EXTENSION_MIME_MAP.get(ext, set())
+                if detected in allowed and detected != 'application/zip':
+                    return detected
+            except OSError:
+                pass
+        return canonical
+
     # ------------------------------------------------------------------
     # Runtime settings
     # ------------------------------------------------------------------
@@ -213,7 +264,7 @@ class DocumentService(FileStorageService):
             stored_filename=stored_filename,
             file_path=str(relative_path),
             file_size=file_size,
-            mime_type=file.content_type or f'application/{extension}',
+            mime_type=cls.resolve_safe_mime_type(extension, full_path),
             uploaded_by=uploaded_by or 'system',
             uploaded_at=date.today(),
             notes=notes,
@@ -298,7 +349,7 @@ class DocumentService(FileStorageService):
             stored_filename=stored_filename,
             file_path=str(file_path.relative_to(cls.PROJECT_ROOT)),
             file_size=file_path.stat().st_size,
-            mime_type=file.content_type or 'application/octet-stream',
+            mime_type=cls.resolve_safe_mime_type(extension, file_path),
             uploaded_by=uploaded_by,
             notes=notes,
         )

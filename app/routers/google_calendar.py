@@ -68,8 +68,16 @@ def get_auth_url(
         )
 
     state = oauth_service.make_state_token(user.id, purpose="connect")
-    auth_url = oauth_service.build_auth_url(state)
-    return {"success": True, "auth_url": auth_url}
+    state_payload = oauth_service.verify_state_token(state) or {}
+    code_verifier = oauth_service.make_pkce_verifier()
+    auth_url = oauth_service.build_auth_url(state, code_verifier=code_verifier)
+    resp = JSONResponse(content={"success": True, "auth_url": auth_url})
+    oauth_service.set_oauth_state_cookie(
+        resp,
+        str(state_payload.get("nonce") or ""),
+        code_verifier=code_verifier,
+    )
+    return resp
 
 
 @router.get("/status", response_model=GoogleCalendarStatusResponse)

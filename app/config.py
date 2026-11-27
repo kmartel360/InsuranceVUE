@@ -28,16 +28,33 @@ def is_development_env() -> bool:
     return get_app_env() == "development"
 
 
+def is_testing_env() -> bool:
+    """Return True when running under automated tests."""
+    return (
+        get_app_env() == "testing"
+        or bool(os.getenv("PYTEST_CURRENT_TEST"))
+        or os.getenv("TESTING", "").strip().lower() in ("1", "true", "yes")
+    )
+
+
+_WEAK_SECRET_KEYS = frozenset({"", "change-me-dev-only", "change-me", "secret", "dev"})
+
+
+def validate_secret_key(secret_key: str, *, app_env: str | None = None) -> None:
+    """Fail closed if SECRET_KEY is missing, weak, or <32 chars outside dev/testing."""
+    env = (app_env if app_env is not None else get_app_env()).strip().lower()
+    if env in ("development", "testing") or (app_env is None and is_testing_env()):
+        return
+    if secret_key.strip() in _WEAK_SECRET_KEYS or len(secret_key.strip()) < 32:
+        raise ValueError(
+            f"CRITICAL: SECRET_KEY is missing or weak for APP_ENV='{env}'. "
+            "Configure a random SECRET_KEY of at least 32 characters."
+        )
+
+
 class Config:
     _secret_key = os.getenv("SECRET_KEY", "change-me-dev-only")
-    if get_app_env() == "production" and _secret_key in (
-        "change-me-dev-only",
-        "change-me",
-        "",
-    ):
-        raise ValueError(
-            "CRITICAL: SECRET_KEY is not set. Configure the SECRET_KEY environment variable."
-        )
+    validate_secret_key(_secret_key)
     SECRET_KEY = _secret_key
 
     # Cookie security — httpOnly auth cookies

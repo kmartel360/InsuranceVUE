@@ -1,0 +1,159 @@
+{
+  "name": "Economical / Definity Scheduled Payments Plan (2024)",
+  "description": "Economical Insurance (Definity) Scheduled Payments Plan Authorization Form \u2014 2-page edition (5236-102024).",
+  "purpose": "insurer_form",
+  "selection_type": "policy",
+  "contract_type": null,
+  "line_of_business_id": null,
+  "field_mappings": {
+    "first_policy_number": "policy.policy_number",
+    "payor_name": "policy.named_insureds_display",
+    "insured_address": "addresses.mailing.address1",
+    "insured_city": "addresses.mailing.city",
+    "insured_province": "addresses.mailing.province",
+    "insured_postal_code": "addresses.mailing.postal_code",
+    "product_personal_property": "input.product_personal_property",
+    "product_personal_auto": "input.product_personal_auto",
+    "product_irca": "input.product_irca",
+    "broker_number": "input.broker_number",
+    "second_policy_number": "input.second_policy_number",
+    "preferred_withdrawal_day": "input.preferred_withdrawal_day",
+    "financial_institution": "input.financial_institution",
+    "financial_institution_branch_address": "input.financial_institution_branch_address",
+    "bank_number": "input.bank_number",
+    "transit_number": "input.transit_number",
+    "account_number": "input.account_number"
+  },
+  "input_fields": [
+    {
+      "key": "product_personal_property",
+      "label": "Personal property",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Policy & schedule",
+      "width": "third"
+    },
+    {
+      "key": "product_personal_auto",
+      "label": "Personal auto",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Policy & schedule",
+      "width": "third"
+    },
+    {
+      "key": "product_irca",
+      "label": "IRCA",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Policy & schedule",
+      "width": "third"
+    },
+    {
+      "key": "broker_number",
+      "label": "Broker number",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Policy & schedule",
+      "width": "half"
+    },
+    {
+      "key": "second_policy_number",
+      "label": "Second policy number (optional)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Policy & schedule",
+      "width": "half"
+    },
+    {
+      "key": "preferred_withdrawal_day",
+      "label": "Scheduled withdrawal day (1\u201331)",
+      "type": "number",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Policy & schedule",
+      "width": "half",
+      "min": 1,
+      "max": 31,
+      "integer": true
+    },
+    {
+      "key": "financial_institution",
+      "label": "Name of financial institution (Canadian only)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "full",
+      "help_text": "Bank details are printed on the PDF only and are never saved."
+    },
+    {
+      "key": "financial_institution_branch_address",
+      "label": "Address of financial institution branch",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "full"
+    },
+    {
+      "key": "bank_number",
+      "label": "Financial institution # (3 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third"
+    },
+    {
+      "key": "transit_number",
+      "label": "Transit # (5 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third"
+    },
+    {
+      "key": "account_number",
+      "label": "Account # (up to 14 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third"
+    }
+  ],
+  "blank_fields": [
+    "signature_date",
+    "account_holder_signature_1",
+    "account_holder_signature_2"
+  ]
+}

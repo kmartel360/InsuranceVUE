@@ -101,21 +101,25 @@ class FileStorageService:
             policy_number: Optional — creates a policy-specific sub-folder;
                 ``general`` is used when omitted.
         """
+        from app.utils.uploads import secure_filename
+
+        safe_code = secure_filename(client_customer_code) or "unknown"
         if client_name:
             sanitized = cls.sanitize_client_name(client_name)
-            dir_name = f"{sanitized}_{client_customer_code}"  # name first, code suffix
+            dir_name = f"{sanitized}_{safe_code}"  # name first, code suffix
         else:
-            dir_name = client_customer_code  # fallback when no name is available
+            dir_name = safe_code  # fallback when no name is available
 
+        base_dir = cls._get_upload_dir()
         if policy_number:
-            policy_folder = (
-                policy_number
-                .replace('/', '_')
-                .replace('\\', '_')
-                .replace(' ', '_')
-            )
-            return cls._get_upload_dir() / dir_name / policy_folder
-        return cls._get_upload_dir() / dir_name / 'general'
+            policy_folder = secure_filename(policy_number) or "general"
+            candidate = base_dir / dir_name / policy_folder
+        else:
+            candidate = base_dir / dir_name / 'general'
+
+        if not candidate.resolve().is_relative_to(base_dir.resolve()):
+            raise ValueError("Invalid client document directory path")
+        return candidate
 
     # ------------------------------------------------------------------
     # Directory / permission helpers
@@ -133,7 +137,7 @@ class FileStorageService:
         """
         directory_path.mkdir(parents=True, exist_ok=True)
         try:
-            os.chmod(directory_path, 0o777)
+            os.chmod(directory_path, 0o770)
             puid = os.environ.get('PUID')
             pgid = os.environ.get('PGID')
             if puid and pgid:
@@ -144,14 +148,14 @@ class FileStorageService:
 
     @classmethod
     def set_file_permissions(cls, path: Path) -> None:
-        """Apply ``0o666`` permissions and PUID/PGID ownership to *path*.
+        """Apply ``0o660`` permissions and PUID/PGID ownership to *path*.
 
         Call this after writing any file into managed storage so it is
-        accessible by the app user and not locked to root in Docker.
+        accessible by the app user/group without being world-writable.
         Silently ignored on Windows dev machines where ``os.chown`` is absent.
         """
         try:
-            os.chmod(path, 0o666)
+            os.chmod(path, 0o660)
             puid = os.environ.get('PUID')
             pgid = os.environ.get('PGID')
             if puid and pgid:

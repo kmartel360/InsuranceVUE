@@ -42,7 +42,7 @@ from app.schemas.document_templates import (
     TemplateSuggestResponse,
     TemplateTableFieldsResponse,
 )
-from app.services.auth.rbac import account_in_scope
+from app.services.auth.rbac import account_in_scope, member_in_scope
 from app.utils.core.audit import create_audit_log
 from app.utils.documents.field_resolver import FieldResolver
 from app.utils.documents.template_service import TemplateService
@@ -524,13 +524,23 @@ def suggest_template_field_mappings(
 def generate_document_from_template(
     template_id: int,
     payload: GenerateTemplateDocumentRequest,
-    actor: models.User = Depends(get_current_user),
+    actor: models.User = Depends(require_permission("documents.generate")),
     session: Session = Depends(get_db),
 ) -> GenerateTemplateDocumentEnvelope | JSONResponse:
     if payload.client_code:
         account = session.get(models.Account, payload.client_code)
         if account is None or not account_in_scope(actor, account):
             return JSONResponse({"error": "Account not found"}, status_code=404)
+
+    if payload.policy_id is not None:
+        quote = session.get(models.PolicyRewriteQuote, payload.policy_id)
+        if quote is None:
+            return JSONResponse({"error": "Policy not found"}, status_code=404)
+        if payload.client_code and quote.client_customer_code != payload.client_code:
+            return JSONResponse({"error": "Policy not found"}, status_code=404)
+        policy_account = session.get(models.Account, quote.client_customer_code)
+        if policy_account is None or not account_in_scope(actor, policy_account):
+            return JSONResponse({"error": "Policy not found"}, status_code=404)
 
     cert_holder_id: int | None = None
     if isinstance(payload.certificate_holder, dict):
@@ -545,6 +555,11 @@ def generate_document_from_template(
         named_insured_id = int(raw_id) if raw_id is not None else None
     elif payload.named_insured is not None:
         named_insured_id = payload.named_insured.id
+
+    if named_insured_id is not None:
+        member = session.get(models.AccountMember, named_insured_id)
+        if member is not None and not member_in_scope(actor, member, session=session):
+            return JSONResponse({"error": "Named insured not found"}, status_code=404)
 
     try:
         document: Any = TemplateService.generate_document(

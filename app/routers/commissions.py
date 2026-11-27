@@ -33,7 +33,7 @@ from app.schemas.commissions import (
     EndCompanyAgreementRequest,
 )
 from app.services.auth.permissions import user_has_permission
-from app.services.auth.rbac import user_is_admin
+from app.services.auth.rbac import get_account_branch_scope, user_is_admin
 from app.services.commissions.agreement_service import (
     CommissionAgreementServiceError,
     check_agreement_conflicts,
@@ -80,14 +80,18 @@ def _parse_optional_bool(raw: str | None) -> bool | None:
     return None
 
 
-async def _require_adjustment_manager(
-    user: models.User = Depends(get_current_user),
-) -> models.User:
-    if (
+def _can_manage_adjustments(user: models.User) -> bool:
+    return (
         user_is_admin(user)
         or user_has_permission(user, "statements.manage")
         or user_has_permission(user, "commissions.manage")
-    ):
+    )
+
+
+async def _require_adjustment_manager(
+    user: models.User = Depends(get_current_user),
+) -> models.User:
+    if _can_manage_adjustments(user):
         return user
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
@@ -285,15 +289,29 @@ def list_earnings_adjustments(
     fiscal_year: int | None = Query(default=None, ge=1990, le=2100),
     user_id: int | None = Query(default=None, ge=1),
     branch_id: int | None = Query(default=None, ge=1),
-    _user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_permission("commissions.read")),
     session: Session = Depends(get_db),
 ) -> Any:
+    effective_user_id = user_id
+    if not _can_manage_adjustments(current_user):
+        if user_id is not None and user_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"success": False, "error": "You may only view your own earnings adjustments."},
+            )
+        if branch_id is not None and branch_id not in get_account_branch_scope(current_user):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"success": False, "error": "Branch access denied."},
+            )
+        effective_user_id = current_user.id
+
     try:
         rows = list_adjustments(
             session,
             payment_month=payment_month,
             fiscal_year=fiscal_year,
-            user_id=user_id,
+            user_id=effective_user_id,
             branch_id=branch_id,
         )
     except EarningsAdjustmentServiceError as exc:
@@ -329,13 +347,18 @@ def create_earnings_adjustment(
 @router.get("/earnings-adjustments/{adjustment_id}", response_model=EarningsAdjustmentEnvelope)
 def get_earnings_adjustment(
     adjustment_id: int,
-    _user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_permission("commissions.read")),
     session: Session = Depends(get_db),
 ) -> Any:
     try:
         row = get_adjustment(session, adjustment_id)
     except EarningsAdjustmentServiceError as exc:
         return _handle_adjustment_error(exc)
+    if not _can_manage_adjustments(current_user) and row.get("user_id") != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"success": False, "error": "Access denied."},
+        )
     return {"success": True, "data": row}
 
 

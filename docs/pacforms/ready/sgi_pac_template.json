@@ -1,0 +1,218 @@
+{
+  "name": "SGI CANADA Monthly Pay Authorization Form",
+  "description": "SGI CANADA Monthly Pay Authorization Form (8327-1 | 08/2018).",
+  "purpose": "insurer_form",
+  "selection_type": "policy",
+  "contract_type": null,
+  "line_of_business_id": null,
+  "field_mappings": {
+    "insured_name": "policy.named_insureds_display",
+    "mailing_address": "addresses.mailing.address1",
+    "insured_city": "addresses.mailing.city",
+    "insured_province": "addresses.mailing.province",
+    "insured_postal_code": "addresses.mailing.postal_code",
+    "broker_name": "policy.brokerage_name",
+    "broker_address": "addresses.branch.street_display",
+    "broker_city": "addresses.branch.city",
+    "broker_province": "addresses.branch.province",
+    "broker_postal_code": "addresses.branch.postal_code",
+    "producer_name": "policy.broker_name",
+    "broker_phone": "policy.broker_phone",
+    "broker_entry_date": {
+      "source": "policy.generation_date",
+      "format": "date"
+    },
+    "broker_number_1": "input.broker_number_1",
+    "broker_number_2": "input.broker_number_2",
+    "row1_insured_if_different": "input.row1_insured_if_different",
+    "row1_policy_number": "policy.policy_number",
+    "row1_product_type": "line.name",
+    "row1_premium": {
+      "source": "policy.premium",
+      "format": "currency"
+    },
+    "row1_effective_date": {
+      "source": "policy.effective_date",
+      "format": "date"
+    },
+    "row2_insured_if_different": "input.row2_insured_if_different",
+    "row2_policy_number": "input.row2_policy_number",
+    "row2_product_type": "input.row2_product_type",
+    "row2_premium": {
+      "source": "input.row2_premium",
+      "format": "currency"
+    },
+    "row2_effective_date": {
+      "source": "input.row2_effective_date",
+      "format": "date"
+    },
+    "new_request": "input.new_request",
+    "change_of_existing_info": "input.change_of_existing_info",
+    "down_payment_amount": {
+      "source": "input.down_payment_amount",
+      "format": "currency"
+    },
+    "monthly_withdrawal_amount": {
+      "source": "input.monthly_withdrawal_amount",
+      "format": "currency"
+    },
+    "preferred_withdrawal_day": "input.preferred_withdrawal_day"
+  },
+  "input_fields": [
+    {
+      "key": "new_request",
+      "label": "New request",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Request & monthly payment",
+      "width": "half"
+    },
+    {
+      "key": "change_of_existing_info",
+      "label": "Change of existing information",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Request & monthly payment",
+      "width": "half"
+    },
+    {
+      "key": "down_payment_amount",
+      "label": "Down payment ($)",
+      "type": "number",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Request & monthly payment",
+      "width": "third",
+      "min": 0,
+      "integer": false
+    },
+    {
+      "key": "monthly_withdrawal_amount",
+      "label": "Monthly withdrawal ($)",
+      "type": "number",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Request & monthly payment",
+      "width": "third",
+      "min": 0,
+      "integer": false
+    },
+    {
+      "key": "preferred_withdrawal_day",
+      "label": "Preferred withdrawal day (1\u201328)",
+      "type": "number",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Request & monthly payment",
+      "width": "third",
+      "min": 1,
+      "max": 28,
+      "integer": true
+    },
+    {
+      "key": "row1_insured_if_different",
+      "label": "Insured (if different from bank account holder)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Request & monthly payment",
+      "width": "full"
+    },
+    {
+      "key": "broker_number_1",
+      "label": "Broker # \u2014 prefix (4 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Broker entry",
+      "width": "half"
+    },
+    {
+      "key": "broker_number_2",
+      "label": "Broker # \u2014 suffix (2 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Broker entry",
+      "width": "half"
+    },
+    {
+      "key": "row2_insured_if_different",
+      "label": "Insured (row 2, if different)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Second policy (optional)",
+      "width": "full"
+    },
+    {
+      "key": "row2_policy_number",
+      "label": "Policy number (row 2)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Second policy (optional)",
+      "width": "half"
+    },
+    {
+      "key": "row2_product_type",
+      "label": "Product type (row 2)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Second policy (optional)",
+      "width": "half"
+    },
+    {
+      "key": "row2_premium",
+      "label": "Premium ($, row 2)",
+      "type": "number",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Second policy (optional)",
+      "width": "half",
+      "min": 0,
+      "integer": false
+    },
+    {
+      "key": "row2_effective_date",
+      "label": "Effective date (row 2)",
+      "type": "date",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Second policy (optional)",
+      "width": "half"
+    }
+  ],
+  "blank_fields": [
+    "authorization_date"
+  ]
+}

@@ -19,9 +19,9 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 import models
-from app.config import get_config
+from app.config import get_config, is_development_env
 from app.extensions import db
-from app.fastapi_deps import get_current_user, get_db
+from app.fastapi_deps import get_current_user, get_db, resolve_user_from_request
 from app.observability import bind_actor, get_logger
 from app.routers.auth import _set_auth_cookies
 from app.routers.base import create_router
@@ -35,6 +35,7 @@ from app.schemas.oauth import (
     GitHubCopilotStatusResponse,
 )
 from app.services.auth.auth_service import generate_access_token, generate_refresh_token
+from app.services.auth.rate_limit import rate_limit
 from app.services.buffer import buffer_service
 from app.services.copilot import github_oauth_service as github_oauth
 from app.services.gemini import social_generation_service as gemini_service
@@ -66,7 +67,11 @@ def _copilot_frontend_redirect(result: str) -> str:
 # ===========================================================================
 
 
-@router.get("/auth/google/callback", include_in_schema=False)
+@router.get(
+    "/auth/google/callback",
+    include_in_schema=False,
+    dependencies=[Depends(rate_limit("auth.google.callback", limits=((30, 60),)))],
+)
 def google_oauth_callback(
     request: Request,
     error: str | None = Query(default=None),
@@ -75,7 +80,8 @@ def google_oauth_callback(
     session: Session = Depends(get_db),
 ) -> RedirectResponse:
     """Handle redirect from Google — dispatches by signed ``state.purpose``."""
-    os.environ.setdefault("OAUTHLIB_INSECURE_TRANSPORT", "1")
+    if is_development_env() or get_config("TESTING"):
+        os.environ.setdefault("OAUTHLIB_INSECURE_TRANSPORT", "1")
     os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
     frontend_base = _google_frontend_base()
@@ -90,38 +96,103 @@ def google_oauth_callback(
     if error:
         logger.warning("auth.google.callback.denied", error=error)
         gauth_log.warning("oauth_callback: Google returned error=%s", error)
-        return RedirectResponse(
+        resp = RedirectResponse(
             url=f"{frontend_base}/account-settings?google_error=access_denied",
             status_code=status.HTTP_302_FOUND,
         )
+        oauth_service.clear_oauth_state_cookie(resp)
+        return resp
 
     if not code or not state:
         logger.warning("auth.google.callback.missing_params", has_code=bool(code), has_state=bool(state))
         gauth_log.error("oauth_callback: missing code or state (code_present=%s state_present=%s)", bool(code), bool(state))
-        return RedirectResponse(
+        resp = RedirectResponse(
             url=f"{frontend_base}/account-settings?google_error=invalid_response",
             status_code=status.HTTP_302_FOUND,
         )
+        oauth_service.clear_oauth_state_cookie(resp)
+        return resp
 
     state_payload = oauth_service.verify_state_token(state)
     if not state_payload:
         logger.warning("auth.google.callback.invalid_state")
         gauth_log.error("oauth_callback: invalid or expired state token (state_len=%s)", len(state))
-        return RedirectResponse(
+        resp = RedirectResponse(
             url=f"{frontend_base}/account-settings?google_error=state_invalid",
             status_code=status.HTTP_302_FOUND,
         )
+        oauth_service.clear_oauth_state_cookie(resp)
+        return resp
 
     purpose = str(state_payload.get("purpose") or "connect")
     raw_uid = state_payload.get("user_id")
     user_id = int(raw_uid) if isinstance(raw_uid, int) else None
+    state_nonce = str(state_payload.get("nonce") or "")
+    cookie_ok, code_verifier = oauth_service.verify_oauth_cookie_value(
+        request.cookies.get(oauth_service.OAUTH_STATE_COOKIE),
+        state_nonce,
+    )
+    if not cookie_ok:
+        logger.warning("auth.google.callback.cookie_mismatch", purpose=purpose)
+        err_url = (
+            f"{frontend_base}/login?google_error=state_invalid"
+            if purpose == "login"
+            else f"{frontend_base}/account-settings?google_error=state_invalid"
+        )
+        resp = RedirectResponse(url=err_url, status_code=status.HTTP_302_FOUND)
+        oauth_service.clear_oauth_state_cookie(resp)
+        return resp
+
+    # If the browser carries an authenticated session cookie on a link/connect flow,
+    # ensure the logged-in user matches the state's user_id to prevent cross-account linking.
+    if purpose in ("login_link", "connect") and user_id is not None:
+        cookie_user = resolve_user_from_request(request, session)
+        if cookie_user is not None and cookie_user.id != user_id:
+            logger.warning("auth.google.callback.actor_mismatch", purpose=purpose)
+            resp = RedirectResponse(
+                url=f"{frontend_base}/account-settings?google_error=state_invalid",
+                status_code=status.HTTP_302_FOUND,
+            )
+            oauth_service.clear_oauth_state_cookie(resp)
+            return resp
+
+    nonce_fresh = oauth_service.consume_oauth_nonce(state_nonce)
+    if not nonce_fresh:
+        if purpose == "connect" and user_id is not None:
+            existing_user = session.get(models.User, user_id)
+            if existing_user and existing_user.google_calendar_refresh_token:
+                resp = RedirectResponse(
+                    url=f"{frontend_base}/account-settings?google_connected=1",
+                    status_code=status.HTTP_302_FOUND,
+                )
+                oauth_service.clear_oauth_state_cookie(resp)
+                return resp
+        logger.warning("auth.google.callback.state_replayed", purpose=purpose)
+        err_url = (
+            f"{frontend_base}/login?google_error=state_invalid"
+            if purpose == "login"
+            else f"{frontend_base}/account-settings?google_error=state_invalid"
+        )
+        resp = RedirectResponse(url=err_url, status_code=status.HTTP_302_FOUND)
+        oauth_service.clear_oauth_state_cookie(resp)
+        return resp
+
     gauth_log.info("oauth_callback: dispatching purpose=%s user_id=%s", purpose, user_id)
 
     if purpose == "login_link":
-        return _handle_google_login_link(session, code, state, user_id, frontend_base)
-    if purpose == "login":
-        return _handle_google_login(session, code, state, frontend_base)
-    return _handle_google_connect(session, code, state, user_id, frontend_base)
+        resp = _handle_google_login_link(
+            session, code, state, user_id, frontend_base, code_verifier=code_verifier
+        )
+    elif purpose == "login":
+        resp = _handle_google_login(
+            session, code, state, frontend_base, code_verifier=code_verifier
+        )
+    else:
+        resp = _handle_google_connect(
+            session, code, state, user_id, frontend_base, code_verifier=code_verifier
+        )
+    oauth_service.clear_oauth_state_cookie(resp)
+    return resp
 
 
 def _handle_google_connect(
@@ -130,6 +201,8 @@ def _handle_google_connect(
     state: str,
     user_id: int | None,
     frontend_base: str,
+    *,
+    code_verifier: str | None = None,
 ) -> RedirectResponse:
     gauth_log = get_google_auth_logger()
     user = session.get(models.User, user_id) if user_id else None
@@ -141,9 +214,14 @@ def _handle_google_connect(
         )
 
     try:
-        creds = oauth_service.exchange_code_for_credentials(code, state)
-        user.google_calendar_access_token = creds.token
-        user.google_calendar_refresh_token = creds.refresh_token
+        if code_verifier:
+            creds = oauth_service.exchange_code_for_credentials(
+                code, state, code_verifier=code_verifier
+            )
+        else:
+            creds = oauth_service.exchange_code_for_credentials(code, state)
+        user.google_calendar_access_token = oauth_service.encrypt_google_token(creds.token)
+        user.google_calendar_refresh_token = oauth_service.encrypt_google_token(creds.refresh_token)
         user.google_calendar_token_expiry = creds.expiry
 
         try:
@@ -184,7 +262,7 @@ def _handle_google_connect(
         logger.exception("auth.google.connect.failed", user_id=user_id, exc_type=exc_type)
         gauth_log.exception("_handle_connect_callback: token exchange FAILED user=%s exc_type=%s", user_id, exc_type)
         return RedirectResponse(
-            url=f"{frontend_base}/account-settings?google_error=token_exchange_failed&hint={exc_type}",
+            url=f"{frontend_base}/account-settings?google_error=token_exchange_failed",
             status_code=status.HTTP_302_FOUND,
         )
 
@@ -200,6 +278,8 @@ def _handle_google_login_link(
     state: str,
     user_id: int | None,
     frontend_base: str,
+    *,
+    code_verifier: str | None = None,
 ) -> RedirectResponse:
     gauth_log = get_google_auth_logger()
     user = session.get(models.User, user_id) if user_id else None
@@ -211,7 +291,14 @@ def _handle_google_login_link(
         )
 
     try:
-        creds = oauth_service.exchange_code_for_credentials(code, state, scopes=oauth_service.LOGIN_SCOPES)
+        if code_verifier:
+            creds = oauth_service.exchange_code_for_credentials(
+                code, state, scopes=oauth_service.LOGIN_SCOPES, code_verifier=code_verifier
+            )
+        else:
+            creds = oauth_service.exchange_code_for_credentials(
+                code, state, scopes=oauth_service.LOGIN_SCOPES
+            )
         info = oauth_service.get_userinfo(creds)
         sub = info.get("id")
         email = info.get("email")
@@ -267,10 +354,19 @@ def _handle_google_login(
     code: str,
     state: str,
     frontend_base: str,
+    *,
+    code_verifier: str | None = None,
 ) -> RedirectResponse:
     gauth_log = get_google_auth_logger()
     try:
-        creds = oauth_service.exchange_code_for_credentials(code, state, scopes=oauth_service.LOGIN_SCOPES)
+        if code_verifier:
+            creds = oauth_service.exchange_code_for_credentials(
+                code, state, scopes=oauth_service.LOGIN_SCOPES, code_verifier=code_verifier
+            )
+        else:
+            creds = oauth_service.exchange_code_for_credentials(
+                code, state, scopes=oauth_service.LOGIN_SCOPES
+            )
         info = oauth_service.get_userinfo(creds)
         sub = info.get("id")
     except Exception:
@@ -351,11 +447,19 @@ def copilot_github_connect_url(
             content={"error": "GitHub Copilot integration is not configured."},
         )
     state = github_oauth.make_state_token(current_user.id)
-    return {"auth_url": github_oauth.build_authorization_url(state)}
+    state_payload = github_oauth.verify_state_token(state) or {}
+    resp = JSONResponse(content={"auth_url": github_oauth.build_authorization_url(state)})
+    oauth_service.set_oauth_state_cookie(resp, str(state_payload.get("nonce") or ""))
+    return resp
 
 
-@router.get("/api/copilot/github/callback", include_in_schema=False)
+@router.get(
+    "/api/copilot/github/callback",
+    include_in_schema=False,
+    dependencies=[Depends(rate_limit("auth.copilot.callback", limits=((30, 60),)))],
+)
 def copilot_github_callback(
+    request: Request,
     error: str | None = Query(default=None),
     code: str = Query(default=""),
     state: str = Query(default=""),
@@ -363,26 +467,55 @@ def copilot_github_callback(
 ) -> RedirectResponse:
     if error:
         logger.warning("copilot.github.callback.denied", error=error)
-        return RedirectResponse(
+        resp = RedirectResponse(
             url=_copilot_frontend_redirect("copilot_error=access_denied"),
             status_code=status.HTTP_302_FOUND,
         )
+        oauth_service.clear_oauth_state_cookie(resp)
+        return resp
 
     state_data = github_oauth.verify_state_token(state) if state else None
     if not code or not state_data:
         logger.warning("copilot.github.callback.invalid_state")
-        return RedirectResponse(
+        resp = RedirectResponse(
             url=_copilot_frontend_redirect("copilot_error=state_invalid"),
             status_code=status.HTTP_302_FOUND,
         )
+        oauth_service.clear_oauth_state_cookie(resp)
+        return resp
+
+    state_nonce = str(state_data.get("nonce") or "")
+    cookie_ok, _ = oauth_service.verify_oauth_cookie_value(
+        request.cookies.get(oauth_service.OAUTH_STATE_COOKIE),
+        state_nonce,
+    )
+    if not cookie_ok or not oauth_service.consume_oauth_nonce(state_nonce):
+        logger.warning("copilot.github.callback.cookie_or_replay_rejected")
+        resp = RedirectResponse(
+            url=_copilot_frontend_redirect("copilot_error=state_invalid"),
+            status_code=status.HTTP_302_FOUND,
+        )
+        oauth_service.clear_oauth_state_cookie(resp)
+        return resp
 
     raw_uid = state_data.get("user_id")
     user = session.get(models.User, int(raw_uid)) if isinstance(raw_uid, int) else None
+    cookie_user = resolve_user_from_request(request, session)
+    if cookie_user is not None and user is not None and cookie_user.id != user.id:
+        logger.warning("copilot.github.callback.actor_mismatch")
+        resp = RedirectResponse(
+            url=_copilot_frontend_redirect("copilot_error=state_invalid"),
+            status_code=status.HTTP_302_FOUND,
+        )
+        oauth_service.clear_oauth_state_cookie(resp)
+        return resp
     if user is None or not user.active:
-        return RedirectResponse(
+        resp = RedirectResponse(
             url=_copilot_frontend_redirect("copilot_error=user_not_found"),
             status_code=status.HTTP_302_FOUND,
         )
+        oauth_service.clear_oauth_state_cookie(resp)
+        return resp
 
     try:
         token_data = github_oauth.exchange_code(code)
@@ -433,10 +566,12 @@ def copilot_github_callback(
         )
 
     logger.info("copilot.github.connected", user_id=user.id, github_username=user.github_copilot_username)
-    return RedirectResponse(
+    resp = RedirectResponse(
         url=_copilot_frontend_redirect("copilot_connected=1"),
         status_code=status.HTTP_302_FOUND,
     )
+    oauth_service.clear_oauth_state_cookie(resp)
+    return resp
 
 
 @router.delete("/api/copilot/github/disconnect", response_model=MessageResponse)

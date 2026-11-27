@@ -4,7 +4,7 @@ set -e
 # Set default values
 PUID=${PUID:-99}
 PGID=${PGID:-100}
-UMASK=${UMASK:-000}
+UMASK=${UMASK:-007}
 
 echo "Starting with PUID=$PUID, PGID=$PGID, UMASK=$UMASK"
 
@@ -35,10 +35,10 @@ else
     echo "WARNING: No custom fonts found. Place .ttf/.otf files in instance/fonts/ on the host."
 fi
 
-# Set ownership and permissions of application directories
+# Set ownership and group-only permissions (no world-writable PII files)
 echo "Setting ownership and permissions of /app directories"
-chown -R $PUID:$PGID /app/instance /app/docs $HOME 2>/dev/null || true
-chmod -R 777 /app/instance /app/docs $HOME 2>/dev/null || true
+chown -R "$PUID:$PGID" /app/instance /app/docs "$HOME" 2>/dev/null || true
+chmod -R u+rwX,g+rwX,o-rwx /app/instance /app/docs "$HOME" 2>/dev/null || true
 
 echo "Running database migrations..."
 if [ "${SKIP_MIGRATIONS}" != "true" ]; then
@@ -111,8 +111,14 @@ if [ $# -gt 0 ] && [ "$(basename "$1")" = "gunicorn" ]; then
     if [ "$rewrote" = true ]; then
         echo "Enforcing ASGI UvicornWorker for gunicorn: ${upgraded[*]}"
     fi
+    if [ "$(id -u)" -eq 0 ] && command -v gosu >/dev/null 2>&1; then
+        exec gosu "$PUID:$PGID" "${upgraded[@]}"
+    fi
     exec "${upgraded[@]}"
 fi
 
-# Execute the command (running as root, but files will be created with proper permissions)
+# Drop privileges from root to PUID:PGID before launching the app process
+if [ "$(id -u)" -eq 0 ] && command -v gosu >/dev/null 2>&1; then
+    exec gosu "$PUID:$PGID" "$@"
+fi
 exec "$@"

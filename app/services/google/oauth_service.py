@@ -21,20 +21,181 @@ access. It shares the same OAuth *callback route* as Calendar/Contacts
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import logging
 import secrets
-from datetime import datetime, timezone
-from typing import NoReturn
+import threading
+import time
+from datetime import UTC, datetime
+from typing import Any, Literal, NoReturn
 
 import jwt
+from cryptography.fernet import Fernet, InvalidToken
 from google.auth.exceptions import RefreshError
 
-from app.config import get_config
+import models
+from app.config import get_config, is_development_env
 from app.extensions import db
 from app.services.google.logging_setup import get_google_auth_logger
-import models
+from app.services.integrations.crypto import (
+    IntegrationCryptoError,
+    decrypt_secret,
+    encrypt_secret,
+    is_encryption_configured,
+)
+from app.services.redis_client import get_redis_client
 
 logger = logging.getLogger(__name__)
+
+_TOKEN_ENC_PREFIX = "enc:v1:"
+OAUTH_STATE_COOKIE = "oauth_state_binding"
+_OAUTH_NONCE_TTL_SECONDS = 660
+_OAUTH_NONCE_REDIS_PREFIX = "insure:oauth_nonce:"
+_consumed_nonces_lock = threading.Lock()
+_consumed_nonces: dict[str, float] = {}
+
+
+def _fallback_google_fernet() -> Fernet:
+    """Derive a deterministic Fernet key from SECRET_KEY when INTEGRATION_ENCRYPTION_KEY is unset."""
+    secret = str(get_config("SECRET_KEY", "") or "dev-fallback-secret")
+    digest = hashlib.sha256(f"google-oauth-token:{secret}".encode()).digest()
+    return Fernet(base64.urlsafe_b64encode(digest))
+
+
+def encrypt_google_token(token: str | None) -> str | None:
+    """Encrypt a Google OAuth token for at-rest database storage."""
+    if not token:
+        return None
+    if token.startswith(_TOKEN_ENC_PREFIX):
+        return token
+    if is_encryption_configured():
+        ciphertext = encrypt_secret(token)
+        return f"{_TOKEN_ENC_PREFIX}{ciphertext}" if ciphertext else None
+    ciphertext = _fallback_google_fernet().encrypt(token.encode("utf-8")).decode("ascii")
+    return f"{_TOKEN_ENC_PREFIX}{ciphertext}"
+
+
+def decrypt_google_token(stored: str | None) -> str | None:
+    """Decrypt a stored Google OAuth token (transparently tolerating legacy plaintext rows)."""
+    if not stored:
+        return None
+    if not stored.startswith(_TOKEN_ENC_PREFIX):
+        return stored
+    raw_ct = stored[len(_TOKEN_ENC_PREFIX):]
+    if is_encryption_configured():
+        try:
+            return decrypt_secret(raw_ct)
+        except IntegrationCryptoError:
+            pass
+    try:
+        return _fallback_google_fernet().decrypt(raw_ct.encode("ascii")).decode("utf-8")
+    except (InvalidToken, UnicodeEncodeError):
+        logger.warning("Failed to decrypt stored Google OAuth token")
+        return None
+
+
+def make_pkce_verifier() -> str:
+    """Generate an RFC 7636 PKCE code_verifier (43-128 URL-safe chars)."""
+    return secrets.token_urlsafe(64)
+
+
+def make_oauth_cookie_value(nonce: str, *, code_verifier: str | None = None) -> str:
+    """Sign an HttpOnly cookie payload binding the browser session to an OAuth state nonce (+ optional PKCE verifier)."""
+    payload: dict[str, Any] = {
+        "nonce": nonce,
+        "exp": datetime.now(UTC).timestamp() + 600,
+    }
+    if code_verifier:
+        payload["cv"] = code_verifier
+    return jwt.encode(payload, get_config("SECRET_KEY"), algorithm="HS256")
+
+
+def verify_oauth_cookie_value(
+    cookie_value: str | None,
+    expected_nonce: str | None,
+) -> tuple[bool, str | None]:
+    """Verify that the HttpOnly OAuth state cookie matches ``expected_nonce``."""
+    if not cookie_value or not expected_nonce:
+        return False, None
+    try:
+        payload = jwt.decode(
+            cookie_value,
+            get_config("SECRET_KEY"),
+            algorithms=["HS256"],
+            options={"require": ["exp", "nonce"]},
+        )
+    except Exception:
+        return False, None
+    cookie_nonce = str(payload.get("nonce") or "")
+    if not cookie_nonce or not hmac.compare_digest(cookie_nonce, str(expected_nonce)):
+        return False, None
+    cv = payload.get("cv")
+    return True, (str(cv) if isinstance(cv, str) and cv else None)
+
+
+def set_oauth_state_cookie(
+    response: Any,
+    nonce: str,
+    *,
+    code_verifier: str | None = None,
+) -> None:
+    """Bind the initiating browser to this OAuth flow via an HttpOnly cookie."""
+    secure = not is_development_env()
+    samesite: Literal["none", "lax"] = "none" if secure else "lax"
+    response.set_cookie(
+        key=OAUTH_STATE_COOKIE,
+        value=make_oauth_cookie_value(nonce, code_verifier=code_verifier),
+        httponly=True,
+        secure=secure,
+        samesite=samesite,
+        max_age=600,
+        path="/",
+    )
+
+
+def clear_oauth_state_cookie(response: Any) -> None:
+    """Expire the short-lived OAuth state cookie after callback completion."""
+    secure = not is_development_env()
+    samesite: Literal["none", "lax"] = "none" if secure else "lax"
+    response.delete_cookie(
+        key=OAUTH_STATE_COOKIE,
+        httponly=True,
+        secure=secure,
+        samesite=samesite,
+        path="/",
+    )
+
+
+def consume_oauth_nonce(nonce: str | None) -> bool:
+    """Atomically mark an OAuth state nonce as consumed. Returns False if already used."""
+    if not nonce:
+        return False
+    client = get_redis_client()
+    if client is not None:
+        try:
+            key = f"{_OAUTH_NONCE_REDIS_PREFIX}{nonce}"
+            created = client.set(key, "1", nx=True, ex=_OAUTH_NONCE_TTL_SECONDS)
+            return bool(created)
+        except Exception:
+            pass
+
+    now = time.monotonic()
+    with _consumed_nonces_lock:
+        expired = [k for k, exp in _consumed_nonces.items() if exp <= now]
+        for k in expired:
+            del _consumed_nonces[k]
+        if nonce in _consumed_nonces:
+            return False
+        _consumed_nonces[nonce] = now + _OAUTH_NONCE_TTL_SECONDS
+        return True
+
+
+def reset_oauth_nonces() -> None:
+    """Clear in-memory consumed OAuth nonces (intended for unit tests)."""
+    with _consumed_nonces_lock:
+        _consumed_nonces.clear()
 
 # Scopes requested when a user connects Google Calendar + Contacts sync.
 CALENDAR_CONTACTS_SCOPES = [
@@ -83,18 +244,22 @@ def _client_config() -> dict:
     }
 
 
-def build_auth_url(state: str, scopes: list[str] = CALENDAR_CONTACTS_SCOPES) -> str:
-    """Build a Google OAuth2 authorization URL for the given scopes."""
+def build_auth_url(
+    state: str,
+    scopes: list[str] = CALENDAR_CONTACTS_SCOPES,
+    *,
+    code_verifier: str | None = None,
+) -> str:
+    """Build a Google OAuth2 authorization URL for the given scopes (with PKCE when verifier supplied)."""
     from google_auth_oauthlib.flow import Flow
 
     gauth_log = get_google_auth_logger()
     gauth_log.debug('build_auth_url: scopes=%s', scopes)
     try:
-        # PKCE disabled: the auth-url build and token exchange happen in separate
-        # HTTP requests (no shared session), so an auto-generated code_verifier here
-        # would never match the one used at exchange time. The client_secret already
-        # secures the exchange since this is a confidential (not public) client.
-        flow = Flow.from_client_config(_client_config(), scopes=scopes, autogenerate_code_verifier=False)
+        flow_kwargs: dict[str, Any] = {"autogenerate_code_verifier": False}
+        if code_verifier:
+            flow_kwargs["code_verifier"] = code_verifier
+        flow = Flow.from_client_config(_client_config(), scopes=scopes, **flow_kwargs)
         flow.redirect_uri = get_config('GOOGLE_REDIRECT_URI', '')
         auth_url, _ = flow.authorization_url(
             access_type='offline',
@@ -109,7 +274,13 @@ def build_auth_url(state: str, scopes: list[str] = CALENDAR_CONTACTS_SCOPES) -> 
         raise
 
 
-def exchange_code_for_credentials(code: str, state: str, scopes: list[str] = CALENDAR_CONTACTS_SCOPES):
+def exchange_code_for_credentials(
+    code: str,
+    state: str,
+    scopes: list[str] = CALENDAR_CONTACTS_SCOPES,
+    *,
+    code_verifier: str | None = None,
+):
     """Exchange an authorization code for Credentials. Raises on failure (caller logs/handles)."""
     from google_auth_oauthlib.flow import Flow
 
@@ -119,7 +290,10 @@ def exchange_code_for_credentials(code: str, state: str, scopes: list[str] = CAL
         scopes, len(code) if code else 0, get_config('GOOGLE_REDIRECT_URI'),
     )
     try:
-        flow = Flow.from_client_config(_client_config(), scopes=scopes, state=state, autogenerate_code_verifier=False)
+        flow_kwargs: dict[str, Any] = {"state": state, "autogenerate_code_verifier": False}
+        if code_verifier:
+            flow_kwargs["code_verifier"] = code_verifier
+        flow = Flow.from_client_config(_client_config(), scopes=scopes, **flow_kwargs)
         flow.redirect_uri = get_config('GOOGLE_REDIRECT_URI', '')
         flow.fetch_token(code=code)
         creds = flow.credentials
@@ -145,7 +319,7 @@ def make_state_token(user_id: int | None = None, purpose: str = 'connect') -> st
         'user_id': user_id,
         'purpose': purpose,
         'nonce': secrets.token_hex(16),
-        'exp': datetime.now(timezone.utc).timestamp() + 600,  # 10-minute window
+        'exp': datetime.now(UTC).timestamp() + 600,  # 10-minute window
     }
     return jwt.encode(payload, get_config('SECRET_KEY'), algorithm='HS256')
 
@@ -235,9 +409,17 @@ def get_credentials(user: models.User):
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
 
+    raw_refresh = decrypt_google_token(user.google_calendar_refresh_token)
+    if not raw_refresh:
+        raise GoogleReauthRequired(
+            'Your stored Google connection could not be decrypted. '
+            'Reconnect Google to resume Calendar and Contacts sync.'
+        )
+    raw_access = decrypt_google_token(user.google_calendar_access_token)
+
     creds = Credentials(
-        token=user.google_calendar_access_token,
-        refresh_token=user.google_calendar_refresh_token,
+        token=raw_access,
+        refresh_token=raw_refresh,
         token_uri='https://oauth2.googleapis.com/token',
         client_id=get_config('GOOGLE_CLIENT_ID', ''),
         client_secret=get_config('GOOGLE_CLIENT_SECRET', ''),
@@ -250,7 +432,9 @@ def get_credentials(user: models.User):
 
     try:
         creds.refresh(Request())
-        user.google_calendar_access_token = creds.token
+        user.google_calendar_access_token = encrypt_google_token(creds.token)
+        if not user.google_calendar_refresh_token.startswith(_TOKEN_ENC_PREFIX):
+            user.google_calendar_refresh_token = encrypt_google_token(raw_refresh)
         user.google_calendar_token_expiry = creds.expiry
         db.session.commit()
         return creds

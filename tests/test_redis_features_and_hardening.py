@@ -338,11 +338,16 @@ def test_rate_limit_client_ip_blocks_spoofed_xff_and_honors_trusted_proxies(monk
     )
     assert rate_limit_mod._client_ip(proxied_xff) == "203.0.113.55"
 
-    # Trusted Docker bridge proxy: prefers CF-Connecting-IP when present
+    # Trusted Docker bridge proxy: CF-Connecting-IP is ignored unless TRUST_CLOUDFLARE_HEADER=true
+    monkeypatch.delenv("TRUST_CLOUDFLARE_HEADER", raising=False)
     proxied_cf = _req(
         "172.18.0.2",
         [(b"cf-connecting-ip", b"203.0.113.77"), (b"x-forwarded-for", b"1.1.1.1")],
     )
+    assert rate_limit_mod._client_ip(proxied_cf) == "1.1.1.1"
+
+    # When TRUST_CLOUDFLARE_HEADER=true, prefers CF-Connecting-IP from trusted proxies
+    monkeypatch.setenv("TRUST_CLOUDFLARE_HEADER", "true")
     assert rate_limit_mod._client_ip(proxied_cf) == "203.0.113.77"
 
     # Disabling trusted proxies via TRUSTED_PROXY_IPS=none ignores all forwarded headers

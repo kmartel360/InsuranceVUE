@@ -1,10 +1,20 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlparse
 
 from cryptography.fernet import Fernet
 
-from app.services.copilot import github_oauth_service
 import models
+from app.services.copilot import github_oauth_service
+from app.services.google import oauth_service as google_oauth_service
+
+
+def _copilot_state_cookies(state: str) -> dict[str, str]:
+    payload = github_oauth_service.verify_state_token(state) or {}
+    return {
+        google_oauth_service.OAUTH_STATE_COOKIE: google_oauth_service.make_oauth_cookie_value(
+            str(payload.get("nonce") or "")
+        )
+    }
 
 
 def configure_copilot(app, monkeypatch):
@@ -36,9 +46,11 @@ def connect_test_account(app, asgi_client, test_user, monkeypatch):
     )
     with app.app_context():
         state = github_oauth_service.make_state_token(test_user.id)
+        cookies = _copilot_state_cookies(state)
     response = asgi_client.get(
         "/api/copilot/github/callback",
         params={"code": "single-use-code", "state": state},
+        cookies=cookies,
         follow_redirects=False,
     )
     assert response.status_code == 302
@@ -92,10 +104,12 @@ def test_callback_encrypts_tokens_and_status_never_returns_credentials(
     )
     with app.app_context():
         state = github_oauth_service.make_state_token(test_user.id)
+        cookies = _copilot_state_cookies(state)
 
     callback = asgi_client.get(
         "/api/copilot/github/callback",
         params={"code": "single-use-code", "state": state},
+        cookies=cookies,
         follow_redirects=False,
     )
     assert callback.status_code == 302
@@ -152,10 +166,12 @@ def test_callback_rejects_github_account_linked_to_another_user(
     )
     with app.app_context():
         state = github_oauth_service.make_state_token(test_user.id)
+        cookies = _copilot_state_cookies(state)
 
     response = asgi_client.get(
         "/api/copilot/github/callback",
         params={"code": "single-use-code", "state": state},
+        cookies=cookies,
         follow_redirects=False,
     )
     assert response.status_code == 302
@@ -200,7 +216,7 @@ def test_github_token_provider_refreshes_and_reencrypts_expiring_access_token(
         user.github_copilot_access_token = github_oauth_service.encrypt_token("old-access")
         user.github_copilot_refresh_token = github_oauth_service.encrypt_token("old-refresh")
         user.github_copilot_access_token_expires_at = (
-            datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=2)
+            datetime.now(UTC).replace(tzinfo=None) + timedelta(minutes=2)
         )
         db.session.commit()
 

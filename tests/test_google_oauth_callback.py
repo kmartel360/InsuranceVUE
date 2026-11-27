@@ -25,6 +25,15 @@ def test_google_callback_rejects_error_missing_and_invalid_state(asgi_client, ap
     assert bad_state.headers["location"] == "https://app.example.test/account-settings?google_error=state_invalid"
 
 
+def _state_cookies(state: str) -> dict[str, str]:
+    payload = oauth_service.verify_state_token(state) or {}
+    return {
+        oauth_service.OAUTH_STATE_COOKIE: oauth_service.make_oauth_cookie_value(
+            str(payload.get("nonce") or "")
+        )
+    }
+
+
 def test_google_callback_login_link_and_signin_sets_fastapi_cookies(
     asgi_client, app, db, test_user, monkeypatch,
 ):
@@ -47,8 +56,10 @@ def test_google_callback_login_link_and_signin_sets_fastapi_cookies(
     # 1. Link Google Sign-In identity (purpose='login_link')
     with app.app_context():
         link_state = oauth_service.make_state_token(test_user.id, purpose="login_link")
+        link_cookies = _state_cookies(link_state)
     link_resp = asgi_client.get(
         f"/auth/google/callback?code=ok-code&state={link_state}",
+        cookies=link_cookies,
         follow_redirects=False,
     )
     assert link_resp.status_code == 302
@@ -64,8 +75,10 @@ def test_google_callback_login_link_and_signin_sets_fastapi_cookies(
     # 2. Sign in with Google (purpose='login') -> sets access_token, csrf_token, refresh_token cookies
     with app.app_context():
         login_state = oauth_service.make_state_token(None, purpose="login")
+        login_cookies = _state_cookies(login_state)
     login_resp = asgi_client.get(
         f"/auth/google/callback?code=ok-code-2&state={login_state}",
+        cookies=login_cookies,
         follow_redirects=False,
     )
     assert login_resp.status_code == 302
@@ -90,8 +103,10 @@ def test_google_callback_login_rejects_unlinked_account(asgi_client, app, monkey
     )
     with app.app_context():
         login_state = oauth_service.make_state_token(None, purpose="login")
+        login_cookies = _state_cookies(login_state)
     resp = asgi_client.get(
         f"/auth/google/callback?code=ok-code&state={login_state}",
+        cookies=login_cookies,
         follow_redirects=False,
     )
     assert resp.status_code == 302
@@ -119,15 +134,26 @@ def test_google_callback_connect_saves_tokens_and_handles_duplicate_invalid_gran
 
     with app.app_context():
         connect_state = oauth_service.make_state_token(test_user.id, purpose="connect")
+        connect_cookies = _state_cookies(connect_state)
 
     ok = asgi_client.get(
         f"/auth/google/callback?code=cal-code&state={connect_state}",
+        cookies=connect_cookies,
         follow_redirects=False,
     )
     assert ok.status_code == 302
     assert ok.headers["location"] == "https://app.example.test/account-settings?google_connected=1"
 
-    # Duplicate browser retry hits InvalidGrantError -> treated as success because tokens exist
+    # Tokens are stored encrypted at rest (never plaintext) and decrypt cleanly
+    db.session.expire_all()
+    saved = db.session.get(models.User, test_user.id)
+    assert saved.google_calendar_access_token != "cal-access"
+    assert saved.google_calendar_refresh_token != "cal-refresh"
+    with app.app_context():
+        assert oauth_service.decrypt_google_token(saved.google_calendar_access_token) == "cal-access"
+        assert oauth_service.decrypt_google_token(saved.google_calendar_refresh_token) == "cal-refresh"
+
+    # Duplicate browser retry with matching cookie is treated as success because tokens exist
     class InvalidGrantError(Exception):
         pass
 
@@ -137,6 +163,7 @@ def test_google_callback_connect_saves_tokens_and_handles_duplicate_invalid_gran
     monkeypatch.setattr(oauth_service, "exchange_code_for_credentials", _raise_invalid_grant)
     retry = asgi_client.get(
         f"/auth/google/callback?code=cal-code&state={connect_state}",
+        cookies=connect_cookies,
         follow_redirects=False,
     )
     assert retry.status_code == 302

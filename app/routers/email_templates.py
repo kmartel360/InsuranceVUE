@@ -36,6 +36,7 @@ from app.schemas.email_templates import (
     EmailTemplateResponse,
     EmailTemplateUpdateRequest,
 )
+from app.services.auth.rate_limit import rate_limit
 from app.services.auth.rbac import account_in_scope
 from app.utils.core.audit import create_audit_log
 from app.utils.documents.email_renderer import get_preview_context, render_email_template
@@ -350,7 +351,11 @@ def get_available_variables_route(
     }
 
 
-@router.post("/send", response_model=EmailMessageResponse)
+@router.post(
+    "/send",
+    response_model=EmailMessageResponse,
+    dependencies=[Depends(rate_limit("email_templates.send", limits=((20, 60), (100, 3600))))],
+)
 def send_email_route(
     payload: EmailSendRequest,
     actor: models.User = Depends(require_permission("clients.write")),
@@ -363,19 +368,19 @@ def send_email_route(
 
     try:
         _send_client_email(payload.to_email, payload.subject, payload.body)
-    except RuntimeError as exc:
-        return JSONResponse(status_code=503, content={"error": str(exc)})
-    except smtplib.SMTPException as exc:
-        logger.error("email_template.send.smtp_error", to_email=payload.to_email, error=str(exc))
+    except RuntimeError:
+        return JSONResponse(status_code=503, content={"error": "Email delivery is not configured"})
+    except smtplib.SMTPException:
+        logger.exception("email_template.send.smtp_error", actor_id=actor.id)
         return JSONResponse(
             status_code=502,
-            content={"error": "Failed to send email", "detail": str(exc)},
+            content={"error": "Failed to send email"},
         )
-    except Exception as exc:
-        logger.exception("email_template.send.failed", to_email=payload.to_email)
+    except Exception:
+        logger.exception("email_template.send.failed", actor_id=actor.id)
         return JSONResponse(
             status_code=500,
-            content={"error": "Unexpected error", "detail": str(exc)},
+            content={"error": "Unexpected error while sending email"},
         )
 
     create_audit_log(

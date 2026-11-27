@@ -1,0 +1,109 @@
+{
+  "name": "Economical Commercial Monthly Payment Plan",
+  "description": "Economical Insurance Monthly Payment Plan Authorization Form for Commercial Insurance Policies (6498-072018).",
+  "purpose": "insurer_form",
+  "selection_type": "policy",
+  "contract_type": null,
+  "line_of_business_id": null,
+  "field_mappings": {
+    "policy_number": "policy.policy_number",
+    "insured_name": "policy.named_insureds_display",
+    "insured_address": "addresses.mailing.address1",
+    "insured_city": "addresses.mailing.city",
+    "insured_province": "addresses.mailing.province",
+    "insured_postal_code": "addresses.mailing.postal_code",
+    "preferred_withdrawal_day": "input.preferred_withdrawal_day",
+    "financial_institution": "input.financial_institution",
+    "bank_number": "input.bank_number",
+    "transit_number": "input.transit_number",
+    "account_number": "input.account_number"
+  },
+  "input_fields": [
+    {
+      "key": "preferred_withdrawal_day",
+      "label": "Scheduled withdrawal day",
+      "type": "choice",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Payment schedule",
+      "width": "half",
+      "options": [
+        {
+          "label": "1",
+          "value": "1"
+        },
+        {
+          "label": "8",
+          "value": "8"
+        },
+        {
+          "label": "15",
+          "value": "15"
+        },
+        {
+          "label": "20",
+          "value": "20"
+        },
+        {
+          "label": "22",
+          "value": "22"
+        },
+        {
+          "label": "28",
+          "value": "28"
+        }
+      ],
+      "help_text": "Economical commercial monthly withdrawals are available on the 1st, 8th, 15th, 20th, 22nd, or 28th."
+    },
+    {
+      "key": "financial_institution",
+      "label": "Name of financial institution (Canadian only)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "full",
+      "help_text": "Bank details are printed on the PDF only and are never saved."
+    },
+    {
+      "key": "bank_number",
+      "label": "Financial institution # (3 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third"
+    },
+    {
+      "key": "transit_number",
+      "label": "Transit # (5 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third"
+    },
+    {
+      "key": "account_number",
+      "label": "Account # (up to 14 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third"
+    }
+  ],
+  "blank_fields": [
+    "signed_date"
+  ]
+}

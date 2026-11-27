@@ -212,6 +212,18 @@ function validate() {
   return !errors.email && !errors.password;
 }
 
+function safeRedirect(raw: unknown): string {
+  if (
+    typeof raw === "string" &&
+    raw.startsWith("/") &&
+    !raw.startsWith("//") &&
+    !raw.startsWith("/\\")
+  ) {
+    return raw;
+  }
+  return "/dashboard";
+}
+
 async function handleLogin() {
   loginError.value = "";
   if (!validate()) return;
@@ -236,8 +248,7 @@ async function handleLogin() {
     }
 
     await hapticSuccess();
-    const redirect = (route.query.redirect as string) ?? "/dashboard";
-    await router.push(redirect);
+    await router.push(safeRedirect(route.query.redirect));
   } catch (err: any) {
     await hapticError();
     loginError.value =
@@ -276,8 +287,7 @@ async function handleBiometricLogin() {
     }
     await auth.login(creds.email, creds.password);
     await hapticSuccess();
-    const redirect = (route.query.redirect as string) ?? "/dashboard";
-    await router.push(redirect);
+    await router.push(safeRedirect(route.query.redirect));
   } catch (err: any) {
     await hapticError();
     // Only show error for actual auth failures, not user cancellations

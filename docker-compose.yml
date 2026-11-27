@@ -29,6 +29,26 @@ services:
       - app-network
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: insurance_redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    command: >
+      redis-server /usr/local/etc/redis/redis.conf
+      --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+    restart: unless-stopped
+
   backend:
     image: ${DOCKERHUB_USERNAME}/insurance_backend:latest
     container_name: insurance_backend
@@ -36,13 +56,14 @@ services:
       SECRET_KEY: ${SECRET_KEY}
       SECURITY_PASSWORD_SALT: ${SECURITY_PASSWORD_SALT}
       DATABASE_URL: postgresql+psycopg://insurance_user:${DB_PASSWORD}@db:5432/insurance_db
-      REDIS_URL: ${REDIS_URL:-}
+      REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD}@redis:6379/0}
+      TRUST_CLOUDFLARE_HEADER: ${TRUST_CLOUDFLARE_HEADER:-false}
       APP_ENV: production
       SKIP_MIGRATIONS: ${SKIP_MIGRATIONS:-false}
       CORS_ORIGINS: ${CORS_ORIGINS}
       PUID: ${PUID:-99}
       PGID: ${PGID:-100}
-      UMASK: ${UMASK:-000}
+      UMASK: ${UMASK:-007}
       GMAIL_USER: ${GMAIL_USER}
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD}
       FRONTEND_URL: ${FRONTEND_URL:-https://insurance.kmartel.com}
@@ -60,13 +81,14 @@ services:
       GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-gemini-3.8-flash}
       GEMINI_IMAGE_MODEL: ${GEMINI_IMAGE_MODEL:-gemini-nano-banana-2.1}
       GOOGLE_MAPS_KEY: ${GOOGLE_MAPS_KEY:-${VITE_GOOGLE_MAPS_KEY:-}}
-      OAUTHLIB_INSECURE_TRANSPORT: "1"
     volumes:
       - ./instance:/app/instance
       - ./docs:/app/docs
       - ./instance/fonts:/usr/share/fonts/custom
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test:
@@ -111,6 +133,7 @@ services:
 volumes:
   postgres_data:
   postgres_data_pg18:
+  redis_data:
 
 networks:
   app-network:

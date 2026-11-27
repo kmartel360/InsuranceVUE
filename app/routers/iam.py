@@ -68,6 +68,7 @@ from app.services.auth.iam_service import (
     revoke_single_user_session,
     revoke_user_sessions,
     serialize_iam_user,
+    serialize_iam_user_directory,
     update_branch_access,
     update_role,
     update_self_profile,
@@ -76,6 +77,7 @@ from app.services.auth.iam_service import (
 from app.services.auth.permissions import (
     permission_catalogue_payload,
     resolve_effective_access,
+    user_has_permission,
 )
 from app.services.auth.rate_limit import rate_limit
 from app.services.auth.rbac import get_account_branch_scope, user_is_admin
@@ -326,10 +328,16 @@ def list_users_by_branch_endpoint(
     if user_level:
         stmt = stmt.where(models.User.user_level == user_level.strip())
     users = list(session.execute(stmt.order_by(models.User.username)).scalars().all())
+    can_view_full = user_is_admin(current_user) or user_has_permission(current_user, "users.manage")
     return {
         "success": True,
         "branch_id": branch_id,
-        "users": [serialize_iam_user(u) for u in users],
+        "users": [
+            serialize_iam_user(u)
+            if (can_view_full or u.id == current_user.id)
+            else serialize_iam_user_directory(u)
+            for u in users
+        ],
         "count": len(users),
     }
 

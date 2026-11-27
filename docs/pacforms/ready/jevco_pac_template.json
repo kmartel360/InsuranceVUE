@@ -1,0 +1,158 @@
+{
+  "name": "Jevco Automatic Bank Withdrawals Authorization",
+  "description": "Jevco Insurance Company Automatic Bank Withdrawals Application & PAD Authorization Form (20014J 03/20).",
+  "purpose": "insurer_form",
+  "selection_type": "policy",
+  "contract_type": null,
+  "line_of_business_id": null,
+  "field_mappings": {
+    "policy_number": "policy.policy_number",
+    "insurance_broker": "policy.brokerage_name",
+    "insured_last_name": {
+      "source": "insureds[0].last_name",
+      "blank_if_missing": true
+    },
+    "insured_first_name": {
+      "source": "insureds[0].first_name",
+      "blank_if_missing": true
+    },
+    "company_name": "policy.named_insured_company_name",
+    "pad_type": "input.pad_type",
+    "withdrawal_plan": "input.withdrawal_plan",
+    "alternate_withdrawal_date": "input.alternate_withdrawal_date",
+    "account_holder_name_1": "input.account_holder_name_1",
+    "account_holder_name_2": "input.account_holder_name_2",
+    "financial_institution": "input.financial_institution",
+    "transit_number": "input.transit_number",
+    "bank_number": "input.bank_number",
+    "account_number": "input.account_number"
+  },
+  "input_fields": [
+    {
+      "key": "pad_type",
+      "label": "PAD type",
+      "type": "choice",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Payment plan",
+      "width": "half",
+      "options": [
+        {
+          "label": "Personal PAD",
+          "value": "Personal"
+        },
+        {
+          "label": "Business PAD",
+          "value": "Business"
+        }
+      ]
+    },
+    {
+      "key": "withdrawal_plan",
+      "label": "Withdrawal option",
+      "type": "choice",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Payment plan",
+      "width": "half",
+      "options": [
+        {
+          "label": "Monthly Withdrawals",
+          "value": "Monthly"
+        },
+        {
+          "label": "Full Pay Withdrawals",
+          "value": "Full Pay"
+        }
+      ]
+    },
+    {
+      "key": "alternate_withdrawal_date",
+      "label": "Alternate withdrawal day (Monthly only, if different from effective date)",
+      "type": "number",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Payment plan",
+      "width": "full",
+      "min": 1,
+      "max": 31,
+      "integer": true
+    },
+    {
+      "key": "account_holder_name_1",
+      "label": "Name of account holder",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "half"
+    },
+    {
+      "key": "account_holder_name_2",
+      "label": "Name of second account holder (if joint)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "half"
+    },
+    {
+      "key": "financial_institution",
+      "label": "Name of financial institution",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "full",
+      "help_text": "Bank details are printed on the PDF only and are never saved."
+    },
+    {
+      "key": "transit_number",
+      "label": "Branch transit # (5 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third"
+    },
+    {
+      "key": "bank_number",
+      "label": "Bank # (3 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third"
+    },
+    {
+      "key": "account_number",
+      "label": "Account #",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third"
+    }
+  ],
+  "blank_fields": [
+    "sign_date"
+  ]
+}

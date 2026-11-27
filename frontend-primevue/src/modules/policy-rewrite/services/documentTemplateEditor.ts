@@ -587,6 +587,160 @@ export function importReviewedMappings(
   return { rows: next, added, skipped: entries.length - added };
 }
 
+const VALID_INPUT_TYPES = new Set<RewriteDocumentInputType>([
+  "text",
+  "date",
+  "number",
+  "checkbox",
+  "entity",
+  "choice",
+]);
+
+function parseImportedInputField(raw: unknown): RewriteDocumentInputField | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  if (
+    typeof rec.key !== "string" ||
+    !INPUT_KEY.test(rec.key) ||
+    typeof rec.label !== "string" ||
+    !rec.label.trim() ||
+    typeof rec.type !== "string" ||
+    !VALID_INPUT_TYPES.has(rec.type as RewriteDocumentInputType)
+  ) {
+    return null;
+  }
+  const type = rec.type as RewriteDocumentInputType;
+  const field: RewriteDocumentInputField = {
+    key: rec.key,
+    label: rec.label.trim().slice(0, MAX_LABEL_LENGTH),
+    type,
+    required: rec.required === true,
+    sensitive: type === "text" && rec.sensitive === true,
+    entity_type: type === "entity" ? "additional_interest" : null,
+    multiple: false,
+  };
+  if (typeof rec.section === "string" && rec.section.trim()) {
+    field.section = rec.section.trim().slice(0, 100);
+  }
+  if (rec.width === "full" || rec.width === "half" || rec.width === "third") {
+    field.width = rec.width;
+  }
+  if (typeof rec.help_text === "string" && rec.help_text.trim()) {
+    field.help_text = rec.help_text.trim().slice(0, 500);
+  }
+  if (type === "choice") {
+    if (!Array.isArray(rec.options) || rec.options.length === 0) return null;
+    const options: { label: string; value: string }[] = [];
+    for (const opt of rec.options) {
+      if (
+        typeof opt !== "object" ||
+        opt === null ||
+        typeof (opt as Record<string, unknown>).label !== "string" ||
+        typeof (opt as Record<string, unknown>).value !== "string"
+      ) {
+        return null;
+      }
+      options.push({
+        label: String((opt as Record<string, unknown>).label),
+        value: String((opt as Record<string, unknown>).value),
+      });
+    }
+    field.options = options;
+  }
+  if (type === "number") {
+    if (typeof rec.min === "number" && Number.isFinite(rec.min)) field.min = rec.min;
+    if (typeof rec.max === "number" && Number.isFinite(rec.max)) field.max = rec.max;
+    if (typeof rec.integer === "boolean") field.integer = rec.integer;
+  }
+  return field;
+}
+
+/**
+ * Import a full template JSON package (`field_mappings`, optional `input_fields`, optional `blank_fields`).
+ * Never overwrites existing questions, existing field mappings, or existing blank markings.
+ */
+export function importTemplateConfiguration(
+  raw: unknown,
+  rows: readonly MappingRow[],
+  currentInputs: readonly RewriteDocumentInputField[],
+  currentBlanks: readonly string[],
+  catalogue: readonly RewriteDocumentCatalogueField[],
+  purpose: RewriteDocumentPurpose,
+  fileType: RewriteDocumentFileType,
+): {
+  rows: MappingRow[];
+  inputs: RewriteDocumentInputField[];
+  blankFields: string[];
+  addedMappings: number;
+  addedInputs: number;
+  addedBlanks: number;
+  skippedMappings: number;
+} {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new Error("Import a JSON object containing field_mappings.");
+  }
+  const obj = raw as Record<string, unknown>;
+  const existingKeys = new Set(currentInputs.map((f) => f.key));
+  const mergedInputs: RewriteDocumentInputField[] = [...currentInputs];
+  let addedInputs = 0;
+
+  if (obj.input_fields !== undefined) {
+    if (!Array.isArray(obj.input_fields)) {
+      throw new Error("input_fields must be a list of question definitions.");
+    }
+    for (const entry of obj.input_fields) {
+      const parsed = parseImportedInputField(entry);
+      if (!parsed) {
+        throw new Error("The import contains an invalid question in input_fields. Nothing was imported.");
+      }
+      if (!existingKeys.has(parsed.key) && mergedInputs.length < MAX_INPUT_FIELDS) {
+        mergedInputs.push(parsed);
+        existingKeys.add(parsed.key);
+        addedInputs += 1;
+      }
+    }
+  }
+
+  const nextAllowed = allowedSources(
+    mappingOptionGroups(catalogue, purpose, mergedInputs, fileType === "pdf_form"),
+  );
+  const mappingResult =
+    obj.field_mappings !== undefined
+      ? importReviewedMappings(obj, rows, nextAllowed)
+      : { rows: [...rows], added: 0, skipped: 0 };
+
+  const mappedTargets = new Set(
+    mappingResult.rows.filter((row) => !row.unused && row.source !== null).map((row) => row.target),
+  );
+  const validTargets = new Set(
+    mappingResult.rows.filter((row) => !row.unused).map((row) => row.target),
+  );
+  const blankSet = new Set(currentBlanks.filter((target) => !mappedTargets.has(target)));
+  let addedBlanks = 0;
+
+  if (obj.blank_fields !== undefined && fileType === "pdf_form") {
+    if (!Array.isArray(obj.blank_fields) || obj.blank_fields.some((b) => typeof b !== "string")) {
+      throw new Error("blank_fields must be a list of PDF field names.");
+    }
+    for (const target of obj.blank_fields as string[]) {
+      if (validTargets.has(target) && !mappedTargets.has(target) && !blankSet.has(target)) {
+        blankSet.add(target);
+        addedBlanks += 1;
+      }
+    }
+  }
+
+  return {
+    rows: mappingResult.rows,
+    inputs: mergedInputs,
+    blankFields: [...blankSet],
+    addedMappings: mappingResult.added,
+    addedInputs,
+    addedBlanks,
+    skippedMappings: mappingResult.skipped,
+  };
+}
+
 // ─── One-off input fields ────────────────────────────────────────────────────
 
 export const MAX_INPUT_FIELDS = 100;

@@ -126,19 +126,16 @@ class _MaxBodySizeMiddleware:
 
 def _preflight_response(request: Request, allowed: list[str]) -> Response:
     origin = request.headers.get("origin", "")
-    allow_origin = origin if origin in allowed else (origin or None)
-    headers = {
+    allow_origin = origin if origin in allowed else None
+    headers: dict[str, str] = {
         "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": request.headers.get(
-            "access-control-request-headers",
-            "Content-Type, Authorization, X-Operator, X-CSRF-Token",
-        ),
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-CSRF-Token, X-Operator, X-Request-ID",
+        "Vary": "Origin, Access-Control-Request-Headers",
     }
     if allow_origin:
         headers["Access-Control-Allow-Origin"] = allow_origin
         headers["Access-Control-Allow-Credentials"] = "true"
-        headers["Vary"] = "Origin, Access-Control-Request-Headers"
-    response = Response(content="", status_code=200, headers=headers)
+    response = Response(content="", status_code=200 if allow_origin else 403, headers=headers)
     apply_security_headers(request, response)
     return response
 
@@ -216,6 +213,7 @@ def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
         handler = getattr(request.state, "handled_by", "fastapi")
         response.headers["X-Request-ID"] = req_id
+        apply_security_headers(request, response)
         if request.method != "OPTIONS":
             apply_cors_headers(request, response, fastapi_app.state.cors_origins)
 
@@ -357,14 +355,16 @@ def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
         return {"status": "ok"}
 
     @fastapi_app.get("/readyz", include_in_schema=False)
-    def readyz(strict: bool = Query(default=False)) -> JSONResponse:
+    def readyz(request: Request, strict: bool = Query(default=False)) -> JSONResponse:
         """Readiness probe verifying PostgreSQL and (when configured) Redis."""
         db_ok = False
         db_error: str | None = None
+        admin_caller = False
         with db.session_scope() as session:
             try:
                 session.execute(sa.text("SELECT 1"))
                 db_ok = True
+                admin_caller = is_admin_user(resolve_user_from_request(request, session))
             except Exception as exc:
                 db_error = exc.__class__.__name__
 
@@ -381,12 +381,21 @@ def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
             overall = "ok"
             status_code = 200
 
+        db_check: dict[str, Any] = {"connected": db_ok}
+        redis_check: dict[str, Any] = {
+            "configured": bool(redis_status["configured"]),
+            "connected": bool(redis_status["connected"]),
+        }
+        if admin_caller:
+            db_check["error"] = db_error
+            redis_check = redis_status
+
         return JSONResponse(
             {
                 "status": overall,
                 "checks": {
-                    "database": {"connected": db_ok, "error": db_error},
-                    "redis": redis_status,
+                    "database": db_check,
+                    "redis": redis_check,
                 },
             },
             status_code=status_code,

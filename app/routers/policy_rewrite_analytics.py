@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 import models
 from app.extensions import db
-from app.fastapi_deps import get_current_user, get_db
+from app.fastapi_deps import get_db, require_permission
 from app.routers.base import create_router
 from app.schemas.policy_rewrite_analytics import (
     RewriteBookOfBusinessEnvelope,
@@ -45,7 +45,7 @@ def _error_detail(message: str, *, label: str = "Rewrite analytics request faile
 @router.get("/earnings", response_model=RewriteEarningsEnvelope)
 def get_rewrite_earnings(
     query: Annotated[RewriteEarningsQuerySchema, Query()],
-    user: models.User = Depends(get_current_user),
+    user: models.User = Depends(require_permission("commissions.read")),
     _session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     report = reporting.earnings(user.id, query.fiscal_year)
@@ -55,7 +55,7 @@ def get_rewrite_earnings(
 @router.get("/earnings/month-details", response_model=RewriteEarningsMonthDetailEnvelope)
 def get_rewrite_earnings_month_detail(
     query: Annotated[RewriteEarningsMonthQuerySchema, Query()],
-    user: models.User = Depends(get_current_user),
+    user: models.User = Depends(require_permission("commissions.read")),
     _session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     report = reporting.earnings_month_detail(user.id, query.month)
@@ -68,7 +68,7 @@ def get_rewrite_earnings_month_detail(
 )
 def get_rewrite_earnings_statement_pdf(
     query: Annotated[RewriteEarningsMonthQuerySchema, Query()],
-    user: models.User = Depends(get_current_user),
+    user: models.User = Depends(require_permission("commissions.read")),
     _session: Session = Depends(get_db),
 ) -> Response:
     from app.services.policy.commission_statement_report import (
@@ -91,7 +91,7 @@ def get_rewrite_earnings_statement_pdf(
 @router.get("/book-of-business", response_model=RewriteBookOfBusinessEnvelope)
 def get_rewrite_book_of_business(
     query: Annotated[RewriteBookOfBusinessQuerySchema, Query()],
-    user: models.User = Depends(get_current_user),
+    user: models.User = Depends(require_permission("analytics.read")),
     _session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     report = reporting.book_of_business(user.id, active_only=query.active_only)
@@ -104,7 +104,7 @@ def get_rewrite_book_of_business(
 )
 def get_rewrite_book_of_business_pdf(
     query: Annotated[RewriteBookOfBusinessPdfQuerySchema, Query()],
-    user: models.User = Depends(get_current_user),
+    user: models.User = Depends(require_permission("analytics.read")),
     _session: Session = Depends(get_db),
 ) -> Response:
     from app.services.policy.book_of_business_report import (
@@ -136,7 +136,7 @@ def set_rewrite_transaction_reconciled(
     ledger: str,
     transaction_id: int,
     payload: RewriteReconcileSchema,
-    user: models.User = Depends(get_current_user),
+    user: models.User = Depends(require_permission("commissions.read")),
     session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     if ledger not in reporting.LEDGERS:
@@ -170,7 +170,7 @@ def set_rewrite_transaction_reconciled(
 @router.get("/dashboard/stats", response_model=RewriteDashboardStatsEnvelope)
 def get_rewrite_dashboard_stats(
     query: Annotated[RewriteDashboardStatsQuerySchema, Query()],
-    user: models.User = Depends(get_current_user),
+    user: models.User = Depends(require_permission("analytics.read")),
     _session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     stats = reporting.dashboard_month_stats(user.id, query.months)
@@ -179,7 +179,7 @@ def get_rewrite_dashboard_stats(
 
 @router.get("/dashboard/policy-counts", response_model=RewritePolicyCountsEnvelope)
 def get_rewrite_policy_counts(
-    user: models.User = Depends(get_current_user),
+    user: models.User = Depends(require_permission("analytics.read")),
     _session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return {"success": True, "data": reporting.policy_counts(user.id)}
@@ -187,7 +187,7 @@ def get_rewrite_policy_counts(
 
 @router.get("/dashboard/summary", response_model=RewriteDashboardSummaryEnvelope)
 def get_rewrite_dashboard_summary(
-    user: models.User = Depends(get_current_user),
+    user: models.User = Depends(require_permission("analytics.read")),
     _session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return {"success": True, "data": dashboard_service.dashboard_summary(user)}
@@ -196,7 +196,7 @@ def get_rewrite_dashboard_summary(
 @router.get("/commission-trend", response_model=RewriteCommissionTrendEnvelope)
 def get_rewrite_commission_trend(
     query: Annotated[RewriteCommissionTrendQuerySchema, Query()],
-    user: models.User = Depends(get_current_user),
+    user: models.User = Depends(require_permission("commissions.read")),
     _session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return {"success": True, "data": reporting.commission_trend(user.id, query.months)}

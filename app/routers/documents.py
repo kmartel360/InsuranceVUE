@@ -88,6 +88,10 @@ _FILE_SECURITY_HEADERS: dict[str, str] = {
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "private, no-store",
 }
+_FILE_VIEW_SECURITY_HEADERS: dict[str, str] = {
+    **_FILE_SECURITY_HEADERS,
+    "Content-Security-Policy": "sandbox; default-src 'none'",
+}
 _DocumentModel: Any = models.Document
 _DocumentCategoryModel: Any = models.DocumentCategory
 _ClientActivityModel: Any = models.ClientActivity
@@ -907,7 +911,7 @@ def import_client_documents(
             doc.stored_filename = item.filename
             doc.file_path = normalized_rel
             doc.file_size = os.path.getsize(full_path)
-            doc.mime_type = item.mime_type
+            doc.mime_type = DocumentService.resolve_safe_mime_type(full_path.suffix, full_path)
             doc.uploaded_by = _actor_label(actor)
             doc.uploaded_at = date.today()
             doc.notes = item.notes
@@ -1255,7 +1259,7 @@ def view_document(
                 media_type="application/pdf",
                 filename=pdf_name,
                 content_disposition_type="inline",
-                headers=_FILE_SECURITY_HEADERS,
+                headers=_FILE_VIEW_SECURITY_HEADERS,
                 background=BackgroundTask(_unlink_file_quiet, tmp_name),
             )
         _unlink_file_quiet(tmp_name)
@@ -1269,12 +1273,15 @@ def view_document(
             },
         )
 
+    ext = Path(document.filename or "").suffix or file_path.suffix
+    safe_mime = DocumentService.resolve_safe_mime_type(ext, file_path)
+    is_safe_inline = safe_mime in DocumentService.SAFE_INLINE_MIME_TYPES
     return FileResponse(
         path=str(file_path),
-        media_type=document.mime_type or "application/octet-stream",
+        media_type=safe_mime,
         filename=document.filename,
-        content_disposition_type="inline",
-        headers=_FILE_SECURITY_HEADERS,
+        content_disposition_type="inline" if is_safe_inline else "attachment",
+        headers=_FILE_VIEW_SECURITY_HEADERS if is_safe_inline else _FILE_SECURITY_HEADERS,
     )
 
 

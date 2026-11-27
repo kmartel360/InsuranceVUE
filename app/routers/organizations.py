@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 import models
-from app.fastapi_deps import get_current_user, get_db, require_permission
+from app.fastapi_deps import get_current_user, get_db, require_admin, require_permission
 from app.routers.base import create_router
 from app.schemas.organizations import (
     AssignUserResponse,
@@ -95,7 +95,7 @@ def _can_manage_commissions(user: models.User) -> bool:
 
 
 def _ensure_branch_read_access(session: Session, user: models.User, branch_id: int) -> None:
-    if _can_manage_orgs(user) or getattr(user, "can_view_all_clients", False):
+    if user_is_admin(user) or getattr(user, "can_view_all_clients", False):
         return
     branch = session.get(models.Branch, branch_id)
     if branch is None:
@@ -112,7 +112,7 @@ def _ensure_branch_read_access(session: Session, user: models.User, branch_id: i
 
 
 def _ensure_brokerage_read_access(user: models.User, brokerage_id: int) -> None:
-    if _can_manage_orgs(user) or getattr(user, "can_view_all_clients", False):
+    if user_is_admin(user) or getattr(user, "can_view_all_clients", False):
         return
     if user.brokerage_id == brokerage_id:
         return
@@ -120,6 +120,82 @@ def _ensure_brokerage_read_access(user: models.User, brokerage_id: int) -> None:
         status_code=status.HTTP_403_FORBIDDEN,
         detail={"success": False, "error": "Brokerage access denied."},
     )
+
+
+def _ensure_brokerage_manage_access(actor: models.User, brokerage_id: int) -> None:
+    if user_is_admin(actor):
+        return
+    if getattr(actor, "user_level", None) == "corporate" and actor.brokerage_id == brokerage_id:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={"success": False, "error": "Brokerage management access denied."},
+    )
+
+
+def _ensure_branch_manage_access(session: Session, actor: models.User, branch_id: int) -> None:
+    if user_is_admin(actor):
+        return
+    branch = session.get(models.Branch, branch_id)
+    if branch is None:
+        return  # let service raise clean 404
+    if getattr(actor, "user_level", None) == "corporate":
+        if actor.brokerage_id and branch.brokerage_id == actor.brokerage_id:
+            return
+    elif branch.id in get_account_branch_scope(actor) and (
+        not actor.brokerage_id or branch.brokerage_id == actor.brokerage_id
+    ):
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={"success": False, "error": "Branch management access denied."},
+    )
+
+
+def _ensure_commission_branch_access(session: Session, actor: models.User, branch_id: int) -> None:
+    if user_is_admin(actor):
+        return
+    branch = session.get(models.Branch, branch_id)
+    if branch is None:
+        return  # let service raise clean 404
+    if actor.brokerage_id and branch.brokerage_id != actor.brokerage_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"success": False, "error": "Cross-brokerage commission access denied."},
+        )
+
+
+def _ensure_user_assignment_scope(
+    session: Session,
+    actor: models.User,
+    branch_id: int,
+    user_id: int,
+) -> None:
+    _ensure_branch_manage_access(session, actor, branch_id)
+    if user_is_admin(actor):
+        return
+    target = session.get(models.User, user_id)
+    if target is None:
+        return  # let service raise clean 404
+    if user_is_admin(target):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"success": False, "error": "Cannot modify an administrator's branch assignment."},
+        )
+    if target.brokerage_id is not None and target.brokerage_id != actor.brokerage_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"success": False, "error": "Cannot modify users from another brokerage."},
+        )
+    if (
+        target.branch_id
+        and getattr(actor, "user_level", None) != "corporate"
+        and target.branch_id not in get_account_branch_scope(actor)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"success": False, "error": "Target user is outside your branch scope."},
+        )
 
 
 # ===========================================================================
@@ -136,8 +212,8 @@ def list_brokerages_endpoint(
 ) -> Any:
     allowed_brok = (
         None
-        if (_can_manage_orgs(current_user) or getattr(current_user, "can_view_all_clients", False))
-        else current_user.brokerage_id
+        if (user_is_admin(current_user) or getattr(current_user, "can_view_all_clients", False))
+        else (current_user.brokerage_id or -1)
     )
     rows = list_brokerages(
         session,
@@ -155,7 +231,7 @@ def list_brokerages_endpoint(
 )
 def create_brokerage_endpoint(
     payload: BrokerageCreateRequest,
-    actor: models.User = Depends(require_permission("branches.manage")),
+    actor: models.User = Depends(require_admin),
     session: Session = Depends(get_db),
 ) -> Any:
     try:
@@ -183,7 +259,7 @@ def get_brokerage_endpoint(
 def update_brokerage_endpoint(
     brokerage_id: int,
     payload: BrokerageUpdateRequest,
-    actor: models.User = Depends(require_permission("branches.manage")),
+    actor: models.User = Depends(require_admin),
     session: Session = Depends(get_db),
 ) -> Any:
     try:
@@ -201,7 +277,7 @@ def update_brokerage_endpoint(
 @router.delete("/brokerages/{brokerage_id}", response_model=OrganizationDeleteResponse)
 def delete_brokerage_endpoint(
     brokerage_id: int,
-    actor: models.User = Depends(require_permission("branches.manage")),
+    actor: models.User = Depends(require_admin),
     session: Session = Depends(get_db),
 ) -> Any:
     try:
@@ -226,7 +302,7 @@ def list_branches_endpoint(
 ) -> Any:
     allowed_branch_ids: set[int] | None = None
     allowed_brok_id: int | None = None
-    if not (_can_manage_orgs(current_user) or getattr(current_user, "can_view_all_clients", False)):
+    if not (user_is_admin(current_user) or getattr(current_user, "can_view_all_clients", False)):
         if getattr(current_user, "user_level", None) == "corporate":
             allowed_brok_id = current_user.brokerage_id or -1
         else:
@@ -253,6 +329,7 @@ def create_branch_endpoint(
     actor: models.User = Depends(require_permission("branches.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
+    _ensure_brokerage_manage_access(actor, payload.brokerage_id)
     try:
         created = create_branch(session, payload.model_dump(), actor=actor)
     except OrganizationError as exc:
@@ -286,6 +363,7 @@ def update_branch_endpoint(
     actor: models.User = Depends(require_permission("branches.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
+    _ensure_branch_manage_access(session, actor, branch_id)
     try:
         updated = update_branch(
             session,
@@ -304,6 +382,7 @@ def delete_branch_endpoint(
     actor: models.User = Depends(require_permission("branches.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
+    _ensure_branch_manage_access(session, actor, branch_id)
     try:
         delete_branch(session, branch_id, actor=actor)
     except OrganizationError as exc:
@@ -345,6 +424,7 @@ def create_brokerage_agreement_endpoint(
     actor: models.User = Depends(require_permission("commissions.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
+    _ensure_commission_branch_access(session, actor, branch_id)
     try:
         created, auto_closed_id = create_brokerage_agreement(
             session,
@@ -372,6 +452,7 @@ def update_brokerage_agreement_endpoint(
     actor: models.User = Depends(require_permission("commissions.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
+    _ensure_commission_branch_access(session, actor, branch_id)
     try:
         updated = update_brokerage_agreement(
             session,
@@ -395,6 +476,7 @@ def delete_brokerage_agreement_endpoint(
     actor: models.User = Depends(require_permission("commissions.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
+    _ensure_commission_branch_access(session, actor, branch_id)
     try:
         deactivate_brokerage_agreement(session, branch_id, agr_id, actor=actor)
     except OrganizationError as exc:
@@ -438,6 +520,7 @@ def create_user_agreement_endpoint(
     actor: models.User = Depends(require_permission("commissions.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
+    _ensure_commission_branch_access(session, actor, branch_id)
     try:
         created, auto_closed_id = create_user_agreement(
             session,
@@ -465,6 +548,7 @@ def update_user_agreement_endpoint(
     actor: models.User = Depends(require_permission("commissions.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
+    _ensure_commission_branch_access(session, actor, branch_id)
     try:
         updated = update_user_agreement(
             session,
@@ -488,6 +572,7 @@ def delete_user_agreement_endpoint(
     actor: models.User = Depends(require_permission("commissions.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
+    _ensure_commission_branch_access(session, actor, branch_id)
     try:
         deactivate_user_agreement(session, branch_id, agr_id, actor=actor)
     except OrganizationError as exc:
@@ -502,10 +587,17 @@ def delete_user_agreement_endpoint(
 
 @router.get("/users/unassigned", response_model=UnassignedUsersResponse)
 def get_unassigned_users_endpoint(
-    _actor: models.User = Depends(require_permission("branches.manage")),
+    actor: models.User = Depends(require_permission("branches.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
-    return {"success": True, "users": list_unassigned_users(session)}
+    return {
+        "success": True,
+        "users": list_unassigned_users(
+            session,
+            brokerage_id=actor.brokerage_id,
+            restrict_to_brokerage=not user_is_admin(actor),
+        ),
+    }
 
 
 @router.post("/branches/{branch_id}/users/{user_id}/assign", response_model=AssignUserResponse)
@@ -515,6 +607,7 @@ def assign_user_endpoint(
     actor: models.User = Depends(require_permission("branches.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
+    _ensure_user_assignment_scope(session, actor, branch_id, user_id)
     try:
         res = assign_user_to_branch(session, branch_id, user_id, actor=actor)
     except OrganizationError as exc:
@@ -529,6 +622,7 @@ def remove_user_endpoint(
     actor: models.User = Depends(require_permission("branches.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
+    _ensure_user_assignment_scope(session, actor, branch_id, user_id)
     try:
         remove_user_from_branch(session, branch_id, user_id, actor=actor)
     except OrganizationError as exc:
@@ -547,15 +641,28 @@ def get_user_commission_agreements_endpoint(
     current_user: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> Any:
-    if (
-        current_user.id != user_id
-        and not _can_manage_commissions(current_user)
-        and not _can_manage_orgs(current_user)
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={"success": False, "error": "Access denied."},
-        )
+    if current_user.id != user_id and not user_is_admin(current_user):
+        if not (_can_manage_commissions(current_user) or _can_manage_orgs(current_user)):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"success": False, "error": "Access denied."},
+            )
+        target = session.get(models.User, user_id)
+        if target is not None:
+            if current_user.brokerage_id and target.brokerage_id != current_user.brokerage_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={"success": False, "error": "Access denied."},
+                )
+            if (
+                not _can_manage_commissions(current_user)
+                and getattr(current_user, "user_level", None) != "corporate"
+                and (target.branch_id not in get_account_branch_scope(current_user))
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={"success": False, "error": "Access denied."},
+                )
     try:
         rows = get_user_commission_agreements(
             session,

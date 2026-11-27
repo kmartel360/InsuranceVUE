@@ -50,6 +50,7 @@ from app.schemas.social_content import (
     SocialSuccessResponse,
     StarterPackImportEnvelope,
 )
+from app.services.auth.rate_limit import rate_limit
 from app.services.buffer import buffer_service
 from app.services.gemini import social_generation_service as gemini_service
 from app.utils.core.audit import create_audit_log
@@ -146,11 +147,31 @@ def _resolve_public_api_base(request: Request) -> str:
     configured = str(get_config("PUBLIC_API_URL", "") or "").strip().rstrip("/")
     if configured:
         return configured
-    forwarded_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip()
-    forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip()
-    if forwarded_host:
-        scheme = forwarded_proto if forwarded_proto in ("http", "https") else "https"
-        return f"{scheme}://{forwarded_host}".rstrip("/")
+    from urllib.parse import urlparse
+
+    from app.routers.base import allowed_cors_origins
+    from app.services.auth.rate_limit import _is_trusted_proxy, _trusted_proxy_networks
+
+    peer_host = request.client.host if (request.client and request.client.host) else ""
+    if peer_host and _is_trusted_proxy(peer_host, _trusted_proxy_networks()):
+        forwarded_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip()
+        forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip()
+        if forwarded_host:
+            allowed_hosts = {
+                urlparse(origin).netloc.lower()
+                for origin in allowed_cors_origins()
+                if urlparse(origin).netloc
+            }
+            for cfg_key in ("FRONTEND_URL", "GOOGLE_REDIRECT_URI", "GITHUB_COPILOT_REDIRECT_URI"):
+                cfg_val = str(get_config(cfg_key, "") or "").strip()
+                netloc = urlparse(cfg_val).netloc.lower()
+                if netloc:
+                    allowed_hosts.add(netloc)
+            if request.base_url.netloc:
+                allowed_hosts.add(request.base_url.netloc.lower())
+            if forwarded_host.lower() in allowed_hosts:
+                scheme = forwarded_proto if forwarded_proto in ("http", "https") else "https"
+                return f"{scheme}://{forwarded_host}".rstrip("/")
     return str(request.base_url).rstrip("/")
 
 
@@ -265,7 +286,11 @@ def save_branding_route(
     return {"success": True, "data": {**settings, "logo_asset_id": logo_id}}
 
 
-@router.post("/generate-copy", response_model=SocialCampaignCopyEnvelope)
+@router.post(
+    "/generate-copy",
+    response_model=SocialCampaignCopyEnvelope,
+    dependencies=[Depends(rate_limit("social.generate_copy", limits=((15, 60), (100, 3600))))],
+)
 def generate_social_copy_route(
     payload: SocialCampaignCopyRequest,
     actor: models.User = Depends(require_permission("marketing.manage")),
@@ -297,7 +322,11 @@ def generate_social_copy_route(
     return {"success": True, "data": generated}
 
 
-@router.post("/generate-image", response_model=GeneratedSocialImageEnvelope)
+@router.post(
+    "/generate-image",
+    response_model=GeneratedSocialImageEnvelope,
+    dependencies=[Depends(rate_limit("social.generate_image", limits=((10, 60), (60, 3600))))],
+)
 def generate_social_image_route(
     payload: SocialImageGenerationRequest,
     actor: models.User = Depends(require_permission("marketing.manage")),
@@ -749,7 +778,11 @@ def delete_draft_route(
 # ===========================================================================
 
 
-@router.get("/public-media/{token}", include_in_schema=False)
+@router.get(
+    "/public-media/{token}",
+    include_in_schema=False,
+    dependencies=[Depends(rate_limit("social.public_media", limits=((120, 60),)))],
+)
 def get_public_media_route(
     token: str,
     session: Session = Depends(get_db),

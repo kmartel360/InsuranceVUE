@@ -302,6 +302,41 @@ def serialize_iam_user(
     }
 
 
+def serialize_iam_user_directory(
+    user: models.User,
+    *,
+    brokerage_names: dict[int, str] | None = None,
+    branch_names: dict[int, str] | None = None,
+) -> dict[str, Any]:
+    """Minimal directory projection for non-admin colleagues (redacts HR, salary & PII)."""
+    pi = getattr(user, "personal_info", None)
+    b_names = brokerage_names or {}
+    br_names = branch_names or {}
+    return {
+        "id": user.id,
+        "email": user.email,
+        "username": user.username,
+        "active": bool(user.active),
+        "is_admin": bool(user.is_admin),
+        "brokerage_id": user.brokerage_id,
+        "brokerage_name": b_names.get(int(user.brokerage_id)) if user.brokerage_id else None,
+        "branch_id": user.branch_id,
+        "branch_name": br_names.get(int(user.branch_id)) if user.branch_id else None,
+        "user_level": user.user_level,
+        "department": user.department,
+        "first_name": pi.first_name if pi else None,
+        "middle_name": pi.middle_name if pi else None,
+        "last_name": pi.last_name if pi else None,
+        "effective_access": {
+            "scope": "none",
+            "scope_label": "Directory entry",
+            "accessible_branch_ids": [],
+            "permissions": [],
+            "warnings": [],
+        },
+    }
+
+
 def _count_other_active_admins(session: Session, *, exclude_user_id: int) -> int:
     others = session.execute(
         sa.select(models.User).where(
@@ -318,6 +353,12 @@ def _revoke_all_user_refresh_tokens(
     *,
     exclude_jti: str | None = None,
 ) -> int:
+    from app.services.auth.token_blacklist_cache import mark_session_revoked_in_cache
+
+    select_stmt = sa.select(models.RefreshToken.jti, models.RefreshToken.expires_at).where(
+        models.RefreshToken.user_id == user_id,
+        models.RefreshToken.revoked.is_(False),
+    )
     stmt = (
         sa.update(models.RefreshToken)
         .where(
@@ -327,8 +368,12 @@ def _revoke_all_user_refresh_tokens(
         .values(revoked=True)
     )
     if exclude_jti:
+        select_stmt = select_stmt.where(models.RefreshToken.jti != exclude_jti)
         stmt = stmt.where(models.RefreshToken.jti != exclude_jti)
+    active_rows = session.execute(select_stmt).all()
     result: Any = session.execute(stmt)
+    for row_jti, row_exp in active_rows:
+        mark_session_revoked_in_cache(str(row_jti), row_exp)
     return int(getattr(result, "rowcount", 0) or 0)
 
 
@@ -1182,6 +1227,9 @@ def revoke_single_user_session(
     if token is None:
         raise IamError("Active session not found", 404)
     token.revoked = True
+    from app.services.auth.token_blacklist_cache import mark_session_revoked_in_cache
+
+    mark_session_revoked_in_cache(str(token.jti), token.expires_at)
     create_audit_log(
         db,
         "session_revoke",

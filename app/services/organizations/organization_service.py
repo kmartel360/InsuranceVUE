@@ -1572,19 +1572,27 @@ def get_user_commission_agreements(
 # ---------------------------------------------------------------------------
 
 
-def list_unassigned_users(session: Session) -> list[dict[str, Any]]:
-    rows = list(
-        session.execute(
-            sa.select(models.User)
-            .where(
-                sa.or_(models.User.branch_id.is_(None), models.User.branch_id == 0),
-                models.User.active.is_(True),
-            )
-            .order_by(models.User.id)
-        )
-        .scalars()
-        .all()
+def list_unassigned_users(
+    session: Session,
+    *,
+    brokerage_id: int | None = None,
+    restrict_to_brokerage: bool = False,
+) -> list[dict[str, Any]]:
+    stmt = sa.select(models.User).where(
+        sa.or_(models.User.branch_id.is_(None), models.User.branch_id == 0),
+        models.User.active.is_(True),
     )
+    if restrict_to_brokerage:
+        if brokerage_id is not None:
+            stmt = stmt.where(
+                sa.or_(
+                    models.User.brokerage_id == brokerage_id,
+                    models.User.brokerage_id.is_(None),
+                )
+            )
+        else:
+            stmt = stmt.where(models.User.brokerage_id.is_(None))
+    rows = list(session.execute(stmt.order_by(models.User.id)).scalars().all())
     return [
         {
             "id": u.id,

@@ -29,7 +29,12 @@ import models
 from app.config import get_config
 from app.observability import get_logger
 from app.services.auth.permissions import resolve_effective_access, resolve_user_permissions
-from app.services.auth.token_blacklist_cache import is_jti_revoked, mark_jti_revoked_in_cache
+from app.services.auth.token_blacklist_cache import (
+    is_jti_revoked,
+    is_session_revoked,
+    mark_jti_revoked_in_cache,
+    mark_session_revoked_in_cache,
+)
 from app.utils.core.password import check_needs_rehash, hash_password, verify_password
 
 logger = get_logger(__name__)
@@ -179,6 +184,10 @@ def verify_token_with_reason(
     if jti and is_jti_revoked(session, str(jti)):
         return None, "TOKEN_REVOKED"
 
+    sid = payload.get("sid")
+    if sid and is_session_revoked(session, str(sid)):
+        return None, "TOKEN_REVOKED"
+
     return payload, None
 
 
@@ -300,6 +309,7 @@ def logout_session(
                 ).scalar_one_or_none()
                 if rt_record is not None and not rt_record.revoked:
                     rt_record.revoked = True
+                    mark_session_revoked_in_cache(str(rt_record.jti), rt_record.expires_at)
                     actor_user_id = actor_user_id or rt_record.user_id
         except jwt.InvalidTokenError:
             pass
@@ -338,6 +348,12 @@ def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
     is_dev = is_development_env()
     if db_token.revoked:
         if not is_dev:
+            active_rows = session.execute(
+                sa.select(models.RefreshToken.jti, models.RefreshToken.expires_at).where(
+                    models.RefreshToken.user_id == db_token.user_id,
+                    models.RefreshToken.revoked.is_(False),
+                )
+            ).all()
             session.execute(
                 sa.update(models.RefreshToken)
                 .where(
@@ -347,6 +363,8 @@ def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
                 .values(revoked=True)
             )
             session.commit()
+            for row_jti, row_exp in active_rows:
+                mark_session_revoked_in_cache(str(row_jti), row_exp)
             logger.warning(
                 "auth.refresh.reuse_detected",
                 user_id=db_token.user_id,
@@ -372,6 +390,7 @@ def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
         return new_access_token, refresh_token
 
     db_token.revoked = True
+    mark_session_revoked_in_cache(str(db_token.jti), db_token.expires_at)
     next_jti = str(uuid.uuid4())
     new_access_token = generate_access_token(user, session_jti=next_jti)
     new_refresh_token = generate_refresh_token(session, user, remember_me=remember_me, jti=next_jti)
@@ -501,7 +520,13 @@ def reset_user_password(session: Session, *, reset_token: str, new_password: str
     user.password = hash_password(new_password)
     # Single-use reset token: blacklist its JTI so it cannot be replayed.
     blacklist_access_token(session, reset_token)
-    # Invalidate all active refresh tokens so stolen sessions cannot survive a reset.
+    # Invalidate all active refresh tokens (and live access tokens via sid) so stolen sessions cannot survive a reset.
+    active_rows = session.execute(
+        sa.select(models.RefreshToken.jti, models.RefreshToken.expires_at).where(
+            models.RefreshToken.user_id == user.id,
+            models.RefreshToken.revoked.is_(False),
+        )
+    ).all()
     session.execute(
         sa.update(models.RefreshToken)
         .where(
@@ -511,6 +536,8 @@ def reset_user_password(session: Session, *, reset_token: str, new_password: str
         .values(revoked=True)
     )
     session.commit()
+    for row_jti, row_exp in active_rows:
+        mark_session_revoked_in_cache(str(row_jti), row_exp)
     logger.info("auth.password_reset.completed", user_id=user.id, sessions_revoked=True)
 
 

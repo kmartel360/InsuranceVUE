@@ -17,6 +17,7 @@ from typing import Any
 
 import sqlalchemy as sa
 from docxtpl import DocxTemplate
+from jinja2.sandbox import SandboxedEnvironment
 
 from app.db import utc_now
 from app.extensions import db
@@ -182,6 +183,17 @@ class TemplateService:
         return ordered + unresolved
 
     @staticmethod
+    @staticmethod
+    def _sandboxed_jinja_env() -> SandboxedEnvironment:
+        """Return a hardened Jinja2 SandboxedEnvironment for docxtpl parsing & rendering."""
+        env = SandboxedEnvironment(
+            finalize=lambda value: "" if value is None else value,
+        )
+        for unsafe_global in ("lipsum", "cycler", "joiner", "namespace"):
+            env.globals.pop(unsafe_global, None)
+        return env
+
+    @staticmethod
     def extract_variables(docx_path: str) -> list[str]:
         """
         Extract Jinja2 template variables from a .docx file.
@@ -205,7 +217,9 @@ class TemplateService:
             # Get undeclared template variables (Jinja2 variables used in template).
             # This is a set — Jinja2 gives no ordering — so re-order it to match the
             # position each name first appears in the document instead of A-Z.
-            variables = doc.get_undeclared_template_variables()
+            variables = doc.get_undeclared_template_variables(
+                jinja_env=TemplateService._sandboxed_jinja_env(),
+            )
             return TemplateService._order_variables_by_document_position(doc, variables)
         except Exception as e:
             error_msg = str(e)
@@ -249,6 +263,14 @@ class TemplateService:
         
         if size == 0:
             return False, "File is empty"
+
+        # Verify magic bytes match the claimed extension
+        header = file.read(8)
+        file.seek(0)
+        if ext == "docx" and not header.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")):
+            return False, "Invalid DOCX file signature"
+        if ext == "pdf" and not header.startswith(b"%PDF-"):
+            return False, "Invalid PDF file signature"
         
         return True, None
     
@@ -644,8 +666,8 @@ class TemplateService:
                 is_pdf_form=is_pdf_form
             )
 
-            # Build filename components (shared by both paths)
-            template_name_clean = template.name.replace(' ', '_').replace('/', '_')
+            # Build filename components (shared by both paths) — strip path traversal tokens
+            template_name_clean = secure_filename(template.name) or f"template_{template.id}"
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
             client_name = None
@@ -663,7 +685,7 @@ class TemplateService:
                 from models import PolicyRewriteQuote
                 quote = db.session.get(PolicyRewriteQuote, policy_id)
                 if quote and quote.policy_number:
-                    policy_number = quote.policy_number.replace(' ', '_').replace('/', '_')
+                    policy_number = secure_filename(quote.policy_number) or None
 
             filename_parts = [template_name_clean]
             if client_name:
@@ -686,7 +708,7 @@ class TemplateService:
                 output_dir = str(output_dir_path)
             else:
                 # No client: use generated_output_path setting
-                template_folder = template_name_clean[:50]
+                template_folder = template_name_clean[:50] or f"template_{template.id}"
                 try:
                     from app.utils.core.settings_service import SettingsService
                     output_base = SettingsService.get('documents.generated_output_path',
@@ -708,6 +730,8 @@ class TemplateService:
             unique_suffix = str(uuid.uuid4())[:8]
             stored_filename = f"{name_without_ext}_{unique_suffix}.pdf"
             output_path = os.path.join(output_dir, stored_filename)
+            if not Path(output_path).resolve().is_relative_to(Path(output_dir).resolve()):
+                raise ValueError("Invalid generated document output path")
 
             if is_pdf_form:
                 # ── PDF AcroForm path: fdfgen + pdftk flatten ───────────────────────
@@ -721,7 +745,11 @@ class TemplateService:
                 doc = DocxTemplate(template.template_path)
                 if extra_context_builder:
                     context.update(extra_context_builder(doc))
-                doc.render(context, autoescape=True)
+                doc.render(
+                    context,
+                    jinja_env=TemplateService._sandboxed_jinja_env(),
+                    autoescape=True,
+                )
 
                 temp_docx_path = output_path.replace('.pdf', '.docx')
                 doc.save(temp_docx_path)

@@ -1,0 +1,195 @@
+{
+  "name": "Pafco Payment Authorization & PAD Agreement",
+  "description": "Pafco Insurance Payment Authorization Form & Personal Pre-authorized Debit Agreement (DN101030r).",
+  "purpose": "insurer_form",
+  "selection_type": "policy",
+  "contract_type": null,
+  "line_of_business_id": null,
+  "field_mappings": {
+    "applicant_name": "policy.named_insureds_display",
+    "policy_number": "policy.policy_number",
+    "policy_effective_date": {
+      "source": "policy.effective_date",
+      "format": "date"
+    },
+    "down_payment_amount": {
+      "source": "input.down_payment_amount",
+      "format": "currency"
+    },
+    "down_payment_money_order": "input.down_payment_money_order",
+    "down_payment_broker_cheque": "input.down_payment_broker_cheque",
+    "down_payment_personal_cheque": "input.down_payment_personal_cheque",
+    "down_payment_credit_card": "input.down_payment_credit_card",
+    "broker_number": "input.broker_number",
+    "cheque_number": "input.cheque_number",
+    "monthly_pac_enabled": "input.monthly_pac_enabled",
+    "monthly_payment_amount": {
+      "source": "input.monthly_payment_amount",
+      "format": "currency"
+    },
+    "bank_number": "input.bank_number",
+    "transit_number": "input.transit_number",
+    "account_number": "input.account_number",
+    "financial_institution": "input.financial_institution"
+  },
+  "input_fields": [
+    {
+      "key": "down_payment_amount",
+      "label": "Down payment amount ($)",
+      "type": "number",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Down payment",
+      "width": "half",
+      "min": 0,
+      "integer": false,
+      "help_text": "Must equal two months of premium based on total policy premium."
+    },
+    {
+      "key": "broker_number",
+      "label": "Broker number (broker use only)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Down payment",
+      "width": "half"
+    },
+    {
+      "key": "down_payment_credit_card",
+      "label": "Credit Card",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Down payment",
+      "width": "half"
+    },
+    {
+      "key": "down_payment_broker_cheque",
+      "label": "Broker Cheque",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Down payment",
+      "width": "half"
+    },
+    {
+      "key": "down_payment_personal_cheque",
+      "label": "Personal Cheque",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Down payment",
+      "width": "half"
+    },
+    {
+      "key": "down_payment_money_order",
+      "label": "Money Order",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Down payment",
+      "width": "half"
+    },
+    {
+      "key": "cheque_number",
+      "label": "Cheque number (if applicable)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Down payment",
+      "width": "half"
+    },
+    {
+      "key": "monthly_pac_enabled",
+      "label": "Monthly Pre-Authorized Chequing (PAC)",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Monthly payment plan",
+      "width": "half"
+    },
+    {
+      "key": "monthly_payment_amount",
+      "label": "Monthly payment amount ($)",
+      "type": "number",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Monthly payment plan",
+      "width": "half",
+      "min": 0,
+      "integer": false
+    },
+    {
+      "key": "financial_institution",
+      "label": "Financial institution",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "full",
+      "help_text": "Bank details are printed on the PDF only and are never saved."
+    },
+    {
+      "key": "bank_number",
+      "label": "Bank # (3 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third",
+      "help_text": "3-digit institution number (leading zeros preserved)."
+    },
+    {
+      "key": "transit_number",
+      "label": "Transit # (5 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third",
+      "help_text": "5-digit branch transit number."
+    },
+    {
+      "key": "account_number",
+      "label": "Account # (up to 12 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Bank account (not stored)",
+      "width": "third"
+    }
+  ],
+  "blank_fields": [
+    "account_holder_signature",
+    "authorization_signature_1",
+    "authorization_signature_2",
+    "authorization_date_1",
+    "authorization_date_2"
+  ]
+}

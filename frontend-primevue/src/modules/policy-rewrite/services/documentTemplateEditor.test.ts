@@ -8,6 +8,7 @@ import type {
 import {
   allowedSources,
   buildMappedPath,
+  importTemplateConfiguration,
   indexCount,
   indexLabels,
   importReviewedMappings,
@@ -559,5 +560,53 @@ describe("one-off input fields", () => {
     expect(problems[4].key).toMatch(/letter/i);
     expect(problems[5].key).toMatch(/letter/i);
     expect(problems[6].label).toMatch(/160/);
+  });
+
+  it("imports a full template JSON package with questions, mappings, and blank fields without overwriting existing work", () => {
+    const rows = mappingRows(
+      "pdf_form",
+      ["policy_number", "bank_number", "authorization_signature_1"],
+      { policy_number: "policy.policy_number" },
+    );
+    const result = importTemplateConfiguration(
+      {
+        field_mappings: {
+          policy_number: "policy.effective_date",
+          bank_number: "input.bank_number",
+        },
+        input_fields: [
+          {
+            key: "bank_number",
+            label: "Bank # (3 digits)",
+            type: "text",
+            required: false,
+            sensitive: true,
+            section: "Bank account",
+            width: "third",
+          },
+        ],
+        blank_fields: ["authorization_signature_1"],
+      },
+      rows,
+      [],
+      [],
+      catalogue,
+      "insurer_form",
+      "pdf_form",
+    );
+
+    expect(result.addedInputs).toBe(1);
+    expect(result.addedMappings).toBe(1);
+    expect(result.skippedMappings).toBe(1);
+    expect(result.addedBlanks).toBe(1);
+    expect(result.rows.find((r) => r.target === "policy_number")?.source).toBe("policy.policy_number");
+    expect(result.rows.find((r) => r.target === "bank_number")?.source).toBe("input.bank_number");
+    expect(result.blankFields).toEqual(["authorization_signature_1"]);
+    expect(result.inputs[0]).toMatchObject({
+      key: "bank_number",
+      sensitive: true,
+      section: "Bank account",
+      width: "third",
+    });
   });
 });

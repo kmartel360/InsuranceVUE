@@ -30,9 +30,9 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 def _set_permissions(path: Path) -> None:
-    """Apply 0o666 permissions and PUID/PGID ownership (Docker/Unraid compat)."""
+    """Apply 0o660 permissions and PUID/PGID ownership (Docker/Unraid compat)."""
     try:
-        os.chmod(path, 0o666)
+        os.chmod(path, 0o660)
         puid = os.environ.get('PUID')
         pgid = os.environ.get('PGID')
         if puid and pgid:

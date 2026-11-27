@@ -17,7 +17,7 @@ from app.extensions import db
 from app.observability import bind_actor, get_logger
 from app.services.auth.permissions import user_has_permission
 from app.services.auth.rbac import user_is_admin
-from app.services.auth.token_blacklist_cache import is_jti_revoked
+from app.services.auth.token_blacklist_cache import is_jti_revoked, is_session_revoked
 from app.validation.errors import _clean_message, _insert_error
 
 logger = get_logger(__name__)
@@ -105,6 +105,11 @@ def resolve_user_from_request(request: Request, session: Session) -> models.User
     jti = payload.get("jti")
     if jti and is_jti_revoked(session, str(jti)):
         logger.warning("auth.token.revoked", user_id=payload.get("user_id"))
+        return None
+
+    sid = payload.get("sid")
+    if sid and is_session_revoked(session, str(sid)):
+        logger.warning("auth.session.revoked", user_id=payload.get("user_id"))
         return None
 
     user_id = payload.get("user_id")

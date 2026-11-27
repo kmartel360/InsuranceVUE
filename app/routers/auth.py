@@ -12,7 +12,7 @@ import models
 from app.config import get_config
 from app.fastapi_deps import get_current_user, get_db
 from app.observability import get_logger
-from app.routers.base import create_router
+from app.routers.base import allowed_cors_origins, create_router
 from app.schemas.auth import (
     ForgotPasswordRequest,
     GoogleAuthUrlResponse,
@@ -39,6 +39,11 @@ from app.services.auth import (
     serialize_user,
     unlink_google_identity,
     verify_token,
+)
+from app.services.auth.rate_limit import (
+    check_account_login_limit,
+    clear_failed_logins,
+    record_failed_login,
 )
 
 logger = get_logger(__name__)
@@ -120,6 +125,28 @@ def _extract_bearer_or_cookie(request: Request) -> str:
     return ""
 
 
+def _enforce_cookie_origin_or_csrf(request: Request, *, using_cookie: bool) -> None:
+    """Protect cookie-based ``/refresh`` and ``/logout`` calls from cross-site CSRF."""
+    allowed = set(allowed_cors_origins())
+    origin = (request.headers.get("origin") or "").strip()
+    if origin and origin not in allowed:
+        logger.warning("auth.csrf.origin_rejected", path=request.url.path)
+        raise HTTPException(status_code=403, detail={"error": "Origin not allowed"})
+
+    csrf_cookie = request.cookies.get("csrf_token", "")
+    csrf_header = request.headers.get("X-CSRF-Token", "")
+    csrf_matches = bool(csrf_cookie and csrf_header and secrets.compare_digest(csrf_cookie, csrf_header))
+
+    fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+    if fetch_site == "cross-site" and not csrf_matches:
+        logger.warning("auth.csrf.cross_site_rejected", path=request.url.path)
+        raise HTTPException(status_code=403, detail={"error": "CSRF validation failed"})
+
+    if using_cookie and csrf_cookie and not csrf_matches and not (origin and origin in allowed):
+        logger.warning("auth.csrf.cookie_check_failed", path=request.url.path)
+        raise HTTPException(status_code=403, detail={"error": "CSRF validation failed"})
+
+
 @router.post(
     "/login",
     response_model=LoginResponse,
@@ -130,6 +157,7 @@ def login(
     response: Response,
     session: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    check_account_login_limit(payload.email)
     try:
         user, access_token, refresh_token = authenticate_user(
             session,
@@ -138,8 +166,11 @@ def login(
             remember_me=payload.remember_me,
         )
     except AuthError as exc:
+        if exc.status_code == 401:
+            record_failed_login(payload.email)
         raise HTTPException(status_code=exc.status_code, detail={"error": exc.message}) from exc
 
+    clear_failed_logins(payload.email)
     csrf = _set_auth_cookies(
         response,
         access_token=access_token,
@@ -162,6 +193,11 @@ def logout(
     payload: LogoutRequest | None = Body(default=None),
     session: Session = Depends(get_db),
 ) -> dict[str, str]:
+    auth_header = request.headers.get("Authorization", "")
+    has_bearer = auth_header.startswith("Bearer ")
+    has_cookie_auth = bool(request.cookies.get("access_token") or request.cookies.get("refresh_token"))
+    _enforce_cookie_origin_or_csrf(request, using_cookie=has_cookie_auth and not has_bearer)
+
     access_token = _extract_bearer_or_cookie(request)
     body_refresh = payload.refresh_token if payload is not None else ""
     refresh_token = request.cookies.get("refresh_token", "") or body_refresh
@@ -182,7 +218,9 @@ def refresh(
     session: Session = Depends(get_db),
 ) -> dict[str, str]:
     body_refresh = payload.refresh_token.strip() if payload is not None else ""
-    refresh_token = request.cookies.get("refresh_token", "").strip() or body_refresh
+    cookie_refresh = request.cookies.get("refresh_token", "").strip()
+    _enforce_cookie_origin_or_csrf(request, using_cookie=bool(cookie_refresh) and not bool(body_refresh))
+    refresh_token = cookie_refresh or body_refresh
     try:
         new_access_token, new_refresh_token = refresh_session(session, refresh_token=refresh_token)
     except AuthError as exc:
@@ -274,8 +312,12 @@ def verify(
     return {"user": serialize_user(user), "csrf_token": csrf_token}
 
 
-@router.get("/google/login-url", response_model=GoogleAuthUrlResponse)
-def google_login_url() -> dict[str, str]:
+@router.get(
+    "/google/login-url",
+    response_model=GoogleAuthUrlResponse,
+    dependencies=[Depends(rate_limit("auth.google.login_url", limits=((30, 60),)))],
+)
+def google_login_url(response: Response) -> dict[str, str]:
     if not get_config("GOOGLE_CLIENT_ID"):
         logger.warning("auth.google.not_configured")
         raise HTTPException(status_code=503, detail={"error": "Google sign-in is not configured"})
@@ -283,7 +325,18 @@ def google_login_url() -> dict[str, str]:
 
     try:
         state = oauth_service.make_state_token(purpose="login")
-        auth_url = oauth_service.build_auth_url(state, scopes=oauth_service.LOGIN_SCOPES)
+        state_payload = oauth_service.verify_state_token(state) or {}
+        code_verifier = oauth_service.make_pkce_verifier()
+        auth_url = oauth_service.build_auth_url(
+            state,
+            scopes=oauth_service.LOGIN_SCOPES,
+            code_verifier=code_verifier,
+        )
+        oauth_service.set_oauth_state_cookie(
+            response,
+            str(state_payload.get("nonce") or ""),
+            code_verifier=code_verifier,
+        )
         return {"auth_url": auth_url}
     except Exception as exc:
         logger.exception("auth.google.login_url_failed")
@@ -291,7 +344,10 @@ def google_login_url() -> dict[str, str]:
 
 
 @router.get("/google/link-url", response_model=GoogleAuthUrlResponse)
-def google_link_url(user: models.User = Depends(get_current_user)) -> dict[str, str]:
+def google_link_url(
+    response: Response,
+    user: models.User = Depends(get_current_user),
+) -> dict[str, str]:
     if not get_config("GOOGLE_CLIENT_ID"):
         logger.warning("auth.google.not_configured", user_id=user.id)
         raise HTTPException(status_code=503, detail={"error": "Google sign-in is not configured"})
@@ -299,7 +355,18 @@ def google_link_url(user: models.User = Depends(get_current_user)) -> dict[str, 
 
     try:
         state = oauth_service.make_state_token(user.id, purpose="login_link")
-        auth_url = oauth_service.build_auth_url(state, scopes=oauth_service.LOGIN_SCOPES)
+        state_payload = oauth_service.verify_state_token(state) or {}
+        code_verifier = oauth_service.make_pkce_verifier()
+        auth_url = oauth_service.build_auth_url(
+            state,
+            scopes=oauth_service.LOGIN_SCOPES,
+            code_verifier=code_verifier,
+        )
+        oauth_service.set_oauth_state_cookie(
+            response,
+            str(state_payload.get("nonce") or ""),
+            code_verifier=code_verifier,
+        )
         return {"auth_url": auth_url}
     except Exception as exc:
         logger.exception("auth.google.link_url_failed", user_id=user.id)

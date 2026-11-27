@@ -28,6 +28,7 @@ from app.services.redis_client import get_redis_client
 logger = get_logger(__name__)
 
 _KEY_PREFIX = "insure:revoked_jti:"
+_SID_KEY_PREFIX = "insure:revoked_sid:"
 _WARM_KEY = f"{_KEY_PREFIX}_warm"
 _WARM_TTL_SECONDS = 300
 _MIN_JTI_TTL_SECONDS = 60
@@ -119,5 +120,47 @@ def is_jti_revoked(session: Session, jti: str) -> bool:
     # Postgres fallback (also used when REDIS_URL is unset, e.g. dev/tests)
     revoked = session.execute(
         sa.select(models.TokenBlacklist.id).where(models.TokenBlacklist.jti == jti).limit(1)
+    ).scalar_one_or_none()
+    return revoked is not None
+
+
+def mark_session_revoked_in_cache(sid: str, expires_at: datetime | None = None) -> None:
+    """Mirror a revoked refresh-session ``sid`` into Redis so live access tokens fail fast."""
+    client = get_redis_client()
+    if client is None or not sid:
+        return
+    ttl = _remaining_ttl_seconds(expires_at, fallback_seconds=86400)
+    try:
+        client.set(f"{_SID_KEY_PREFIX}{sid}", "1", ex=ttl)
+    except Exception as exc:
+        logger.warning(
+            "auth.session_revocation.redis_write_failed",
+            error=exc.__class__.__name__,
+        )
+
+
+def is_session_revoked(session: Session, sid: str) -> bool:
+    """Return ``True`` if the session ``sid`` (refresh token JTI) has been revoked."""
+    if not sid:
+        return False
+
+    client = get_redis_client()
+    if client is not None:
+        try:
+            if client.get(f"{_SID_KEY_PREFIX}{sid}") is not None:
+                return True
+        except Exception as exc:
+            logger.warning(
+                "auth.session_revocation.redis_fallback",
+                error=exc.__class__.__name__,
+            )
+
+    revoked = session.execute(
+        sa.select(models.RefreshToken.id)
+        .where(
+            models.RefreshToken.jti == sid,
+            models.RefreshToken.revoked.is_(True),
+        )
+        .limit(1)
     ).scalar_one_or_none()
     return revoked is not None

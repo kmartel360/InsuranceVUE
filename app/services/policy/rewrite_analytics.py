@@ -98,7 +98,10 @@ def available_fiscal_years(writing_user_id):
 
     adj_rows = db.session.execute(
         sa.select(models.EarningsAdjustment.payment_month)
-        .where(models.EarningsAdjustment.payment_month.is_not(None))
+        .where(
+            models.EarningsAdjustment.payment_month.is_not(None),
+            models.EarningsAdjustment.user_id == writing_user_id,
+        )
         .distinct()
     ).all()
     for (payment_month,) in adj_rows:

@@ -23,6 +23,7 @@ from app.schemas.crm import (
     DashboardCardStatsResponse,
     GlobalSearchResponse,
 )
+from app.services.auth.rate_limit import rate_limit
 from app.services.crm import (
     CrmServiceError,
     create_additional_interest,
@@ -46,7 +47,11 @@ def _handle_error(exc: CrmServiceError) -> JSONResponse:
 # ===========================================================================
 
 
-@router.get("/search", response_model=GlobalSearchResponse)
+@router.get(
+    "/search",
+    response_model=GlobalSearchResponse,
+    dependencies=[Depends(rate_limit("crm.search", limits=((120, 60),)))],
+)
 def global_search(
     q: str = Query(default=""),
     user: models.User = Depends(get_current_user),

@@ -1,0 +1,123 @@
+{
+  "name": "Gore Mutual Flex Plan Application",
+  "description": "Gore Mutual Insurance Flex Plan Application (One Pay, Three Pay, and Monthly Recurring EFT Pay Plan).",
+  "purpose": "insurer_form",
+  "selection_type": "policy",
+  "contract_type": null,
+  "line_of_business_id": null,
+  "field_mappings": {
+    "policy_number": "policy.policy_number",
+    "insured_name": "policy.named_insureds_display",
+    "insured_address": "addresses.mailing.address1",
+    "insured_contact": "policy.account_primary_phone",
+    "brokerage_name": "policy.brokerage_name",
+    "one_pay_plan": "input.one_pay_plan",
+    "three_pay_plan": "input.three_pay_plan",
+    "monthly_plan": "input.monthly_plan",
+    "preferred_withdrawal_day": "input.preferred_withdrawal_day",
+    "account_holder_names": "input.account_holder_names",
+    "branch_transit_number": "input.branch_transit_number",
+    "institution_number": "input.institution_number",
+    "bank_account_number": "input.bank_account_number"
+  },
+  "input_fields": [
+    {
+      "key": "one_pay_plan",
+      "label": "One Pay Plan",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Plan options",
+      "width": "third"
+    },
+    {
+      "key": "three_pay_plan",
+      "label": "Three Pay Plan",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Plan options",
+      "width": "third"
+    },
+    {
+      "key": "monthly_plan",
+      "label": "Monthly Recurring EFT Plan",
+      "type": "checkbox",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Plan options",
+      "width": "third"
+    },
+    {
+      "key": "preferred_withdrawal_day",
+      "label": "Preferred withdrawal day (1\u201331, Monthly only)",
+      "type": "number",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Banking information (not stored)",
+      "width": "half",
+      "min": 1,
+      "max": 31,
+      "integer": true
+    },
+    {
+      "key": "account_holder_names",
+      "label": "Account holder name(s)",
+      "type": "text",
+      "required": false,
+      "sensitive": false,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Banking information (not stored)",
+      "width": "full",
+      "help_text": "Bank details are printed on the PDF only and are never saved."
+    },
+    {
+      "key": "branch_transit_number",
+      "label": "Branch # (5 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Banking information (not stored)",
+      "width": "third"
+    },
+    {
+      "key": "institution_number",
+      "label": "Institution # (3 digits)",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Banking information (not stored)",
+      "width": "third"
+    },
+    {
+      "key": "bank_account_number",
+      "label": "Bank Account #",
+      "type": "text",
+      "required": false,
+      "sensitive": true,
+      "entity_type": null,
+      "multiple": false,
+      "section": "Banking information (not stored)",
+      "width": "third"
+    }
+  ],
+  "blank_fields": [
+    "authorization_signature_1",
+    "authorization_date_1",
+    "authorization_signature_2",
+    "authorization_date_2"
+  ]
+}
