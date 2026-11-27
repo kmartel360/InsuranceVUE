@@ -15,12 +15,16 @@ because those methods are inherited.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import uuid
 from datetime import date
 from pathlib import Path
 
+import sqlalchemy as sa
+
+from app.db import utc_now
 from app.extensions import db
 from app.utils.documents.file_storage import FileStorageService
 from app.utils.documents.pdf_conversion import convert_docx_to_pdf, convert_image_to_pdf
@@ -164,7 +168,7 @@ class DocumentService(FileStorageService):
         uploaded_by: str | None = None,
     ) -> Document:
         """Validate and persist a client insurance document."""
-        from models import Client, PolicyTerm
+        from models import Client, PolicyRewriteQuote
 
         original_filename, extension = cls.validate_file(file)
 
@@ -175,13 +179,15 @@ class DocumentService(FileStorageService):
         client_name_part: str | None = None
         policy_number: str | None = None
 
-        client = Client.query.filter_by(customer_code=client_customer_code).first()
+        client = db.session.execute(
+            sa.select(Client).where(Client.customer_code == client_customer_code)
+        ).scalar_one_or_none()
         if client:
             client_name_part = client.name or client.customer_code
 
         if policy_id:
-            policy = PolicyTerm.query.get(policy_id)
-            policy_number = policy.policy_number if policy else str(policy_id)
+            quote = db.session.get(PolicyRewriteQuote, policy_id)
+            policy_number = quote.policy_number if quote else str(policy_id)
 
         file_dir = cls.build_client_directory_path(
             client_customer_code=client_customer_code,
@@ -201,7 +207,7 @@ class DocumentService(FileStorageService):
         document = Document(
             document_type='client',
             client_customer_code=client_customer_code,
-            policy_id=policy_id,
+            policy_rewrite_quote_id=policy_id,
             document_category_id=document_category_id,
             filename=original_filename,
             stored_filename=stored_filename,
@@ -237,24 +243,25 @@ class DocumentService(FileStorageService):
     ) -> Document:
         """Validate and persist a business/tax receipt."""
         from datetime import datetime
+
         from models import TaxCategory
 
         original_filename, extension = cls.validate_file(file)
 
-        category = DocumentCategory.query.get(document_category_id)
+        category = db.session.get(DocumentCategory, document_category_id)
         if not category:
             raise ValueError(f"Document category {document_category_id} not found")
         if not category.is_active:
             raise ValueError(f"Category '{category.name}' is inactive")
 
-        tax_cat = TaxCategory.query.get(tax_category_id)
+        tax_cat = db.session.get(TaxCategory, tax_category_id)
         if not tax_cat:
             raise ValueError(f"Tax category {tax_category_id} not found")
 
         try:
             expense_date_obj = datetime.strptime(expense_date, '%Y-%m-%d').date()
-        except ValueError:
-            raise ValueError("expense_date must be in YYYY-MM-DD format")
+        except ValueError as exc:
+            raise ValueError("expense_date must be in YYYY-MM-DD format") from exc
 
         file_ext = Path(original_filename).suffix
         name_without_ext = Path(original_filename).stem
@@ -311,7 +318,7 @@ class DocumentService(FileStorageService):
         Raises:
             ValueError: If not found.
         """
-        document = Document.query.get(document_id)
+        document = db.session.get(Document, document_id)
         if not document:
             raise ValueError(f"Document {document_id} not found")
         return document
@@ -324,15 +331,17 @@ class DocumentService(FileStorageService):
         policy_id: int | None = None,
     ) -> list[Document]:
         """Return all documents for a client, optionally filtered."""
-        query = Document.query.filter_by(
-            document_type='client',
-            client_customer_code=client_customer_code,
+        stmt = sa.select(Document).where(
+            Document.document_type == 'client',
+            Document.client_customer_code == client_customer_code,
         )
         if category_id:
-            query = query.filter_by(document_category_id=category_id)
+            stmt = stmt.where(Document.document_category_id == category_id)
         if policy_id:
-            query = query.filter_by(policy_id=policy_id)
-        return query.order_by(Document.uploaded_at.desc()).all()
+            stmt = stmt.where(Document.policy_rewrite_quote_id == policy_id)
+        return list(
+            db.session.execute(stmt.order_by(Document.uploaded_at.desc())).scalars().all()
+        )
 
     @classmethod
     def get_all_categories(
@@ -341,12 +350,14 @@ class DocumentService(FileStorageService):
         category_type: str | None = None,
     ) -> list[DocumentCategory]:
         """Return document categories, optionally filtered by type."""
-        query = DocumentCategory.query
+        stmt = sa.select(DocumentCategory)
         if active_only:
-            query = query.filter_by(is_active=True)
+            stmt = stmt.where(DocumentCategory.is_active.is_(True))
         if category_type:
-            query = query.filter_by(category_type=category_type)
-        return query.order_by(DocumentCategory.sort_order).all()
+            stmt = stmt.where(DocumentCategory.category_type == category_type)
+        return list(
+            db.session.execute(stmt.order_by(DocumentCategory.sort_order)).scalars().all()
+        )
 
     # ------------------------------------------------------------------
     # Mutation
@@ -387,7 +398,8 @@ class DocumentService(FileStorageService):
         policy directory.
         """
         import shutil
-        from models import Client, PolicyTerm
+
+        from models import Client, PolicyRewriteQuote
 
         document = cls.get_document(document_id)
 
@@ -399,16 +411,16 @@ class DocumentService(FileStorageService):
         if policy_id is not None and document.document_type == 'client':
             old_path = cls.PROJECT_ROOT / document.file_path
 
-            client = Client.query.filter_by(
-                customer_code=document.client_customer_code
-            ).first()
+            client = db.session.execute(
+                sa.select(Client).where(Client.customer_code == document.client_customer_code)
+            ).scalar_one_or_none()
             client_name_part = (
                 (client.name or document.client_customer_code)
                 if client else document.client_customer_code
             )
 
-            policy = PolicyTerm.query.get(policy_id)
-            policy_number = policy.policy_number if policy else str(policy_id)
+            quote = db.session.get(PolicyRewriteQuote, policy_id)
+            policy_number = quote.policy_number if quote else str(policy_id)
 
             new_dir = cls.build_client_directory_path(
                 client_customer_code=document.client_customer_code,
@@ -423,12 +435,10 @@ class DocumentService(FileStorageService):
             if old_path.exists() and old_path != new_path:
                 shutil.move(str(old_path), str(new_path))
                 cls.set_file_permissions(new_path)
-                try:
+                with contextlib.suppress(OSError):
                     old_path.parent.rmdir()
-                except OSError:
-                    pass
 
-            document.policy_id = policy_id
+            document.policy_rewrite_quote_id = policy_id
             document.file_path = str(new_relative_path)
 
         db.session.commit()
@@ -447,7 +457,6 @@ class DocumentService(FileStorageService):
         Returns:
             ``True`` if a PDF was generated successfully.
         """
-        from datetime import datetime
 
         mime_type = (document.mime_type or '').lower()
         filename = document.filename.lower()
@@ -482,7 +491,7 @@ class DocumentService(FileStorageService):
         if success and pdf_path.exists():
             document.pdf_version_path = str(pdf_relative)
             document.pdf_version_filename = pdf_filename
-            document.pdf_generated_at = datetime.utcnow()
+            document.pdf_generated_at = utc_now()
             return True
 
         logger.warning("PDF auto-generation failed for document id=%s", document.id)

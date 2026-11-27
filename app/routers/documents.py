@@ -33,7 +33,6 @@ from app.fastapi_deps import get_current_user, get_db, require_permission
 from app.routers.base import create_router
 from app.schemas.documents import (
     BusinessDocumentListResponse,
-    BusinessTaxExportResponse,
     BusinessTaxSummaryResponse,
     ClientDocumentListResponse,
     ClientDocumentUploadResponse,
@@ -675,7 +674,7 @@ def upload_client_document(
                     "details": {"policy_id": ["Not a valid integer."]},
                 },
             )
-        policy = session.get(models.PolicyTerm, parsed_policy_id)
+        policy = session.get(models.PolicyRewriteQuote, parsed_policy_id)
         if policy is None or policy.client_customer_code != customer_code:
             return JSONResponse(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -808,13 +807,13 @@ def scan_client_documents(
             if parts and parts[0] != "general":
                 policy_folder = parts[0]
                 policy = session.execute(
-                    sa.select(models.PolicyTerm).where(
-                        models.PolicyTerm.client_customer_code == customer_code,
-                        models.PolicyTerm.policy_number == policy_folder,
+                    sa.select(models.PolicyRewriteQuote).where(
+                        models.PolicyRewriteQuote.client_customer_code == customer_code,
+                        models.PolicyRewriteQuote.policy_number == policy_folder,
                     )
                 ).scalars().first()
                 if policy is None and policy_folder.isdigit():
-                    candidate = session.get(models.PolicyTerm, int(policy_folder))
+                    candidate = session.get(models.PolicyRewriteQuote, int(policy_folder))
                     if candidate is not None and candidate.client_customer_code == customer_code:
                         policy = candidate
                 if policy is not None:
@@ -902,7 +901,7 @@ def import_client_documents(
             doc: Any = _DocumentModel()
             doc.document_type = "client"
             doc.client_customer_code = customer_code
-            doc.policy_id = item.policy_id
+            doc.policy_rewrite_quote_id = item.policy_id
             doc.document_category_id = item.document_category_id
             doc.filename = item.filename
             doc.stored_filename = item.filename
@@ -1063,7 +1062,7 @@ def merge_documents(
 
             policy_number: str | None = None
             if payload.policy_id:
-                policy = session.get(models.PolicyTerm, payload.policy_id)
+                policy = session.get(models.PolicyRewriteQuote, payload.policy_id)
                 if policy is None or policy.client_customer_code != payload.client_customer_code:
                     return JSONResponse(
                         status_code=status.HTTP_404_NOT_FOUND,
@@ -1125,7 +1124,7 @@ def merge_documents(
         merged_doc: Any = _DocumentModel()
         merged_doc.document_type = "client"
         merged_doc.client_customer_code = payload.client_customer_code
-        merged_doc.policy_id = payload.policy_id
+        merged_doc.policy_rewrite_quote_id = payload.policy_id
         merged_doc.document_category_id = category_id
         merged_doc.filename = output_filename
         merged_doc.stored_filename = stored_filename
@@ -1333,7 +1332,7 @@ def update_document(
         )
 
     if payload.policy_id is not None and document.client_customer_code:
-        policy = session.get(models.PolicyTerm, payload.policy_id)
+        policy = session.get(models.PolicyRewriteQuote, payload.policy_id)
         if policy is None or policy.client_customer_code != document.client_customer_code:
             return JSONResponse(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -1439,7 +1438,7 @@ def reassign_document_to_policy(
 
     target_policy_id = None if payload.policy_id in (None, 0) else payload.policy_id
     if target_policy_id is not None:
-        policy = session.get(models.PolicyTerm, target_policy_id)
+        policy = session.get(models.PolicyRewriteQuote, target_policy_id)
         if policy is None or policy.client_customer_code != document.client_customer_code:
             return JSONResponse(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -1687,132 +1686,4 @@ def get_tax_summary(
         "categories": categories,
         "grand_total": grand_total,
         "total_receipts": total_receipts,
-    }
-
-
-@router.get("/business/tax-export-data", response_model=BusinessTaxExportResponse)
-def get_tax_export_data(
-    tax_year: int | None = Query(default=None),
-    actor: models.User = Depends(require_permission("finance.personal")),
-    session: Session = Depends(get_db),
-) -> Any:
-    """Return combined deductible budget items and business receipts for CSV export."""
-    if tax_year is None:
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            content={"error": "tax_year parameter required"},
-        )
-
-    budgets = (
-        session.execute(
-            sa.select(models.Budget).where(
-                models.Budget.user_id == actor.id,
-                models.Budget.year == tax_year,
-                models.Budget.is_deductible.is_(True),
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-    budget_aggregates: dict[str, dict[str, Any]] = {}
-    for raw_budget in budgets:
-        budget: Any = raw_budget
-        total_amount = sum(float(m.amount) for m in budget.monthly_amounts if m.amount > 0)
-        if total_amount <= 0:
-            continue
-        key = f"{budget.category}_{budget.tax_category_id}"
-        if key not in budget_aggregates:
-            budget_aggregates[key] = {
-                "type": "budget",
-                "tax_category_id": budget.tax_category_id,
-                "tax_category_label": (
-                    budget.tax_category.label if budget.tax_category else "Uncategorized"
-                ),
-                "tax_category_value": budget.tax_category.value if budget.tax_category else "",
-                "category_group": (
-                    budget.tax_category.category_group or "" if budget.tax_category else ""
-                ),
-                "date": f"{tax_year}-12-31",
-                "description": f'{budget.category} - {budget.description or "Annual Budget"}',
-                "amount": 0.0,
-                "notes": "Aggregated annual budget",
-                "source": "Budget Entry (Annual Total)",
-            }
-        budget_aggregates[key]["amount"] += total_amount
-
-    budget_items = list(budget_aggregates.values())
-
-    documents = (
-        session.execute(
-            sa.select(models.Document).where(
-                models.Document.user_id == actor.id,
-                models.Document.document_type == "business",
-                sa.extract("year", models.Document.expense_date) == tax_year,
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-    tax_cat_ids = {int(doc.tax_category_id) for doc in documents if doc.tax_category_id}
-    tax_cat_map: dict[int, Any] = {}
-    if tax_cat_ids:
-        tax_cats = (
-            session.execute(
-                sa.select(models.TaxCategory).where(models.TaxCategory.id.in_(tax_cat_ids))
-            )
-            .scalars()
-            .all()
-        )
-        tax_cat_map = {int(tc.id): tc for tc in tax_cats}
-
-    document_items: list[dict[str, Any]] = []
-    for doc in documents:
-        tax_cat = tax_cat_map.get(int(doc.tax_category_id)) if doc.tax_category_id else None
-        document_items.append(
-            {
-                "type": "document",
-                "tax_category_id": doc.tax_category_id,
-                "tax_category_label": tax_cat.label if tax_cat else "Uncategorized",
-                "tax_category_value": tax_cat.value if tax_cat else "",
-                "category_group": (tax_cat.category_group or "") if tax_cat else "",
-                "date": doc.expense_date.isoformat() if doc.expense_date else "",
-                "description": doc.filename,
-                "amount": float(doc.expense_amount) if doc.expense_amount else 0.0,
-                "notes": doc.notes or "",
-                "source": "Receipt/Document",
-            }
-        )
-
-    all_items = budget_items + document_items
-    all_items.sort(key=lambda item: str(item["date"]))
-
-    category_totals: dict[str, dict[str, Any]] = {}
-    grand_total = 0.0
-    for item in all_items:
-        cat_label = str(item["tax_category_label"])
-        if cat_label not in category_totals:
-            category_totals[cat_label] = {
-                "label": cat_label,
-                "value": item["tax_category_value"],
-                "category_group": item["category_group"],
-                "budget_count": 0,
-                "document_count": 0,
-                "total_amount": 0.0,
-            }
-        amount = float(item["amount"])
-        category_totals[cat_label]["total_amount"] += amount
-        grand_total += amount
-        if item["type"] == "budget":
-            category_totals[cat_label]["budget_count"] += 1
-        else:
-            category_totals[cat_label]["document_count"] += 1
-
-    return {
-        "tax_year": tax_year,
-        "items": all_items,
-        "category_totals": list(category_totals.values()),
-        "grand_total": grand_total,
-        "total_items": len(all_items),
     }

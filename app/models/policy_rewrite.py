@@ -1,12 +1,12 @@
 """Policy lifecycle rewrite quotes, changes, cancellations, documents, and ledgers."""
 
-from datetime import date, datetime, timezone
-from decimal import Decimal
+from datetime import UTC, datetime
 
 from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref, declared_attr, validates
 
+from app.db import utc_now
 from app.extensions import db
+
 from .base import ReconciliationMixin, VersionedMixin
 
 
@@ -134,12 +134,12 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
     created_by_user_id = db.Column(
         db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
     )
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     updated_at = db.Column(
         db.DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utc_now,
+        onupdate=utc_now,
     )
 
     account = db.relationship("Account", foreign_keys=[client_customer_code])
@@ -168,7 +168,7 @@ class PolicyRewriteCancellation(db.Model):
     invalidated_draft_ids = db.Column(db.JSON, nullable=False)
     reason = db.Column(db.Text)
     created_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
-    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
     restored_at = db.Column(db.DateTime(timezone=True))
     restoration_type = db.Column(db.String(16))
     restored_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
@@ -225,7 +225,7 @@ class PolicyRewriteLifecycleTransaction(ReconciliationMixin, db.Model):
     inverse_of_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_lifecycle_transactions.id", ondelete="RESTRICT"), unique=True)
     adjustment_of_id = db.Column(db.Integer, db.ForeignKey("policy_rewrite_lifecycle_transactions.id", ondelete="RESTRICT"))
     reason = db.Column(db.Text)
-    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
 
 
 class PolicyRewriteChange(db.Model):
@@ -249,7 +249,7 @@ class PolicyRewriteChange(db.Model):
     notes = db.Column(db.Text)
     contract_snapshot = db.Column(db.JSON, nullable=False)
     created_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
-    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
     issued_at = db.Column(db.DateTime(timezone=True))
     bound_at = db.Column(db.DateTime(timezone=True))
     reversed_at = db.Column(db.DateTime(timezone=True))
@@ -282,7 +282,7 @@ class PolicyRewriteRevision(db.Model):
     created_by_user_id = db.Column(
         db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
     )
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
 
 class PolicyRewriteTemplateVersion(db.Model):
@@ -305,7 +305,7 @@ class PolicyRewriteTemplateVersion(db.Model):
     )
     structure_hash = db.Column(db.String(64), nullable=False)
     structure = db.Column(db.JSON, nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
 
 class PolicyRewriteDocumentTemplate(db.Model):
@@ -377,12 +377,12 @@ class PolicyRewriteDocumentTemplate(db.Model):
     )
     is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true(), index=True)
     uploaded_by = db.Column(db.String(128))
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     updated_at = db.Column(
         db.DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utc_now,
+        onupdate=utc_now,
     )
 
     category = db.relationship("DocumentCategory")
@@ -463,4 +463,4 @@ class PolicyRewriteTransaction(ReconciliationMixin, db.Model):
     branch_amount = db.Column(db.Numeric(12, 2))
     agent_amount = db.Column(db.Numeric(12, 2))
     agreement_snapshot = db.Column(db.JSON, nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)

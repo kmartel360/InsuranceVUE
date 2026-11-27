@@ -1,15 +1,11 @@
 """Reference seed data and helper routines."""
 
-from datetime import date, datetime, timezone
-from decimal import Decimal
-
-from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref, declared_attr, validates
+import sqlalchemy as sa
 
 from app.extensions import db
+
 from .finance import TaxCategory
 from .policies import AdditionalInterest, InsuranceCompany, LineOfBusiness
-
 
 # Seed data for TaxCategory
 TAX_CATEGORIES_SEED = [
@@ -45,7 +41,7 @@ TAX_CATEGORIES_SEED = [
 
 def seed_tax_categories():
     """Seed tax categories if not already present."""
-    if TaxCategory.query.count() == 0:
+    if db.session.execute(sa.select(sa.func.count()).select_from(TaxCategory)).scalar_one() == 0:
         for cat_data in TAX_CATEGORIES_SEED:
             cat = TaxCategory(**cat_data)
             db.session.add(cat)
@@ -83,7 +79,7 @@ INSURANCE_COMPANIES_SEED = [
 
 def seed_insurance_companies():
     """Insert missing insurance companies from INSURANCE_COMPANIES_SEED."""
-    existing = {row.name for row in InsuranceCompany.query.with_entities(InsuranceCompany.name).all()}
+    existing = set(db.session.execute(sa.select(InsuranceCompany.name)).scalars().all())
     to_add = [InsuranceCompany(name=name) for name in INSURANCE_COMPANIES_SEED if name not in existing]
     if to_add:
         db.session.add_all(to_add)
@@ -176,7 +172,7 @@ CONTACTS_SEED = [
 
 def seed_contacts():
     """Insert missing contacts from CONTACTS_SEED into contacts table."""
-    existing = {row.name for row in AdditionalInterest.query.with_entities(AdditionalInterest.name).all()}
+    existing = set(db.session.execute(sa.select(AdditionalInterest.name)).scalars().all())
     to_add = [
         AdditionalInterest(
             name=item["name"],
@@ -212,7 +208,7 @@ def seed_lines_of_business():
     """
     existing = {
         row.name: row
-        for row in LineOfBusiness.query.all()
+        for row in db.session.execute(sa.select(LineOfBusiness)).scalars().all()
     }
     to_add = []
     for item in LINE_OF_BUSINESS_SEED:

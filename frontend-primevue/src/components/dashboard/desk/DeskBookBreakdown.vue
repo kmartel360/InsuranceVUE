@@ -1,5 +1,5 @@
 <template>
-  <section class="im-panel overflow-hidden">
+  <section class="im-panel flex flex-col overflow-hidden">
     <div class="im-panel-header">
       <div class="min-w-0">
         <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
@@ -17,7 +17,7 @@
       </RouterLink>
     </div>
 
-    <div class="p-4">
+    <div class="flex-1 min-h-0 overflow-y-auto p-4">
       <div v-if="loading && !breakdown" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Skeleton height="8rem" />
         <Skeleton height="8rem" />

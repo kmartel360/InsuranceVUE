@@ -4,6 +4,7 @@ from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import sqlalchemy as sa
 from pypdf import PdfReader, PdfWriter, Transformation
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
@@ -12,9 +13,10 @@ from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
 
 import models
+from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
-from .context import build_document_context
 
+from .context import build_document_context
 
 MASTER_PATH = Path(__file__).with_name("assets") / "auto_remarks_layout.pdf"
 # Original heading, answer-row and divider positions, in top-down points.
@@ -326,9 +328,15 @@ def render_auto_remarks(data):
 def print_auto_remarks(quote, *, revision=None, saved_quote=False, version=None):
     if saved_quote:
         # Keep the checked quote version and its correction/change source consistent.
-        quote = models.PolicyRewriteQuote.query.filter_by(
-            id=quote.id, client_customer_code=quote.client_customer_code,
-        ).populate_existing().with_for_update(read=True).one_or_none()
+        quote = db.session.execute(
+            sa.select(models.PolicyRewriteQuote)
+            .where(
+                models.PolicyRewriteQuote.id == quote.id,
+                models.PolicyRewriteQuote.client_customer_code == quote.client_customer_code,
+            )
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
         if quote is None:
             raise PolicyRewriteQuoteError("The saved quote or policy is no longer available.", 404)
         if version != quote.version:

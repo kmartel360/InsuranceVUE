@@ -1,18 +1,24 @@
 """Sequential Auto changes; the caller owns the aggregate lock and transaction."""
 
 from copy import deepcopy
-from datetime import datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
+
+import sqlalchemy as sa
 
 import models
 from app.extensions import db
 from app.utils.core.optimistic_locking import increment_version
-from .rewrite_auto_quote_service import (
-    PolicyRewriteQuoteError, saved_financial_amounts, snapshot_named_insureds,
-    financial_basis_matches, has_financial_correction,
-)
+
 from . import rewrite_lines
+from .rewrite_auto_quote_service import (
+    PolicyRewriteQuoteError,
+    financial_basis_matches,
+    has_financial_correction,
+    saved_financial_amounts,
+    snapshot_named_insureds,
+)
 
 TORONTO = ZoneInfo("America/Toronto")
 MONEY_FIELDS = ("gross_commission", "brokerage_amount", "branch_amount", "agent_amount")
@@ -24,40 +30,49 @@ def local_time(value):
 
 def toronto_instant(value):
     aware = value.replace(tzinfo=TORONTO)
-    if aware.astimezone(timezone.utc).astimezone(TORONTO).replace(tzinfo=None) != value:
+    if aware.astimezone(UTC).astimezone(TORONTO).replace(tzinfo=None) != value:
         raise PolicyRewriteQuoteError("This Toronto time does not exist due to daylight saving time.")
     if aware.utcoffset() != value.replace(tzinfo=TORONTO, fold=1).utcoffset():
         raise PolicyRewriteQuoteError("This Toronto time is ambiguous due to daylight saving time. Select an unambiguous time.")
-    return aware.astimezone(timezone.utc)
+    return aware.astimezone(UTC)
 
 
 def active_tip(quote):
-    return active_changes(quote).first()
+    return db.session.execute(active_changes(quote)).scalars().first()
 
 
 def active_changes(quote):
     from .rewrite_cancellation_service import active_cancellation
 
-    query = models.PolicyRewriteChange.query.filter_by(
-        quote_id=quote.id, status="issued",
+    stmt = sa.select(models.PolicyRewriteChange).where(
+        models.PolicyRewriteChange.quote_id == quote.id,
+        models.PolicyRewriteChange.status == "issued",
     )
     cancellation = active_cancellation(quote)
     if cancellation and cancellation.affected_change_ids:
-        query = query.filter(models.PolicyRewriteChange.id.notin_(cancellation.affected_change_ids))
-    return query.order_by(models.PolicyRewriteChange.effective_at.desc(), models.PolicyRewriteChange.id.desc())
+        stmt = stmt.where(
+            models.PolicyRewriteChange.id.notin_(cancellation.affected_change_ids)
+        )
+    return stmt.order_by(
+        models.PolicyRewriteChange.effective_at.desc(),
+        models.PolicyRewriteChange.id.desc(),
+    )
 
 
 def issued_snapshot(quote, change=None):
     change_id = change.id if change else None
-    revision = models.PolicyRewriteRevision.query.filter_by(
-        quote_id=quote.id,
-        change_id=change_id,
-        revision_type="change_issue" if change else "issue",
-    ).one_or_none()
+    revision = db.session.execute(
+        sa.select(models.PolicyRewriteRevision).where(
+            models.PolicyRewriteRevision.quote_id == quote.id,
+            models.PolicyRewriteRevision.change_id == change_id,
+            models.PolicyRewriteRevision.revision_type == ("change_issue" if change else "issue"),
+        )
+    ).scalar_one_or_none()
     if revision is None:
         raise PolicyRewriteQuoteError("The issued contract snapshot is missing.", 409)
-    asset_revision = (
-        models.PolicyRewriteRevision.query.filter(
+    asset_revision = db.session.execute(
+        sa.select(models.PolicyRewriteRevision)
+        .where(
             models.PolicyRewriteRevision.quote_id == quote.id,
             models.PolicyRewriteRevision.change_id == change_id,
             models.PolicyRewriteRevision.revision_type.in_(("asset_baseline", "asset_edit")),
@@ -66,8 +81,7 @@ def issued_snapshot(quote, change=None):
             models.PolicyRewriteRevision.quote_version.desc(),
             models.PolicyRewriteRevision.id.desc(),
         )
-        .first()
-    )
+    ).scalars().first()
     if asset_revision is not None:
         revision = asset_revision
     snapshot = deepcopy(revision.contract_snapshot)
@@ -77,6 +91,7 @@ def issued_snapshot(quote, change=None):
 
 def validate_sequence(quote, change, user):
     from app.services.auth.rbac import user_is_admin
+
     from .rewrite_cancellation_service import require_change_allowed
 
     require_change_allowed(quote, change)
@@ -121,7 +136,12 @@ def start_change(quote, effective_at, user):
 def withdraw_change(quote, change):
     if change.status != "draft" or change.issued_at is not None:
         raise PolicyRewriteQuoteError("Only a draft policy change can be withdrawn.", 409)
-    if models.PolicyRewriteTransaction.query.filter_by(quote_id=quote.id, change_id=change.id).first() is not None:
+    if db.session.execute(
+        sa.select(models.PolicyRewriteTransaction.id).where(
+            models.PolicyRewriteTransaction.quote_id == quote.id,
+            models.PolicyRewriteTransaction.change_id == change.id,
+        )
+    ).first() is not None:
         raise PolicyRewriteQuoteError("A policy change with financial transactions cannot be withdrawn.", 409)
     change.status = "withdrawn"
     increment_version(quote)
@@ -202,9 +222,14 @@ def review_change(quote, change, account, user):
         )
     ):
         raise PolicyRewriteQuoteError("There are no contract changes to issue. Typo corrections and financial-only adjustments are not policy changes.")
-    revision = models.PolicyRewriteRevision.query.filter_by(
-        quote_id=quote.id, change_id=change.id, quote_version=quote.version, revision_type="change_review",
-    ).one_or_none()
+    revision = db.session.execute(
+        sa.select(models.PolicyRewriteRevision).where(
+            models.PolicyRewriteRevision.quote_id == quote.id,
+            models.PolicyRewriteRevision.change_id == change.id,
+            models.PolicyRewriteRevision.quote_version == quote.version,
+            models.PolicyRewriteRevision.revision_type == "change_review",
+        )
+    ).scalar_one_or_none()
     if revision is None:
         snapshot = deepcopy(change.contract_snapshot)
         snapshot["contract_data"] = json_safe(frozen_contract)
@@ -245,12 +270,17 @@ def issue_change(quote, change, data, user):
         quote.account, line, change.contract_snapshot["named_insureds"],
         deepcopy(change.contract_snapshot["contract_data"]), for_review=True, validated=True,
     )
-    review = models.PolicyRewriteRevision.query.filter_by(
-        quote_id=quote.id, change_id=change.id, quote_version=quote.version, revision_type="change_review",
-    ).one_or_none()
+    review = db.session.execute(
+        sa.select(models.PolicyRewriteRevision).where(
+            models.PolicyRewriteRevision.quote_id == quote.id,
+            models.PolicyRewriteRevision.change_id == change.id,
+            models.PolicyRewriteRevision.quote_version == quote.version,
+            models.PolicyRewriteRevision.revision_type == "change_review",
+        )
+    ).scalar_one_or_none()
     if review is None:
         raise PolicyRewriteQuoteError("Review this draft against the current policy version before issue.", 409)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     bound_at = toronto_instant(data["bound_at"]) if data["bound_at"] else now
     if bound_at > now:
         raise PolicyRewriteQuoteError("The actual binding time cannot be in the future.")
@@ -289,9 +319,13 @@ def reverse_change(quote, change, data):
     tip = active_tip(quote)
     if change.status != "issued" or tip is None or tip.id != change.id:
         raise PolicyRewriteQuoteError("Reverse issued changes in reverse sequence, latest first.", 409)
-    original = models.PolicyRewriteTransaction.query.filter_by(
-        quote_id=quote.id, change_id=change.id, transaction_type="PCH",
-    ).one_or_none()
+    original = db.session.execute(
+        sa.select(models.PolicyRewriteTransaction).where(
+            models.PolicyRewriteTransaction.quote_id == quote.id,
+            models.PolicyRewriteTransaction.change_id == change.id,
+            models.PolicyRewriteTransaction.transaction_type == "PCH",
+        )
+    ).scalar_one_or_none()
     if original is None:
         raise PolicyRewriteQuoteError("The original change transaction is missing.", 409)
     snapshot = issued_snapshot(quote, change)
@@ -314,7 +348,7 @@ def reverse_change(quote, change, data):
         reversal.statement_month = data["financials"]["statement_month"]
         reversal.status = "confirmed"
     change.status = "reversed"
-    change.reversed_at = datetime.now(timezone.utc)
+    change.reversed_at = datetime.now(UTC)
     db.session.add(reversal)
     increment_version(quote)
     db.session.flush()
@@ -326,9 +360,13 @@ def finalize_change_transaction(quote, transaction, data):
         raise PolicyRewriteQuoteError("Issue this policy before finalizing change financials.", 409)
     if transaction.status != "pending":
         raise PolicyRewriteQuoteError("Financials are already confirmed. Use Edit transactions for an audited correction.", 409)
-    issue = models.PolicyRewriteRevision.query.filter_by(
-        quote_id=quote.id, change_id=transaction.change_id, revision_type="change_issue",
-    ).one_or_none()
+    issue = db.session.execute(
+        sa.select(models.PolicyRewriteRevision).where(
+            models.PolicyRewriteRevision.quote_id == quote.id,
+            models.PolicyRewriteRevision.change_id == transaction.change_id,
+            models.PolicyRewriteRevision.revision_type == "change_issue",
+        )
+    ).scalar_one_or_none()
     if issue is None or not financial_basis_matches(transaction, issue.contract_snapshot["commission_basis"]):
         raise PolicyRewriteQuoteError("The financial record does not match the saved change.", 409)
     if transaction.transaction_type == "PCH_REV":
@@ -348,7 +386,11 @@ def finalize_change_transaction(quote, transaction, data):
             raise PolicyRewriteQuoteError("The transaction effective date does not match the saved change.", 409)
         transaction.premium = data["premium"]
         amounts = change_amounts(transaction, issue.contract_snapshot)
-        reversal = models.PolicyRewriteTransaction.query.filter_by(reversal_of_id=transaction.id).one_or_none()
+        reversal = db.session.execute(
+            sa.select(models.PolicyRewriteTransaction).where(
+                models.PolicyRewriteTransaction.reversal_of_id == transaction.id
+            )
+        ).scalar_one_or_none()
         if reversal is not None:
             if reversal.status != "pending":
                 raise PolicyRewriteQuoteError("The linked financial reversal is already finalized.", 409)

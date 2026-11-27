@@ -1,10 +1,11 @@
 """Persistence and publication rules for the isolated coverage-builder rewrite."""
 
-from copy import deepcopy
-from datetime import UTC, datetime
 import hashlib
 import json
+from copy import deepcopy
+from datetime import UTC, datetime
 
+import sqlalchemy as sa
 from sqlalchemy.exc import SQLAlchemyError
 
 import models
@@ -126,11 +127,11 @@ def _all_published_bindings(component_id):
     identity_bindings = {}
     historical_keys = {}
     option_bindings = {}
-    versions = (
-        models.CoverageBuilderRewriteVersion.query.filter_by(component_id=component_id)
+    versions = db.session.execute(
+        sa.select(models.CoverageBuilderRewriteVersion)
+        .where(models.CoverageBuilderRewriteVersion.component_id == component_id)
         .order_by(models.CoverageBuilderRewriteVersion.number)
-        .all()
-    )
+    ).scalars().all()
     for version in versions:
         identities, options, keyed = _field_bindings(version.definition)
         for item_id, binding in identities.items():
@@ -178,10 +179,12 @@ def validate_identity_history(component_id, definition):
 
 def has_unpublished_changes(component):
     latest = (
-        models.CoverageBuilderRewriteVersion.query.filter_by(
-            component_id=component.id,
-            number=component.published_version,
-        ).one_or_none()
+        db.session.execute(
+            sa.select(models.CoverageBuilderRewriteVersion).where(
+                models.CoverageBuilderRewriteVersion.component_id == component.id,
+                models.CoverageBuilderRewriteVersion.number == component.published_version,
+            )
+        ).scalar_one_or_none()
         if component.published_version
         else None
     )
@@ -210,11 +213,11 @@ def serialize_snapshot(version):
 
 
 def serialize_component(component, *, include_definition=True):
-    versions = (
-        models.CoverageBuilderRewriteVersion.query.filter_by(component_id=component.id)
+    versions = db.session.execute(
+        sa.select(models.CoverageBuilderRewriteVersion)
+        .where(models.CoverageBuilderRewriteVersion.component_id == component.id)
         .order_by(models.CoverageBuilderRewriteVersion.number.desc())
-        .all()
-    )
+    ).scalars().all()
     result = {
         "id": component.id,
         "name": component.name,
@@ -232,22 +235,26 @@ def serialize_component(component, *, include_definition=True):
 
 
 def list_components():
-    rows = models.CoverageBuilderRewriteComponent.query.order_by(
-        models.CoverageBuilderRewriteComponent.updated_at.desc(),
-        models.CoverageBuilderRewriteComponent.id.desc(),
-    ).all()
+    rows = db.session.execute(
+        sa.select(models.CoverageBuilderRewriteComponent).order_by(
+            models.CoverageBuilderRewriteComponent.updated_at.desc(),
+            models.CoverageBuilderRewriteComponent.id.desc(),
+        )
+    ).scalars().all()
     return [serialize_component(row, include_definition=False) for row in rows]
 
 
 def get_component(component_id):
-    return models.CoverageBuilderRewriteComponent.query.filter_by(id=component_id).one_or_none()
+    return db.session.get(models.CoverageBuilderRewriteComponent, component_id)
 
 
 def get_published_version(component_id, number):
-    return models.CoverageBuilderRewriteVersion.query.filter_by(
-        component_id=component_id,
-        number=number,
-    ).one_or_none()
+    return db.session.execute(
+        sa.select(models.CoverageBuilderRewriteVersion).where(
+            models.CoverageBuilderRewriteVersion.component_id == component_id,
+            models.CoverageBuilderRewriteVersion.number == number,
+        )
+    ).scalar_one_or_none()
 
 
 def _is_outline_item(item):
@@ -375,11 +382,11 @@ def create_component(data, operator):
 
 
 def _locked_component(component_id):
-    component = (
-        models.CoverageBuilderRewriteComponent.query.filter_by(id=component_id)
+    component = db.session.execute(
+        sa.select(models.CoverageBuilderRewriteComponent)
+        .where(models.CoverageBuilderRewriteComponent.id == component_id)
         .with_for_update()
-        .one_or_none()
-    )
+    ).scalar_one_or_none()
     if component is None:
         raise CoverageBuilderRewriteError("Component not found.", 404)
     return component

@@ -1,18 +1,18 @@
 """Explicit, fail-closed removal of fake Accounts, independent of lifecycle services."""
 
-from datetime import datetime
 import hashlib
 import json
-from pathlib import Path
 import uuid
+from pathlib import Path
 
 import sqlalchemy as sa
 
 import models
+from app.db import utc_now
 from app.extensions import db
 from app.utils.core.audit import create_audit_log
-from app.utils.documents.file_storage import FileStorageService
 from app.utils.core.settings_service import SettingsService
+from app.utils.documents.file_storage import FileStorageService
 
 SETTING = "testing.account_reset_enabled"
 
@@ -65,8 +65,13 @@ class TestResetError(Exception):
 def enabled(lock=False):
     if lock:
         db.session.execute(sa.text("SET LOCAL lock_timeout = '3s'"))
-    query = models.SystemSettings.query.filter_by(key=SETTING, category="system")
-    setting = (query.with_for_update() if lock else query).one_or_none()
+    stmt = sa.select(models.SystemSettings).where(
+        models.SystemSettings.key == SETTING,
+        models.SystemSettings.category == "system",
+    )
+    if lock:
+        stmt = stmt.with_for_update()
+    setting = db.session.execute(stmt).scalar_one_or_none()
     return bool(setting and setting.value_type == "bool" and setting.get_typed_value() is True)
 
 
@@ -199,9 +204,12 @@ def _files(customer_code, documents, legacy_documents):
 def preview(account):
     if not account.is_test_data:
         raise TestResetError("Explicitly mark this Account as fake test data before resetting it.")
-    pending = models.TestAccountReset.query.filter_by(
-        customer_code=account.customer_code, completed_at=None,
-    ).first()
+    pending = db.session.execute(
+        sa.select(models.TestAccountReset).where(
+            models.TestAccountReset.customer_code == account.customer_code,
+            models.TestAccountReset.completed_at.is_(None),
+        )
+    ).scalars().first()
     if pending:
         raise TestResetError(f"Finish pending file cleanup {pending.id} before resetting this account code again.")
     tables = _tables()
@@ -287,9 +295,14 @@ def preview(account):
             keys = {tuple(row[col.name] for col in table.primary_key) for row in plan.get(table.name, [])}
             if any(tuple(row[col.name] for col in table.primary_key) not in keys for row in refs):
                 blockers.append(f"{table.name}.{fk.parent.name}")
-    if models.GoogleContact.query.filter(sa.or_(
-        models.GoogleContact.matched_client_id == code, models.GoogleContact.best_candidate_id == code,
-    )).first():
+    if db.session.execute(
+        sa.select(models.GoogleContact.id).where(
+            sa.or_(
+                models.GoogleContact.matched_client_id == code,
+                models.GoogleContact.best_candidate_id == code,
+            )
+        )
+    ).first():
         blockers.append("Google contact account matching (unlink first)")
     if blockers:
         raise TestResetError("References outside reset scope: " + ", ".join(sorted(set(blockers))))
@@ -395,5 +408,5 @@ def cleanup_files(receipt):
                 if child.is_symlink() or child.resolve() != child:
                     raise TestResetError("A storage directory changed; cleanup refused.")
                 child.rmdir()
-    receipt.completed_at = datetime.utcnow()
+    receipt.completed_at = utc_now()
     db.session.commit()

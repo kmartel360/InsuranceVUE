@@ -258,11 +258,11 @@ def test_gemini_connect_copy_and_image_generation(
 
     def fake_get(url, headers=None, timeout=None):
         assert headers['x-goog-api-key'] == 'AIzaSyPersonalGeminiKey1234'
-        return SimpleNamespace(status_code=200, json=lambda: {'name': 'models/gemini-2.5-flash'})
+        return SimpleNamespace(status_code=200, json=lambda: {'name': 'models/gemini-3.8-flash'})
 
     def fake_post(url, headers=None, json=None, timeout=None):
         assert headers['x-goog-api-key'] == 'AIzaSyPersonalGeminiKey1234'
-        if 'gemini-2.5-flash-image' in url:
+        if 'gemini-nano-banana-2.1' in url:
             encoded = base64.b64encode(image_file().getvalue()).decode('ascii')
             return SimpleNamespace(
                 status_code=200,

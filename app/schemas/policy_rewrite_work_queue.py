@@ -51,28 +51,3 @@ class WorkQueueDataResponse(LenientModel):
 class WorkQueueEnvelopeResponse(LenientModel):
     success: bool = True
     data: WorkQueueDataResponse
-
-
-# ---------------------------------------------------------------------------
-# Policy Rewrite Template Lines (/api/policy-rewrite/template-versions/* & /lines/*/template)
-# ---------------------------------------------------------------------------
-
-
-class RewriteTemplateVersionData(LenientModel):
-    id: int
-    structure: dict[str, Any]
-
-
-class RewriteTemplateVersionEnvelope(LenientModel):
-    success: bool = True
-    data: RewriteTemplateVersionData
-
-
-class RewriteLineTemplateData(LenientModel):
-    structure: dict[str, Any]
-    specialty_catalogue: list[dict[str, Any]]
-
-
-class RewriteLineTemplateEnvelope(LenientModel):
-    success: bool = True
-    data: RewriteLineTemplateData

@@ -1,44 +1,63 @@
 """Rewrite-only cancellation commands; caller locks the quote and commits audit."""
 
 from copy import deepcopy
-from datetime import datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
+
+import sqlalchemy as sa
 
 import models
 from app.extensions import db
 from app.utils.core.optimistic_locking import increment_version
+
 from . import rewrite_change_service as changes
+from . import rewrite_lines
 from .rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
-    opening_transaction_type,
-    saved_financial_amounts,
     financial_basis_matches,
     has_financial_correction,
+    opening_transaction_type,
+    saved_financial_amounts,
 )
-from . import rewrite_lines
 
 
 def active_cancellation(quote):
-    return models.PolicyRewriteCancellation.query.filter_by(quote_id=quote.id, restored_at=None).one_or_none()
+    return db.session.execute(
+        sa.select(models.PolicyRewriteCancellation).where(
+            models.PolicyRewriteCancellation.quote_id == quote.id,
+            models.PolicyRewriteCancellation.restored_at.is_(None),
+        )
+    ).scalar_one_or_none()
 
 
 def transactions(quote):
-    return models.PolicyRewriteLifecycleTransaction.query.filter_by(quote_id=quote.id).order_by(
-        models.PolicyRewriteLifecycleTransaction.id,
-    ).all()
+    return list(
+        db.session.execute(
+            sa.select(models.PolicyRewriteLifecycleTransaction)
+            .where(models.PolicyRewriteLifecycleTransaction.quote_id == quote.id)
+            .order_by(models.PolicyRewriteLifecycleTransaction.id)
+        )
+        .scalars()
+        .all()
+    )
 
 
 def require_change_allowed(quote, change=None):
     if active_cancellation(quote):
         raise PolicyRewriteQuoteError("This policy is recorded as cancelled. Withdraw or reinstate cancellation before making policy changes.", 409)
     if change:
-        for cancellation in models.PolicyRewriteCancellation.query.filter_by(quote_id=quote.id).all():
+        cancellations = db.session.execute(
+            sa.select(models.PolicyRewriteCancellation).where(
+                models.PolicyRewriteCancellation.quote_id == quote.id
+            )
+        ).scalars().all()
+        for cancellation in cancellations:
             if change.id in cancellation.invalidated_draft_ids:
                 raise PolicyRewriteQuoteError("Cancellation invalidated this draft. Keep it for reference and start a fresh draft after restoration.", 409)
 
 
 def coverage_state(quote, now=None):
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     cancellation = active_cancellation(quote)
     start = datetime.combine(quote.start_date, time(0, 1), changes.TORONTO)
     expiry = datetime.combine(quote.expiry_date, time(0, 1), changes.TORONTO)
@@ -73,16 +92,24 @@ def preview(quote, data, user):
     if effective.astimezone(changes.TORONTO).date() < datetime.now(changes.TORONTO).date() - timedelta(days=90):
         if not user_is_admin(user):
             raise PolicyRewriteQuoteError("An administrator is required for cancellation backdated more than 90 days.", 403)
-    affected = models.PolicyRewriteChange.query.filter(
-        models.PolicyRewriteChange.quote_id == quote.id,
-        models.PolicyRewriteChange.status == "issued",
-        models.PolicyRewriteChange.effective_at >= effective,
-    ).order_by(models.PolicyRewriteChange.effective_at.desc(), models.PolicyRewriteChange.id.desc()).all()
-    earlier = models.PolicyRewriteChange.query.filter(
-        models.PolicyRewriteChange.quote_id == quote.id,
-        models.PolicyRewriteChange.status == "issued",
-        models.PolicyRewriteChange.effective_at < effective,
-    ).order_by(models.PolicyRewriteChange.effective_at.desc(), models.PolicyRewriteChange.id.desc()).first()
+    affected = db.session.execute(
+        sa.select(models.PolicyRewriteChange)
+        .where(
+            models.PolicyRewriteChange.quote_id == quote.id,
+            models.PolicyRewriteChange.status == "issued",
+            models.PolicyRewriteChange.effective_at >= effective,
+        )
+        .order_by(models.PolicyRewriteChange.effective_at.desc(), models.PolicyRewriteChange.id.desc())
+    ).scalars().all()
+    earlier = db.session.execute(
+        sa.select(models.PolicyRewriteChange)
+        .where(
+            models.PolicyRewriteChange.quote_id == quote.id,
+            models.PolicyRewriteChange.status == "issued",
+            models.PolicyRewriteChange.effective_at < effective,
+        )
+        .order_by(models.PolicyRewriteChange.effective_at.desc(), models.PolicyRewriteChange.id.desc())
+    ).scalars().first()
     snapshot = changes.issued_snapshot(quote, earlier)
     rewrite_lines.contract_for_snapshot(quote, snapshot)
     return effective, affected, snapshot
@@ -163,12 +190,18 @@ def confirm(row, premium, month):
 
 def propagate_inverse_premiums(source):
     if isinstance(source, models.PolicyRewriteTransaction):
-        rows = models.PolicyRewriteLifecycleTransaction.query.filter(
-            (models.PolicyRewriteLifecycleTransaction.original_change_transaction_id == source.id)
-            | (models.PolicyRewriteLifecycleTransaction.renewal_transaction_id == source.id),
-        ).all()
+        rows = db.session.execute(
+            sa.select(models.PolicyRewriteLifecycleTransaction).where(
+                (models.PolicyRewriteLifecycleTransaction.original_change_transaction_id == source.id)
+                | (models.PolicyRewriteLifecycleTransaction.renewal_transaction_id == source.id)
+            )
+        ).scalars().all()
     else:
-        rows = models.PolicyRewriteLifecycleTransaction.query.filter_by(inverse_of_id=source.id).all()
+        rows = db.session.execute(
+            sa.select(models.PolicyRewriteLifecycleTransaction).where(
+                models.PolicyRewriteLifecycleTransaction.inverse_of_id == source.id
+            )
+        ).scalars().all()
     for row in rows:
         if row.status != "pending":
             raise PolicyRewriteQuoteError("The inverse is already confirmed; its original cannot change.", 409)
@@ -182,9 +215,12 @@ def renewal_preview(quote, user):
         raise PolicyRewriteQuoteError("Renewal Cancellation applies only to an issued renewal term.", 409)
     effective_at = datetime.combine(quote.start_date, time(0, 1))
     effective, affected, snapshot = preview(quote, {"effective_at": effective_at}, user)
-    original = models.PolicyRewriteTransaction.query.filter_by(
-        quote_id=quote.id, transaction_type="RWL",
-    ).one_or_none()
+    original = db.session.execute(
+        sa.select(models.PolicyRewriteTransaction).where(
+            models.PolicyRewriteTransaction.quote_id == quote.id,
+            models.PolicyRewriteTransaction.transaction_type == "RWL",
+        )
+    ).scalar_one_or_none()
     opening = changes.issued_snapshot(quote)
     rewrite_lines.contract_for_snapshot(quote, opening)
     if original is None:
@@ -205,23 +241,35 @@ def cancel(quote, data, user, *, renewal=False):
     ids = [row.id for row in affected]
     if data["affected_change_ids"] != ids:
         raise PolicyRewriteQuoteError("Review the current cancellation impact and confirm its exact ordered change list.", 409)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     bound = changes.toronto_instant(data["bound_at"]) if data["bound_at"] else now
     if bound > now:
         raise PolicyRewriteQuoteError("Cancellation binding time cannot be in the future.")
+    draft_change_ids = list(
+        db.session.execute(
+            sa.select(models.PolicyRewriteChange.id).where(
+                models.PolicyRewriteChange.quote_id == quote.id,
+                models.PolicyRewriteChange.status == "draft",
+            )
+        ).scalars().all()
+    )
     cancellation = models.PolicyRewriteCancellation(
         quote_id=quote.id, effective_at=effective, bound_at=bound,
         cancellation_type="renewal" if renewal else "ordinary",
         contract_snapshot=snapshot, affected_change_ids=ids,
-        invalidated_draft_ids=[row.id for row in models.PolicyRewriteChange.query.filter_by(quote_id=quote.id, status="draft").all()],
+        invalidated_draft_ids=draft_change_ids,
         reason=data["reason"], created_by_user_id=user.id,
     )
     db.session.add(cancellation)
     db.session.flush()
     for change in affected:
-        original = models.PolicyRewriteTransaction.query.filter_by(
-            quote_id=quote.id, change_id=change.id, transaction_type="PCH",
-        ).one_or_none()
+        original = db.session.execute(
+            sa.select(models.PolicyRewriteTransaction).where(
+                models.PolicyRewriteTransaction.quote_id == quote.id,
+                models.PolicyRewriteTransaction.change_id == change.id,
+                models.PolicyRewriteTransaction.transaction_type == "PCH",
+            )
+        ).scalar_one_or_none()
         if original is None:
             raise PolicyRewriteQuoteError("A superseded change is missing its original financial transaction.", 409)
         if (
@@ -253,14 +301,18 @@ def restore(quote, cancellation, data, user):
     if cancellation.restored_at:
         raise PolicyRewriteQuoteError("This cancellation is already restored.", 409)
     rewrite_lines.contract_for_snapshot(quote, cancellation.contract_snapshot)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expected_action = "rescind" if now < cancellation.effective_at else "reinstate"
     if data["action"] != expected_action:
         raise PolicyRewriteQuoteError(f"Use {expected_action} for this cancellation's effective date.", 409)
-    originals = models.PolicyRewriteLifecycleTransaction.query.filter(
-        models.PolicyRewriteLifecycleTransaction.cancellation_id == cancellation.id,
-        models.PolicyRewriteLifecycleTransaction.transaction_type.in_(["XLC", "PCH_VOID"]),
-    ).order_by(models.PolicyRewriteLifecycleTransaction.id).all()
+    originals = db.session.execute(
+        sa.select(models.PolicyRewriteLifecycleTransaction)
+        .where(
+            models.PolicyRewriteLifecycleTransaction.cancellation_id == cancellation.id,
+            models.PolicyRewriteLifecycleTransaction.transaction_type.in_(["XLC", "PCH_VOID"]),
+        )
+        .order_by(models.PolicyRewriteLifecycleTransaction.id)
+    ).scalars().all()
     if sum(row.transaction_type == "XLC" for row in originals) != 1:
         raise PolicyRewriteQuoteError("The original cancellation transaction is missing.", 409)
     for original in originals:

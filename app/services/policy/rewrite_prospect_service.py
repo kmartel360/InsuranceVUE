@@ -1,7 +1,8 @@
 """Rewrite-only quote summaries and prospect follow-up commands."""
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
+import sqlalchemy as sa
 from sqlalchemy import func
 
 import models
@@ -23,11 +24,15 @@ def effective_x_date(quote):
     return quote.x_date_follow_up_date or quote.start_date
 
 
-def _quotes_query():
-    return db.session.query(models.PolicyRewriteQuote, models.LineOfBusiness).join(
-        models.LineOfBusiness,
-        models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
-    ).filter(models.PolicyRewriteQuote.status == "quote")
+def _quotes_stmt():
+    return (
+        sa.select(models.PolicyRewriteQuote, models.LineOfBusiness)
+        .join(
+            models.LineOfBusiness,
+            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+        )
+        .where(models.PolicyRewriteQuote.status == "quote")
+    )
 
 
 def _quote_summary(quote, line):
@@ -51,9 +56,11 @@ def quotes_for_accounts(accounts):
     grouped = {account.customer_code: [] for account in accounts}
     if not grouped:
         return grouped
-    rows = _quotes_query().filter(
-        models.PolicyRewriteQuote.client_customer_code.in_(grouped),
-    ).order_by(models.PolicyRewriteQuote.start_date, models.PolicyRewriteQuote.id).all()
+    rows = db.session.execute(
+        _quotes_stmt()
+        .where(models.PolicyRewriteQuote.client_customer_code.in_(grouped))
+        .order_by(models.PolicyRewriteQuote.start_date, models.PolicyRewriteQuote.id)
+    ).all()
     for quote, line in rows:
         grouped[quote.client_customer_code].append(_quote_summary(quote, line))
     return grouped
@@ -64,27 +71,35 @@ def upcoming_x_dates(options, user):
 
     today = date.today()
     x_date_col = effective_x_date_expr()
-    query = _quotes_query().join(
-        models.Account, models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
-    ).add_entity(models.Account).filter(
-        models.Account.is_prospect.is_(True),
-        models.PolicyRewriteQuote.x_date_dismissed_at.is_(None),
-        x_date_col >= today - timedelta(days=14),
-        x_date_col <= today + timedelta(days=options["days"]),
+    stmt = (
+        _quotes_stmt()
+        .join(
+            models.Account,
+            models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+        )
+        .add_columns(models.Account)
+        .where(
+            models.Account.is_prospect.is_(True),
+            models.PolicyRewriteQuote.x_date_dismissed_at.is_(None),
+            x_date_col >= today - timedelta(days=14),
+            x_date_col <= today + timedelta(days=options["days"]),
+        )
     )
-    query = apply_account_visibility(query, user)
+    stmt = apply_account_visibility(stmt, user)
     if options.get("lob"):
-        query = query.filter(models.LineOfBusiness.name.ilike(f'%{options["lob"]}%'))
+        stmt = stmt.where(models.LineOfBusiness.name.ilike(f'%{options["lob"]}%'))
     if options.get("status"):
-        query = query.filter(models.Account.lifecycle_status == options["status"])
+        stmt = stmt.where(models.Account.lifecycle_status == options["status"])
     else:
-        query = query.filter(db.or_(
-            models.Account.lifecycle_status.is_(None),
-            models.Account.lifecycle_status.notin_(["won", "lost"]),
-        ))
+        stmt = stmt.where(
+            sa.or_(
+                models.Account.lifecycle_status.is_(None),
+                models.Account.lifecycle_status.notin_(["won", "lost"]),
+            )
+        )
     result = []
-    for quote, line, account in query.order_by(
-        x_date_col, models.PolicyRewriteQuote.id,
+    for quote, line, account in db.session.execute(
+        stmt.order_by(x_date_col, models.PolicyRewriteQuote.id)
     ).all():
         active_date = effective_x_date(quote)
         days_remaining = (active_date - today).days
@@ -113,15 +128,15 @@ def apply_x_date_action(quote_id, data, user):
     """Dismiss an X-date or push its follow-up date forward by 1 year without altering quote dates."""
     from app.services.auth.rbac import account_in_scope
 
-    quote = (
-        models.PolicyRewriteQuote.query.filter_by(id=quote_id)
+    quote = db.session.execute(
+        sa.select(models.PolicyRewriteQuote)
+        .where(models.PolicyRewriteQuote.id == quote_id)
         .with_for_update()
-        .populate_existing()
-        .one_or_none()
-    )
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
     if quote is None:
         raise PolicyRewriteQuoteError("X-date quote not found.", 404)
-    account = models.Account.query.filter_by(customer_code=quote.client_customer_code).one_or_none()
+    account = db.session.get(models.Account, quote.client_customer_code)
     if account is None or not account.is_prospect or not account_in_scope(user, account):
         raise PolicyRewriteQuoteError("X-date quote not found.", 404)
     check_version(quote, data["version"])
@@ -148,7 +163,7 @@ def apply_x_date_action(quote_id, data, user):
         account.updated_at = date.today()
         note = "Deferred prospect X-date by 1 year; quote dates and saved reviews unchanged."
     else:
-        quote.x_date_dismissed_at = datetime.now(timezone.utc)
+        quote.x_date_dismissed_at = datetime.now(UTC)
         note = "Ignored prospect X-date; draft quote retained on prospect record."
 
     db.session.flush()
@@ -180,9 +195,15 @@ def apply_x_date_action(quote_id, data, user):
 
 def log_email(account, data):
     check_version(account, data["version"])
-    quote = models.PolicyRewriteQuote.query.filter_by(
-        id=data["quote_id"], client_customer_code=account.customer_code,
-    ).with_for_update().populate_existing().one_or_none()
+    quote = db.session.execute(
+        sa.select(models.PolicyRewriteQuote)
+        .where(
+            models.PolicyRewriteQuote.id == data["quote_id"],
+            models.PolicyRewriteQuote.client_customer_code == account.customer_code,
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
     if quote is None:
         raise PolicyRewriteQuoteError("Rewrite quote not found for this prospect.", 404)
     check_version(quote, data["quote_version"])

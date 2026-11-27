@@ -5,11 +5,14 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+import sqlalchemy as sa
 from dateutil.relativedelta import relativedelta
 
 import models
+from app.db import utc_now
 from app.extensions import db
 from app.services.earnings_reporting import adjustment_totals
+
 from .rewrite_auto_quote_service import opening_transaction_type
 
 LEDGERS = {
@@ -74,32 +77,30 @@ def available_fiscal_years(writing_user_id):
         years.add(today.year + 1)
 
     for model in LEDGERS.values():
-        stmt_rows = (
-            db.session.query(model.statement_month)
+        stmt_rows = db.session.execute(
+            sa.select(model.statement_month)
             .join(
                 models.PolicyRewriteQuote,
                 model.quote_id == models.PolicyRewriteQuote.id,
             )
-            .filter(
+            .where(
                 models.PolicyRewriteQuote.writing_user_id == writing_user_id,
                 models.PolicyRewriteQuote.status == "issued",
                 model.status == "confirmed",
-                model.statement_month.isnot(None),
+                model.statement_month.is_not(None),
             )
             .distinct()
-            .all()
-        )
+        ).all()
         for (statement_month,) in stmt_rows:
             fy = _fiscal_year_for_statement_month(statement_month)
             if fy is not None:
                 years.add(fy)
 
-    adj_rows = (
-        db.session.query(models.EarningsAdjustment.payment_month)
-        .filter(models.EarningsAdjustment.payment_month.isnot(None))
+    adj_rows = db.session.execute(
+        sa.select(models.EarningsAdjustment.payment_month)
+        .where(models.EarningsAdjustment.payment_month.is_not(None))
         .distinct()
-        .all()
-    )
+    ).all()
     for (payment_month,) in adj_rows:
         fy = _fiscal_year_for_payment_month(payment_month)
         if fy is not None:
@@ -195,10 +196,10 @@ def _primary_members_by_account(customer_codes):
     codes = {code for code in customer_codes if code}
     if not codes:
         return {}
-    links = (
-        db.session.query(models.AccountMemberLink, models.AccountMember)
+    links = db.session.execute(
+        sa.select(models.AccountMemberLink, models.AccountMember)
         .join(models.AccountMember, models.AccountMemberLink.member_id == models.AccountMember.id)
-        .filter(
+        .where(
             models.AccountMemberLink.customer_code.in_(codes),
             models.AccountMemberLink.end_date.is_(None),
             models.AccountMemberLink.member_type.in_(["entity", "insured"]),
@@ -207,8 +208,7 @@ def _primary_members_by_account(customer_codes):
             models.AccountMemberLink.is_primary.desc(),
             models.AccountMemberLink.id.asc(),
         )
-        .all()
-    )
+    ).all()
     by_code = {}
     for link, member in links:
         # Prefer entity for commercial, or first primary insured
@@ -266,13 +266,18 @@ class RewriteReconciliationError(Exception):
 def set_reconciled(writing_user_id, ledger, transaction_id, reconciled, actor_id):
     """Toggle the manual statement checkmark on a confirmed rewrite ledger row."""
     model = LEDGERS[ledger]
-    transaction = db.session.query(model).join(
-        models.PolicyRewriteQuote,
-        model.quote_id == models.PolicyRewriteQuote.id,
-    ).filter(
-        model.id == transaction_id,
-        models.PolicyRewriteQuote.writing_user_id == writing_user_id,
-    ).with_for_update(of=model).one_or_none()
+    transaction = db.session.execute(
+        sa.select(model)
+        .join(
+            models.PolicyRewriteQuote,
+            model.quote_id == models.PolicyRewriteQuote.id,
+        )
+        .where(
+            model.id == transaction_id,
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+        )
+        .with_for_update(of=model)
+    ).scalar_one_or_none()
     if transaction is None:
         raise RewriteReconciliationError("Transaction not found.", 404)
     if transaction.status != "confirmed":
@@ -281,7 +286,7 @@ def set_reconciled(writing_user_id, ledger, transaction_id, reconciled, actor_id
         )
     before = reconciliation_state(transaction)
     transaction.reconciled = reconciled
-    transaction.reconciled_at = datetime.utcnow() if reconciled else None
+    transaction.reconciled_at = utc_now() if reconciled else None
     transaction.reconciled_by = actor_id if reconciled else None
     db.session.flush()
     db.session.refresh(transaction)
@@ -289,54 +294,68 @@ def set_reconciled(writing_user_id, ledger, transaction_id, reconciled, actor_id
 
 
 def _fiscal_transactions(writing_user_id, statement_months):
-    policy_rows = db.session.query(
-        models.PolicyRewriteTransaction,
-        models.PolicyRewriteQuote,
-        models.Account,
-        models.InsuranceCompany,
-        models.LineOfBusiness,
-    ).join(
-        models.PolicyRewriteQuote,
-        models.PolicyRewriteTransaction.quote_id == models.PolicyRewriteQuote.id,
-    ).join(
-        models.Account,
-        models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
-    ).outerjoin(
-        models.InsuranceCompany,
-        models.PolicyRewriteQuote.insurance_company_id == models.InsuranceCompany.id,
-    ).outerjoin(
-        models.LineOfBusiness,
-        models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
-    ).filter(
-        models.PolicyRewriteQuote.writing_user_id == writing_user_id,
-        models.PolicyRewriteQuote.status == "issued",
-        models.PolicyRewriteTransaction.status == "confirmed",
-        models.PolicyRewriteTransaction.statement_month.in_(statement_months),
+    policy_rows = db.session.execute(
+        sa.select(
+            models.PolicyRewriteTransaction,
+            models.PolicyRewriteQuote,
+            models.Account,
+            models.InsuranceCompany,
+            models.LineOfBusiness,
+        )
+        .join(
+            models.PolicyRewriteQuote,
+            models.PolicyRewriteTransaction.quote_id == models.PolicyRewriteQuote.id,
+        )
+        .join(
+            models.Account,
+            models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+        )
+        .outerjoin(
+            models.InsuranceCompany,
+            models.PolicyRewriteQuote.insurance_company_id == models.InsuranceCompany.id,
+        )
+        .outerjoin(
+            models.LineOfBusiness,
+            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+        )
+        .where(
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            models.PolicyRewriteQuote.status == "issued",
+            models.PolicyRewriteTransaction.status == "confirmed",
+            models.PolicyRewriteTransaction.statement_month.in_(statement_months),
+        )
     ).all()
 
-    lifecycle_rows = db.session.query(
-        models.PolicyRewriteLifecycleTransaction,
-        models.PolicyRewriteQuote,
-        models.Account,
-        models.InsuranceCompany,
-        models.LineOfBusiness,
-    ).join(
-        models.PolicyRewriteQuote,
-        models.PolicyRewriteLifecycleTransaction.quote_id == models.PolicyRewriteQuote.id,
-    ).join(
-        models.Account,
-        models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
-    ).outerjoin(
-        models.InsuranceCompany,
-        models.PolicyRewriteQuote.insurance_company_id == models.InsuranceCompany.id,
-    ).outerjoin(
-        models.LineOfBusiness,
-        models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
-    ).filter(
-        models.PolicyRewriteQuote.writing_user_id == writing_user_id,
-        models.PolicyRewriteQuote.status == "issued",
-        models.PolicyRewriteLifecycleTransaction.status == "confirmed",
-        models.PolicyRewriteLifecycleTransaction.statement_month.in_(statement_months),
+    lifecycle_rows = db.session.execute(
+        sa.select(
+            models.PolicyRewriteLifecycleTransaction,
+            models.PolicyRewriteQuote,
+            models.Account,
+            models.InsuranceCompany,
+            models.LineOfBusiness,
+        )
+        .join(
+            models.PolicyRewriteQuote,
+            models.PolicyRewriteLifecycleTransaction.quote_id == models.PolicyRewriteQuote.id,
+        )
+        .join(
+            models.Account,
+            models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+        )
+        .outerjoin(
+            models.InsuranceCompany,
+            models.PolicyRewriteQuote.insurance_company_id == models.InsuranceCompany.id,
+        )
+        .outerjoin(
+            models.LineOfBusiness,
+            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+        )
+        .where(
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            models.PolicyRewriteQuote.status == "issued",
+            models.PolicyRewriteLifecycleTransaction.status == "confirmed",
+            models.PolicyRewriteLifecycleTransaction.statement_month.in_(statement_months),
+        )
     ).all()
 
     missing_member_codes = {
@@ -478,9 +497,11 @@ def earnings_month_detail(writing_user_id, payment_month):
         )
     )
     transaction_commission = sum((_amount(row["commission"]) for row in rows), Decimal("0"))
-    adjustments = models.EarningsAdjustment.query.filter_by(
-        payment_month=payment_month,
-    ).order_by(models.EarningsAdjustment.id).all()
+    adjustments = db.session.execute(
+        sa.select(models.EarningsAdjustment)
+        .where(models.EarningsAdjustment.payment_month == payment_month)
+        .order_by(models.EarningsAdjustment.id)
+    ).scalars().all()
     adjustment = sum((_amount(row.amount) for row in adjustments), Decimal("0"))
     return {
         "month": payment_month,
@@ -560,44 +581,56 @@ def commission_trend(writing_user_id, months, *, today=None):
 
 def policy_counts(writing_user_id):
     """Issued rewrite terms and those in force today (Book of Business rules)."""
-    total = models.PolicyRewriteQuote.query.filter(
-        models.PolicyRewriteQuote.writing_user_id == writing_user_id,
-        models.PolicyRewriteQuote.status == "issued",
-    ).count()
+    total = int(
+        db.session.execute(
+            sa.select(sa.func.count())
+            .select_from(models.PolicyRewriteQuote)
+            .where(
+                models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+                models.PolicyRewriteQuote.status == "issued",
+            )
+        ).scalar_one()
+    )
     active = len(_in_force_quotes(writing_user_id, date.today(), active_only=True))
     return {"total": total, "active": active}
 
 
 def _in_force_quotes(writing_user_id, today, *, active_only):
     window_start = today - relativedelta(years=1)
-    quotes = models.PolicyRewriteQuote.query.filter(
-        models.PolicyRewriteQuote.writing_user_id == writing_user_id,
-        models.PolicyRewriteQuote.status == "issued",
-        models.PolicyRewriteQuote.start_date <= today,
-        models.PolicyRewriteQuote.expiry_date >= (today if active_only else window_start),
-    ).order_by(
-        models.PolicyRewriteQuote.insurance_company_id,
-        models.PolicyRewriteQuote.line_of_business_id,
-        models.PolicyRewriteQuote.policy_number,
-    ).all()
+    quotes = db.session.execute(
+        sa.select(models.PolicyRewriteQuote)
+        .where(
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            models.PolicyRewriteQuote.status == "issued",
+            models.PolicyRewriteQuote.start_date <= today,
+            models.PolicyRewriteQuote.expiry_date >= (today if active_only else window_start),
+        )
+        .order_by(
+            models.PolicyRewriteQuote.insurance_company_id,
+            models.PolicyRewriteQuote.line_of_business_id,
+            models.PolicyRewriteQuote.policy_number,
+        )
+    ).scalars().all()
     if not quotes:
         return []
 
     quote_ids = [quote.id for quote in quotes]
-    successor_rows = db.session.query(
-        models.PolicyRewriteQuote.renewal_of_id,
-    ).filter(
-        models.PolicyRewriteQuote.renewal_of_id.in_(quote_ids),
-        models.PolicyRewriteQuote.status == "issued",
-        models.PolicyRewriteQuote.start_date <= today,
+    successor_rows = db.session.execute(
+        sa.select(models.PolicyRewriteQuote.renewal_of_id).where(
+            models.PolicyRewriteQuote.renewal_of_id.in_(quote_ids),
+            models.PolicyRewriteQuote.status == "issued",
+            models.PolicyRewriteQuote.start_date <= today,
+        )
     ).all()
     replaced_quote_ids = {row.renewal_of_id for row in successor_rows}
-    cancellations = models.PolicyRewriteCancellation.query.filter(
-        models.PolicyRewriteCancellation.quote_id.in_(quote_ids),
-        models.PolicyRewriteCancellation.restored_at.is_(None),
-        models.PolicyRewriteCancellation.effective_at
-        <= datetime.combine(today, time.max, tzinfo=_TORONTO),
-    ).all()
+    cancellations = db.session.execute(
+        sa.select(models.PolicyRewriteCancellation).where(
+            models.PolicyRewriteCancellation.quote_id.in_(quote_ids),
+            models.PolicyRewriteCancellation.restored_at.is_(None),
+            models.PolicyRewriteCancellation.effective_at
+            <= datetime.combine(today, time.max, tzinfo=_TORONTO),
+        )
+    ).scalars().all()
     cancelled_quote_ids = {row.quote_id for row in cancellations}
     return [
         quote for quote in quotes
@@ -614,16 +647,20 @@ def book_of_business(writing_user_id, *, active_only=True):
         return _empty_book(today, writing_user_id)
 
     quote_ids = [quote.id for quote in quotes]
-    policy_transactions = models.PolicyRewriteTransaction.query.filter(
-        models.PolicyRewriteTransaction.quote_id.in_(quote_ids),
-        models.PolicyRewriteTransaction.status == "confirmed",
-        models.PolicyRewriteTransaction.effective_date <= today,
-    ).all()
-    lifecycle_transactions = models.PolicyRewriteLifecycleTransaction.query.filter(
-        models.PolicyRewriteLifecycleTransaction.quote_id.in_(quote_ids),
-        models.PolicyRewriteLifecycleTransaction.status == "confirmed",
-        models.PolicyRewriteLifecycleTransaction.effective_date <= today,
-    ).all()
+    policy_transactions = db.session.execute(
+        sa.select(models.PolicyRewriteTransaction).where(
+            models.PolicyRewriteTransaction.quote_id.in_(quote_ids),
+            models.PolicyRewriteTransaction.status == "confirmed",
+            models.PolicyRewriteTransaction.effective_date <= today,
+        )
+    ).scalars().all()
+    lifecycle_transactions = db.session.execute(
+        sa.select(models.PolicyRewriteLifecycleTransaction).where(
+            models.PolicyRewriteLifecycleTransaction.quote_id.in_(quote_ids),
+            models.PolicyRewriteLifecycleTransaction.status == "confirmed",
+            models.PolicyRewriteLifecycleTransaction.effective_date <= today,
+        )
+    ).scalars().all()
     transaction_rows = defaultdict(list)
     for transaction in policy_transactions:
         transaction_rows[transaction.quote_id].append(transaction)
@@ -634,14 +671,20 @@ def book_of_business(writing_user_id, *, active_only=True):
     company_ids = {quote.insurance_company_id for quote in quotes}
     line_ids = {quote.line_of_business_id for quote in quotes}
     company_by_id = {
-        row.id: row for row in models.InsuranceCompany.query.filter(
-            models.InsuranceCompany.id.in_(company_ids),
-        ).all()
+        row.id: row
+        for row in db.session.execute(
+            sa.select(models.InsuranceCompany).where(models.InsuranceCompany.id.in_(company_ids))
+        )
+        .scalars()
+        .all()
     }
     line_by_id = {
-        row.id: row for row in models.LineOfBusiness.query.filter(
-            models.LineOfBusiness.id.in_(line_ids),
-        ).all()
+        row.id: row
+        for row in db.session.execute(
+            sa.select(models.LineOfBusiness).where(models.LineOfBusiness.id.in_(line_ids))
+        )
+        .scalars()
+        .all()
     }
     personal = {"count": 0, "premium": Decimal("0"), "commission": Decimal("0")}
     commercial = {"count": 0, "premium": Decimal("0"), "commission": Decimal("0")}

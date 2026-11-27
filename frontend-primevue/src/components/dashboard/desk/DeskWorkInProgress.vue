@@ -1,5 +1,5 @@
 <template>
-  <section class="im-panel overflow-hidden">
+  <section class="im-panel flex flex-col overflow-hidden">
     <div class="im-panel-header flex-wrap">
       <div class="min-w-0">
         <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
@@ -37,24 +37,27 @@
       </div>
     </div>
 
-    <div class="p-4 space-y-3">
+    <div class="flex-1 min-h-0 flex flex-col p-4 gap-3">
       <div v-if="loading && !wip" class="space-y-2">
         <Skeleton v-for="n in 3" :key="n" height="2.6rem" />
       </div>
 
       <!-- Open Quotes -->
       <template v-else-if="tab === 'quotes'">
-        <div v-if="!wip || wip.quotes.length === 0" class="py-6 text-center text-xs text-surface-500">
+        <div
+          v-if="!wip || wip.quotes.length === 0"
+          class="flex-1 flex items-center justify-center py-6 text-center text-xs text-surface-500"
+        >
           No open draft quotes right now.
         </div>
         <template v-else>
-          <div class="flex items-center justify-between text-xs text-surface-500 border border-surface-200 bg-surface-50 rounded-[2px] px-3 py-1.5">
+          <div class="shrink-0 flex items-center justify-between text-xs text-surface-500 border border-surface-200 bg-surface-50 rounded-[2px] px-3 py-1.5">
             <span class="tabular-nums">{{ wip.total_quotes }} open quote{{ wip.total_quotes === 1 ? "" : "s" }}</span>
             <span class="font-semibold text-surface-900 tabular-nums">
               {{ fmtCurrency(wip.total_quoted_premium) }} quoted
             </span>
           </div>
-          <div class="divide-y divide-surface-100">
+          <div class="flex-1 min-h-0 overflow-y-auto divide-y divide-surface-100">
             <div
               v-for="q in wip.quotes"
               :key="q.id"
@@ -98,11 +101,11 @@
       <template v-else>
         <div
           v-if="!wip || wip.draft_changes.length === 0"
-          class="py-6 text-center text-xs text-surface-500"
+          class="flex-1 flex items-center justify-center py-6 text-center text-xs text-surface-500"
         >
           No unbound draft policy changes.
         </div>
-        <div v-else class="divide-y divide-surface-100">
+        <div v-else class="flex-1 min-h-0 overflow-y-auto divide-y divide-surface-100">
           <div
             v-for="c in wip.draft_changes"
             :key="c.id"

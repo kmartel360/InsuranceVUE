@@ -1,9 +1,10 @@
 """Per-line adapters plugged into the shared policy-rewrite lifecycle."""
 
 from calendar import monthrange
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 
@@ -70,16 +71,12 @@ def registered_keys() -> tuple[str, ...]:
     return tuple(_ADAPTERS)
 
 
-TEMPLATE_KEY = "template"
 FORM_KEY = "form"
 
 
 def _line_key(line):
     if getattr(line, "coverage_builder_rewrite_form_id", None) and FORM_KEY in _ADAPTERS:
         return FORM_KEY
-    # An admin-assigned coverage template takes precedence over the coverage_type label.
-    if getattr(line, "coverage_template_id", None) and TEMPLATE_KEY in _ADAPTERS:
-        return TEMPLATE_KEY
     if (
         getattr(line, "business_segment", None) == "commercial"
         and line.coverage_type not in ("auto", "home", "garage_auto")

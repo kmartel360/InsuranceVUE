@@ -5,8 +5,7 @@ from __future__ import annotations
 import secrets
 from typing import Any, Literal
 
-from fastapi import BackgroundTasks, Body, Depends, HTTPException, Request, Response, status
-from fastapi.responses import PlainTextResponse
+from fastapi import BackgroundTasks, Body, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 import models
@@ -15,7 +14,6 @@ from app.fastapi_deps import get_current_user, get_db
 from app.observability import get_logger
 from app.routers.base import create_router
 from app.schemas.auth import (
-    AuthProvidersResponse,
     ForgotPasswordRequest,
     GoogleAuthUrlResponse,
     GoogleSignInStatusResponse,
@@ -33,7 +31,6 @@ from app.services.auth import (
     REFRESH_TOKEN_EXPIRATION_DAYS,
     AuthError,
     authenticate_user,
-    list_enabled_providers,
     logout_session,
     rate_limit,
     refresh_session,
@@ -121,14 +118,6 @@ def _extract_bearer_or_cookie(request: Request) -> str:
     if auth_header.startswith("Bearer "):
         return auth_header.split(" ", 1)[1]
     return ""
-
-
-@router.post("/register", status_code=status.HTTP_403_FORBIDDEN)
-def register_disabled() -> dict[str, str]:
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail={"error": "Registration is disabled. Contact your administrator to create an account."},
-    )
 
 
 @router.post(
@@ -283,17 +272,6 @@ def verify(
         raise HTTPException(status_code=401, detail={"error": "User not found or inactive"})
     csrf_token = request.cookies.get("csrf_token", "")
     return {"user": serialize_user(user), "csrf_token": csrf_token}
-
-
-@router.get("/ping", response_class=PlainTextResponse)
-def ping() -> str:
-    return "auth ok"
-
-
-@router.get("/providers", response_model=AuthProvidersResponse)
-def auth_providers() -> dict[str, Any]:
-    """Discover enabled authentication methods (password + configured Authlib OIDC providers)."""
-    return {"providers": list_enabled_providers()}
 
 
 @router.get("/google/login-url", response_model=GoogleAuthUrlResponse)

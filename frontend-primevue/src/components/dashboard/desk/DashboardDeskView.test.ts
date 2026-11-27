@@ -302,6 +302,156 @@ const sampleSummary: DeskDashboardSummary = {
     by_lob: [{ name: "Personal Auto", policy_count: 25, total_premium: 75000 }],
     by_insurer: [{ name: "Aviva", policy_count: 20, total_premium: 62000 }],
   },
+  book_snapshot: {
+    total_premium: 125000,
+    total_commission: 11250,
+    active_policies: 42,
+    active_clients: 28,
+    company_count: 4,
+    avg_premium_per_policy: 2976.19,
+    policies_per_client: 1.5,
+    personal: {
+      count: 34,
+      premium: 95000,
+      commission: 8500,
+      unique_accounts: 22,
+      premium_pct: 76.0,
+    },
+    commercial: {
+      count: 8,
+      premium: 30000,
+      commission: 2750,
+      unique_accounts: 6,
+      premium_pct: 24.0,
+    },
+  },
+  top_accounts: {
+    all: [
+      {
+        customer_code: "200001",
+        client_name: "Rideau Valley Mechanical",
+        segment: "commercial",
+        policy_count: 3,
+        total_premium: 24000,
+        next_expiry_date: "2026-12-15",
+        days_to_renewal: 18,
+      },
+    ],
+    personal: [
+      {
+        customer_code: "100001",
+        client_name: "Alice Smith",
+        segment: "personal",
+        policy_count: 2,
+        total_premium: 5400,
+        next_expiry_date: "2027-01-10",
+        days_to_renewal: 44,
+      },
+    ],
+    commercial: [
+      {
+        customer_code: "200001",
+        client_name: "Rideau Valley Mechanical",
+        segment: "commercial",
+        policy_count: 3,
+        total_premium: 24000,
+        next_expiry_date: "2026-12-15",
+        days_to_renewal: 18,
+      },
+    ],
+  },
+  bundling_health: {
+    total_personal_clients: 22,
+    bundled_count: 14,
+    auto_only_count: 5,
+    home_only_count: 3,
+    other_count: 0,
+    bundled_pct: 63.6,
+    policies_per_household: 1.55,
+    mono_line_count: 8,
+    est_cross_sell_premium: 18500,
+  },
+  renewal_wave: {
+    months: [
+      { month: "2026-11", label: "Nov 2026", count: 10, total_premium: 22000, at_risk_commission: 1900, is_peak: false },
+      { month: "2026-12", label: "Dec 2026", count: 14, total_premium: 32000, at_risk_commission: 2800, is_peak: true },
+      { month: "2027-01", label: "Jan 2027", count: 8, total_premium: 18000, at_risk_commission: 1500, is_peak: false },
+      { month: "2027-02", label: "Feb 2027", count: 6, total_premium: 14000, at_risk_commission: 1200, is_peak: false },
+    ],
+    total_count: 38,
+    total_premium: 86000,
+    total_commission: 7400,
+  },
+  book_growth: {
+    d30: {
+      nbs_count: 5,
+      nbs_premium: 12000,
+      rwl_count: 10,
+      rwl_premium: 22000,
+      pch_count: 2,
+      pch_premium: 800,
+      xlc_count: 1,
+      xlc_premium: -2100,
+      net_policy_change: 4,
+      net_premium_change: 10700,
+    },
+    d90: {
+      nbs_count: 15,
+      nbs_premium: 36000,
+      rwl_count: 30,
+      rwl_premium: 66000,
+      pch_count: 6,
+      pch_premium: 2400,
+      xlc_count: 3,
+      xlc_premium: -6000,
+      net_policy_change: 12,
+      net_premium_change: 32400,
+    },
+    ytd: {
+      nbs_count: 40,
+      nbs_premium: 98000,
+      rwl_count: 90,
+      rwl_premium: 205000,
+      pch_count: 18,
+      pch_premium: 5400,
+      xlc_count: 8,
+      xlc_premium: -16000,
+      net_policy_change: 32,
+      net_premium_change: 87400,
+    },
+  },
+  prospect_pipeline: {
+    total_active: 9,
+    new_contacted_count: 5,
+    new_contacted_premium: 11200,
+    quoted_count: 4,
+    quoted_premium: 14800,
+    x_dates_45d_count: 2,
+    x_dates_overdue_count: 1,
+    upcoming_x_dates: [
+      {
+        quote_id: 88,
+        customer_code: "300001",
+        client_name: "Natalie Bouchard",
+        line_of_business: "Personal Auto",
+        insurance_company: "Aviva",
+        premium: 2400,
+        x_date: "2026-11-25",
+        days_remaining: -2,
+        overdue: true,
+      },
+    ],
+  },
+  book_hygiene: {
+    categories_needing_review: 3,
+    pending_financials_14d: 1,
+    unreconciled_prior_count: 22,
+    unreconciled_prior_commission: 6729,
+    latest_payment_month: "2026-11",
+    latest_payment_label: "Nov 2026",
+    uncontacted_renewals_30d: 4,
+    opening_premium_unrecorded: 0,
+  },
 };
 
 describe("DashboardDeskView", () => {
@@ -391,9 +541,48 @@ describe("DashboardDeskView", () => {
     expect(wrapper.text()).toContain("12 of 34 checked off");
     expect(wrapper.text()).toContain("Recent Book Activity");
     expect(wrapper.text()).toContain("Evan Wright");
-    expect(wrapper.text()).toContain("Cross-Sell Opportunities");
+    expect(wrapper.text()).toContain("Personal Lines Cross-Sell Opportunities");
     expect(wrapper.text()).toContain("Fiona Brooks");
     expect(wrapper.text()).toContain("Pitch Home");
+
+    // All 7 newly added shortlisted Desk cards render with live data
+    expect(wrapper.text()).toContain("Book of Business");
+    expect(wrapper.text()).toContain("Personal vs. Commercial Split");
+    expect(wrapper.text()).toContain("4-Month Renewal Wave");
+    expect(wrapper.text()).toContain("38 policies");
+    expect(wrapper.text()).toContain("Book Hygiene & Servicing");
+    expect(wrapper.text()).toContain("Pending financials > 14 days");
+    expect(wrapper.text()).toContain("Book Growth & Policy Flow");
+    expect(wrapper.text()).toContain("+$11K net");
+    expect(wrapper.text()).toContain("Top Keystone Accounts");
+    expect(wrapper.text()).toContain("Rideau Valley Mechanical");
+    expect(wrapper.text()).toContain("Personal Bundling Health");
+    expect(wrapper.text()).toContain("63.6% bundled");
+    expect(wrapper.text()).toContain("Prospects & X-Date Pipeline");
+    expect(wrapper.text()).toContain("Natalie Bouchard");
+
+    // Standardized height tiers (2 fixed tiers: compact / standard, plus uniform grow cap)
+    expect(wrapper.find('[data-widget-id="book-snapshot"]').attributes("data-card-size")).toBe(
+      "compact",
+    );
+    expect(wrapper.find('[data-widget-id="renewal-pulse"]').attributes("data-card-size")).toBe(
+      "compact",
+    );
+    expect(wrapper.find('[data-widget-id="bundling-health"]').attributes("data-card-size")).toBe(
+      "compact",
+    );
+    expect(wrapper.find('[data-widget-id="monthly-earnings"]').attributes("data-card-size")).toBe(
+      "standard",
+    );
+    expect(wrapper.find('[data-widget-id="book-growth"]').attributes("data-card-size")).toBe(
+      "standard",
+    );
+    expect(wrapper.find('[data-widget-id="action-queue"]').attributes("data-card-size")).toBe(
+      "grow",
+    );
+    expect(wrapper.find('[data-widget-id="top-accounts"]').attributes("data-card-size")).toBe(
+      "grow",
+    );
 
     // Customize mode enables drag handles, hides a card, persists layout, and resets to default
     const customizeBtn = wrapper.findAll("button").find((b) => b.text().includes("Customize"))!;

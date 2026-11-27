@@ -1,5 +1,5 @@
 <template>
-  <section class="im-panel overflow-hidden">
+  <section class="im-panel flex flex-col overflow-hidden">
     <div class="im-panel-header">
       <div class="min-w-0">
         <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
@@ -17,19 +17,19 @@
       </RouterLink>
     </div>
 
-    <div class="p-4">
+    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col">
       <div v-if="loading && !watchData" class="space-y-2.5">
         <Skeleton v-for="n in 3" :key="n" height="3rem" />
       </div>
 
       <div
         v-else-if="!watchData || watchData.months.every((m) => m.total_count === 0)"
-        class="py-6 text-center text-xs text-surface-500"
+        class="flex-1 flex items-center justify-center py-6 text-center text-xs text-surface-500"
       >
         No confirmed prior-month statement transactions to reconcile.
       </div>
 
-      <div v-else class="space-y-2.5">
+      <div v-else class="flex-1 flex flex-col justify-between gap-2.5">
         <RouterLink
           v-for="m in watchData.months"
           :key="m.statement_month"

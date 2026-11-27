@@ -121,37 +121,3 @@ class ActivityUpdateRequest(StrictModel):
     @classmethod
     def _clean_empty(cls, value: Any) -> Any:
         return _empty_str_to_none(value)
-
-
-class ActivityBulkIdsRequest(StrictModel):
-    activity_ids: list[int] = Field(min_length=1)
-
-
-class ActivityBulkCloseResponse(LenientModel):
-    message: str
-    closed_count: int
-
-
-class ActivityBulkOpenResponse(LenientModel):
-    message: str
-    opened_count: int
-
-
-class ActivityTypeStat(LenientModel):
-    activity_type: str
-    count: int
-
-
-class ActivityPriorityStat(LenientModel):
-    priority: str
-    count: int
-
-
-class ActivityStatisticsResponse(LenientModel):
-    total_activities: int
-    open_activities: int
-    closed_activities: int
-    overdue_followups: int
-    upcoming_followups: int
-    by_type: list[ActivityTypeStat]
-    by_priority: list[ActivityPriorityStat]

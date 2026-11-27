@@ -303,8 +303,12 @@ def list_changes_route(
         tip = service.active_tip(quote)
         now = datetime.now(UTC)
         applicable = (
-            service.active_changes(quote)
-            .filter(models.PolicyRewriteChange.effective_at <= now)
+            session.execute(
+                service.active_changes(quote).where(
+                    models.PolicyRewriteChange.effective_at <= now
+                )
+            )
+            .scalars()
             .first()
         )
         latest = service.issued_snapshot(quote, tip)

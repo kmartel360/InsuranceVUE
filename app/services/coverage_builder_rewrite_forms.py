@@ -8,7 +8,7 @@ never changes a form.
 from copy import deepcopy
 from datetime import UTC, datetime
 
-from sqlalchemy import tuple_
+from sqlalchemy import select, tuple_
 from sqlalchemy.exc import SQLAlchemyError
 
 import models
@@ -18,13 +18,13 @@ from app.schemas.coverage_builder_rewrite_definitions import (
     DISPLAY_FIELD_TYPES,
     validate_condition_value,
 )
-from app.validation import DomainValidationError as ValidationError
 from app.services.coverage_builder_rewrite import (
     CoverageBuilderRewriteError,
     fingerprint,
     serialize_version_summary,
 )
 from app.services.coverage_builder_rewrite_pages import published_component_versions
+from app.validation import DomainValidationError as ValidationError
 
 
 def _placements(definition):
@@ -37,9 +37,9 @@ def _published_page_versions(pins):
     if not pins:
         return {}
     version = models.CoverageBuilderRewritePageVersion
-    rows = version.query.filter(
-        tuple_(version.page_id, version.number).in_(sorted(pins))
-    ).all()
+    rows = db.session.execute(
+        select(version).where(tuple_(version.page_id, version.number).in_(sorted(pins)))
+    ).scalars().all()
     return {(row.page_id, row.number): row for row in rows}
 
 
@@ -221,11 +221,11 @@ def _placement_bindings(definition):
 
 def _identity_history(form_id):
     """The first published (key, page_id) of every placement id, oldest version first."""
-    versions = (
-        models.CoverageBuilderRewriteFormVersion.query.filter_by(form_id=form_id)
+    versions = db.session.execute(
+        select(models.CoverageBuilderRewriteFormVersion)
+        .where(models.CoverageBuilderRewriteFormVersion.form_id == form_id)
         .order_by(models.CoverageBuilderRewriteFormVersion.number)
-        .all()
-    )
+    ).scalars().all()
     history = {}
     for version in versions:
         for placement_id, binding in _placement_bindings(version.definition).items():
@@ -272,9 +272,12 @@ def validate_identity_history(form_id, definition):
 
 def has_unpublished_changes(form):
     latest = (
-        models.CoverageBuilderRewriteFormVersion.query.filter_by(
-            form_id=form.id, number=form.published_version
-        ).one_or_none()
+        db.session.execute(
+            select(models.CoverageBuilderRewriteFormVersion).where(
+                models.CoverageBuilderRewriteFormVersion.form_id == form.id,
+                models.CoverageBuilderRewriteFormVersion.number == form.published_version,
+            )
+        ).scalar_one_or_none()
         if form.published_version
         else None
     )
@@ -296,11 +299,11 @@ def resolve_pages(definition):
     page = models.CoverageBuilderRewritePage
     latest = {}
     if placements:
-        rows = (
-            db.session.query(page.id, page.published_version)
-            .filter(page.id.in_(sorted({placement["page_id"] for placement in placements})))
-            .all()
-        )
+        rows = db.session.execute(
+            select(page.id, page.published_version).where(
+                page.id.in_(sorted({placement["page_id"] for placement in placements}))
+            )
+        ).all()
         latest = {page_id: published for page_id, published in rows}
     resolved = []
     for placement in placements:
@@ -345,11 +348,11 @@ def serialize_snapshot(version):
 
 
 def serialize_form(form, *, include_definition=True):
-    versions = (
-        models.CoverageBuilderRewriteFormVersion.query.filter_by(form_id=form.id)
+    versions = db.session.execute(
+        select(models.CoverageBuilderRewriteFormVersion)
+        .where(models.CoverageBuilderRewriteFormVersion.form_id == form.id)
         .order_by(models.CoverageBuilderRewriteFormVersion.number.desc())
-        .all()
-    )
+    ).scalars().all()
     result = {
         "id": form.id,
         "name": form.name,
@@ -371,21 +374,26 @@ def serialize_form(form, *, include_definition=True):
 
 
 def list_forms():
-    rows = models.CoverageBuilderRewriteForm.query.order_by(
-        models.CoverageBuilderRewriteForm.updated_at.desc(),
-        models.CoverageBuilderRewriteForm.id.desc(),
-    ).all()
+    rows = db.session.execute(
+        select(models.CoverageBuilderRewriteForm).order_by(
+            models.CoverageBuilderRewriteForm.updated_at.desc(),
+            models.CoverageBuilderRewriteForm.id.desc(),
+        )
+    ).scalars().all()
     return [serialize_form(row, include_definition=False) for row in rows]
 
 
 def get_form(form_id):
-    return models.CoverageBuilderRewriteForm.query.filter_by(id=form_id).one_or_none()
+    return db.session.get(models.CoverageBuilderRewriteForm, form_id)
 
 
 def get_published_version(form_id, number):
-    return models.CoverageBuilderRewriteFormVersion.query.filter_by(
-        form_id=form_id, number=number
-    ).one_or_none()
+    return db.session.execute(
+        select(models.CoverageBuilderRewriteFormVersion).where(
+            models.CoverageBuilderRewriteFormVersion.form_id == form_id,
+            models.CoverageBuilderRewriteFormVersion.number == number,
+        )
+    ).scalar_one_or_none()
 
 
 def serialize_policy_version(version):
@@ -464,11 +472,11 @@ def create_form(data, operator):
 
 
 def _locked_form(form_id):
-    form = (
-        models.CoverageBuilderRewriteForm.query.filter_by(id=form_id)
+    form = db.session.execute(
+        select(models.CoverageBuilderRewriteForm)
+        .where(models.CoverageBuilderRewriteForm.id == form_id)
         .with_for_update()
-        .one_or_none()
-    )
+    ).scalar_one_or_none()
     if form is None:
         raise CoverageBuilderRewriteError("Form not found.", 404)
     return form

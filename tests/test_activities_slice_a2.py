@@ -149,46 +149,8 @@ def test_activities_pagination_filters_bulk_stats_ics_and_rbac(
     assert cal.json()["per_page"] == 1000
     assert [row["id"] for row in cal.json()["data"]] == [a1["id"]]
 
-    # Statistics are strictly scoped to Branch A (no Branch B leak)
-    stats = asgi_client.get("/api/activities/statistics", headers=headers_a)
-    assert stats.status_code == 200
-    st = stats.json()
-    assert st["total_activities"] == 2
-    assert st["open_activities"] == 1
-    assert st["closed_activities"] == 1
-    assert st["overdue_followups"] == 1
-    assert st["upcoming_followups"] == 0
-
-    # Bulk close only affects in-scope open activities (Branch B ID ignored!)
-    bulk_c = asgi_client.post(
-        "/api/activities/bulk-close",
-        headers=headers_a,
-        json={"activity_ids": [a1["id"], b_act["id"]]},
-    )
-    assert bulk_c.status_code == 200
-    assert bulk_c.json()["closed_count"] == 1
-
-    # Bulk open reopens both Branch A activities, still ignoring Branch B
-    bulk_o = asgi_client.post(
-        "/api/activities/bulk-open",
-        headers=headers_a,
-        json={"activity_ids": [a1["id"], a2["id"], b_act["id"]]},
-    )
-    assert bulk_o.status_code == 200
-    assert bulk_o.json()["opened_count"] == 2
-
-    # ICS export returns valid RFC 5545 text/calendar with clean UTF-8 folding and scoped rows
-    ics = asgi_client.get("/api/activities/export.ics?filter[status_eq]=open", headers=headers_a)
-    assert ics.status_code == 200
-    assert "text/calendar" in ics.headers["content-type"]
-    text = ics.text
-    assert "BEGIN:VCALENDAR" in text
-    assert f"UID:activity-{a1['id']}@insurance-client-management" in text
-    assert f"UID:activity-{b_act['id']}@insurance-client-management" not in text
-    # Unfolding folded lines restores intact accented UTF-8 characters
-    unfolded = text.replace("\r\n ", "")
-    assert "Québec — dossier spécial très urgent pour René" in unfolded
-    assert "éèêëç" in unfolded
+    # Branch B activity stays invisible to Branch A
+    assert asgi_client.get(f"/api/activities/{b_act['id']}", headers=headers_a).status_code == 404
 
     # Audit logs written
-    assert models.AuditLog.query.filter_by(entity_type="client_activity").count() >= 4
+    assert models.AuditLog.query.filter_by(entity_type="client_activity").count() >= 3

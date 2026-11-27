@@ -15,10 +15,11 @@ from decimal import Decimal
 from io import BytesIO
 from typing import Any
 
+import sqlalchemy as sa
 from dateutil.relativedelta import relativedelta
 from reportlab.graphics.shapes import Drawing, Rect, String
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfgen import canvas as pdfcanvas
@@ -133,9 +134,11 @@ def build_book_of_business_report_data(
     line_by_id = (
         {
             row.id: row
-            for row in models.LineOfBusiness.query.filter(
-                models.LineOfBusiness.id.in_(line_ids),
-            ).all()
+            for row in db.session.execute(
+                sa.select(models.LineOfBusiness).where(models.LineOfBusiness.id.in_(line_ids))
+            )
+            .scalars()
+            .all()
         }
         if line_ids
         else {}
@@ -143,9 +146,13 @@ def build_book_of_business_report_data(
     company_by_id = (
         {
             row.id: row
-            for row in models.InsuranceCompany.query.filter(
-                models.InsuranceCompany.id.in_(company_ids),
-            ).all()
+            for row in db.session.execute(
+                sa.select(models.InsuranceCompany).where(
+                    models.InsuranceCompany.id.in_(company_ids)
+                )
+            )
+            .scalars()
+            .all()
         }
         if company_ids
         else {}
@@ -153,9 +160,13 @@ def build_book_of_business_report_data(
     account_by_code = (
         {
             row.customer_code: row
-            for row in models.Account.query.filter(
-                models.Account.customer_code.in_(customer_codes),
-            ).all()
+            for row in db.session.execute(
+                sa.select(models.Account).where(
+                    models.Account.customer_code.in_(customer_codes)
+                )
+            )
+            .scalars()
+            .all()
         }
         if customer_codes
         else {}
@@ -174,14 +185,18 @@ def build_book_of_business_report_data(
     pending_tx_count = 0
 
     if quote_ids:
-        policy_txs = models.PolicyRewriteTransaction.query.filter(
-            models.PolicyRewriteTransaction.quote_id.in_(quote_ids),
-            models.PolicyRewriteTransaction.effective_date <= as_of,
-        ).all()
-        lifecycle_txs = models.PolicyRewriteLifecycleTransaction.query.filter(
-            models.PolicyRewriteLifecycleTransaction.quote_id.in_(quote_ids),
-            models.PolicyRewriteLifecycleTransaction.effective_date <= as_of,
-        ).all()
+        policy_txs = db.session.execute(
+            sa.select(models.PolicyRewriteTransaction).where(
+                models.PolicyRewriteTransaction.quote_id.in_(quote_ids),
+                models.PolicyRewriteTransaction.effective_date <= as_of,
+            )
+        ).scalars().all()
+        lifecycle_txs = db.session.execute(
+            sa.select(models.PolicyRewriteLifecycleTransaction).where(
+                models.PolicyRewriteLifecycleTransaction.quote_id.in_(quote_ids),
+                models.PolicyRewriteLifecycleTransaction.effective_date <= as_of,
+            )
+        ).scalars().all()
         for tx in (*policy_txs, *lifecycle_txs):
             if tx.status == "confirmed":
                 confirmed_rows[tx.quote_id].append(tx)

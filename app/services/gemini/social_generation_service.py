@@ -46,12 +46,12 @@ class GeminiIntegrationError(Exception):
 
 
 def get_text_model() -> str:
-    return str(get_config("GEMINI_TEXT_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash").strip()
+    return str(get_config("GEMINI_TEXT_MODEL", "gemini-3.8-flash") or "gemini-3.8-flash").strip()
 
 
 def get_image_model() -> str:
     return str(
-        get_config("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image") or "gemini-2.5-flash-image"
+        get_config("GEMINI_IMAGE_MODEL", "gemini-nano-banana-2.1") or "gemini-nano-banana-2.1"
     ).strip()
 
 

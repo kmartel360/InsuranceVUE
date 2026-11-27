@@ -1,13 +1,16 @@
 <template>
-  <section class="im-panel overflow-hidden">
+  <section class="im-panel flex flex-col overflow-hidden">
     <div class="im-panel-header">
       <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
         Recently Viewed
       </h3>
     </div>
 
-    <div class="p-4">
-      <p v-if="clients.length === 0" class="m-0 py-2 text-xs text-surface-500">
+    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col">
+      <p
+        v-if="clients.length === 0"
+        class="m-0 flex-1 flex items-center justify-center py-2 text-center text-xs text-surface-500"
+      >
         Clients you open will appear here for 1-click return.
       </p>
 

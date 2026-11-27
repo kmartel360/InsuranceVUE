@@ -12,9 +12,17 @@
         :key="card.id"
         class="flex items-center justify-between gap-3 py-2 border-b border-surface-100 last:border-0"
       >
-        <div>
-          <p class="text-sm font-semibold text-surface-900 m-0">{{ card.title }}</p>
-          <p class="text-xs text-surface-500 m-0">{{ card.description }}</p>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <p class="text-sm font-semibold text-surface-900 m-0">{{ card.title }}</p>
+            <span
+              v-if="card.sizeLabel"
+              class="rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-[10px] font-semibold text-surface-500"
+            >
+              {{ card.sizeLabel }}
+            </span>
+          </div>
+          <p class="text-xs text-surface-500 m-0 mt-0.5">{{ card.description }}</p>
         </div>
         <Button
           v-if="activeIds.includes(card.id)"
@@ -48,6 +56,7 @@ export interface CardDef {
   id: string;
   title: string;
   description: string;
+  sizeLabel?: string;
 }
 
 defineProps<{

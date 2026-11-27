@@ -10,6 +10,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+import sqlalchemy as sa
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import letter
@@ -2214,9 +2215,15 @@ def render_auto_quote_proposal(data: dict[str, Any]) -> BytesIO:
 
 def _resolve_snapshot_for_proposal(quote, *, revision=None, saved_quote: bool = True, version: int | None = None):
     if saved_quote:
-        quote = models.PolicyRewriteQuote.query.filter_by(
-            id=quote.id, client_customer_code=quote.client_customer_code,
-        ).populate_existing().with_for_update(read=True).one_or_none()
+        quote = db.session.execute(
+            sa.select(models.PolicyRewriteQuote)
+            .where(
+                models.PolicyRewriteQuote.id == quote.id,
+                models.PolicyRewriteQuote.client_customer_code == quote.client_customer_code,
+            )
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
         if quote is None:
             raise PolicyRewriteQuoteError("The saved quote or policy is no longer available.", 404)
         if version is not None and version != quote.version:
@@ -2390,7 +2397,9 @@ def _load_proposal_payload(
     ]
     driver_members: dict[int, dict[str, Any]] = {}
     if driver_ids:
-        rows = models.AccountMember.query.filter(models.AccountMember.id.in_(driver_ids)).all()
+        rows = db.session.execute(
+            sa.select(models.AccountMember).where(models.AccountMember.id.in_(driver_ids))
+        ).scalars().all()
         for row in rows:
             driver_members[row.id] = {
                 "first_name": row.first_name,

@@ -4,22 +4,22 @@ A page is an ordered list of placements. Each placement pins one published
 component version, so publishing a newer component never changes a page.
 """
 
-from copy import deepcopy
-from datetime import UTC, datetime
 import hashlib
 import json
+from copy import deepcopy
+from datetime import UTC, datetime
 
-from sqlalchemy import tuple_
+from sqlalchemy import select, tuple_
 from sqlalchemy.exc import SQLAlchemyError
 
 import models
 from app.extensions import db
 from app.schemas.coverage_builder_rewrite_compositions import validate_published_page_definition
-from app.validation import DomainValidationError as ValidationError
 from app.services.coverage_builder_rewrite import (
     CoverageBuilderRewriteError,
     serialize_version_summary,
 )
+from app.validation import DomainValidationError as ValidationError
 
 
 def _fingerprint(name, description, kind, definition):
@@ -37,9 +37,9 @@ def published_component_versions(pins):
     if not pins:
         return {}
     version = models.CoverageBuilderRewriteVersion
-    rows = version.query.filter(
-        tuple_(version.component_id, version.number).in_(sorted(pins))
-    ).all()
+    rows = db.session.execute(
+        select(version).where(tuple_(version.component_id, version.number).in_(sorted(pins)))
+    ).scalars().all()
     return {(row.component_id, row.number): row for row in rows}
 
 
@@ -72,11 +72,11 @@ def _placement_bindings(definition):
 
 def _identity_history(page_id):
     """The first published (key, component_id) of every placement id, oldest version first."""
-    versions = (
-        models.CoverageBuilderRewritePageVersion.query.filter_by(page_id=page_id)
+    versions = db.session.execute(
+        select(models.CoverageBuilderRewritePageVersion)
+        .where(models.CoverageBuilderRewritePageVersion.page_id == page_id)
         .order_by(models.CoverageBuilderRewritePageVersion.number)
-        .all()
-    )
+    ).scalars().all()
     history = {}
     for version in versions:
         for placement_id, binding in _placement_bindings(version.definition).items():
@@ -119,9 +119,12 @@ def validate_identity_history(page_id, definition):
 
 def has_unpublished_changes(page):
     latest = (
-        models.CoverageBuilderRewritePageVersion.query.filter_by(
-            page_id=page.id, number=page.published_version
-        ).one_or_none()
+        db.session.execute(
+            select(models.CoverageBuilderRewritePageVersion).where(
+                models.CoverageBuilderRewritePageVersion.page_id == page.id,
+                models.CoverageBuilderRewritePageVersion.number == page.published_version,
+            )
+        ).scalar_one_or_none()
         if page.published_version
         else None
     )
@@ -141,11 +144,11 @@ def resolve_components(definition):
     component = models.CoverageBuilderRewriteComponent
     latest = {}
     if placements:
-        rows = (
-            db.session.query(component.id, component.published_version)
-            .filter(component.id.in_(sorted({placement["component_id"] for placement in placements})))
-            .all()
-        )
+        rows = db.session.execute(
+            select(component.id, component.published_version).where(
+                component.id.in_(sorted({placement["component_id"] for placement in placements}))
+            )
+        ).all()
         latest = {component_id: published for component_id, published in rows}
     resolved = []
     for placement in placements:
@@ -178,11 +181,11 @@ def serialize_snapshot(version):
 
 
 def serialize_page(page, *, include_definition=True):
-    versions = (
-        models.CoverageBuilderRewritePageVersion.query.filter_by(page_id=page.id)
+    versions = db.session.execute(
+        select(models.CoverageBuilderRewritePageVersion)
+        .where(models.CoverageBuilderRewritePageVersion.page_id == page.id)
         .order_by(models.CoverageBuilderRewritePageVersion.number.desc())
-        .all()
-    )
+    ).scalars().all()
     result = {
         "id": page.id,
         "name": page.name,
@@ -204,21 +207,26 @@ def serialize_page(page, *, include_definition=True):
 
 
 def list_pages():
-    rows = models.CoverageBuilderRewritePage.query.order_by(
-        models.CoverageBuilderRewritePage.updated_at.desc(),
-        models.CoverageBuilderRewritePage.id.desc(),
-    ).all()
+    rows = db.session.execute(
+        select(models.CoverageBuilderRewritePage).order_by(
+            models.CoverageBuilderRewritePage.updated_at.desc(),
+            models.CoverageBuilderRewritePage.id.desc(),
+        )
+    ).scalars().all()
     return [serialize_page(row, include_definition=False) for row in rows]
 
 
 def get_page(page_id):
-    return models.CoverageBuilderRewritePage.query.filter_by(id=page_id).one_or_none()
+    return db.session.get(models.CoverageBuilderRewritePage, page_id)
 
 
 def get_published_version(page_id, number):
-    return models.CoverageBuilderRewritePageVersion.query.filter_by(
-        page_id=page_id, number=number
-    ).one_or_none()
+    return db.session.execute(
+        select(models.CoverageBuilderRewritePageVersion).where(
+            models.CoverageBuilderRewritePageVersion.page_id == page_id,
+            models.CoverageBuilderRewritePageVersion.number == number,
+        )
+    ).scalar_one_or_none()
 
 
 def create_page(data, operator):
@@ -242,11 +250,11 @@ def create_page(data, operator):
 
 
 def _locked_page(page_id):
-    page = (
-        models.CoverageBuilderRewritePage.query.filter_by(id=page_id)
+    page = db.session.execute(
+        select(models.CoverageBuilderRewritePage)
+        .where(models.CoverageBuilderRewritePage.id == page_id)
         .with_for_update()
-        .one_or_none()
-    )
+    ).scalar_one_or_none()
     if page is None:
         raise CoverageBuilderRewriteError("Page not found.", 404)
     return page

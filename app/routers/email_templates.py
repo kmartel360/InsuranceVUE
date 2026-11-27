@@ -344,7 +344,7 @@ def get_available_variables_route(
     return {
         "data": {
             "Client": _model_fields(models.Account, "Client"),
-            "Policy": _model_fields(models.PolicyTerm, "Policy"),
+            "Policy": _model_fields(models.PolicyRewriteQuote, "Policy"),
             "InsuranceCompany": _model_fields(models.InsuranceCompany, "InsuranceCompany"),
         }
     }
@@ -570,14 +570,16 @@ def preview_email_template_route(
         client = loaded_client
 
     if body.policy_id is not None:
-        loaded_policy = session.get(models.PolicyTerm, body.policy_id)
+        loaded_policy = session.get(models.PolicyRewriteQuote, body.policy_id)
         if loaded_policy is not None:
             policy_account = session.get(models.Account, loaded_policy.client_customer_code)
             if policy_account is None or not account_in_scope(actor, policy_account):
                 return JSONResponse(status_code=404, content={"error": "Policy not found"})
             policy = loaded_policy
-            if policy.insurance_company_rel is not None:
-                insurance_company = policy.insurance_company_rel
+            if loaded_policy.insurance_company_id is not None:
+                insurance_company = session.get(
+                    models.InsuranceCompany, loaded_policy.insurance_company_id
+                )
 
     if body.use_sample_data and not (client or policy or insurance_company):
         preview_context = get_preview_context()

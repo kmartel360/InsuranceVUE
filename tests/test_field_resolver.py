@@ -1,51 +1,64 @@
-"""Regression guard for the Policy/PolicyTerm split in the document-template
-field resolver (`app/utils/documents/field_resolver.py`).
+"""Regression tests for the account-scoped general document-template FieldResolver."""
 
-`policy_id` flowing through document generation (`Document.policy_id`,
-`PolicyInsured.policy_id`) is always a `PolicyTerm.id`, not the thin `Policy`
-identity/cache row's id. `FieldResolver.TABLE_MODEL_MAP['policy']` must map to
-`PolicyTerm` so that `start_date`/`expiry_date`, the live `insurance_company_id`,
-and the `policy_insureds` relationship resolve correctly.
-"""
+import pytest
+
 import models
 from app.utils.documents.field_resolver import FieldResolver
-from tests.factories import make_account, make_member, make_policy
+from tests.factories import make_account, make_member
 
 
-def _make_insurance_company(db, name="Test Insurer Co"):
-    company = models.InsuranceCompany(name=name)
-    db.session.add(company)
+def test_resolve_client_fields(app, db):
+    account = make_account(
+        db,
+        name="Northwind Logistics Inc.",
+        address1="100 King St W",
+        city="Toronto",
+        province="ON",
+    )
+
+    assert FieldResolver.resolve("client", "name", client_code=account.customer_code) == "Northwind Logistics Inc."
+    assert FieldResolver.resolve("client", "address", client_code=account.customer_code) == "100 King St W"
+    assert FieldResolver.resolve("client", "city", client_code=account.customer_code) == "Toronto"
+
+
+def test_resolve_account_member_full_name_and_address_fallback(app, db):
+    account = make_account(db, address1="200 Bay St", city="Ottawa", province="ON")
+    member = make_member(db, account, first_name="Jane", last_name="Doe")
+
+    assert (
+        FieldResolver.resolve(
+            "account_member",
+            "full_name",
+            client_code=account.customer_code,
+            named_insured_id=member.id,
+        )
+        == "Jane Doe"
+    )
+    assert (
+        FieldResolver.resolve(
+            "account_member",
+            "mailing_address",
+            client_code=account.customer_code,
+            named_insured_id=member.id,
+        )
+        == "200 Bay St"
+    )
+
+
+def test_resolve_certificate_holder_contact(app, db):
+    holder = models.AdditionalInterest(
+        name="TD Auto Finance",
+        address1="10 York Mills Rd",
+        city="Toronto",
+        province="ON",
+        postal_code="M2P 0A2",
+    )
+    db.session.add(holder)
     db.session.commit()
-    return company
+
+    assert FieldResolver.resolve("contact", "name", certificate_holder_id=holder.id) == "TD Auto Finance"
 
 
-def test_resolve_policy_start_and_expiry_dates(app, db):
-    policy = make_policy(db)
-
-    start = FieldResolver.resolve('policy', 'start_date', policy_id=policy.id)
-    expiry = FieldResolver.resolve('policy', 'expiry_date', policy_id=policy.id)
-
-    assert start == policy.start_date.isoformat()
-    assert expiry == policy.expiry_date.isoformat()
-
-
-def test_resolve_insurance_company_uses_policy_term_not_identity(app, db):
-    company = _make_insurance_company(db, name="Acme Insurance Co")
-    policy = make_policy(db, insurance_company_id=company.id)
-    name = FieldResolver.resolve('insurance_company', 'name', policy_id=policy.id)
-
-    assert name == "Acme Insurance Co"
-
-
-def test_resolve_named_insureds_display(app, db):
-    account = make_account(db)
-    member = make_member(db, account, first_name="John", last_name="Smith")
-    policy = make_policy(db, account=account)
-
-    link = models.PolicyInsured(policy_id=policy.id, member_id=member.id, role='named_insured')
-    db.session.add(link)
-    db.session.commit()
-
-    display = FieldResolver.resolve('policy', 'named_insureds_display', policy_id=policy.id)
-
-    assert display == "John Smith"
+def test_legacy_policy_tables_are_rejected(app, db):
+    with pytest.raises(ValueError, match="Unknown table: policy"):
+        FieldResolver.resolve("policy", "start_date", policy_id=1)

@@ -5,20 +5,25 @@ Handles Word template processing using docxtpl library.
 Provides methods for extracting variables, saving templates, and generating documents.
 """
 
+import contextlib
+import json
 import logging
 import os
 import re
 import uuid
-import json
+from collections.abc import Callable
 from datetime import datetime
-from typing import Dict, List, Optional, Any, Callable
+from typing import Any
+
+import sqlalchemy as sa
 from docxtpl import DocxTemplate
 
+from app.db import utc_now
 from app.extensions import db
 from app.utils.documents.document_service import DocumentService
 from app.utils.documents.pdf_conversion import convert_docx_to_pdf
 from app.utils.uploads import UploadedFile, secure_filename
-from models import DocumentTemplate, DocumentGenerationLog, Document, DocumentCategory
+from models import Document, DocumentCategory, DocumentGenerationLog, DocumentTemplate
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +66,7 @@ class TemplateService:
             return cls.MAX_FILE_SIZE
 
     @staticmethod
-    def _category_folder_name(category: Optional[str]) -> str:
+    def _category_folder_name(category: str | None) -> str:
         """Filesystem-safe subfolder name for a template category (falls back to 'uncategorized')."""
         import re
         if not category or not category.strip():
@@ -70,7 +75,7 @@ class TemplateService:
         return slug or "uncategorized"
 
     @staticmethod
-    def extract_pdf_fields(pdf_path: str) -> List[str]:
+    def extract_pdf_fields(pdf_path: str) -> list[str]:
         """
         Extract AcroForm field names from a PDF using pdftk.
 
@@ -84,7 +89,7 @@ class TemplateService:
         return list(TemplateService._get_pdf_field_info(pdf_path).keys())
 
     @staticmethod
-    def _get_pdf_field_info(pdf_path: str) -> Dict[str, Dict]:
+    def _get_pdf_field_info(pdf_path: str) -> dict[str, dict]:
         """
         Parse full AcroForm field metadata from a PDF via pdftk dump_data_fields_utf8.
 
@@ -100,13 +105,13 @@ class TemplateService:
             }
         """
         import subprocess
-        info: Dict[str, Dict] = {}
+        info: dict[str, dict] = {}
         try:
             result = subprocess.run(
                 ['pdftk', pdf_path, 'dump_data_fields_utf8'],
                 capture_output=True, text=True, timeout=30
             )
-            current: Dict = {}
+            current: dict = {}
             for line in result.stdout.splitlines():
                 if line.startswith('---'):
                     if current.get('name'):
@@ -138,7 +143,7 @@ class TemplateService:
         return info
 
     @staticmethod
-    def _order_variables_by_document_position(doc: 'DocxTemplate', variables: set) -> List[str]:
+    def _order_variables_by_document_position(doc: 'DocxTemplate', variables: set) -> list[str]:
         """Order a set of Jinja2 variable names by where each first appears in the
         template's merged XML ({{ }} / {% %} tags), falling back to the end of the
         list (alphabetically among themselves) for any name the regex can't locate
@@ -164,7 +169,7 @@ class TemplateService:
             return sorted(variables)
 
         token_re = re.compile(r'[a-zA-Z_][a-zA-Z0-9_]*')
-        positions: Dict[str, int] = {}
+        positions: dict[str, int] = {}
         for tag_match in re.finditer(r'\{[{%].*?[%}]\}', xml, re.DOTALL):
             tag_start = tag_match.start()
             for tok_match in token_re.finditer(tag_match.group(0)):
@@ -177,7 +182,7 @@ class TemplateService:
         return ordered + unresolved
 
     @staticmethod
-    def extract_variables(docx_path: str) -> List[str]:
+    def extract_variables(docx_path: str) -> list[str]:
         """
         Extract Jinja2 template variables from a .docx file.
         
@@ -213,7 +218,7 @@ class TemplateService:
                 raise ValueError(f"Error parsing template: {error_msg}")
     
     @staticmethod
-    def validate_file(file: UploadedFile) -> tuple[bool, Optional[str]]:
+    def validate_file(file: UploadedFile) -> tuple[bool, str | None]:
         """
         Validate uploaded template file.
         
@@ -248,7 +253,7 @@ class TemplateService:
         return True, None
     
     @staticmethod
-    def save_template(file: UploadedFile, metadata: Dict[str, Any]) -> DocumentTemplate:
+    def save_template(file: UploadedFile, metadata: dict[str, Any]) -> DocumentTemplate:
         """
         Save uploaded template to disk and database.
         
@@ -268,7 +273,9 @@ class TemplateService:
             raise ValueError(error)
         
         # Check if template name already exists
-        existing = DocumentTemplate.query.filter_by(name=metadata['name']).first()
+        existing = db.session.execute(
+            sa.select(DocumentTemplate).where(DocumentTemplate.name == metadata['name'])
+        ).scalar_one_or_none()
         if existing:
             raise ValueError(f"Template with name '{metadata['name']}' already exists")
         
@@ -311,7 +318,7 @@ class TemplateService:
                 template_filename=file.filename,
                 template_path=file_path,
                 file_size=file_size,
-                uploaded_at=datetime.utcnow(),
+                uploaded_at=utc_now(),
                 uploaded_by=metadata.get('uploaded_by'),
                 field_mappings={"database_fields": [], "custom_fields": [], "extracted_variables": variables},
                 template_purpose=metadata.get('template_purpose'),
@@ -338,8 +345,8 @@ class TemplateService:
     
     @staticmethod
     def audit_snapshot(template: DocumentTemplate,
-                       context: Dict[str, Any],
-                       custom_values: Optional[Dict[str, Any]]) -> str:
+                       context: dict[str, Any],
+                       custom_values: dict[str, Any] | None) -> str:
         """Return the generation-log snapshot: mapped database fields only.
 
         Values typed into the generate dialog (e.g. banking details) are one-off
@@ -359,13 +366,13 @@ class TemplateService:
 
     @staticmethod
     def build_context(template: DocumentTemplate, 
-                     client_code: Optional[str],
-                     policy_id: Optional[int],
-                     custom_values: Dict[str, Any],
-                     certificate_holder_id: Optional[int] = None,
-                     named_insured_id: Optional[int] = None,
-                     selected_vehicle_indices: Optional[List[int]] = None,
-                     is_pdf_form: bool = False) -> Dict[str, Any]:
+                     client_code: str | None,
+                     policy_id: int | None,
+                     custom_values: dict[str, Any],
+                     certificate_holder_id: int | None = None,
+                     named_insured_id: int | None = None,
+                     selected_vehicle_indices: list[int] | None = None,
+                     is_pdf_form: bool = False) -> dict[str, Any]:
         """
         Build rendering context from field mappings and custom values.
         
@@ -478,7 +485,7 @@ class TemplateService:
     _PDF_TRUTHY = frozenset({'yes', 'true', '1', 'on', '\u2612'})
 
     @staticmethod
-    def fill_pdf_form(template_path: str, context: Dict[str, Any], output_path: str, *, flatten: bool = True) -> None:
+    def fill_pdf_form(template_path: str, context: dict[str, Any], output_path: str, *, flatten: bool = True) -> None:
         """
         Fill a PDF AcroForm using pdftk + fdfgen and write the flattened PDF.
 
@@ -575,16 +582,16 @@ class TemplateService:
 
     @staticmethod
     def generate_document(template_id: int,
-                         client_code: Optional[str],
-                         policy_id: Optional[int],
-                         custom_values: Dict[str, Any],
-                         certificate_holder_id: Optional[int] = None,
-                         named_insured_id: Optional[int] = None,
-                         generated_by: Optional[str] = None,
-                         activity_params: Optional[Dict[str, Any]] = None,
-                         selected_vehicle_indices: Optional[List[int]] = None,
-                         extra_context_builder: Optional[Callable[[Any], Dict[str, Any]]] = None,
-                         generated_by_user_id: Optional[int] = None) -> Document:
+                         client_code: str | None,
+                         policy_id: int | None,
+                         custom_values: dict[str, Any],
+                         certificate_holder_id: int | None = None,
+                         named_insured_id: int | None = None,
+                         generated_by: str | None = None,
+                         activity_params: dict[str, Any] | None = None,
+                         selected_vehicle_indices: list[int] | None = None,
+                         extra_context_builder: Callable[[Any], dict[str, Any]] | None = None,
+                         generated_by_user_id: int | None = None) -> Document:
         """
         Generate a document from template.
         
@@ -609,7 +616,7 @@ class TemplateService:
             ValueError: If template not found or generation fails
         """
         # Get template
-        template = DocumentTemplate.query.get(template_id)
+        template = db.session.get(DocumentTemplate, template_id)
         if not template:
             raise ValueError(f"Template {template_id} not found")
         
@@ -644,7 +651,9 @@ class TemplateService:
             client_name = None
             if client_code:
                 from models import Client
-                client = Client.query.filter_by(customer_code=client_code).first()
+                client = db.session.execute(
+                    sa.select(Client).where(Client.customer_code == client_code)
+                ).scalar_one_or_none()
                 if client:
                     client_name = client.name or client.customer_code
                     client_name = DocumentService.sanitize_client_name(client_name)
@@ -652,7 +661,7 @@ class TemplateService:
             policy_number = None
             if policy_id:
                 from models import PolicyRewriteQuote
-                quote = PolicyRewriteQuote.query.get(policy_id)
+                quote = db.session.get(PolicyRewriteQuote, policy_id)
                 if quote and quote.policy_number:
                     policy_number = quote.policy_number.replace(' ', '_').replace('/', '_')
 
@@ -718,15 +727,12 @@ class TemplateService:
                 doc.save(temp_docx_path)
                 DocumentService.set_file_permissions(Path(temp_docx_path))
 
-                from pathlib import Path as _Path
                 conversion_success = convert_docx_to_pdf(temp_docx_path, output_path)
 
                 if conversion_success:
                     if os.path.exists(temp_docx_path):
-                        try:
+                        with contextlib.suppress(OSError):
                             os.remove(temp_docx_path)
-                        except OSError:
-                            pass
                     file_ext = 'pdf'
                 else:
                     logger.warning("PDF conversion failed for template '%s'; falling back to .docx", template.name)
@@ -741,20 +747,28 @@ class TemplateService:
             # match the DocumentCategory.name casing exactly)
             doc_category = None
             if template.category:
-                doc_category = DocumentCategory.query.filter(
-                    DocumentCategory.name.ilike(template.category),
-                    DocumentCategory.is_active == True,  # noqa: E712
-                ).first()
+                doc_category = db.session.execute(
+                    sa.select(DocumentCategory).where(
+                        DocumentCategory.name.ilike(template.category),
+                        DocumentCategory.is_active.is_(True),
+                    )
+                ).scalars().first()
             
             # Fallback to CERTIFICATE category or any client_document category
             if not doc_category:
-                doc_category = DocumentCategory.query.filter_by(name='CERTIFICATE').first()
+                doc_category = db.session.execute(
+                    sa.select(DocumentCategory).where(DocumentCategory.name == 'CERTIFICATE')
+                ).scalars().first()
             if not doc_category:
-                doc_category = DocumentCategory.query.filter_by(category_type='client_document').first()
+                doc_category = db.session.execute(
+                    sa.select(DocumentCategory).where(DocumentCategory.category_type == 'client_document')
+                ).scalars().first()
             
             # Last resort: use first active category
             if not doc_category:
-                doc_category = DocumentCategory.query.filter_by(is_active=True).first()
+                doc_category = db.session.execute(
+                    sa.select(DocumentCategory).where(DocumentCategory.is_active.is_(True))
+                ).scalars().first()
             
             if not doc_category:
                 raise ValueError("No document category found. Please configure document categories.")
@@ -782,7 +796,7 @@ class TemplateService:
                 metadata_json=json.dumps({
                     'generated_from_template': template.name,
                     'template_version': template.version,
-                    'generation_timestamp': datetime.utcnow().isoformat(),
+                    'generation_timestamp': utc_now().isoformat(),
                     'output_format': file_ext
                 })
             )
@@ -832,7 +846,7 @@ class TemplateService:
                 client_customer_code=client_code,
                 policy_id=policy_id,
                 generated_by=generated_by,
-                generated_at=datetime.utcnow(),
+                generated_at=utc_now(),
                 field_values_snapshot=TemplateService.audit_snapshot(template, context, custom_values),
                 success=True
             )
@@ -851,7 +865,7 @@ class TemplateService:
                 client_customer_code=client_code,
                 policy_id=policy_id,
                 generated_by=generated_by,
-                generated_at=datetime.utcnow(),
+                generated_at=utc_now(),
                 field_values_snapshot=None,
                 success=False,
                 error_message=str(e)

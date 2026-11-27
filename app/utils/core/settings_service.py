@@ -7,7 +7,12 @@ application configuration settings stored in the database.
 import logging
 import time
 from datetime import datetime
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import sqlalchemy as sa
+
+from app.db import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -20,10 +25,10 @@ class SettingsService:
     # Uvicorn/Gunicorn deployments pick up updates within seconds even when
     # another worker handled the PUT request.
     _CACHE_TTL_SECONDS = 5.0
-    _cache: dict[str, tuple[float, object]] = {}
+    _cache: dict[str, tuple[float, Any]] = {}
 
     @classmethod
-    def get(cls, key, default=None, category=None):
+    def get(cls, key, default=None, category=None) -> Any:
         """
         Get a setting value by key.
         
@@ -35,7 +40,7 @@ class SettingsService:
         Returns:
             Setting value converted to appropriate type, or default if not found
         """
-        from models import SystemSettings
+        from models import SystemSettings, db
         
         cache_key = f"{category}:{key}" if category else key
         now = time.monotonic()
@@ -46,11 +51,11 @@ class SettingsService:
             return cached[1]
         
         # Query database
-        query = SystemSettings.query.filter_by(key=key)
+        stmt = sa.select(SystemSettings).where(SystemSettings.key == key)
         if category:
-            query = query.filter_by(category=category)
+            stmt = stmt.where(SystemSettings.category == category)
         
-        setting = query.first()
+        setting = db.session.execute(stmt).scalar_one_or_none()
         if setting:
             value = setting.get_typed_value()
             cls._cache[cache_key] = (now + cls._CACHE_TTL_SECONDS, value)
@@ -76,10 +81,12 @@ class SettingsService:
         """
         from models import SystemSettings, db
         
-        setting = SystemSettings.query.filter_by(key=key).first()
+        setting = db.session.execute(
+            sa.select(SystemSettings).where(SystemSettings.key == key)
+        ).scalar_one_or_none()
         if setting:
             setting.set_typed_value(value)
-            setting.updated_at = datetime.utcnow()
+            setting.updated_at = utc_now()
             if description:
                 setting.description = description
         else:
@@ -112,9 +119,11 @@ class SettingsService:
         Returns:
             Dictionary of key:value pairs
         """
-        from models import SystemSettings
+        from models import SystemSettings, db
         
-        settings = SystemSettings.query.filter_by(category=category).all()
+        settings = db.session.execute(
+            sa.select(SystemSettings).where(SystemSettings.category == category)
+        ).scalars().all()
         return {s.key: s.get_typed_value() for s in settings}
     
     @classmethod
@@ -128,13 +137,13 @@ class SettingsService:
         Returns:
             Dictionary of settings grouped by category
         """
-        from models import SystemSettings
+        from models import SystemSettings, db
         
-        query = SystemSettings.query
+        stmt = sa.select(SystemSettings)
         if not include_non_editable:
-            query = query.filter_by(is_editable=True)
+            stmt = stmt.where(SystemSettings.is_editable.is_(True))
         
-        settings = query.all()
+        settings = db.session.execute(stmt).scalars().all()
         
         grouped = {}
         for setting in settings:
@@ -162,13 +171,13 @@ class SettingsService:
         Returns:
             SystemSettings instance or None
         """
-        from models import SystemSettings
+        from models import SystemSettings, db
         
-        query = SystemSettings.query.filter_by(key=key)
+        stmt = sa.select(SystemSettings).where(SystemSettings.key == key)
         if category:
-            query = query.filter_by(category=category)
+            stmt = stmt.where(SystemSettings.category == category)
         
-        return query.first()
+        return db.session.execute(stmt).scalar_one_or_none()
     
     @classmethod
     def bulk_set(cls, settings_dict, category=None):
@@ -187,10 +196,12 @@ class SettingsService:
         count = 0
         for key, value in settings_dict.items():
             # Try to find existing setting to preserve type and category
-            existing = SystemSettings.query.filter_by(key=key).first()
+            existing = db.session.execute(
+                sa.select(SystemSettings).where(SystemSettings.key == key)
+            ).scalar_one_or_none()
             if existing:
                 existing.set_typed_value(value)
-                existing.updated_at = datetime.utcnow()
+                existing.updated_at = utc_now()
             else:
                 # Infer type from value
                 if isinstance(value, bool):
@@ -233,6 +244,6 @@ def app_now() -> datetime:
     """Current time, timezone-aware, in the app's configured display timezone.
 
     Use for human-facing dates/timestamps (generated documents, emails) — not for
-    DB storage, which stays naive UTC (datetime.utcnow()) throughout the app.
+    DB storage, which stays naive UTC (utc_now()) throughout the app.
     """
     return datetime.now(get_app_timezone())

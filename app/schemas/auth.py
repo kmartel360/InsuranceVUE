@@ -119,7 +119,3 @@ class AuthProviderInfo(LenientModel):
     kind: Literal["password", "oidc"]
     enabled: bool
     login_url: str | None = None
-
-
-class AuthProvidersResponse(LenientModel):
-    providers: list[AuthProviderInfo]

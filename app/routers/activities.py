@@ -16,23 +16,15 @@ from app.fastapi_deps import get_db, require_permission
 from app.routers.base import create_router
 from app.schemas.activities import (
     ActivitiesPaginatedResponse,
-    ActivityBulkCloseResponse,
-    ActivityBulkIdsRequest,
-    ActivityBulkOpenResponse,
     ActivityCreateRequest,
     ActivityResponse,
-    ActivityStatisticsResponse,
     ActivityUpdateRequest,
 )
 from app.services.crm import (
     CrmServiceError,
-    bulk_close_activities,
-    bulk_open_activities,
     create_activity,
     delete_activity,
-    export_activities_ics,
     get_activity,
-    get_activity_statistics,
     list_activities,
     update_activity,
 )
@@ -67,54 +59,6 @@ def list_activities_route(
         order=order,
         include=include,
     )
-
-
-@router.get("/statistics", response_model=ActivityStatisticsResponse)
-def get_activity_statistics_route(
-    user: models.User = Depends(require_permission("clients.read")),
-    session: Session = Depends(get_db),
-) -> Any:
-    return get_activity_statistics(session, user=user)
-
-
-@router.get("/export.ics", response_class=Response)
-def export_activities_ics_route(
-    request: Request,
-    user: models.User = Depends(require_permission("clients.read")),
-    session: Session = Depends(get_db),
-) -> Response:
-    ics_content = export_activities_ics(session, user=user, query_params=request.query_params)
-    return Response(
-        content=ics_content,
-        media_type="text/calendar; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="activities.ics"'},
-    )
-
-
-@router.post("/bulk-close", response_model=ActivityBulkCloseResponse)
-def bulk_close_activities_route(
-    payload: ActivityBulkIdsRequest,
-    actor: models.User = Depends(require_permission("clients.write")),
-    session: Session = Depends(get_db),
-) -> Any:
-    closed_count = bulk_close_activities(session, actor=actor, activity_ids=payload.activity_ids)
-    return {
-        "message": f"Successfully closed {closed_count} activities",
-        "closed_count": closed_count,
-    }
-
-
-@router.post("/bulk-open", response_model=ActivityBulkOpenResponse)
-def bulk_open_activities_route(
-    payload: ActivityBulkIdsRequest,
-    actor: models.User = Depends(require_permission("clients.write")),
-    session: Session = Depends(get_db),
-) -> Any:
-    opened_count = bulk_open_activities(session, actor=actor, activity_ids=payload.activity_ids)
-    return {
-        "message": f"Successfully reopened {opened_count} activities",
-        "opened_count": opened_count,
-    }
 
 
 @router.post("", response_model=ActivityResponse, status_code=status.HTTP_201_CREATED)

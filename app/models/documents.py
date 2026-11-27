@@ -1,11 +1,8 @@
 """Client documents, templates, categories, sign-offs, and generation logs."""
 
-from datetime import date, datetime, timezone
-from decimal import Decimal
+from datetime import date
 
-from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref, declared_attr, validates
-
+from app.db import utc_now
 from app.extensions import db
 
 
@@ -21,8 +18,8 @@ class ClientDocument(db.Model):
     original_filename = db.Column(db.String(512), nullable=True)  # Original filename when uploaded
     certificate_holder_name = db.Column(db.String(256), nullable=True)
     certificate_holder_id = db.Column(db.String(64), nullable=True)
-    created_at = db.Column(db.DateTime, default=lambda: datetime.utcnow())
-    updated_at = db.Column(db.DateTime, default=lambda: datetime.utcnow(), onupdate=lambda: datetime.utcnow())
+    created_at = db.Column(db.DateTime, default=lambda: utc_now())
+    updated_at = db.Column(db.DateTime, default=lambda: utc_now(), onupdate=lambda: utc_now())
 
     # Relationships
     client = db.relationship("Account", foreign_keys=[client_customer_code],
@@ -95,7 +92,7 @@ class DocumentTemplate(db.Model):
     template_filename = db.Column(db.String(255), nullable=False)
     template_path = db.Column(db.Text, nullable=False)
     file_size = db.Column(db.Integer)
-    uploaded_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    uploaded_at = db.Column(db.DateTime, default=utc_now, nullable=False)
     uploaded_by = db.Column(db.String(128))
     
     # Template type: 'docx' (Word/Jinja2) or 'pdf_form' (AcroForm PDF filled via pdftk)
@@ -135,8 +132,8 @@ class DocumentTemplate(db.Model):
     coverage_template = db.relationship("CoverageTemplate", foreign_keys=[coverage_template_id])
     
     # Metadata
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now, nullable=False)
     version = db.Column(db.Integer, default=1, nullable=False)
     
     # Relationships
@@ -160,8 +157,8 @@ class CommAppSignOff(db.Model):
     placeholders      = db.Column(db.JSON, default=list)
     is_active         = db.Column(db.Boolean, default=True, nullable=False)
     order_priority    = db.Column(db.Integer, default=0, nullable=False)
-    created_at        = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at        = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at        = db.Column(db.DateTime, default=utc_now, nullable=False)
+    updated_at        = db.Column(db.DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
     def __repr__(self):
         return f"<CommAppSignOff {self.name}>"
@@ -177,7 +174,7 @@ class DocumentGenerationLog(db.Model):
     client_customer_code = db.Column(db.String(6))
     policy_id = db.Column(db.Integer)
     generated_by = db.Column(db.String(128))
-    generated_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    generated_at = db.Column(db.DateTime, default=utc_now, nullable=False, index=True)
     field_values_snapshot = db.Column(db.Text)  # JSON
     success = db.Column(db.Boolean, nullable=False)
     error_message = db.Column(db.Text)
@@ -412,8 +409,8 @@ class CommAppDocumentTemplate(db.Model):
     
     # Audit
     uploaded_by = db.Column(db.String(100))
-    uploaded_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    uploaded_at = db.Column(db.DateTime, default=utc_now, index=True)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
     
     # Relationships
     parent = db.relationship("CommAppDocumentTemplate", remote_side=[id], backref="versions")

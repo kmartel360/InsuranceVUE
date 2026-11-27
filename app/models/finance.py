@@ -1,11 +1,8 @@
 """Personal finance, tax, expenses, and social content workspace models."""
 
-from datetime import date, datetime, timezone
-from decimal import Decimal
+from datetime import date
 
-from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref, declared_attr, validates
-
+from app.db import utc_now
 from app.extensions import db
 
 
@@ -468,7 +465,7 @@ class SocialContentAsset(db.Model):
     width = db.Column(db.Integer, nullable=False)
     height = db.Column(db.Integer, nullable=False)
     alt_text = db.Column(db.String(500), nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
     user = db.relationship("User", foreign_keys=[user_id])
 
@@ -493,8 +490,8 @@ class SocialPostDraft(db.Model):
     status = db.Column(db.String(20), nullable=False, default="draft", index=True)
     published_at = db.Column(db.DateTime, nullable=True)
     published_url = db.Column(db.String(2048), nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
     user = db.relationship("User", foreign_keys=[user_id])
     asset = db.relationship("SocialContentAsset", foreign_keys=[asset_id])
@@ -532,8 +529,8 @@ class SocialPostBufferDelivery(db.Model):
     sent_at = db.Column(db.DateTime, nullable=True)
     external_link = db.Column(db.String(2048), nullable=True)
     error_message = db.Column(db.String(1000), nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
     draft = db.relationship("SocialPostDraft", back_populates="buffer_deliveries")
     user = db.relationship("User", foreign_keys=[user_id])

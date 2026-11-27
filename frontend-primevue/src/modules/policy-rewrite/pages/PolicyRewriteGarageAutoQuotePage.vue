@@ -141,10 +141,10 @@ onActivated(() => {
             @click="returnToAccount"
           />
           <div>
-            <h2 class="m-0 text-2xl font-bold text-surface-900">
+            <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
               {{ quote ? "Edit Garage Auto Quote" : "New Garage Auto Quote" }}
             </h2>
-            <p class="m-0 mt-0.5 text-sm text-surface-500">
+            <p class="m-0 mt-0.5 text-xs text-surface-500">
               Ontario Garage Form (OAF 4)<span v-if="account"> · {{ account.name }}</span>
             </p>
           </div>

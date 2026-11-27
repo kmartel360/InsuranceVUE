@@ -1,12 +1,12 @@
 <template>
-  <section class="im-panel overflow-hidden">
+  <section class="im-panel flex flex-col overflow-hidden">
     <div class="im-panel-header">
       <div class="min-w-0">
         <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-          Cross-Sell Opportunities
+          Personal Lines Cross-Sell Opportunities
         </h3>
         <p class="m-0 text-xs text-surface-400">
-          Mono-line Auto/Home clients prioritized by upcoming renewal
+          Personal mono-line Auto/Home clients prioritized by upcoming renewal
         </p>
       </div>
       <span
@@ -17,16 +17,16 @@
       </span>
     </div>
 
-    <div class="p-4">
+    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col">
       <div v-if="loading && !crossSell" class="space-y-2">
         <Skeleton v-for="n in 4" :key="n" height="2.4rem" />
       </div>
 
       <div
         v-else-if="!crossSell || crossSell.items.length === 0"
-        class="py-6 text-center text-xs text-surface-500"
+        class="flex-1 flex items-center justify-center py-6 text-center text-xs text-surface-500"
       >
-        No mono-line Auto or Home cross-sell opportunities found.
+        No personal mono-line Auto or Home cross-sell opportunities found.
       </div>
 
       <div v-else class="divide-y divide-surface-100">

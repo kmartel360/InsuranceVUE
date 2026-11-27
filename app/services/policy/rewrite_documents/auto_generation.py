@@ -3,6 +3,8 @@
 import logging
 from time import monotonic
 
+import sqlalchemy as sa
+
 import models
 from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
@@ -80,12 +82,15 @@ def generate_change_letters(quote, change):
     quote_id = change_id = None
     try:
         quote_id, change_id = quote.id, change.id
-        revision = (
-            models.PolicyRewriteRevision.query
-            .filter_by(quote_id=quote_id, change_id=change_id, revision_type="change_issue")
+        revision = db.session.execute(
+            sa.select(models.PolicyRewriteRevision)
+            .where(
+                models.PolicyRewriteRevision.quote_id == quote_id,
+                models.PolicyRewriteRevision.change_id == change_id,
+                models.PolicyRewriteRevision.revision_type == "change_issue",
+            )
             .order_by(models.PolicyRewriteRevision.id.desc())
-            .first()
-        )
+        ).scalars().first()
         if revision is None:
             raise LookupError("The issued change revision was not found.")
         started = monotonic()

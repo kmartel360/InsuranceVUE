@@ -80,12 +80,10 @@ def member_in_scope(user: Any, member: Any, *, session: Session | None = None) -
     codes = {link.customer_code for link in member.account_links}
     if not codes:
         return False
-    if session is not None:
-        accounts = session.execute(
-            sa.select(models.Account).where(models.Account.customer_code.in_(codes))
-        ).scalars().all()
-    else:
-        accounts = models.Account.query.filter(models.Account.customer_code.in_(codes)).all()
+    active_session = session if session is not None else models.db.session
+    accounts = active_session.execute(
+        sa.select(models.Account).where(models.Account.customer_code.in_(codes))
+    ).scalars().all()
     return any(account_in_scope(user, a) for a in accounts)
 
 

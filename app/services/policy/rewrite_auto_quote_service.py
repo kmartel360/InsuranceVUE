@@ -1,14 +1,15 @@
 """Business rules for isolated Auto quotes in the policy-rewrite workflow."""
 
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from copy import deepcopy
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+
+import sqlalchemy as sa
 
 import models
 from app.extensions import db
 from app.services.policy.rewrite_rollout import is_policy_rewrite_globally_enabled
 from app.utils.core.optimistic_locking import increment_version
-
 
 CENT = Decimal("0.01")
 
@@ -28,9 +29,12 @@ def json_safe(value):
 def prepare_quote_data(account, data, user_id, *, renewal=None):
     from app.services.policy import rewrite_lines
 
-    line = models.LineOfBusiness.query.filter_by(
-        id=data["line_of_business_id"], is_active=True,
-    ).one_or_none()
+    line = db.session.execute(
+        sa.select(models.LineOfBusiness).where(
+            models.LineOfBusiness.id == data["line_of_business_id"],
+            models.LineOfBusiness.is_active.is_(True),
+        )
+    ).scalar_one_or_none()
     company = db.session.get(models.InsuranceCompany, data["insurance_company_id"])
     if not company:
         raise PolicyRewriteQuoteError("Select an active insurance company.")
@@ -175,25 +179,30 @@ def resolve_commission_basis(account, company_id, line_of_business_id, agreement
             "The account must have a brokerage, branch, and writing agent before a policy-rewrite quote can be created."
         )
 
-    branch = models.Branch.query.filter_by(id=account.branch_id).one_or_none()
+    branch = db.session.get(models.Branch, account.branch_id)
     if not branch or branch.brokerage_id != account.brokerage_id:
         raise PolicyRewriteQuoteError(
             "The account branch must belong to its assigned brokerage before a policy-rewrite quote can be created."
         )
 
-    line_of_business = models.LineOfBusiness.query.filter_by(
-        id=line_of_business_id, is_active=True
-    ).one_or_none()
+    line_of_business = db.session.execute(
+        sa.select(models.LineOfBusiness).where(
+            models.LineOfBusiness.id == line_of_business_id,
+            models.LineOfBusiness.is_active.is_(True),
+        )
+    ).scalar_one_or_none()
     from app.services.policy.rewrite_lines import is_supported
 
     if not line_of_business or not is_supported(line_of_business):
         raise PolicyRewriteQuoteError("Select an active supported rewrite line of business.")
 
-    company_agreement = models.CommissionCompanyAgreement.query.filter_by(
-        id=agreement_id,
-        insurance_company_id=company_id,
-        line_of_business_id=line_of_business_id,
-    ).one_or_none()
+    company_agreement = db.session.execute(
+        sa.select(models.CommissionCompanyAgreement).where(
+            models.CommissionCompanyAgreement.id == agreement_id,
+            models.CommissionCompanyAgreement.insurance_company_id == company_id,
+            models.CommissionCompanyAgreement.line_of_business_id == line_of_business_id,
+        )
+    ).scalar_one_or_none()
     if (
         not company_agreement
         or not _transaction_type_matches(company_agreement.transaction_types, transaction_type)
@@ -208,12 +217,14 @@ def resolve_commission_basis(account, company_id, line_of_business_id, agreement
             "The selected insurer agreement has underwriting criteria that this rewrite quote flow cannot yet evaluate."
         )
 
-    bba_matches = models.BrokerageBranchAgreement.query.filter_by(
-        brokerage_id=account.brokerage_id,
-        branch_id=account.branch_id,
-        transaction_type=transaction_type,
-        is_active=True,
-    ).all()
+    bba_matches = db.session.execute(
+        sa.select(models.BrokerageBranchAgreement).where(
+            models.BrokerageBranchAgreement.brokerage_id == account.brokerage_id,
+            models.BrokerageBranchAgreement.branch_id == account.branch_id,
+            models.BrokerageBranchAgreement.transaction_type == transaction_type,
+            models.BrokerageBranchAgreement.is_active.is_(True),
+        )
+    ).scalars().all()
     bba_matches = [row for row in bba_matches if _active_on(row, start_date)]
     if len(bba_matches) != 1:
         raise PolicyRewriteQuoteError(
@@ -221,12 +232,14 @@ def resolve_commission_basis(account, company_id, line_of_business_id, agreement
         )
     brokerage_agreement = bba_matches[0]
 
-    uca_matches = models.UserCommissionAgreement.query.filter_by(
-        branch_id=account.branch_id,
-        user_id=account.writing_user_id,
-        transaction_type=transaction_type,
-        is_active=True,
-    ).all()
+    uca_matches = db.session.execute(
+        sa.select(models.UserCommissionAgreement).where(
+            models.UserCommissionAgreement.branch_id == account.branch_id,
+            models.UserCommissionAgreement.user_id == account.writing_user_id,
+            models.UserCommissionAgreement.transaction_type == transaction_type,
+            models.UserCommissionAgreement.is_active.is_(True),
+        )
+    ).scalars().all()
     uca_matches = [row for row in uca_matches if _active_on(row, start_date)]
     if len(uca_matches) != 1:
         raise PolicyRewriteQuoteError(
@@ -276,16 +289,16 @@ def resolve_commission_basis(account, company_id, line_of_business_id, agreement
 
 
 def snapshot_named_insureds(account, member_ids):
-    links = (
-        models.AccountMemberLink.query.filter(
+    links = db.session.execute(
+        sa.select(models.AccountMemberLink)
+        .join(models.AccountMember)
+        .where(
             models.AccountMemberLink.customer_code == account.customer_code,
             models.AccountMemberLink.member_id.in_(member_ids),
             models.AccountMemberLink.end_date.is_(None),
             models.AccountMemberLink.member_type.in_(["insured", "entity"]),
         )
-        .join(models.AccountMember)
-        .all()
-    )
+    ).scalars().all()
     members = {link.member_id: link.member for link in links}
     if len(members) != len(member_ids):
         raise PolicyRewriteQuoteError(
@@ -309,15 +322,15 @@ def snapshot_auto_drivers(account, auto_contract):
     member_ids = {driver["member_id"] for driver in auto_contract.get("drivers", [])}
     if not member_ids:
         return auto_contract
-    links = (
-        models.AccountMemberLink.query.filter(
+    links = db.session.execute(
+        sa.select(models.AccountMemberLink)
+        .join(models.AccountMember)
+        .where(
             models.AccountMemberLink.customer_code == account.customer_code,
             models.AccountMemberLink.member_id.in_(member_ids),
             models.AccountMemberLink.end_date.is_(None),
         )
-        .join(models.AccountMember)
-        .all()
-    )
+    ).scalars().all()
     members = {link.member_id: link.member for link in links}
     for driver in auto_contract["drivers"]:
         member = members[driver["member_id"]]
@@ -331,7 +344,7 @@ def snapshot_auto_drivers(account, auto_contract):
 
 
 def validate_auto_contract(account, named_insureds, auto_contract, *, for_review=False):
-    from app.services.auto_policy.driver_contract import validate_driver_assignments, derive_driver_exclusions
+    from app.services.auto_policy.driver_contract import derive_driver_exclusions, validate_driver_assignments
 
     try:
         validate_driver_assignments(
@@ -344,12 +357,14 @@ def validate_auto_contract(account, named_insureds, auto_contract, *, for_review
         auto_contract.get("vehicles") or [], auto_contract.get("drivers") or [],
         vehicle_key="vehicle_key",
     )
-    member_ids = {
-        link.member_id
-        for link in models.AccountMemberLink.query.filter_by(
-            customer_code=account.customer_code, end_date=None
-        ).all()
-    }
+    member_ids = set(
+        db.session.execute(
+            sa.select(models.AccountMemberLink.member_id).where(
+                models.AccountMemberLink.customer_code == account.customer_code,
+                models.AccountMemberLink.end_date.is_(None),
+            )
+        ).scalars().all()
+    )
     insured_ids = {member["member_id"] for member in named_insureds}
     vehicles = auto_contract.get("vehicles") or []
     vehicle_keys = {vehicle["vehicle_key"] for vehicle in vehicles}
@@ -434,9 +449,14 @@ def has_financial_correction(transaction, *, basis_only=False):
     import json
 
     ledger = "policy" if isinstance(transaction, models.PolicyRewriteTransaction) else "lifecycle"
-    audit = models.AuditLog.query.filter_by(
-        entity_type=f"policy_rewrite_{ledger}_correction", entity_id=str(transaction.id),
-    ).order_by(models.AuditLog.id.desc()).first()
+    audit = db.session.execute(
+        sa.select(models.AuditLog)
+        .where(
+            models.AuditLog.entity_type == f"policy_rewrite_{ledger}_correction",
+            models.AuditLog.entity_id == str(transaction.id),
+        )
+        .order_by(models.AuditLog.id.desc())
+    ).scalars().first()
     if audit is None:
         return False
     correction = json.loads(audit.changes)
@@ -498,16 +518,24 @@ def finalize_financials(quote, statement_month):
     """Finalize the existing NBS record under the caller's locked quote/version."""
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Issue this policy before finalizing financials.", 409)
-    transaction = models.PolicyRewriteTransaction.query.filter_by(
-        quote_id=quote.id, transaction_type=opening_transaction_type(quote),
-    ).with_for_update().one_or_none()
+    transaction = db.session.execute(
+        sa.select(models.PolicyRewriteTransaction)
+        .where(
+            models.PolicyRewriteTransaction.quote_id == quote.id,
+            models.PolicyRewriteTransaction.transaction_type == opening_transaction_type(quote),
+        )
+        .with_for_update()
+    ).scalar_one_or_none()
     if transaction is None:
         raise PolicyRewriteQuoteError("The issued financial transaction is missing.", 409)
     if transaction.status != "pending":
         raise PolicyRewriteQuoteError("Financials are already finalized. Use Edit transactions for an audited correction.", 409)
-    issue = models.PolicyRewriteRevision.query.filter_by(
-        quote_id=quote.id, revision_type="issue",
-    ).one_or_none()
+    issue = db.session.execute(
+        sa.select(models.PolicyRewriteRevision).where(
+            models.PolicyRewriteRevision.quote_id == quote.id,
+            models.PolicyRewriteRevision.revision_type == "issue",
+        )
+    ).scalar_one_or_none()
     if issue is None:
         raise PolicyRewriteQuoteError("The issued contract snapshot is missing.", 409)
     amounts = saved_financial_amounts(

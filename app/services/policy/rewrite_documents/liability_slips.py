@@ -4,15 +4,16 @@ import io
 import tempfile
 from pathlib import Path
 
+import sqlalchemy as sa
 from pypdf import PdfReader, PdfWriter, Transformation
 from pypdf.generic import NameObject, TextStringObject
 
 import models
+from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_documents import service
-from app.utils.documents.template_service import TemplateService
 from app.utils.core.settings_service import SettingsService
-
+from app.utils.documents.template_service import TemplateService
 
 MASTER_PATH = Path(__file__).with_name("assets") / "liability_slip.pdf"
 _FIELDS = {
@@ -106,9 +107,13 @@ def generate_liability_slips(quote, vehicle_keys, *, revision=None, saved_quote=
     if any(key not in by_key for key in vehicle_keys):
         raise PolicyRewriteQuoteError("Select vehicles from the chosen saved source.", 422)
     category_name = SettingsService.get("liability_slip_category_name", default="LIABILITY SLIP")
-    category = models.DocumentCategory.query.filter_by(
-        name=category_name, category_type="client_document", is_active=True,
-    ).one_or_none()
+    category = db.session.execute(
+        sa.select(models.DocumentCategory).where(
+            models.DocumentCategory.name == category_name,
+            models.DocumentCategory.category_type == "client_document",
+            models.DocumentCategory.is_active.is_(True),
+        )
+    ).scalar_one_or_none()
     if category is None:
         raise PolicyRewriteQuoteError("The liability-slip document category is unavailable. Ask an administrator to configure it.", 409)
     values = [_slip_values(context, by_key[key]) for key in vehicle_keys]

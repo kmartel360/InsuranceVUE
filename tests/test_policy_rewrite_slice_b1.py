@@ -49,16 +49,6 @@ def test_slice_b1_iam_rbac_permissions(asgi_client, db, make_user):
     assert asgi_client.get("/api/policy-rewrite/work-queue", headers=clients_only_headers).status_code == 403
     assert asgi_client.get("/api/policy-rewrite/work-queue", headers=reader_headers).status_code == 200
 
-    # Template endpoints require policies.read
-    assert (
-        asgi_client.get("/api/policy-rewrite/template-versions/999", headers=clients_only_headers).status_code
-        == 403
-    )
-    assert (
-        asgi_client.get("/api/policy-rewrite/template-versions/999", headers=reader_headers).status_code
-        == 404
-    )
-
     # Document read endpoints require documents.read; generation requires documents.generate
     assert (
         asgi_client.get("/api/policy-rewrite/document-templates", headers=clients_only_headers).status_code

@@ -224,8 +224,16 @@ class FileStorageService:
         old_prefix = str(old_dir.relative_to(cls.PROJECT_ROOT)).replace('\\', '/')
         new_prefix = str(new_dir.relative_to(cls.PROJECT_ROOT)).replace('\\', '/')
 
+        import sqlalchemy as sa
+
+        from app.extensions import db
         from models import Document as _Doc
-        affected = _Doc.query.filter(_Doc.file_path.like(f"{old_prefix}/%")).all()
+
+        affected = (
+            db.session.execute(sa.select(_Doc).where(_Doc.file_path.like(f"{old_prefix}/%")))
+            .scalars()
+            .all()
+        )
         for doc in affected:
             doc.file_path = doc.file_path.replace(old_prefix, new_prefix, 1)
 
@@ -284,9 +292,20 @@ class FileStorageService:
 
         old_dir.rename(new_dir)
 
+        import sqlalchemy as sa
+
+        from app.extensions import db
         from models import Document as _Doc
+
         updated = 0
-        for doc in _Doc.query.filter_by(client_customer_code=new_customer_code).all():
+        docs = (
+            db.session.execute(
+                sa.select(_Doc).where(_Doc.client_customer_code == new_customer_code)
+            )
+            .scalars()
+            .all()
+        )
+        for doc in docs:
             normalized = (doc.file_path or '').replace('\\', '/')
             if f'/{old_dir_name}/' in normalized:
                 doc.file_path = normalized.replace(f'/{old_dir_name}/', f'/{new_dir_name}/', 1)

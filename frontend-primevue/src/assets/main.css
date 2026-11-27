@@ -321,6 +321,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 0.625rem;
+  flex-shrink: 0;
+  min-height: 2.75rem;
   padding: 0.625rem 1rem;
   background-color: var(--p-surface-50);
   border-bottom: 1px solid var(--p-surface-200);
@@ -374,6 +376,57 @@ body {
   border-color: color-mix(in srgb, #d97706 45%, transparent);
   border-left-color: #f59e0b;
   color: #fde68a;
+}
+
+/* ─── My Desk Standardized Card Height System ───────────────────── */
+:root {
+  --desk-card-sm: 260px;
+  --desk-card-md: 380px;
+}
+
+.desk-widget-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.desk-widget-item > .im-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Growing / list cards share a uniform height cap across all breakpoints */
+.desk-widget-item[data-card-size="grow"] > .im-panel {
+  max-height: var(--desk-card-md);
+}
+
+@media (min-width: 1024px) {
+  .desk-widget-item[data-card-size="compact"] > .im-panel {
+    height: var(--desk-card-sm);
+  }
+  .desk-widget-item[data-card-size="standard"] > .im-panel {
+    height: var(--desk-card-md);
+  }
+  .desk-widget-item[data-card-size="grow"] > .im-panel {
+    min-height: var(--desk-card-sm);
+    max-height: var(--desk-card-md);
+  }
+
+  /* In 2-column bottom grid, paired cards align cleanly across each row */
+  .desk-grid-bottom > .desk-widget-item[data-card-size="compact"] > .im-panel {
+    height: auto;
+    min-height: var(--desk-card-sm);
+    max-height: var(--desk-card-md);
+  }
+  .desk-grid-bottom > .desk-widget-item[data-card-size="standard"] > .im-panel {
+    height: var(--desk-card-md);
+  }
+  .desk-grid-bottom > .desk-widget-item[data-card-size="grow"] > .im-panel {
+    min-height: var(--desk-card-sm);
+    max-height: var(--desk-card-md);
+  }
 }
 
 /* Field mismatch highlight (Google sync dialogs) */

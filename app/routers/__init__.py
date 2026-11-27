@@ -7,7 +7,6 @@ from .activities import router as activities_router
 from .auth import router as auth_router
 from .catalog import router as catalog_router
 from .commissions import router as commissions_router
-from .component_library import router as component_library_router
 from .coverage_builder_rewrite import router as coverage_builder_rewrite_router
 from .crm import router as crm_router
 from .document_templates import router as document_templates_router
@@ -27,7 +26,6 @@ from .policy_rewrite_changes import router as policy_rewrite_changes_router
 from .policy_rewrite_corrections import router as policy_rewrite_corrections_router
 from .policy_rewrite_documents import router as policy_rewrite_documents_router
 from .policy_rewrite_renewals import router as policy_rewrite_renewals_router
-from .policy_rewrite_template import router as policy_rewrite_template_router
 from .policy_rewrite_work_queue import router as policy_rewrite_work_queue_router
 from .prospects import router as prospects_router
 from .social_content import router as social_content_router
@@ -40,7 +38,6 @@ __all__ = [
     "auth_router",
     "catalog_router",
     "commissions_router",
-    "component_library_router",
     "coverage_builder_rewrite_router",
     "crm_router",
     "document_templates_router",
@@ -60,7 +57,6 @@ __all__ = [
     "policy_rewrite_documents_router",
     "policy_rewrite_renewals_router",
     "policy_rewrite_router",
-    "policy_rewrite_template_router",
     "policy_rewrite_work_queue_router",
     "prospects_router",
     "social_content_router",
@@ -77,7 +73,6 @@ def all_routers() -> list[APIRouter]:
         activities_router,
         catalog_router,
         commissions_router,
-        component_library_router,
         coverage_builder_rewrite_router,
         crm_router,
         document_templates_router,
@@ -96,7 +91,6 @@ def all_routers() -> list[APIRouter]:
         policy_rewrite_corrections_router,
         policy_rewrite_documents_router,
         policy_rewrite_renewals_router,
-        policy_rewrite_template_router,
         policy_rewrite_work_queue_router,
         prospects_router,
         social_content_router,

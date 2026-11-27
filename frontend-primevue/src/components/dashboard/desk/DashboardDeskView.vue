@@ -180,6 +180,7 @@
           :key="id"
           :widget-id="id"
           :title="widgetTitleMap[id]"
+          :size="widgetSizeMap[id]"
           :edit-mode="editMode"
           :summary="summary"
           :loading-summary="loadingSummary"
@@ -242,6 +243,7 @@
             :key="id"
             :widget-id="id"
             :title="widgetTitleMap[id]"
+            :size="widgetSizeMap[id]"
             :edit-mode="editMode"
             :summary="summary"
             :loading-summary="loadingSummary"
@@ -299,6 +301,7 @@
             :key="id"
             :widget-id="id"
             :title="widgetTitleMap[id]"
+            :size="widgetSizeMap[id]"
             :edit-mode="editMode"
             :summary="summary"
             :loading-summary="loadingSummary"
@@ -335,7 +338,7 @@
         :disabled="!editMode"
         handle=".desk-drag-handle"
         ghost-class="desk-drag-ghost"
-        class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start"
+        class="desk-grid-bottom grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch"
         :class="
           editMode
             ? 'min-h-20 rounded-[2px] border border-dashed border-surface-300 bg-surface-50/50 p-2.5'
@@ -353,6 +356,7 @@
           :key="id"
           :widget-id="id"
           :title="widgetTitleMap[id]"
+          :size="widgetSizeMap[id]"
           :edit-mode="editMode"
           :summary="summary"
           :loading-summary="loadingSummary"
@@ -424,7 +428,11 @@ import GoogleEventDialog, {
 } from "@/components/calendar/GoogleEventDialog.vue";
 import CardPickerDialog, { type CardDef } from "@/components/dashboard/CardPickerDialog.vue";
 import DeskKpiStrip from "./DeskKpiStrip.vue";
-import DeskWidgetSlot, { type DeskWidgetId } from "./DeskWidgetSlot.vue";
+import DeskWidgetSlot, {
+  DESK_CARD_SIZE_LABELS,
+  type DeskCardSize,
+  type DeskWidgetId,
+} from "./DeskWidgetSlot.vue";
 import { activitiesApi, type ClientActivity } from "@/services/activitiesApi";
 import { dashboardDeskApi, type DeskDashboardSummary } from "@/services/dashboardDeskApi";
 import { googleCalendarApi, type GoogleCalendarEvent } from "@/services/googleCalendarApi";
@@ -446,100 +454,194 @@ const DESK_LAYOUT_STORAGE_KEY = "dashboardDeskLayout";
 interface DeskWidgetDef extends CardDef {
   id: DeskWidgetId;
   defaultZone: "top" | "main" | "rail" | "bottom";
+  size: DeskCardSize;
 }
 
-const allWidgetDefs: DeskWidgetDef[] = [
+const rawWidgetDefs: Array<Omit<DeskWidgetDef, "sizeLabel">> = [
   {
     id: "action-queue",
     title: "Action Queue",
     description: "Pending financials, open tasks, renewals within 20d, and X-dates",
     defaultZone: "main",
+    size: "grow",
   },
   {
     id: "renewal-pulse",
     title: "Renewal Pulse",
     description: "Current month expiring book progress, 90d retention, and next-month look-ahead",
     defaultZone: "main",
+    size: "compact",
   },
   {
     id: "today-schedule",
     title: "Today & Tomorrow",
     description: "Merged Google Calendar meetings, tasks, renewals, and X-dates",
     defaultZone: "rail",
+    size: "grow",
   },
   {
     id: "monthly-earnings",
     title: "Monthly Earnings",
     description: "Current statement month NBS/RWL breakdown, next payment estimate, and unreconciled alert",
     defaultZone: "rail",
+    size: "standard",
   },
   {
     id: "yearly-earnings",
     title: "Yearly Earnings",
     description: "YTD commission vs prior year, 6-month trend sparkline, and YTD NBS/RWL split",
     defaultZone: "rail",
+    size: "standard",
   },
   {
     id: "recent-clients",
     title: "Recently Viewed",
     description: "1-click return to recently opened client accounts",
     defaultZone: "rail",
+    size: "grow",
   },
   {
     id: "work-in-progress",
     title: "Work in Progress",
     description: "Open draft quotes and unbound policy changes",
     defaultZone: "bottom",
+    size: "grow",
   },
   {
     id: "commission-watch",
     title: "Commission & Statement Watch",
     description: "Reconciliation status for the last 3 prior statement months",
     defaultZone: "bottom",
+    size: "standard",
   },
   {
     id: "recent-activity",
     title: "Recent Book Activity",
     description: "Issued policies, endorsements, and cancellations from the last 30 days",
     defaultZone: "bottom",
+    size: "grow",
   },
   {
     id: "cross-sell",
-    title: "Cross-Sell Opportunities",
-    description: "Mono-line Auto/Home clients prioritized by upcoming renewal",
+    title: "Personal Lines Cross-Sell Opportunities",
+    description: "Personal mono-line Auto/Home clients prioritized by upcoming renewal",
     defaultZone: "bottom",
+    size: "grow",
   },
   {
     id: "book-breakdown",
     title: "Book Breakdown",
     description: "Active policies grouped by line of business and top insurers",
     defaultZone: "bottom",
+    size: "grow",
+  },
+  {
+    id: "book-snapshot",
+    title: "Book of Business Snapshot",
+    description: "In-force premium, active policies, clients, policies/client, and Personal vs Commercial split",
+    defaultZone: "main",
+    size: "compact",
+  },
+  {
+    id: "renewal-wave",
+    title: "4-Month Renewal Wave",
+    description: "Upcoming 4-month renewal workload, expiring premium, and peak-month highlight",
+    defaultZone: "main",
+    size: "standard",
+  },
+  {
+    id: "book-hygiene",
+    title: "Book Hygiene & Servicing",
+    description: "Audit checklist for pending financials >14d, unreconciled statements, and uncontacted renewals",
+    defaultZone: "rail",
+    size: "standard",
+  },
+  {
+    id: "book-growth",
+    title: "Book Growth & Policy Flow",
+    description: "New business, renewals, endorsements, and cancellations across 30d, 90d, and YTD",
+    defaultZone: "bottom",
+    size: "standard",
+  },
+  {
+    id: "top-accounts",
+    title: "Top Keystone Accounts",
+    description: "Highest-value Personal and Commercial accounts ranked by in-force premium",
+    defaultZone: "bottom",
+    size: "grow",
+  },
+  {
+    id: "bundling-health",
+    title: "Personal Bundling Health",
+    description: "Auto + Home household bundling rate, mono-line split, and estimated cross-sell opportunity",
+    defaultZone: "bottom",
+    size: "compact",
+  },
+  {
+    id: "prospect-pipeline",
+    title: "Prospects & X-Date Pipeline",
+    description: "Active prospect stages, estimated premium, and upcoming/overdue X-dates",
+    defaultZone: "bottom",
+    size: "grow",
   },
 ];
+
+const allWidgetDefs: DeskWidgetDef[] = rawWidgetDefs.map((w) => ({
+  ...w,
+  sizeLabel: DESK_CARD_SIZE_LABELS[w.size],
+}));
 
 const validWidgetIds = new Set<DeskWidgetId>(allWidgetDefs.map((w) => w.id));
 const widgetTitleMap = Object.fromEntries(
   allWidgetDefs.map((w) => [w.id, w.title]),
 ) as Record<DeskWidgetId, string>;
+const widgetSizeMap = Object.fromEntries(
+  allWidgetDefs.map((w) => [w.id, w.size]),
+) as Record<DeskWidgetId, DeskCardSize>;
 const widgetDefaultZoneMap = Object.fromEntries(
   allWidgetDefs.map((w) => [w.id, w.defaultZone]),
 ) as Record<DeskWidgetId, DeskWidgetDef["defaultZone"]>;
 
-interface DeskLayoutV1 {
-  version: 1;
+const V2_NEW_WIDGETS: Array<{ id: DeskWidgetId; zone: "main" | "rail" | "bottom" }> = [
+  { id: "book-snapshot", zone: "main" },
+  { id: "renewal-wave", zone: "main" },
+  { id: "book-hygiene", zone: "rail" },
+  { id: "book-growth", zone: "bottom" },
+  { id: "top-accounts", zone: "bottom" },
+  { id: "bundling-health", zone: "bottom" },
+  { id: "prospect-pipeline", zone: "bottom" },
+];
+
+interface DeskLayoutState {
+  version: 2;
   top: DeskWidgetId[];
   main: DeskWidgetId[];
   rail: DeskWidgetId[];
   bottom: DeskWidgetId[];
 }
 
-function createDefaultLayout(): DeskLayoutV1 {
+function createDefaultLayout(): DeskLayoutState {
   return {
-    version: 1,
+    version: 2,
     top: [],
-    main: ["action-queue", "renewal-pulse"],
-    rail: ["today-schedule", "monthly-earnings", "yearly-earnings", "recent-clients"],
-    bottom: ["work-in-progress", "commission-watch", "recent-activity", "cross-sell"],
+    main: ["action-queue", "book-snapshot", "renewal-pulse", "renewal-wave"],
+    rail: [
+      "today-schedule",
+      "monthly-earnings",
+      "yearly-earnings",
+      "book-hygiene",
+      "recent-clients",
+    ],
+    bottom: [
+      "work-in-progress",
+      "commission-watch",
+      "book-growth",
+      "top-accounts",
+      "bundling-health",
+      "prospect-pipeline",
+      "recent-activity",
+      "cross-sell",
+    ],
   };
 }
 
@@ -547,12 +649,18 @@ function isDeskWidgetId(value: unknown): value is DeskWidgetId {
   return typeof value === "string" && validWidgetIds.has(value as DeskWidgetId);
 }
 
-function loadDeskLayout(): DeskLayoutV1 {
+function loadDeskLayout(): DeskLayoutState {
   try {
     const raw = localStorage.getItem(DESK_LAYOUT_STORAGE_KEY);
     if (!raw) return createDefaultLayout();
-    const parsed = JSON.parse(raw) as Partial<DeskLayoutV1>;
-    if (parsed.version !== 1) return createDefaultLayout();
+    const parsed = JSON.parse(raw) as {
+      version?: number;
+      top?: unknown;
+      main?: unknown;
+      rail?: unknown;
+      bottom?: unknown;
+    };
+    if (parsed.version !== 1 && parsed.version !== 2) return createDefaultLayout();
 
     const seen = new Set<DeskWidgetId>();
     const sanitize = (list: unknown): DeskWidgetId[] => {
@@ -567,13 +675,24 @@ function loadDeskLayout(): DeskLayoutV1 {
       return out;
     };
 
-    const layout: DeskLayoutV1 = {
-      version: 1,
+    const layout: DeskLayoutState = {
+      version: 2,
       top: sanitize(parsed.top),
       main: sanitize(parsed.main),
       rail: sanitize(parsed.rail),
       bottom: sanitize(parsed.bottom),
     };
+
+    // Upgrade v1 custom layouts cleanly: preserve custom arrangement and append the 7 new shortlisted cards
+    if (parsed.version === 1) {
+      for (const entry of V2_NEW_WIDGETS) {
+        if (!seen.has(entry.id)) {
+          layout[entry.zone].push(entry.id);
+          seen.add(entry.id);
+        }
+      }
+    }
+
     const total =
       layout.top.length + layout.main.length + layout.rail.length + layout.bottom.length;
     return total > 0 ? layout : createDefaultLayout();
@@ -599,8 +718,8 @@ const activeWidgetIds = computed<DeskWidgetId[]>(() => [
 ]);
 
 function persistDeskLayout() {
-  const payload: DeskLayoutV1 = {
-    version: 1,
+  const payload: DeskLayoutState = {
+    version: 2,
     top: topWidgets.value,
     main: mainWidgets.value,
     rail: railWidgets.value,

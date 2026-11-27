@@ -1,17 +1,16 @@
 """Member profile, Account projection and relationship interval commands."""
 
+import json
 from copy import deepcopy
 from datetime import date
-import json
 
 import sqlalchemy as sa
-from app.validation import DomainValidationError as ValidationError
 
 import models
 from app.extensions import db
 from app.utils.core.audit import create_audit_log
 from app.utils.core.optimistic_locking import VersionMismatchError
-
+from app.validation import DomainValidationError as ValidationError
 
 PROFILE_FIELDS = ("company_name", "first_name", "last_name", "dob", "phones", "emails", "addresses", "notes")
 LINK_FIELDS = ("member_type", "relationship", "is_primary")
@@ -27,13 +26,25 @@ def lock_context(member_ids=(), account_codes=()):
     associated = sa.select(models.AccountMemberLink.customer_code).where(
         models.AccountMemberLink.member_id.in_(member_ids),
     )
-    accounts = models.Account.query.filter(sa.or_(
-        models.Account.customer_code.in_(associated),
-        models.Account.customer_code.in_(account_codes),
-    )).order_by(models.Account.customer_code).populate_existing().with_for_update().all()
-    members = models.AccountMember.query.filter(
-        models.AccountMember.id.in_(member_ids),
-    ).order_by(models.AccountMember.id).populate_existing().with_for_update().all()
+    accounts = db.session.execute(
+        sa.select(models.Account)
+        .where(
+            sa.or_(
+                models.Account.customer_code.in_(associated),
+                models.Account.customer_code.in_(account_codes),
+            )
+        )
+        .order_by(models.Account.customer_code)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalars().all()
+    members = db.session.execute(
+        sa.select(models.AccountMember)
+        .where(models.AccountMember.id.in_(member_ids))
+        .order_by(models.AccountMember.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalars().all()
     codes = {account.customer_code for account in accounts}
     observed = set(db.session.execute(associated).scalars())
     if not observed.issubset(codes):
@@ -42,12 +53,17 @@ def lock_context(member_ids=(), account_codes=()):
 
 
 def defining_links(account):
-    return models.AccountMemberLink.query.filter_by(
-        customer_code=account.customer_code, end_date=None,
-        member_type="entity" if account.customer_type == "commercial" else "insured",
-    ).order_by(
-        models.AccountMemberLink.is_primary.desc(), models.AccountMemberLink.id,
-    ).populate_existing().all()
+    return db.session.execute(
+        sa.select(models.AccountMemberLink)
+        .where(
+            models.AccountMemberLink.customer_code == account.customer_code,
+            models.AccountMemberLink.end_date.is_(None),
+            models.AccountMemberLink.member_type
+            == ("entity" if account.customer_type == "commercial" else "insured"),
+        )
+        .order_by(models.AccountMemberLink.is_primary.desc(), models.AccountMemberLink.id)
+        .execution_options(populate_existing=True)
+    ).scalars().all()
 
 
 def address_source_link(account, links):
@@ -152,9 +168,16 @@ def update_profile(
     }
     link_changed = False
     if customer_code is not None:
-        link = models.AccountMemberLink.query.filter_by(
-            customer_code=customer_code, member_id=member_id, end_date=None,
-        ).populate_existing().with_for_update().first()
+        link = db.session.execute(
+            sa.select(models.AccountMemberLink)
+            .where(
+                models.AccountMemberLink.customer_code == customer_code,
+                models.AccountMemberLink.member_id == member_id,
+                models.AccountMemberLink.end_date.is_(None),
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalars().first()
         if link is None:
             raise MemberLinkNotFoundError("Member link not found.")
         before = {field: getattr(link, field) for field in LINK_FIELDS}
@@ -182,13 +205,15 @@ def _demote_other_primaries(link):
     if not link.is_primary:
         return
     db.session.flush()
-    others = models.AccountMemberLink.query.filter(
-        models.AccountMemberLink.customer_code == link.customer_code,
-        models.AccountMemberLink.member_type == link.member_type,
-        models.AccountMemberLink.end_date.is_(None),
-        models.AccountMemberLink.id != link.id,
-        models.AccountMemberLink.is_primary.is_(True),
-    ).all()
+    others = db.session.execute(
+        sa.select(models.AccountMemberLink).where(
+            models.AccountMemberLink.customer_code == link.customer_code,
+            models.AccountMemberLink.member_type == link.member_type,
+            models.AccountMemberLink.end_date.is_(None),
+            models.AccountMemberLink.id != link.id,
+            models.AccountMemberLink.is_primary.is_(True),
+        )
+    ).scalars().all()
     for other in others:
         other.is_primary = False
         audit_changes("update", "account_member_link", other.id, {"is_primary": {"old": True, "new": False}})
@@ -214,9 +239,13 @@ def create_link(customer_code, body, account_version):
         if not members:
             raise ValidationError({"member_id": ["Member not found."]})
         member = members[0]
-        if models.AccountMemberLink.query.filter_by(
-            customer_code=customer_code, member_id=member_id, end_date=None,
-        ).first():
+        if db.session.execute(
+            sa.select(models.AccountMemberLink).where(
+                models.AccountMemberLink.customer_code == customer_code,
+                models.AccountMemberLink.member_id == member_id,
+                models.AccountMemberLink.end_date.is_(None),
+            )
+        ).scalars().first():
             return member, None
     else:
         member = models.AccountMember(**profile_data)
@@ -241,9 +270,16 @@ def end_link(customer_code, member_id, account_version):
     if account.version != account_version:
         raise VersionMismatchError(account.version, account_version)
     had_address_source = address_source_link(account, defining_links(account)) is not None
-    link = models.AccountMemberLink.query.filter_by(
-        customer_code=customer_code, member_id=member_id, end_date=None,
-    ).populate_existing().with_for_update().first()
+    link = db.session.execute(
+        sa.select(models.AccountMemberLink)
+        .where(
+            models.AccountMemberLink.customer_code == customer_code,
+            models.AccountMemberLink.member_id == member_id,
+            models.AccountMemberLink.end_date.is_(None),
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalars().first()
     if link is None:
         raise MemberLinkNotFoundError("Member link not found.")
     link.end_date = date.today()

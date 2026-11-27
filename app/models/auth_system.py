@@ -1,13 +1,9 @@
 """Authentication, RBAC, audit log, system settings, and user profile models."""
 
-from datetime import date, datetime, timezone
-from decimal import Decimal
+from datetime import date
 
-from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref, declared_attr, validates
-
+from app.db import utc_now
 from app.extensions import db
-
 
 # Association table for Users <-> Roles
 roles_users = db.Table(
@@ -139,7 +135,7 @@ class TokenBlacklist(db.Model):
     # UUID stored as string; indexed for O(1) look-up on every request
     jti = db.Column(db.String(36), nullable=False, unique=True, index=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
-    revoked_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    revoked_at = db.Column(db.DateTime, default=utc_now, nullable=False)
     # Copy of the JWT exp claim — used by purge-token-blacklist CLI to prune old rows
     expires_at = db.Column(db.DateTime, nullable=False)
 
@@ -160,7 +156,7 @@ class RefreshToken(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     jti = db.Column(db.String(36), nullable=False, unique=True, index=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
-    issued_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    issued_at = db.Column(db.DateTime, default=utc_now, nullable=False)
     expires_at = db.Column(db.DateTime, nullable=False)
     revoked = db.Column(db.Boolean, default=False, nullable=False, index=True)
 
@@ -180,7 +176,7 @@ class AuditLog(db.Model):
     entity_id = db.Column(db.String(128), nullable=False)  # ID of affected entity
     changes = db.Column(db.Text, nullable=True)  # JSON string of changes
     note = db.Column(db.Text, nullable=True)  # Additional notes
-    timestamp = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    timestamp = db.Column(db.DateTime, default=utc_now, nullable=False)
     
     def __repr__(self):
         return f"<AuditLog {self.operation} {self.entity_type}:{self.entity_id} by {self.operator}>"
@@ -197,8 +193,8 @@ class SystemSettings(db.Model):
     category = db.Column(db.String(64), nullable=False, index=True)  # documents, certificates, system, etc.
     description = db.Column(db.String(512), nullable=True)
     is_editable = db.Column(db.Boolean, default=True, nullable=False)  # Some settings shouldn't be changed via UI
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
     
     def get_typed_value(self):
         """Convert stored value to appropriate Python type."""
@@ -250,7 +246,7 @@ class TestAccountReset(db.Model):
     customer_code = db.Column(db.String(6), nullable=False, index=True)
     file_manifest = db.Column(db.JSON, nullable=False)
     completed_at = db.Column(db.DateTime)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
 
 class PersonalInfo(db.Model):

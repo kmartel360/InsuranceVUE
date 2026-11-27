@@ -1,10 +1,7 @@
 """Shared SQLAlchemy model mixins (optimistic locking, reconciliation)."""
 
-from datetime import date, datetime, timezone
-from decimal import Decimal
 
-from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref, declared_attr, validates
+from sqlalchemy.orm import declared_attr
 
 from app.extensions import db
 

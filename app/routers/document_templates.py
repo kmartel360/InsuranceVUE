@@ -125,27 +125,30 @@ def list_document_templates(
     _actor: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> DocumentTemplateListResponse:
-    query = session.query(models.DocumentTemplate)
+    stmt = sa.select(models.DocumentTemplate)
 
     if category:
-        query = query.filter(_TemplateModel.category == category)
+        stmt = stmt.where(_TemplateModel.category == category)
     if is_active is not None:
-        query = query.filter(_TemplateModel.is_active == _parse_bool_flag(is_active))
+        stmt = stmt.where(_TemplateModel.is_active == _parse_bool_flag(is_active))
     if search:
         pattern = f"%{search}%"
-        query = query.filter(
+        stmt = stmt.where(
             sa.or_(
                 _TemplateModel.name.ilike(pattern),
                 _TemplateModel.description.ilike(pattern),
             )
         )
 
-    total = int(query.count())
+    total = int(
+        session.execute(sa.select(sa.func.count()).select_from(stmt.subquery())).scalar_one()
+    )
     pages = math.ceil(total / per_page) if total > 0 else 0
-    items: list[Any] = (
-        query.order_by(_TemplateModel.name)
-        .offset((page - 1) * per_page)
-        .limit(per_page)
+    items: list[Any] = list(
+        session.execute(
+            stmt.order_by(_TemplateModel.name).offset((page - 1) * per_page).limit(per_page)
+        )
+        .scalars()
         .all()
     )
 
@@ -153,19 +156,18 @@ def list_document_templates(
     template_ids = [int(t.id) for t in items]
     stats_by_id: dict[int, tuple[int, Any]] = {}
     if template_ids:
-        rows = (
-            session.query(
+        rows = session.execute(
+            sa.select(
                 _GenLogModel.template_id,
                 sa.func.count(_GenLogModel.id),
                 sa.func.max(_GenLogModel.generated_at),
             )
-            .filter(
+            .where(
                 _GenLogModel.template_id.in_(template_ids),
                 _GenLogModel.success.is_(True),
             )
             .group_by(_GenLogModel.template_id)
-            .all()
-        )
+        ).all()
         for tid, cnt, last_dt in rows:
             stats_by_id[int(tid)] = (int(cnt or 0), last_dt)
 
@@ -327,11 +329,12 @@ def update_document_template(
 
     data = payload.model_dump(exclude_unset=True)
     if "name" in data and data["name"] is not None:
-        existing = (
-            session.query(models.DocumentTemplate)
-            .filter(_TemplateModel.name == data["name"], _TemplateModel.id != template_id)
-            .first()
-        )
+        existing = session.execute(
+            sa.select(models.DocumentTemplate).where(
+                _TemplateModel.name == data["name"],
+                _TemplateModel.id != template_id,
+            )
+        ).scalar_one_or_none()
         if existing is not None:
             return JSONResponse(
                 {"error": f"Template with name '{data['name']}' already exists"},
@@ -590,15 +593,20 @@ def get_document_template_generation_history(
     _actor: models.User = Depends(require_permission("templates.manage")),
     session: Session = Depends(get_db),
 ) -> DocumentGenerationHistoryResponse:
-    query = session.query(models.DocumentGenerationLog).filter(
+    stmt = sa.select(models.DocumentGenerationLog).where(
         _GenLogModel.template_id == template_id
     )
-    total = int(query.count())
+    total = int(
+        session.execute(sa.select(sa.func.count()).select_from(stmt.subquery())).scalar_one()
+    )
     pages = math.ceil(total / per_page) if total > 0 else 0
-    rows: list[Any] = (
-        query.order_by(_GenLogModel.generated_at.desc())
-        .offset((page - 1) * per_page)
-        .limit(per_page)
+    rows: list[Any] = list(
+        session.execute(
+            stmt.order_by(_GenLogModel.generated_at.desc())
+            .offset((page - 1) * per_page)
+            .limit(per_page)
+        )
+        .scalars()
         .all()
     )
     return DocumentGenerationHistoryResponse(

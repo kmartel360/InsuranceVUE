@@ -1,5 +1,5 @@
 <template>
-  <section class="im-panel overflow-hidden">
+  <section class="im-panel flex flex-col overflow-hidden">
     <div class="im-panel-header">
       <div class="flex items-center gap-2 flex-wrap">
         <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
@@ -22,52 +22,57 @@
       </RouterLink>
     </div>
 
-    <div class="p-4 space-y-3">
+    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col justify-between gap-3">
       <div v-if="loading && !pulse" class="space-y-2">
         <Skeleton height="1rem" />
         <Skeleton height="2.25rem" />
       </div>
 
-      <div v-else-if="!pulse || pulse.total_count === 0" class="py-3 text-sm text-surface-500">
+      <div
+        v-else-if="!pulse || pulse.total_count === 0"
+        class="flex-1 flex items-center justify-center py-3 text-sm text-surface-500"
+      >
         No renewals expiring in {{ monthLabel }}.
       </div>
 
       <template v-else>
-        <div class="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-          <span class="text-surface-700 tabular-nums">
-            <strong class="text-surface-900">{{ workedCount }}</strong> of
-            <strong class="text-surface-900">{{ pulse.total_count }}</strong> worked
-          </span>
-          <span class="text-surface-500 tabular-nums">
-            {{ fmtCurrency(pulse.total_premium) }} premium &middot;
-            <span class="font-semibold text-surface-900">
-              {{ fmtCurrency(pulse.at_risk_commission) }}
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+            <span class="text-surface-700 tabular-nums">
+              <strong class="text-surface-900">{{ workedCount }}</strong> of
+              <strong class="text-surface-900">{{ pulse.total_count }}</strong> worked
             </span>
-            at-risk comm.
-          </span>
-        </div>
+            <span class="text-surface-500 tabular-nums">
+              {{ fmtCurrency(pulse.total_premium) }} premium &middot;
+              <span class="font-semibold text-surface-900">
+                {{ fmtCurrency(pulse.at_risk_commission) }}
+              </span>
+              at-risk comm.
+            </span>
+          </div>
 
-        <!-- Architectural segmented progress bar -->
-        <div class="flex h-2 w-full overflow-hidden rounded-[2px] bg-surface-100">
-          <div
-            v-for="seg in segments"
-            :key="seg.status"
-            :style="{ width: `${seg.pct}%` }"
-            :class="['h-full transition-all', seg.barClass]"
-            :title="`${seg.label}: ${seg.count} (${fmtCurrency(seg.total_premium)})`"
-          />
-        </div>
+          <!-- Architectural segmented progress bar -->
+          <div class="flex h-2 w-full overflow-hidden rounded-[2px] bg-surface-100">
+            <div
+              v-for="seg in segments"
+              :key="seg.status"
+              :style="{ width: `${seg.pct}%` }"
+              :class="['h-full transition-all', seg.barClass]"
+              :title="`${seg.label}: ${seg.count} (${fmtCurrency(seg.total_premium)})`"
+            />
+          </div>
 
-        <!-- Legend with 0px square micro-marks -->
-        <div class="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
-          <div
-            v-for="seg in segments"
-            :key="seg.status"
-            class="flex items-center gap-1.5"
-          >
-            <span :class="['h-1.5 w-1.5 rounded-none shrink-0', seg.dotClass]" />
-            <span class="text-surface-600">{{ seg.label }}</span>
-            <span class="font-semibold tabular-nums text-surface-900">{{ seg.count }}</span>
+          <!-- Legend with 0px square micro-marks -->
+          <div class="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+            <div
+              v-for="seg in segments"
+              :key="seg.status"
+              class="flex items-center gap-1.5"
+            >
+              <span :class="['h-1.5 w-1.5 rounded-none shrink-0', seg.dotClass]" />
+              <span class="text-surface-600">{{ seg.label }}</span>
+              <span class="font-semibold tabular-nums text-surface-900">{{ seg.count }}</span>
+            </div>
           </div>
         </div>
 

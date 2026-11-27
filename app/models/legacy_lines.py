@@ -1,12 +1,10 @@
 """Legacy Auto, Home, and Commercial v2 coverage models."""
 
-from datetime import date, datetime, timezone
-from decimal import Decimal
+from datetime import date
 
-from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref, declared_attr, validates
-
+from app.db import utc_now
 from app.extensions import db
+
 from .base import VersionedMixin
 
 
@@ -69,8 +67,8 @@ class CommercialPolicyCoverage(VersionedMixin, db.Model):
     policy = db.relationship("PolicyTerm", backref=db.backref("policy_coverage_v2", uselist=False))
     application_type = db.relationship("CoverageTemplate", foreign_keys=[application_type_id])
 
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
     locations = db.relationship(
         "CommercialPolicyCoverageLocation",
@@ -151,8 +149,8 @@ class CommercialPolicyCoverageLocation(db.Model):
     sign_floater_deductible = db.Column(db.Numeric(12, 2))
     sign_floater_limit = db.Column(db.Numeric(12, 2))
 
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
     def __repr__(self):
         return f"<CommercialPolicyCoverageLocation {self.id} coverage_id={self.coverage_id} pos={self.order_position}>"
@@ -173,7 +171,7 @@ class CommercialCoverageChangeLog(db.Model):
     requested_by = db.Column(db.String(255))
     change_document_id = db.Column(db.Integer, db.ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
     linked_policy_event_id = db.Column(db.Integer, db.ForeignKey("policy_transactions.id"), nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
     coverage = db.relationship("CommercialPolicyCoverage", backref=db.backref("change_logs", cascade="all, delete-orphan"))
 
@@ -207,8 +205,8 @@ class HomePolicy(VersionedMixin, db.Model):
     # Branch tracking for RBAC scoping (mirrors AutoPolicy.branch_id — set from the
     # writing agent's branch at creation; see app/api/home_policy/policies.py:_resolve_branch_id).
     branch_id             = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True, index=True)
-    created_at            = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at            = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at            = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at            = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
     branch_rel  = db.relationship('Branch', foreign_keys=[branch_id])
     change_logs = db.relationship('HomePolicyChangeLog', back_populates='policy', cascade='all, delete-orphan', lazy='dynamic')
@@ -306,7 +304,7 @@ class HomePolicyChangeLog(db.Model):
     premium_notes           = db.Column(db.Text, nullable=True)
     change_document_id      = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
     linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_transactions.id'), nullable=True)
-    created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at              = db.Column(db.DateTime, nullable=False, default=utc_now)
 
     policy                  = db.relationship('HomePolicy', back_populates='change_logs')
 
@@ -335,8 +333,8 @@ class AutoPolicy(VersionedMixin, db.Model):
     # Branch tracking for RBAC scoping (mirrors PolicyTerm.branch_id — set from the
     # writing agent's branch at creation; see app/api/auto_policy/policies.py:_resolve_branch_id).
     branch_id        = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True, index=True)
-    created_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at       = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at       = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
     branch_rel   = db.relationship('Branch', foreign_keys=[branch_id])
     vehicles     = db.relationship('AutoVehicle', back_populates='policy', cascade='all, delete-orphan', lazy='dynamic')
@@ -390,8 +388,8 @@ class AutoVehicle(db.Model):
     liability_star   = db.Column(db.String(5))    # e.g. "2"
     collision_star   = db.Column(db.String(5))    # e.g. "2"
     quoted_premium   = db.Column(db.Numeric(12, 2))  # vehicle total from last Applied quote; allowed to go stale
-    created_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at       = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at       = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
     policy    = db.relationship('AutoPolicy', back_populates='vehicles')
     coverages = db.relationship('AutoVehicleCoverage', back_populates='vehicle', cascade='all, delete-orphan')
@@ -470,8 +468,8 @@ class AutoDriver(db.Model):
     # enforced primarily by the application-layer guard in
     # delete_member_global(), this FK is defense-in-depth.
     member_id             = db.Column(db.Integer, db.ForeignKey('account_members.id', ondelete='RESTRICT'), nullable=False, index=True)
-    created_at            = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at            = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at            = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at            = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
     policy            = db.relationship('AutoPolicy', back_populates='drivers')
     principal_vehicle = db.relationship('AutoVehicle', foreign_keys=[principal_vehicle_id])
@@ -497,6 +495,6 @@ class AutoChangeLog(db.Model):
     change_document_id      = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
     # nullable stub for future integration
     linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_transactions.id'), nullable=True)
-    created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at              = db.Column(db.DateTime, nullable=False, default=utc_now)
 
     policy = db.relationship('AutoPolicy', back_populates='change_logs')

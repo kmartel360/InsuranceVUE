@@ -6,6 +6,8 @@ export type GarageBusinessType =
   | "parking_lot"
   | "other";
 
+import type { AccidentBenefitsOptions } from "./autoEditor";
+
 export type GarageLanguage = "english" | "french";
 export type GarageMeridiem = "am" | "pm";
 export type GarageMedRehabOption = "standard" | "130000" | "1000000";
@@ -239,11 +241,22 @@ export const GARAGE_LIABILITY_LIMIT_PRESETS = [
   1_000_000,
   2_000_000,
   3_000_000,
+  4_000_000,
   5_000_000,
   10_000_000,
 ] as const;
 
+export const GARAGE_LIABILITY_LIMIT_OPTIONS = GARAGE_LIABILITY_LIMIT_PRESETS.map((value) => ({
+  label: `$${value.toLocaleString("en-CA")}`,
+  value,
+}));
+
 export const GARAGE_DEDUCTIBLE_PRESETS = [0, 500, 1_000, 1_500, 2_000, 2_500, 5_000] as const;
+
+export const GARAGE_DEDUCTIBLE_OPTIONS = GARAGE_DEDUCTIBLE_PRESETS.map((value) => ({
+  label: value === 0 ? "$0" : `$${value.toLocaleString("en-CA")}`,
+  value,
+}));
 
 export const GARAGE_INCOME_REPLACEMENT_PRESETS = [400, 600, 800, 1_000] as const;
 
@@ -686,4 +699,129 @@ export function computeGarageAdvancePremiumSum(contract: RewriteGarageAutoContra
   const present = values.filter((val): val is number => typeof val === "number" && Number.isFinite(val));
   if (present.length === 0) return null;
   return Math.round(present.reduce((sum, val) => sum + val, 0) * 100) / 100;
+}
+
+export function garageAbToAutoOptions(ab: GarageSection2AccidentBenefits): AccidentBenefitsOptions {
+  const medOpt = ab.medical_rehab_attendant_care.option;
+  const med_rehab_upgrade: AccidentBenefitsOptions["med_rehab_upgrade"] =
+    medOpt === "130000" ? "130k" : medOpt === "1000000" ? "1m" : "none";
+
+  const wk = ab.income_replacement.weekly_limit;
+  const income_replacement: AccidentBenefitsOptions["income_replacement"] =
+    !ab.income_replacement.included
+      ? "none"
+      : wk === 600 || wk === 800 || wk === 1000
+        ? (String(wk) as "600" | "800" | "1000")
+        : "400";
+
+  const caregiver_condition: AccidentBenefitsOptions["caregiver_condition"] = !ab.caregiver.included
+    ? null
+    : ab.caregiver.condition === "an_impairment"
+      ? "impairment"
+      : "catastrophic_only";
+
+  const housekeeping_condition: AccidentBenefitsOptions["housekeeping_condition"] =
+    !ab.housekeeping_home_maintenance.included
+      ? null
+      : ab.housekeeping_home_maintenance.condition === "an_impairment"
+        ? "impairment"
+        : "catastrophic_only";
+
+  const death_benefit: AccidentBenefitsOptions["death_benefit"] = !ab.death.included
+    ? "none"
+    : ab.death.limit === 50_000
+      ? "50k_20k"
+      : "25k_10k";
+
+  const funeral: AccidentBenefitsOptions["funeral"] = !ab.funeral.included
+    ? "none"
+    : ab.funeral.limit === 8_000
+      ? "8000"
+      : "6000";
+
+  return {
+    med_rehab_upgrade,
+    med_rehab_catastrophic: Boolean(ab.optional_catastrophic_impairment.included),
+    income_replacement,
+    non_earner: ab.non_earner.included ? "185" : "none",
+    caregiver: ab.caregiver.included ? "250_50" : "none",
+    caregiver_condition,
+    lost_education: ab.lost_educational_expenses.included ? "15k" : "none",
+    visitors_expenses: Boolean(ab.expenses_of_visitors.included),
+    housekeeping: ab.housekeeping_home_maintenance.included ? "100" : "none",
+    housekeeping_condition,
+    personal_items: Boolean(ab.damage_to_personal_items.included),
+    death_benefit,
+    funeral,
+    dependant_care: ab.dependant_care.included ? "150" : "none",
+    indexation: Boolean(ab.indexation.included),
+    opcf48: false,
+  };
+}
+
+export function applyAutoOptionsToGarageAb(
+  ab: GarageSection2AccidentBenefits,
+  options: AccidentBenefitsOptions,
+): void {
+  if (options.med_rehab_upgrade === "130k") {
+    ab.medical_rehab_attendant_care.option = "130000";
+    ab.medical_rehab_attendant_care.limit = 130_000;
+  } else if (options.med_rehab_upgrade === "1m") {
+    ab.medical_rehab_attendant_care.option = "1000000";
+    ab.medical_rehab_attendant_care.limit = 1_000_000;
+  } else {
+    ab.medical_rehab_attendant_care.option = "standard";
+    ab.medical_rehab_attendant_care.limit = null;
+  }
+
+  ab.optional_catastrophic_impairment.included = Boolean(options.med_rehab_catastrophic);
+  ab.optional_catastrophic_impairment.limit = options.med_rehab_catastrophic ? 1_000_000 : null;
+
+  ab.income_replacement.included = options.income_replacement !== "none";
+  ab.income_replacement.weekly_limit =
+    options.income_replacement !== "none" ? Number(options.income_replacement) : null;
+
+  ab.non_earner.included = options.non_earner !== "none";
+  ab.non_earner.limit = options.non_earner !== "none" ? 185 : null;
+
+  ab.caregiver.included = options.caregiver !== "none";
+  ab.caregiver.condition =
+    options.caregiver === "none"
+      ? null
+      : options.caregiver_condition === "impairment"
+        ? "an_impairment"
+        : "catastrophic_only";
+  ab.caregiver.limit = options.caregiver !== "none" ? 250 : null;
+
+  ab.lost_educational_expenses.included = options.lost_education !== "none";
+  ab.lost_educational_expenses.limit = options.lost_education !== "none" ? 15_000 : null;
+
+  ab.expenses_of_visitors.included = Boolean(options.visitors_expenses);
+
+  ab.housekeeping_home_maintenance.included = options.housekeeping !== "none";
+  ab.housekeeping_home_maintenance.condition =
+    options.housekeeping === "none"
+      ? null
+      : options.housekeeping_condition === "impairment"
+        ? "an_impairment"
+        : "catastrophic_only";
+  ab.housekeeping_home_maintenance.limit = options.housekeeping !== "none" ? 100 : null;
+
+  ab.damage_to_personal_items.included = Boolean(options.personal_items);
+
+  ab.death.included = options.death_benefit !== "none";
+  ab.death.limit =
+    options.death_benefit === "none"
+      ? null
+      : options.death_benefit === "50k_20k" || options.death_benefit === "50k_10k"
+        ? 50_000
+        : 25_000;
+
+  ab.funeral.included = options.funeral !== "none";
+  ab.funeral.limit = options.funeral === "none" ? null : Number(options.funeral);
+
+  ab.dependant_care.included = options.dependant_care !== "none";
+  ab.dependant_care.limit = options.dependant_care !== "none" ? 150 : null;
+
+  ab.indexation.included = Boolean(options.indexation);
 }

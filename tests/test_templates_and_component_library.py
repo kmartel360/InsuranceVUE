@@ -1,4 +1,4 @@
-"""Integration tests for FastAPI General Document Templates & Shared Component Library routers."""
+"""Integration tests for FastAPI General Document Templates router."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from tests.factories import make_account, make_branch, make_brokerage
 def test_all_api_routes_served_natively_by_fastapi(asgi_app):
     paths = set(asgi_app.openapi()["paths"].keys())
     assert "/api/document-templates" in paths
-    assert "/api/template-management/section-library" in paths
 
 
 def test_document_templates_rbac_crud_mappings_scope_and_audit(
@@ -176,141 +175,6 @@ def test_document_templates_rbac_crud_mappings_scope_and_audit(
     assert (
         models.AuditLog.query.filter_by(
             entity_type="document_template", entity_id=str(tpl_id)
-        ).count()
-        >= 3
-    )
-
-
-def test_component_library_rbac_crud_validation_and_audit(
-    asgi_client, db, admin_headers, make_user,
-):
-    broker = make_user(email="comp-broker@example.test", user_level="agent")
-    broker_headers = established_session_headers(broker)
-
-    # Unauthenticated rejected
-    assert asgi_client.get("/api/template-management/section-library").status_code == 401
-
-    # Non-admin broker cannot create/update/delete components
-    payload = {
-        "code": "building_info",
-        "name": "Building Information",
-        "category": "Property",
-        "section_type": "form",
-        "field_schema": {
-            "version": "1.0",
-            "fields": [
-                {"_uid": "u1", "key": "year_built", "name": "year_built", "label": "Year Built", "type": "number"},
-            ],
-        },
-    }
-    assert (
-        asgi_client.post(
-            "/api/template-management/section-library",
-            headers=broker_headers,
-            json=payload,
-        ).status_code
-        == 403
-    )
-
-    # Duplicate field keys rejected with 422
-    bad_payload = {
-        **payload,
-        "field_schema": {
-            "fields": [
-                {"key": "dup_key", "type": "text"},
-                {"key": "dup_key", "type": "number"},
-            ],
-        },
-    }
-    assert (
-        asgi_client.post(
-            "/api/template-management/section-library",
-            headers=admin_headers,
-            json=bad_payload,
-        ).status_code
-        == 422
-    )
-
-    # Admin creates component; second create with same code auto-suffixes _2
-    first = asgi_client.post(
-        "/api/template-management/section-library",
-        headers=admin_headers,
-        json=payload,
-    )
-    assert first.status_code == 201, first.text
-    first_id = first.json()["id"]
-    assert first.json()["code"] == "building_info"
-    assert first.json()["reusability_info"]["usage_count"] == 0
-
-    second = asgi_client.post(
-        "/api/template-management/section-library",
-        headers=admin_headers,
-        json=payload,
-    )
-    assert second.status_code == 201
-    second_id = second.json()["id"]
-    assert second.json()["code"] == "building_info_2"
-
-    # List & get & usage
-    listed = asgi_client.get(
-        "/api/template-management/section-library?category=Property&per_page=10",
-        headers=broker_headers,
-    )
-    assert listed.status_code == 200
-    assert listed.json()["total"] == 2
-    assert "Property" in listed.json()["categories"]
-
-    fetched = asgi_client.get(
-        f"/api/template-management/section-library/{first_id}",
-        headers=broker_headers,
-    )
-    assert fetched.status_code == 200
-    assert fetched.json()["name"] == "Building Information"
-
-    usage = asgi_client.get(
-        f"/api/template-management/section-library/{first_id}/usage",
-        headers=broker_headers,
-    )
-    assert usage.status_code == 200
-    assert usage.json()["usage_count"] == 0
-
-    # Update rejects colliding code with 400
-    dup_upd = asgi_client.put(
-        f"/api/template-management/section-library/{second_id}",
-        headers=admin_headers,
-        json={"code": "building_info"},
-    )
-    assert dup_upd.status_code == 400
-
-    # Update succeeds
-    upd = asgi_client.put(
-        f"/api/template-management/section-library/{first_id}",
-        headers=admin_headers,
-        json={"name": "Updated Building Info"},
-    )
-    assert upd.status_code == 200
-    assert upd.json()["name"] == "Updated Building Info"
-
-    # Soft delete & permanent delete
-    soft_del = asgi_client.delete(
-        f"/api/template-management/section-library/{first_id}",
-        headers=admin_headers,
-    )
-    assert soft_del.status_code == 200
-    db.session.expire_all()
-    assert db.session.get(models.FormComponent, first_id).is_active is False
-
-    hard_del = asgi_client.delete(
-        f"/api/template-management/section-library/{second_id}/permanent",
-        headers=admin_headers,
-    )
-    assert hard_del.status_code == 200
-    db.session.expire_all()
-    assert db.session.get(models.FormComponent, second_id) is None
-
-    assert (
-        models.AuditLog.query.filter_by(
-            entity_type="form_component", entity_id=str(first_id)
         ).count()
         >= 3
     )

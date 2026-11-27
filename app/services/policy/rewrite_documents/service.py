@@ -1,8 +1,8 @@
 """Template management, one-off input validation and rendering for rewrite documents."""
 
-import logging
 import hashlib
 import json
+import logging
 import re
 import shutil
 import unicodedata
@@ -12,6 +12,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+import sqlalchemy as sa
 from docxtpl import DocxTemplate
 from jinja2 import StrictUndefined
 from jinja2.sandbox import SandboxedEnvironment
@@ -19,21 +20,29 @@ from pypdf.errors import PdfReadError
 
 import models
 from app.extensions import db
-from app.utils.uploads import secure_filename
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_documents.context import (
-    build_document_context, build_field_catalogue, coverage_form_version, document_adapter, validate_selection_type,
+    build_document_context,
+    build_field_catalogue,
+    coverage_form_version,
+    document_adapter,
+    validate_selection_type,
 )
 from app.services.policy.rewrite_documents.mapping import (
-    mapping_paths, mapping_source, pdf_values, transform_value, validate_mapping_rule, value_key,
+    mapping_paths,
+    mapping_source,
+    pdf_values,
+    transform_value,
+    validate_mapping_rule,
+    value_key,
 )
-from app.validation import DomainValidationError
-from app.utils.documents.pdf_forms import inspect_pdf
 from app.utils.core.audit import create_audit_log, get_operator
+from app.utils.core.settings_service import SettingsService
 from app.utils.documents.document_service import DocumentService
 from app.utils.documents.pdf_conversion import convert_docx_to_pdf
-from app.utils.core.settings_service import SettingsService
-
+from app.utils.documents.pdf_forms import inspect_pdf
+from app.utils.uploads import secure_filename
+from app.validation import DomainValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +106,11 @@ def _reserve_template_path(category, original_filename):
     stem = original.stem[:_MAX_FILENAME_BASE].strip("._-") or "template"
     for _attempt in range(_NAME_ATTEMPTS):
         path = directory / f"{stem}_{uuid.uuid4().hex[:8]}{original.suffix.lower()}"
-        if models.PolicyRewriteDocumentTemplate.query.filter_by(stored_filename=path.name).first() is not None:
+        if db.session.execute(
+            sa.select(models.PolicyRewriteDocumentTemplate.id).where(
+                models.PolicyRewriteDocumentTemplate.stored_filename == path.name
+            )
+        ).first() is not None:
             continue
         try:
             path.touch(exist_ok=False)
@@ -353,9 +366,12 @@ def create_template(data, file, uploaded_by):
         raise PolicyRewriteQuoteError("The built-in template to replace was not found.", 404)
     _validate_template_scope(data, replacement=replacement)
 
-    if replacement is not None and models.PolicyRewriteDocumentTemplate.query.filter_by(
-        replaces_template_id=replacement.id, is_active=True,
-    ).one_or_none():
+    if replacement is not None and db.session.execute(
+        sa.select(models.PolicyRewriteDocumentTemplate.id).where(
+            models.PolicyRewriteDocumentTemplate.replaces_template_id == replacement.id,
+            models.PolicyRewriteDocumentTemplate.is_active.is_(True),
+        )
+    ).scalar_one_or_none():
         raise PolicyRewriteQuoteError("An active branded replacement already exists.", 409)
 
     full_path = _reserve_template_path(
@@ -489,39 +505,41 @@ def list_templates(*, purpose=None, contract_type=None, line_of_business_id=None
         form_id is not None and contract_type != "form"
     ):
         raise PolicyRewriteQuoteError("Form template filters require the Forms source and a form/version pair.", 422)
-    query = models.PolicyRewriteDocumentTemplate.query
+    stmt = sa.select(models.PolicyRewriteDocumentTemplate)
     if active_only:
-        query = query.filter_by(is_active=True)
+        stmt = stmt.where(models.PolicyRewriteDocumentTemplate.is_active.is_(True))
         # A built-in with an active branded replacement is generated from the replacement
         # (see effective_template), so offering both would list one document twice.
-        replaced = db.session.query(models.PolicyRewriteDocumentTemplate.replaces_template_id).filter(
+        replaced = sa.select(models.PolicyRewriteDocumentTemplate.replaces_template_id).where(
             models.PolicyRewriteDocumentTemplate.is_active.is_(True),
-            models.PolicyRewriteDocumentTemplate.replaces_template_id.isnot(None),
+            models.PolicyRewriteDocumentTemplate.replaces_template_id.is_not(None),
         )
-        query = query.filter(models.PolicyRewriteDocumentTemplate.id.not_in(replaced))
+        stmt = stmt.where(models.PolicyRewriteDocumentTemplate.id.not_in(replaced))
     if purpose:
-        query = query.filter_by(purpose=purpose)
+        stmt = stmt.where(models.PolicyRewriteDocumentTemplate.purpose == purpose)
     if contract_type:
-        query = query.filter(
+        stmt = stmt.where(
             (models.PolicyRewriteDocumentTemplate.contract_type == contract_type)
             | models.PolicyRewriteDocumentTemplate.contract_type.is_(None)
         )
     if line_of_business_id:
-        query = query.filter(
+        stmt = stmt.where(
             (models.PolicyRewriteDocumentTemplate.line_of_business_id == line_of_business_id)
             | (models.PolicyRewriteDocumentTemplate.line_of_business_id.is_(None))
         )
     if form_id is not None:
-        query = query.filter(
+        stmt = stmt.where(
             models.PolicyRewriteDocumentTemplate.form_id.is_(None)
             | ((models.PolicyRewriteDocumentTemplate.form_id == form_id)
                & (models.PolicyRewriteDocumentTemplate.form_version == form_version))
         )
-    return query.order_by(
-        models.PolicyRewriteDocumentTemplate.purpose,
-        models.PolicyRewriteDocumentTemplate.name,
-        models.PolicyRewriteDocumentTemplate.id,
-    ).all()
+    return db.session.execute(
+        stmt.order_by(
+            models.PolicyRewriteDocumentTemplate.purpose,
+            models.PolicyRewriteDocumentTemplate.name,
+            models.PolicyRewriteDocumentTemplate.id,
+        )
+    ).scalars().all()
 
 
 def effective_template(template_id):
@@ -529,10 +547,12 @@ def effective_template(template_id):
     if template is None or not template.is_active:
         raise PolicyRewriteQuoteError("The document template is not available.", 404)
     if template.is_builtin:
-        replacement = models.PolicyRewriteDocumentTemplate.query.filter_by(
-            replaces_template_id=template.id,
-            is_active=True,
-        ).one_or_none()
+        replacement = db.session.execute(
+            sa.select(models.PolicyRewriteDocumentTemplate).where(
+                models.PolicyRewriteDocumentTemplate.replaces_template_id == template.id,
+                models.PolicyRewriteDocumentTemplate.is_active.is_(True),
+            )
+        ).scalar_one_or_none()
         if replacement is not None:
             return replacement
     return template
@@ -911,7 +931,11 @@ def store_document(quote, context, *, name, category, render, template_id=None, 
 
 
 def list_generated_documents(quote):
-    return models.Document.query.filter_by(
-        document_type="client",
-        policy_rewrite_quote_id=quote.id,
-    ).order_by(models.Document.uploaded_at.desc(), models.Document.id.desc()).all()
+    return db.session.execute(
+        sa.select(models.Document)
+        .where(
+            models.Document.document_type == "client",
+            models.Document.policy_rewrite_quote_id == quote.id,
+        )
+        .order_by(models.Document.uploaded_at.desc(), models.Document.id.desc())
+    ).scalars().all()

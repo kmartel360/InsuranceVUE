@@ -1,16 +1,16 @@
 """Merge planning and mutation; callers own the transaction boundary."""
 
-from copy import deepcopy
-from datetime import date
 import hashlib
 import json
+from copy import deepcopy
+from datetime import date
 
 import sqlalchemy as sa
 
+import models
 from app.extensions import db
 from app.utils.core.audit import create_audit_log, log_merge
 from app.validation import DomainValidationError as ValidationError
-import models
 
 
 class MergePreviewChanged(ValueError):
@@ -61,10 +61,10 @@ def _check_token(provided, expected):
 
 
 def _rows(model, column, values, lock=False):
-    query = model.query.filter(getattr(model, column).in_(values)).order_by(model.id)
+    stmt = sa.select(model).where(getattr(model, column).in_(values)).order_by(model.id)
     if lock:
-        query = query.populate_existing().with_for_update()
-    return query.all()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    return db.session.execute(stmt).scalars().all()
 
 
 def account_merge_plan(target, source, lock=False):
@@ -222,9 +222,13 @@ def lock_member_merge_accounts(member_ids):
     codes = sa.select(models.AccountMemberLink.customer_code).where(
         models.AccountMemberLink.member_id.in_(member_ids),
     )
-    accounts = models.Account.query.filter(
-        models.Account.customer_code.in_(codes),
-    ).order_by(models.Account.customer_code).populate_existing().with_for_update().all()
+    accounts = db.session.execute(
+        sa.select(models.Account)
+        .where(models.Account.customer_code.in_(codes))
+        .order_by(models.Account.customer_code)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalars().all()
     return {account.customer_code for account in accounts}
 
 
@@ -233,17 +237,19 @@ def member_merge_plan(survivor, duplicate, lock=False):
     preferred_contact_ids = [
         value for value in (survivor.google_contact_id, duplicate.google_contact_id) if value is not None
     ]
-    google_query = models.GoogleContact.query.filter(sa.or_(
-        models.GoogleContact.matched_member_id.in_(ids),
-        models.GoogleContact.id.in_(preferred_contact_ids),
-    )).order_by(models.GoogleContact.id)
+    google_stmt = sa.select(models.GoogleContact).where(
+        sa.or_(
+            models.GoogleContact.matched_member_id.in_(ids),
+            models.GoogleContact.id.in_(preferred_contact_ids),
+        )
+    ).order_by(models.GoogleContact.id)
     if lock:
-        google_query = google_query.populate_existing().with_for_update()
+        google_stmt = google_stmt.with_for_update().execution_options(populate_existing=True)
     references = {
         "account_links": _rows(models.AccountMemberLink, "member_id", ids, lock),
         "policy_insureds": _rows(models.PolicyInsured, "member_id", ids, lock),
         "drivers": _rows(models.AutoDriver, "member_id", ids, lock),
-        "google_contacts": google_query.all(),
+        "google_contacts": db.session.execute(google_stmt).scalars().all(),
     }
     originals = {
         "survivor": snapshot(survivor), "duplicate": snapshot(duplicate),
@@ -322,9 +328,13 @@ def merge_members(survivor, duplicate, plan, overrides, primary_choices, preview
     db.session.flush()
     from app.services.member_service import sync_account
 
-    for account in models.Account.query.filter(models.Account.customer_code.in_(affected_codes)).order_by(
-        models.Account.customer_code,
-    ).populate_existing().with_for_update().all():
+    for account in db.session.execute(
+        sa.select(models.Account)
+        .where(models.Account.customer_code.in_(affected_codes))
+        .order_by(models.Account.customer_code)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalars().all():
         sync_account(account)
     db.session.delete(duplicate)
     create_audit_log(

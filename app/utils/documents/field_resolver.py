@@ -11,8 +11,10 @@ import json
 import re
 from typing import Any
 
+import sqlalchemy as sa
 from sqlalchemy.orm import class_mapper
 
+from app.extensions import db
 from models import AccountMember, AccountMemberLink, AdditionalInterest, Client
 
 _ORM_FIELD_BLOCKLIST: frozenset[str] = frozenset(
@@ -129,7 +131,9 @@ class FieldResolver:
         if table_name == "client":
             if not client_code:
                 raise ValueError("client_code required to resolve client fields")
-            record = model.query.filter_by(customer_code=client_code).first()
+            record = db.session.execute(
+                sa.select(model).where(model.customer_code == client_code)
+            ).scalar_one_or_none()
             if record and field_path in ("phone", "email", "address"):
                 if field_path == "phone":
                     return record.primary_phone or ""
@@ -139,15 +143,17 @@ class FieldResolver:
             return FieldResolver._get_nested_value(record, field_path) if record else ""
 
         if table_name == "account_member":
-            member = AccountMember.query.get(named_insured_id) if named_insured_id else None
+            member = db.session.get(AccountMember, named_insured_id) if named_insured_id else None
             if not member and client_code:
-                links = (
-                    AccountMemberLink.query.filter_by(customer_code=client_code)
-                    .filter(AccountMemberLink.end_date.is_(None))
+                links = db.session.execute(
+                    sa.select(AccountMemberLink)
+                    .where(
+                        AccountMemberLink.customer_code == client_code,
+                        AccountMemberLink.end_date.is_(None),
+                    )
                     .order_by(AccountMemberLink.is_primary.desc(), AccountMemberLink.created_at)
-                    .all()
-                )
-                members = [AccountMember.query.get(link.member_id) for link in links]
+                ).scalars().all()
+                members = [db.session.get(AccountMember, link.member_id) for link in links]
                 members = [m for m in members if m]
                 member = (
                     next((m for m in members if m.company_name), None)
@@ -163,19 +169,24 @@ class FieldResolver:
 
             addr = _primary_addr(member)
             if not addr and client_code:
-                entity_link = (
-                    AccountMemberLink.query.filter_by(
-                        customer_code=client_code,
-                        member_type="entity",
+                entity_link = db.session.execute(
+                    sa.select(AccountMemberLink).where(
+                        AccountMemberLink.customer_code == client_code,
+                        AccountMemberLink.member_type == "entity",
+                        AccountMemberLink.end_date.is_(None),
                     )
-                    .filter(AccountMemberLink.end_date.is_(None))
-                    .first()
-                )
-                entity = AccountMember.query.get(entity_link.member_id) if entity_link else None
+                ).scalars().first()
+                entity = db.session.get(AccountMember, entity_link.member_id) if entity_link else None
                 if entity and entity.id != member.id:
                     addr = _primary_addr(entity)
 
-            client_obj = Client.query.filter_by(customer_code=client_code).first() if client_code else None
+            client_obj = (
+                db.session.execute(
+                    sa.select(Client).where(Client.customer_code == client_code)
+                ).scalar_one_or_none()
+                if client_code
+                else None
+            )
 
             if field_path == "full_name":
                 if member.company_name:
@@ -207,13 +218,13 @@ class FieldResolver:
         if table_name == "contact":
             if not certificate_holder_id:
                 raise ValueError("certificate_holder_id required to resolve certificate holder fields")
-            record = model.query.get(certificate_holder_id)
+            record = db.session.get(model, certificate_holder_id)
             return FieldResolver._get_nested_value(record, field_path) if record else ""
 
         if table_name == "named_insured_contact":
             if not named_insured_id:
                 raise ValueError("named_insured_id required to resolve additional named insured fields")
-            record = model.query.get(named_insured_id)
+            record = db.session.get(model, named_insured_id)
             return FieldResolver._get_nested_value(record, field_path) if record else ""
 
         return ""

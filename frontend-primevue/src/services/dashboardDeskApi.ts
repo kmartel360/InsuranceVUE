@@ -171,6 +171,123 @@ export interface DeskBookBreakdownRow {
   total_premium: number;
 }
 
+export interface DeskBookSegmentSummary {
+  count: number;
+  premium: number;
+  commission: number;
+  unique_accounts: number;
+  premium_pct: number;
+}
+
+export interface DeskBookSnapshot {
+  total_premium: number;
+  total_commission: number;
+  active_policies: number;
+  active_clients: number;
+  company_count: number;
+  avg_premium_per_policy: number;
+  policies_per_client: number;
+  personal: DeskBookSegmentSummary;
+  commercial: DeskBookSegmentSummary;
+}
+
+export interface DeskTopAccountItem {
+  customer_code: string;
+  client_name: string;
+  segment: "personal" | "commercial";
+  policy_count: number;
+  total_premium: number;
+  next_expiry_date: string;
+  days_to_renewal: number;
+}
+
+export interface DeskTopAccounts {
+  all: DeskTopAccountItem[];
+  personal: DeskTopAccountItem[];
+  commercial: DeskTopAccountItem[];
+}
+
+export interface DeskBundlingHealth {
+  total_personal_clients: number;
+  bundled_count: number;
+  auto_only_count: number;
+  home_only_count: number;
+  other_count: number;
+  bundled_pct: number;
+  policies_per_household: number;
+  mono_line_count: number;
+  est_cross_sell_premium: number;
+}
+
+export interface DeskRenewalWaveMonth {
+  month: string;
+  label: string;
+  count: number;
+  total_premium: number;
+  at_risk_commission: number;
+  is_peak: boolean;
+}
+
+export interface DeskRenewalWave {
+  months: DeskRenewalWaveMonth[];
+  total_count: number;
+  total_premium: number;
+  total_commission: number;
+}
+
+export interface DeskGrowthWindow {
+  nbs_count: number;
+  nbs_premium: number;
+  rwl_count: number;
+  rwl_premium: number;
+  pch_count: number;
+  pch_premium: number;
+  xlc_count: number;
+  xlc_premium: number;
+  net_policy_change: number;
+  net_premium_change: number;
+}
+
+export interface DeskBookGrowth {
+  d30: DeskGrowthWindow;
+  d90: DeskGrowthWindow;
+  ytd: DeskGrowthWindow;
+}
+
+export interface DeskUpcomingXDateItem {
+  quote_id: number;
+  customer_code: string;
+  client_name: string;
+  line_of_business: string | null;
+  insurance_company: string | null;
+  premium: number | null;
+  x_date: string;
+  days_remaining: number;
+  overdue: boolean;
+}
+
+export interface DeskProspectPipeline {
+  total_active: number;
+  new_contacted_count: number;
+  new_contacted_premium: number;
+  quoted_count: number;
+  quoted_premium: number;
+  x_dates_45d_count: number;
+  x_dates_overdue_count: number;
+  upcoming_x_dates: DeskUpcomingXDateItem[];
+}
+
+export interface DeskBookHygiene {
+  categories_needing_review: number;
+  pending_financials_14d: number;
+  unreconciled_prior_count: number;
+  unreconciled_prior_commission: number;
+  latest_payment_month: string | null;
+  latest_payment_label: string | null;
+  uncontacted_renewals_30d: number;
+  opening_premium_unrecorded: number;
+}
+
 export interface DeskDashboardSummary {
   as_of: string;
   work_queue: WorkQueueResponse;
@@ -189,6 +306,13 @@ export interface DeskDashboardSummary {
     by_lob: DeskBookBreakdownRow[];
     by_insurer: DeskBookBreakdownRow[];
   };
+  book_snapshot?: DeskBookSnapshot;
+  top_accounts?: DeskTopAccounts;
+  bundling_health?: DeskBundlingHealth;
+  renewal_wave?: DeskRenewalWave;
+  book_growth?: DeskBookGrowth;
+  prospect_pipeline?: DeskProspectPipeline;
+  book_hygiene?: DeskBookHygiene;
 }
 
 type ApiEnvelope<T> = { success: boolean; data: T };

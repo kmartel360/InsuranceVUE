@@ -2025,46 +2025,6 @@ def test_rewrite_document_context_keeps_home_risk_addresses_line_specific(db):
     }
 
 
-def test_rewrite_document_context_uses_frozen_template_structure_labels(db):
-    from app.services.policy.rewrite_documents import build_document_context
-
-    line = models.LineOfBusiness(name="Rewrite Garage", coverage_type=None, business_segment="commercial")
-    db.session.add(line)
-    db.session.flush()
-    version = models.PolicyRewriteTemplateVersion(
-        structure_hash="a" * 64,
-        structure={
-            "template": {"id": 9, "code": "garage", "name": "Garage"},
-            "steps": [{
-                "step_id": 1,
-                "components": [{
-                    "code": "business_info",
-                    "name": "Business information",
-                    "section_type": "form",
-                    "field_schema": {"fields": [
-                        {"key": "legal_name", "label": "Legal name", "type": "text"},
-                    ]},
-                }],
-            }],
-        },
-    )
-    db.session.add(version)
-    db.session.flush()
-    quote = SimpleNamespace(id=12, line_of_business_id=line.id, policy_number="R-123", client_customer_code="123456")
-    revision = _rewrite_document_revision(_rewrite_document_snapshot({
-        "template_version_id": version.id,
-        "coverage_template_id": 9,
-        "specialty_step_ids": [],
-        "values": {},
-    }))
-
-    result = build_document_context(quote, revision)
-
-    assert result["contract_type"] == "template"
-    field = next(field for field in result["fields"] if field["path"] == "contract.values.business_info.legal_name")
-    assert field["label"] == "Legal name"
-
-
 @pytest.mark.parametrize(
     ("revision", "message"),
     [

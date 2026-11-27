@@ -4,19 +4,19 @@ const routes: RouteRecordRaw[] = [
   {
     path: "admin/component-library",
     name: "admin-component-library",
-    component: () => import("./pages/ComponentLibraryPage.vue"),
+    redirect: "/admin/coverage-builder-rewrite",
     meta: { title: "Component Library", requiresAdmin: true },
   },
   {
     path: "admin/component-library/new",
     name: "admin-component-library-new",
-    component: () => import("./pages/ComponentEditorPage.vue"),
+    redirect: "/admin/coverage-builder-rewrite",
     meta: { title: "New Component", requiresAdmin: true },
   },
   {
     path: "admin/component-library/:componentId",
     name: "admin-component-library-edit",
-    component: () => import("./pages/ComponentEditorPage.vue"),
+    redirect: "/admin/coverage-builder-rewrite",
     meta: { title: "Edit Component", requiresAdmin: true },
   },
   {

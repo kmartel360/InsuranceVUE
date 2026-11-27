@@ -29,8 +29,6 @@ from app.schemas.auth import MessageResponse
 from app.schemas.oauth import (
     BufferConnectRequest,
     BufferIntegrationStatusResponse,
-    CopilotCampaignBriefRequest,
-    CopilotCampaignCopyResponse,
     GeminiConnectRequest,
     GeminiIntegrationStatusResponse,
     GitHubCopilotConnectUrlResponse,
@@ -38,7 +36,6 @@ from app.schemas.oauth import (
 )
 from app.services.auth.auth_service import generate_access_token, generate_refresh_token
 from app.services.buffer import buffer_service
-from app.services.copilot import campaign_copy_service
 from app.services.copilot import github_oauth_service as github_oauth
 from app.services.gemini import social_generation_service as gemini_service
 from app.services.google import oauth_service
@@ -355,53 +352,6 @@ def copilot_github_connect_url(
         )
     state = github_oauth.make_state_token(current_user.id)
     return {"auth_url": github_oauth.build_authorization_url(state)}
-
-
-@router.post("/api/copilot/github/campaign-copy", response_model=CopilotCampaignCopyResponse)
-def copilot_github_campaign_copy(
-    payload: CopilotCampaignBriefRequest,
-    current_user: models.User = Depends(get_current_user),
-    session: Session = Depends(get_db),
-) -> Any:
-    if not current_user.github_copilot_access_token:
-        return JSONResponse(
-            status_code=409,
-            content={"error": "Connect your GitHub Copilot account to continue."},
-        )
-
-    brief = payload.model_dump()
-    try:
-        generated = campaign_copy_service.generate_campaign_copy(current_user.id, brief)
-    except github_oauth.CopilotIntegrationError as exc:
-        message = str(exc)
-        status_code = 409 if message.startswith(("Connect", "Reconnect")) else 502
-        return JSONResponse(
-            status_code=status_code,
-            content={"error": "Copilot request failed", "message": message},
-        )
-    except Exception as exc:
-        logger.warning(
-            "copilot.campaign_copy.failed",
-            user_id=current_user.id,
-            exc_type=type(exc).__name__,
-        )
-        return JSONResponse(
-            status_code=502,
-            content={
-                "error": "Copilot request failed",
-                "message": "Copilot could not generate campaign copy. Please try again.",
-            },
-        )
-
-    create_audit_log(
-        db,
-        operation="generate",
-        entity_type="copilot_campaign_copy",
-        entity_id=current_user.id,
-        note=f"Generated campaign copy for {brief['audience']} audience on {', '.join(brief['platforms'])}.",
-    )
-    session.commit()
-    return {"success": True, "data": generated}
 
 
 @router.get("/api/copilot/github/callback", include_in_schema=False)

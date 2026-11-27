@@ -1,12 +1,11 @@
 """Coverage templates, form components, and coverage-builder rewrite models."""
 
-from datetime import date, datetime, timezone
-from decimal import Decimal
 
 from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref, declared_attr, validates
 
+from app.db import utc_now
 from app.extensions import db
+
 from .base import VersionedMixin
 
 
@@ -44,8 +43,8 @@ class FormComponent(db.Model):
     
     # Status
     is_active = db.Column(db.Boolean, default=True, index=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
     
     def __repr__(self):
         return f"<FormComponent {self.id} '{self.code}' ({self.section_type})>"
@@ -83,8 +82,8 @@ class TemplateSection(db.Model):
 
     # Status
     is_active = db.Column(db.Boolean, default=True, index=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
     
     # Relationships
     form_components = db.relationship(
@@ -176,8 +175,8 @@ class CoverageTemplate(db.Model):
 
     # Status
     is_active = db.Column(db.Boolean, default=True, index=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
     
     # Relationships
     template = db.relationship("CommAppDocumentTemplate", backref="coverage_templates")
@@ -197,9 +196,9 @@ class CoverageBuilderRewriteComponent(VersionedMixin, db.Model):
     published_version = db.Column(db.Integer, nullable=False, default=0)
     created_by = db.Column(db.String(256), nullable=False)
     updated_by = db.Column(db.String(256), nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     updated_at = db.Column(
-        db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
     )
 
 
@@ -224,7 +223,7 @@ class CoverageBuilderRewriteVersion(db.Model):
     description = db.Column(db.Text, nullable=False, default="")
     definition = db.Column(db.JSON, nullable=False)
     published_by = db.Column(db.String(256), nullable=False)
-    published_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    published_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
 
 class CoverageBuilderRewritePage(VersionedMixin, db.Model):
@@ -245,9 +244,9 @@ class CoverageBuilderRewritePage(VersionedMixin, db.Model):
     published_version = db.Column(db.Integer, nullable=False, default=0)
     created_by = db.Column(db.String(256), nullable=False)
     updated_by = db.Column(db.String(256), nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     updated_at = db.Column(
-        db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
     )
 
 
@@ -277,7 +276,7 @@ class CoverageBuilderRewritePageVersion(db.Model):
     kind = db.Column(db.String(20), nullable=False)
     definition = db.Column(db.JSON, nullable=False)
     published_by = db.Column(db.String(256), nullable=False)
-    published_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    published_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
 
 class CoverageBuilderRewriteForm(VersionedMixin, db.Model):
@@ -291,9 +290,9 @@ class CoverageBuilderRewriteForm(VersionedMixin, db.Model):
     published_version = db.Column(db.Integer, nullable=False, default=0)
     created_by = db.Column(db.String(256), nullable=False)
     updated_by = db.Column(db.String(256), nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     updated_at = db.Column(
-        db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
     )
 
 
@@ -318,4 +317,4 @@ class CoverageBuilderRewriteFormVersion(db.Model):
     description = db.Column(db.Text, nullable=False, default="")
     definition = db.Column(db.JSON, nullable=False)
     published_by = db.Column(db.String(256), nullable=False)
-    published_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    published_at = db.Column(db.DateTime, nullable=False, default=utc_now)

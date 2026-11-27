@@ -2,19 +2,22 @@
 
 from copy import deepcopy
 
-from app.validation import DomainValidationError as ValidationError
+import sqlalchemy as sa
 
 import models
 from app.extensions import db
 from app.services import member_service
 from app.services.account_service import assign_creation_ownership
-from app.services.quote_import_service import append_imported_member_contacts
 from app.services.policy.rewrite_auto_quote_service import (
-    PolicyRewriteQuoteError, prepare_quote_data, require_new_quote_rollout,
+    PolicyRewriteQuoteError,
+    prepare_quote_data,
+    require_new_quote_rollout,
 )
 from app.services.policy.rewrite_rollout import is_policy_rewrite_globally_enabled
+from app.services.quote_import_service import append_imported_member_contacts
 from app.utils.core.audit import create_audit_log
 from app.utils.core.optimistic_locking import check_version
+from app.validation import DomainValidationError as ValidationError
 
 
 def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
@@ -82,9 +85,13 @@ def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
             })
         member, link = member_service.create_link(account.customer_code, link_command, account.version)
         if link is None and named:
-            active = models.AccountMemberLink.query.filter_by(
-                customer_code=account.customer_code, member_id=member.id, end_date=None,
-            ).one()
+            active = db.session.execute(
+                sa.select(models.AccountMemberLink).where(
+                    models.AccountMemberLink.customer_code == account.customer_code,
+                    models.AccountMemberLink.member_id == member.id,
+                    models.AccountMemberLink.end_date.is_(None),
+                )
+            ).scalar_one()
             if active.member_type != "insured" or not active.is_primary:
                 member_service.update_profile(
                     member.id, {}, customer_code=account.customer_code,
@@ -105,7 +112,7 @@ def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
     quote_data = deepcopy(data["quote"])
     quote_data["named_insured_ids"] = [resolved[data["named_insured_key"]].id]
     if data["coverage_type"] == "auto":
-        for driver, key in zip(quote_data["contract_data"]["drivers"], driver_keys):
+        for driver, key in zip(quote_data["contract_data"]["drivers"], driver_keys, strict=True):
             if not isinstance(driver, dict):
                 raise ValidationError({"quote": ["Invalid imported driver details."]})
             driver["member_id"] = resolved[key].id

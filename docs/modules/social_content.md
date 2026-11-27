@@ -45,8 +45,8 @@ image generation (`POST /api/social-content/generate-image`) use the **Google Ge
   key under **Account Settings → Integrations** (`/api/integrations/gemini/*`), encrypted
   at rest with Fernet. If a user has not connected a personal key, the backend optionally
   falls back to the `GEMINI_API_KEY` environment variable.
-- **Models**: Configured via `GEMINI_TEXT_MODEL` (default `gemini-2.5-flash`) and
-  `GEMINI_IMAGE_MODEL` (default `gemini-2.5-flash-image`).
+- **Models**: Configured via `GEMINI_TEXT_MODEL` (default `gemini-3.8-flash`) and
+  `GEMINI_IMAGE_MODEL` (default `gemini-nano-banana-2.1`).
 - **Draft copy**: Returns one structured JSON title and caption for review; nothing is
   saved or published automatically.
 - **Branding & image previews**: Generated artwork (`1:1` square or `4:5` portrait) is

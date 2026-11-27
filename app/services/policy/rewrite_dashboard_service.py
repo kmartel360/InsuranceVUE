@@ -6,7 +6,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
 from dateutil.relativedelta import relativedelta
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import aliased
 
 import models
@@ -529,11 +529,12 @@ def _recent_activity(writing_user_id: int, today: date):
     return [row for _, row in entries[:10]]
 
 
-def _cross_sell_opportunities(writing_user_id: int, today: date):
+def _active_client_policy_rows(writing_user_id: int, today: date):
+    """Fetch all active, non-prospect, non-stub issued policies for a broker."""
     successor = aliased(models.PolicyRewriteQuote)
     cancellation = aliased(models.PolicyRewriteCancellation)
 
-    rows = (
+    return (
         db.session.query(
             models.PolicyRewriteQuote,
             models.Account,
@@ -572,9 +573,27 @@ def _cross_sell_opportunities(writing_user_id: int, today: date):
         .all()
     )
 
-    by_client: dict[str, dict] = {}
-    for quote, account, line in rows:
-        entry = by_client.setdefault(
+
+def _is_personal_account(account) -> bool:
+    return account.customer_type is None or (account.customer_type or "").lower() == "personal"
+
+
+def _is_personal_line(line) -> bool:
+    if line.business_segment is not None:
+        return (line.business_segment or "").lower() == "personal"
+    return "commercial" not in (line.name or "").lower()
+
+
+def _cross_sell_and_personal_bundling(active_rows, today: date):
+    """Compute Personal Lines Cross-Sell Opportunities + Personal Bundling Health from active rows."""
+    personal_clients: dict[str, dict] = {}
+    auto_premiums: list[float] = []
+    home_premiums: list[float] = []
+
+    for quote, account, line in active_rows:
+        if not _is_personal_account(account) or not _is_personal_line(line):
+            continue
+        entry = personal_clients.setdefault(
             account.customer_code,
             {
                 "customer_code": account.customer_code,
@@ -586,20 +605,40 @@ def _cross_sell_opportunities(writing_user_id: int, today: date):
             },
         )
         cov = (line.coverage_type or "").lower()
+        prem = float(quote.premium or 0)
         if cov:
             entry["coverage_types"].add(cov)
+        if cov == "auto" and prem > 0:
+            auto_premiums.append(prem)
+        elif cov == "home" and prem > 0:
+            home_premiums.append(prem)
         entry["policy_count"] += 1
-        entry["total_premium"] += float(quote.premium or 0)
+        entry["total_premium"] += prem
         if quote.expiry_date < entry["next_expiry_date"]:
             entry["next_expiry_date"] = quote.expiry_date
 
+    bundled_count = 0
+    auto_only_count = 0
+    home_only_count = 0
+    other_count = 0
+    total_personal_policies = 0
     candidates = []
-    for entry in by_client.values():
+
+    for entry in personal_clients.values():
+        total_personal_policies += entry["policy_count"]
         covs = entry["coverage_types"]
         has_auto = "auto" in covs
         has_home = "home" in covs
-        if has_auto == has_home:
-            continue  # already bundled or commercial-only
+        if has_auto and has_home:
+            bundled_count += 1
+            continue
+        if not has_auto and not has_home:
+            other_count += 1
+            continue
+        if has_auto:
+            auto_only_count += 1
+        else:
+            home_only_count += 1
         candidates.append({
             "customer_code": entry["customer_code"],
             "client_name": entry["client_name"],
@@ -612,9 +651,359 @@ def _cross_sell_opportunities(writing_user_id: int, today: date):
         })
 
     candidates.sort(key=lambda row: (row["days_to_renewal"], -row["total_premium"]))
-    return {
+    total_personal = len(personal_clients)
+    avg_auto = (sum(auto_premiums) / len(auto_premiums)) if auto_premiums else 0.0
+    avg_home = (sum(home_premiums) / len(home_premiums)) if home_premiums else 0.0
+    est_opportunity = round(auto_only_count * avg_home + home_only_count * avg_auto, 2)
+
+    cross_sell = {
         "total_count": len(candidates),
         "items": candidates[:8],
+    }
+    bundling_health = {
+        "total_personal_clients": total_personal,
+        "bundled_count": bundled_count,
+        "auto_only_count": auto_only_count,
+        "home_only_count": home_only_count,
+        "other_count": other_count,
+        "bundled_pct": round((bundled_count / total_personal) * 100, 1) if total_personal else 0.0,
+        "policies_per_household": round(total_personal_policies / total_personal, 2) if total_personal else 0.0,
+        "mono_line_count": auto_only_count + home_only_count,
+        "est_cross_sell_premium": est_opportunity,
+    }
+    return cross_sell, bundling_health
+
+
+def _top_accounts(active_rows, today: date):
+    """Top active accounts ranked by in-force premium (all, personal, commercial)."""
+    by_client: dict[str, dict] = {}
+    for quote, account, _line in active_rows:
+        seg = "commercial" if (account.customer_type or "").lower() == "commercial" else "personal"
+        entry = by_client.setdefault(
+            account.customer_code,
+            {
+                "customer_code": account.customer_code,
+                "client_name": account.name,
+                "segment": seg,
+                "policy_count": 0,
+                "total_premium": 0.0,
+                "next_expiry_date": quote.expiry_date,
+            },
+        )
+        entry["policy_count"] += 1
+        entry["total_premium"] += float(quote.premium or 0)
+        if quote.expiry_date < entry["next_expiry_date"]:
+            entry["next_expiry_date"] = quote.expiry_date
+
+    def _serialize(rows_list):
+        ordered = sorted(
+            rows_list,
+            key=lambda r: (-r["total_premium"], -r["policy_count"], r["client_name"].lower()),
+        )[:6]
+        return [
+            {
+                "customer_code": r["customer_code"],
+                "client_name": r["client_name"],
+                "segment": r["segment"],
+                "policy_count": r["policy_count"],
+                "total_premium": round(r["total_premium"], 2),
+                "next_expiry_date": r["next_expiry_date"].isoformat(),
+                "days_to_renewal": (r["next_expiry_date"] - today).days,
+            }
+            for r in ordered
+        ]
+
+    all_entries = list(by_client.values())
+    return {
+        "all": _serialize(all_entries),
+        "personal": _serialize([r for r in all_entries if r["segment"] == "personal"]),
+        "commercial": _serialize([r for r in all_entries if r["segment"] == "commercial"]),
+    }
+
+
+def _book_snapshot(book: dict):
+    """Compact Book of Business snapshot with Personal vs Commercial split."""
+    s = book["summary"]
+    total_policies = int(s.get("total_policies") or 0)
+    total_premium = round(float(s.get("total_premium") or 0), 2)
+    total_commission = round(float(s.get("total_commission") or 0), 2)
+    unique_accounts = int(s.get("unique_accounts") or 0)
+
+    pers = s.get("personal") or {}
+    comm = s.get("commercial") or {}
+    pers_prem = round(float(pers.get("premium") or 0), 2)
+    comm_prem = round(float(comm.get("premium") or 0), 2)
+    split_total = pers_prem + comm_prem
+
+    return {
+        "total_premium": total_premium,
+        "total_commission": total_commission,
+        "active_policies": total_policies,
+        "active_clients": unique_accounts,
+        "company_count": int(s.get("company_count") or 0),
+        "avg_premium_per_policy": round(total_premium / total_policies, 2) if total_policies else 0.0,
+        "policies_per_client": round(total_policies / unique_accounts, 2) if unique_accounts else 0.0,
+        "personal": {
+            "count": int(pers.get("count") or 0),
+            "premium": pers_prem,
+            "commission": round(float(pers.get("commission") or 0), 2),
+            "unique_accounts": int(pers.get("unique_accounts") or 0),
+            "premium_pct": round((pers_prem / split_total) * 100, 1) if split_total > 0 else 0.0,
+        },
+        "commercial": {
+            "count": int(comm.get("count") or 0),
+            "premium": comm_prem,
+            "commission": round(float(comm.get("commission") or 0), 2),
+            "unique_accounts": int(comm.get("unique_accounts") or 0),
+            "premium_pct": round((comm_prem / split_total) * 100, 1) if split_total > 0 else 0.0,
+        },
+    }
+
+
+def _renewal_wave(writing_user_id: int, today: date):
+    """4-month upcoming renewal forecast (current month + next 3 months)."""
+    first_of_month = today.replace(day=1)
+    months = []
+    for offset in range(4):
+        m_date = first_of_month + relativedelta(months=offset)
+        m_key = f"{m_date.year}-{m_date.month:02d}"
+        pipeline = list_expiring_terms(writing_user_id, month=m_key, today=today)
+        terms = pipeline["terms"]
+        months.append({
+            "month": m_key,
+            "label": _month_label(m_key),
+            "count": len(terms),
+            "total_premium": round(sum(float(t["premium"] or 0) for t in terms), 2),
+            "at_risk_commission": round(
+                sum(float(t["at_risk_commission"] or 0) for t in terms), 2
+            ),
+        })
+
+    max_count = max((m["count"] for m in months), default=0)
+    for m in months:
+        m["is_peak"] = max_count > 0 and m["count"] == max_count
+
+    return {
+        "months": months,
+        "total_count": sum(m["count"] for m in months),
+        "total_premium": round(sum(m["total_premium"] for m in months), 2),
+        "total_commission": round(sum(m["at_risk_commission"] for m in months), 2),
+    }
+
+
+def _book_growth(writing_user_id: int, today: date):
+    """Policy & premium flow (NBS, RWL, PCH, XLC) over 30d, 90d, and YTD."""
+    ytd_start = date(today.year, 1, 1)
+    d90_start = today - timedelta(days=90)
+    d30_start = today - timedelta(days=30)
+    earliest = min(ytd_start, d90_start)
+
+    events: list[tuple[date, str, float]] = []
+
+    primary_rows = (
+        db.session.query(
+            models.PolicyRewriteTransaction.effective_date,
+            models.PolicyRewriteTransaction.transaction_type,
+            models.PolicyRewriteTransaction.premium,
+        )
+        .join(
+            models.PolicyRewriteQuote,
+            models.PolicyRewriteTransaction.quote_id == models.PolicyRewriteQuote.id,
+        )
+        .filter(
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            models.PolicyRewriteQuote.is_historical_stub.is_(False),
+            models.PolicyRewriteTransaction.effective_date >= earliest,
+            models.PolicyRewriteTransaction.effective_date <= today,
+            ~and_(
+                models.PolicyRewriteQuote.opening_premium_unrecorded.is_(True),
+                models.PolicyRewriteTransaction.transaction_type.in_(("NBS", "RWL")),
+            ),
+        )
+        .all()
+    )
+    for eff, tx_type, prem in primary_rows:
+        if eff:
+            events.append((eff, (tx_type or "").upper(), float(prem or 0)))
+
+    lifecycle_rows = (
+        db.session.query(
+            models.PolicyRewriteLifecycleTransaction.effective_date,
+            models.PolicyRewriteLifecycleTransaction.transaction_type,
+            models.PolicyRewriteLifecycleTransaction.premium,
+        )
+        .join(
+            models.PolicyRewriteQuote,
+            models.PolicyRewriteLifecycleTransaction.quote_id == models.PolicyRewriteQuote.id,
+        )
+        .filter(
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            models.PolicyRewriteQuote.is_historical_stub.is_(False),
+            models.PolicyRewriteLifecycleTransaction.effective_date >= earliest,
+            models.PolicyRewriteLifecycleTransaction.effective_date <= today,
+        )
+        .all()
+    )
+    for eff, tx_type, prem in lifecycle_rows:
+        if eff:
+            events.append((eff, (tx_type or "").upper(), float(prem or 0)))
+
+    def _window(start_d: date):
+        nbs_count = rwl_count = pch_count = xlc_count = 0
+        nbs_prem = rwl_prem = pch_prem = xlc_prem = 0.0
+        for eff, tx_type, prem in events:
+            if eff < start_d:
+                continue
+            if tx_type == "NBS":
+                nbs_count += 1
+                nbs_prem += prem
+            elif tx_type == "RWL":
+                rwl_count += 1
+                rwl_prem += prem
+            elif tx_type in ("PCH", "PCH_REV"):
+                pch_count += 1
+                pch_prem += prem
+            elif tx_type == "XLC":
+                xlc_count += 1
+                xlc_prem += -abs(prem) if prem > 0 else prem
+        return {
+            "nbs_count": nbs_count,
+            "nbs_premium": round(nbs_prem, 2),
+            "rwl_count": rwl_count,
+            "rwl_premium": round(rwl_prem, 2),
+            "pch_count": pch_count,
+            "pch_premium": round(pch_prem, 2),
+            "xlc_count": xlc_count,
+            "xlc_premium": round(xlc_prem, 2),
+            "net_policy_change": nbs_count - xlc_count,
+            "net_premium_change": round(nbs_prem + pch_prem + xlc_prem, 2),
+        }
+
+    return {
+        "d30": _window(d30_start),
+        "d90": _window(d90_start),
+        "ytd": _window(ytd_start),
+    }
+
+
+def _prospect_pipeline(user, today: date):
+    """Active prospect counts by stage plus upcoming X-Dates."""
+    from app.services.policy.rewrite_prospect_service import upcoming_x_dates
+
+    prospects = (
+        db.session.query(models.Account)
+        .filter(
+            models.Account.is_prospect.is_(True),
+            models.Account.active.is_(True),
+            models.Account.writing_user_id == user.id,
+            or_(
+                models.Account.lifecycle_status.is_(None),
+                models.Account.lifecycle_status.notin_(["won", "lost"]),
+            ),
+        )
+        .all()
+    )
+
+    quoted_codes = {
+        row[0]
+        for row in db.session.query(models.PolicyRewriteQuote.client_customer_code)
+        .filter(
+            models.PolicyRewriteQuote.status == "quote",
+            models.PolicyRewriteQuote.writing_user_id == user.id,
+            models.PolicyRewriteQuote.x_date_dismissed_at.is_(None),
+        )
+        .distinct()
+        .all()
+    }
+
+    new_contacted_count = 0
+    new_contacted_est = 0.0
+    quoted_count = 0
+    quoted_est = 0.0
+    for acct in prospects:
+        est = float(acct.estimated_annual_premium or 0)
+        stage = (acct.lifecycle_status or "").lower()
+        if stage == "quoted" or acct.customer_code in quoted_codes:
+            quoted_count += 1
+            quoted_est += est
+        else:
+            new_contacted_count += 1
+            new_contacted_est += est
+
+    xdates_raw = upcoming_x_dates({"days": 45}, user)
+    overdue_xdates = sum(1 for row in xdates_raw if row["overdue"])
+    upcoming = [
+        {
+            "quote_id": row["id"],
+            "customer_code": row["prospect"]["id"],
+            "client_name": row["prospect"]["display_name"],
+            "line_of_business": row["line_of_business_name"],
+            "insurance_company": row["insurance_company_name"],
+            "premium": row["premium"],
+            "x_date": row["x_date"],
+            "days_remaining": row["days_remaining"],
+            "overdue": row["overdue"],
+        }
+        for row in xdates_raw[:4]
+    ]
+
+    return {
+        "total_active": len(prospects),
+        "new_contacted_count": new_contacted_count,
+        "new_contacted_premium": round(new_contacted_est, 2),
+        "quoted_count": quoted_count,
+        "quoted_premium": round(quoted_est, 2),
+        "x_dates_45d_count": len(xdates_raw),
+        "x_dates_overdue_count": overdue_xdates,
+        "upcoming_x_dates": upcoming,
+    }
+
+
+def _book_hygiene(active_rows, work_queue: dict, commission_watch: dict, today: date):
+    """Actionable broker-desk servicing and data-hygiene counts."""
+    pending_14d = sum(
+        1
+        for item in work_queue.get("items", [])
+        if item.get("kind") == "pending_financial"
+        and int((item.get("meta") or {}).get("days_pending") or 0) >= 14
+    )
+
+    cutoff_30d = today + timedelta(days=30)
+    uncontacted_renewals_30d = 0
+    opening_unrecorded = 0
+    for quote, _account, _line in active_rows:
+        if quote.opening_premium_unrecorded:
+            opening_unrecorded += 1
+        if (
+            quote.expiry_date is not None
+            and quote.expiry_date <= cutoff_30d
+            and (quote.renewal_status or "pending") == "pending"
+        ):
+            uncontacted_renewals_30d += 1
+
+    unreconciled_count = int(commission_watch.get("latest_unreconciled_count") or 0)
+    categories_needing_review = sum(
+        1
+        for count in (
+            pending_14d,
+            unreconciled_count,
+            uncontacted_renewals_30d,
+            opening_unrecorded,
+        )
+        if count > 0
+    )
+
+    return {
+        "categories_needing_review": categories_needing_review,
+        "pending_financials_14d": pending_14d,
+        "unreconciled_prior_count": unreconciled_count,
+        "unreconciled_prior_commission": float(
+            commission_watch.get("latest_unreconciled_commission") or 0.0
+        ),
+        "latest_payment_month": commission_watch.get("latest_payment_month"),
+        "latest_payment_label": commission_watch.get("latest_payment_label"),
+        "uncontacted_renewals_30d": uncontacted_renewals_30d,
+        "opening_premium_unrecorded": opening_unrecorded,
     }
 
 
@@ -678,7 +1067,14 @@ def dashboard_summary(user, *, today: date | None = None) -> dict:
     work_in_progress = _work_in_progress(user.id, today)
     commission_watch = _commission_watch(user.id, today)
     recent_activity = _recent_activity(user.id, today)
-    cross_sell = _cross_sell_opportunities(user.id, today)
+    active_rows = _active_client_policy_rows(user.id, today)
+    cross_sell, bundling_health = _cross_sell_and_personal_bundling(active_rows, today)
+    top_accounts = _top_accounts(active_rows, today)
+    book_snapshot = _book_snapshot(book)
+    renewal_wave = _renewal_wave(user.id, today)
+    book_growth = _book_growth(user.id, today)
+    prospect_pipeline = _prospect_pipeline(user, today)
+    book_hygiene = _book_hygiene(active_rows, work_queue, commission_watch, today)
 
     return {
         "as_of": today.isoformat(),
@@ -704,4 +1100,11 @@ def dashboard_summary(user, *, today: date | None = None) -> dict:
         "recent_activity": recent_activity,
         "cross_sell": cross_sell,
         "book_breakdown": _book_breakdown(book),
+        "book_snapshot": book_snapshot,
+        "top_accounts": top_accounts,
+        "bundling_health": bundling_health,
+        "renewal_wave": renewal_wave,
+        "book_growth": book_growth,
+        "prospect_pipeline": prospect_pipeline,
+        "book_hygiene": book_hygiene,
     }

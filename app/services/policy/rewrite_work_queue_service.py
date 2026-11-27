@@ -2,12 +2,12 @@
 
 from datetime import date, timedelta
 
+import sqlalchemy as sa
 from sqlalchemy import and_, or_
-from sqlalchemy.orm import aliased
 
 import models
-from app.services.auth.rbac import apply_account_visibility, apply_activity_visibility
 from app.extensions import db
+from app.services.auth.rbac import apply_account_visibility, apply_activity_visibility
 from app.services.policy import rewrite_lines
 from app.services.policy.rewrite_prospect_service import effective_x_date, effective_x_date_expr
 from app.services.policy.rewrite_renewal_pipeline_service import list_expiring_terms
@@ -53,8 +53,8 @@ def _contract_type(line, quote):
 def _pending_financial_items(user, today, pending_overdue_days):
     items = []
 
-    primary_rows = (
-        db.session.query(
+    primary_rows = db.session.execute(
+        sa.select(
             models.PolicyRewriteTransaction,
             models.PolicyRewriteQuote,
             models.Account,
@@ -77,7 +77,7 @@ def _pending_financial_items(user, today, pending_overdue_days):
             models.InsuranceCompany,
             models.PolicyRewriteQuote.insurance_company_id == models.InsuranceCompany.id,
         )
-        .filter(
+        .where(
             models.PolicyRewriteTransaction.status == "pending",
             models.PolicyRewriteQuote.status == "issued",
             models.PolicyRewriteQuote.writing_user_id == user.id,
@@ -87,8 +87,7 @@ def _pending_financial_items(user, today, pending_overdue_days):
                 models.PolicyRewriteTransaction.transaction_type.in_(("NBS", "RWL")),
             ),
         )
-        .all()
-    )
+    ).all()
 
     for tx, quote, account, line, company in primary_rows:
         days_pending = (today - tx.effective_date).days
@@ -129,8 +128,8 @@ def _pending_financial_items(user, today, pending_overdue_days):
             },
         })
 
-    lifecycle_rows = (
-        db.session.query(
+    lifecycle_rows = db.session.execute(
+        sa.select(
             models.PolicyRewriteLifecycleTransaction,
             models.PolicyRewriteQuote,
             models.Account,
@@ -153,14 +152,13 @@ def _pending_financial_items(user, today, pending_overdue_days):
             models.InsuranceCompany,
             models.PolicyRewriteQuote.insurance_company_id == models.InsuranceCompany.id,
         )
-        .filter(
+        .where(
             models.PolicyRewriteLifecycleTransaction.status == "pending",
             models.PolicyRewriteQuote.status == "issued",
             models.PolicyRewriteQuote.writing_user_id == user.id,
             models.PolicyRewriteQuote.is_historical_stub.is_(False),
         )
-        .all()
-    )
+    ).all()
 
     for tx, quote, account, line, company in lifecycle_rows:
         days_pending = (today - tx.effective_date).days
@@ -205,9 +203,9 @@ def _pending_financial_items(user, today, pending_overdue_days):
 
 
 def _activity_items(user, today):
-    query = db.session.query(models.ClientActivity)
-    query = apply_activity_visibility(query, user)
-    query = query.add_entity(models.Account).filter(
+    stmt = sa.select(models.ClientActivity)
+    stmt = apply_activity_visibility(stmt, user)
+    stmt = stmt.add_columns(models.Account).where(
         models.ClientActivity.status == "open",
         or_(
             models.ClientActivity.assigned_to_user_id == user.id,
@@ -225,7 +223,7 @@ def _activity_items(user, today):
     )
 
     items = []
-    for activity, account in query.all():
+    for activity, account in db.session.execute(stmt).all():
         follow_up = activity.follow_up_date
         if follow_up is None:
             days_delta = None
@@ -284,15 +282,14 @@ def _renewal_items(user, today, renewal_days):
 
     quote_ids = [row["id"] for row in open_terms]
     contract_lookup = {}
-    quote_rows = (
-        db.session.query(models.PolicyRewriteQuote, models.LineOfBusiness)
+    quote_rows = db.session.execute(
+        sa.select(models.PolicyRewriteQuote, models.LineOfBusiness)
         .outerjoin(
             models.LineOfBusiness,
             models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
         )
-        .filter(models.PolicyRewriteQuote.id.in_(quote_ids))
-        .all()
-    )
+        .where(models.PolicyRewriteQuote.id.in_(quote_ids))
+    ).all()
     for quote, line in quote_rows:
         contract_lookup[quote.id] = _contract_type(line, quote)
 
@@ -340,8 +337,8 @@ def _renewal_items(user, today, renewal_days):
 
 def _x_date_items(user, today, x_date_days):
     x_date_col = effective_x_date_expr()
-    query = (
-        db.session.query(
+    stmt = (
+        sa.select(
             models.PolicyRewriteQuote,
             models.LineOfBusiness,
             models.Account,
@@ -354,7 +351,7 @@ def _x_date_items(user, today, x_date_days):
             models.Account,
             models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
         )
-        .filter(
+        .where(
             models.PolicyRewriteQuote.status == "quote",
             models.PolicyRewriteQuote.writing_user_id == user.id,
             models.PolicyRewriteQuote.x_date_dismissed_at.is_(None),
@@ -367,10 +364,10 @@ def _x_date_items(user, today, x_date_days):
             ),
         )
     )
-    query = apply_account_visibility(query, user)
+    stmt = apply_account_visibility(stmt, user)
 
     items = []
-    for quote, line, account in query.all():
+    for quote, line, account in db.session.execute(stmt).all():
         active_date = effective_x_date(quote)
         days_remaining = (active_date - today).days
         if days_remaining < 0:

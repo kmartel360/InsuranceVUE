@@ -9,9 +9,6 @@ export type ActivityType = ApiSchemas["ActivityResponse"]["activity_type"];
 export type ActivityStatus = ApiSchemas["ActivityResponse"]["status"];
 export type ActivityPriority = ApiSchemas["ActivityResponse"]["priority"];
 export type ActivityResponse = ApiSchemas["ActivityResponse"];
-export type ActivityStatistics = ApiSchemas["ActivityStatisticsResponse"];
-export type ActivityBulkCloseResult = ApiSchemas["ActivityBulkCloseResponse"];
-export type ActivityBulkOpenResult = ApiSchemas["ActivityBulkOpenResponse"];
 
 export interface ClientActivity {
   id: number;

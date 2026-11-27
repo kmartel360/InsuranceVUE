@@ -256,33 +256,3 @@ class BusinessTaxSummaryResponse(LenientModel):
     categories: list[TaxSummaryCategoryItem]
     grand_total: float
     total_receipts: int
-
-
-class TaxExportItem(LenientModel):
-    type: Literal["budget", "document"]
-    tax_category_id: int | None
-    tax_category_label: str
-    tax_category_value: str
-    category_group: str
-    date: str
-    description: str
-    amount: float
-    notes: str
-    source: str
-
-
-class TaxExportCategoryTotal(LenientModel):
-    label: str
-    value: str
-    category_group: str
-    budget_count: int
-    document_count: int
-    total_amount: float
-
-
-class BusinessTaxExportResponse(LenientModel):
-    tax_year: int
-    items: list[TaxExportItem]
-    category_totals: list[TaxExportCategoryTotal]
-    grand_total: float
-    total_items: int

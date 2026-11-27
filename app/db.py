@@ -13,6 +13,7 @@ import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import UTC, datetime
 from typing import Any, ClassVar, cast
 
 import sqlalchemy as sa
@@ -23,6 +24,11 @@ from sqlalchemy.orm import DeclarativeBase, Session, declared_attr, scoped_sessi
 _session_scope_id: ContextVar[str | None] = ContextVar("_session_scope_id", default=None)
 _CAMEL_RE_1 = re.compile(r"(.)([A-Z][a-z]+)")
 _CAMEL_RE_2 = re.compile(r"([a-z0-9])([A-Z])")
+
+
+def utc_now() -> datetime:
+    """Return current UTC time as a naive datetime (matches TIMESTAMP WITHOUT TIME ZONE)."""
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def _camel_to_snake(name: str) -> str:

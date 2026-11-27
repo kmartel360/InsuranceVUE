@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
+import sqlalchemy as sa
 from sqlalchemy.orm import aliased
 
 import models
@@ -30,12 +31,14 @@ def _date_range(*, month=None, window=None, today=None):
 
 def _confirmed_change_premiums(quote_ids, today):
     totals = defaultdict(lambda: Decimal("0"))
-    changes = models.PolicyRewriteTransaction.query.filter(
-        models.PolicyRewriteTransaction.quote_id.in_(quote_ids),
-        models.PolicyRewriteTransaction.status == "confirmed",
-        models.PolicyRewriteTransaction.transaction_type.in_(("PCH", "PCH_REV")),
-        models.PolicyRewriteTransaction.effective_date <= today,
-    ).all()
+    changes = db.session.execute(
+        sa.select(models.PolicyRewriteTransaction).where(
+            models.PolicyRewriteTransaction.quote_id.in_(quote_ids),
+            models.PolicyRewriteTransaction.status == "confirmed",
+            models.PolicyRewriteTransaction.transaction_type.in_(("PCH", "PCH_REV")),
+            models.PolicyRewriteTransaction.effective_date <= today,
+        )
+    ).scalars().all()
     for row in changes:
         totals[row.quote_id] += Decimal(row.premium or 0)
     return totals
@@ -51,33 +54,43 @@ def list_expiring_terms(writing_user_id, *, month=None, window=None, today=None)
     successor = aliased(models.PolicyRewriteQuote)
     cancellation = aliased(models.PolicyRewriteCancellation)
 
-    rows = db.session.query(
-        models.PolicyRewriteQuote,
-        models.Account,
-        models.InsuranceCompany,
-        models.LineOfBusiness,
-    ).join(
-        models.Account,
-        models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
-    ).outerjoin(
-        models.InsuranceCompany,
-        models.PolicyRewriteQuote.insurance_company_id == models.InsuranceCompany.id,
-    ).outerjoin(
-        models.LineOfBusiness,
-        models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
-    ).filter(
-        models.PolicyRewriteQuote.status == "issued",
-        models.PolicyRewriteQuote.writing_user_id == writing_user_id,
-        models.PolicyRewriteQuote.expiry_date >= range_start,
-        models.PolicyRewriteQuote.expiry_date < range_end,
-        ~db.session.query(successor.id).filter(
-            successor.renewal_of_id == models.PolicyRewriteQuote.id,
-            successor.status == "issued",
-        ).exists(),
-        ~db.session.query(cancellation.id).filter(
-            cancellation.quote_id == models.PolicyRewriteQuote.id,
-            cancellation.restored_at.is_(None),
-        ).exists(),
+    rows = db.session.execute(
+        sa.select(
+            models.PolicyRewriteQuote,
+            models.Account,
+            models.InsuranceCompany,
+            models.LineOfBusiness,
+        )
+        .join(
+            models.Account,
+            models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+        )
+        .outerjoin(
+            models.InsuranceCompany,
+            models.PolicyRewriteQuote.insurance_company_id == models.InsuranceCompany.id,
+        )
+        .outerjoin(
+            models.LineOfBusiness,
+            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
+        )
+        .where(
+            models.PolicyRewriteQuote.status == "issued",
+            models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            models.PolicyRewriteQuote.expiry_date >= range_start,
+            models.PolicyRewriteQuote.expiry_date < range_end,
+            ~sa.exists(
+                sa.select(successor.id).where(
+                    successor.renewal_of_id == models.PolicyRewriteQuote.id,
+                    successor.status == "issued",
+                )
+            ),
+            ~sa.exists(
+                sa.select(cancellation.id).where(
+                    cancellation.quote_id == models.PolicyRewriteQuote.id,
+                    cancellation.restored_at.is_(None),
+                )
+            ),
+        )
     ).all()
 
     change_premiums = _confirmed_change_premiums(

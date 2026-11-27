@@ -1,5 +1,5 @@
 <template>
-  <section class="im-panel overflow-hidden">
+  <section class="im-panel flex flex-col overflow-hidden">
     <!-- Panel header -->
     <div class="im-panel-header">
       <div class="flex items-center gap-2">
@@ -25,7 +25,7 @@
     <!-- Filter strip -->
     <div
       v-if="workQueue"
-      class="flex flex-wrap items-center gap-1.5 border-b border-surface-200 bg-surface-0 px-4 py-2"
+      class="shrink-0 flex flex-wrap items-center gap-1.5 border-b border-surface-200 bg-surface-0 px-4 py-2"
       role="group"
       aria-label="Filter dashboard action queue"
     >
@@ -60,14 +60,14 @@
     </div>
 
     <!-- Body -->
-    <div class="p-4">
+    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col">
       <div v-if="loading && !workQueue" class="space-y-2.5">
         <Skeleton v-for="n in 4" :key="n" height="3rem" />
       </div>
 
       <div
         v-else-if="filteredItems.length === 0"
-        class="py-8 text-center space-y-1.5"
+        class="flex-1 flex flex-col items-center justify-center py-6 text-center space-y-1.5"
       >
         <i class="pi pi-check-circle text-2xl text-emerald-500 block" />
         <p class="m-0 text-sm font-semibold text-surface-800">
@@ -217,19 +217,19 @@
           </div>
         </div>
       </div>
+    </div>
 
-      <!-- Footer expand / link -->
-      <div
-        v-if="filteredItems.length > limit"
-        class="mt-3 flex items-center justify-between border-t border-surface-100 pt-2.5 text-xs"
-      >
-        <span class="text-surface-500">
-          Showing {{ displayedItems.length }} of {{ filteredItems.length }} loaded items
-        </span>
-        <RouterLink :to="fullQueueLink" class="font-medium text-primary hover:underline">
-          View all in To-Do Queue →
-        </RouterLink>
-      </div>
+    <!-- Pinned Footer expand / link -->
+    <div
+      v-if="filteredItems.length > limit"
+      class="shrink-0 flex items-center justify-between border-t border-surface-100 bg-surface-0 px-4 py-2 text-xs"
+    >
+      <span class="text-surface-500">
+        Showing {{ displayedItems.length }} of {{ filteredItems.length }} loaded items
+      </span>
+      <RouterLink :to="fullQueueLink" class="font-medium text-primary hover:underline">
+        View all in To-Do Queue →
+      </RouterLink>
     </div>
   </section>
 </template>

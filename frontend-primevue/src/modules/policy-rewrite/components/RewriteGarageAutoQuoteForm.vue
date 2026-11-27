@@ -28,24 +28,27 @@ import {
 } from "@/services/policyRewriteApi";
 import { formatCurrency } from "@/utils/formatters";
 import PolicyInformationPanel from "./RewritePolicyInformationPanel.vue";
+import RewriteAutoAccidentBenefitsEditor from "./RewriteAutoAccidentBenefitsEditor.vue";
 import {
-  computeGarageAdvancePremiumSum,
+  autoCoverageCatalogueApi,
+  type AutoCoverageCatalogue,
+} from "../services/autoCoverageCatalogueApi";
+import type { AccidentBenefitsOptions } from "../services/autoEditor";
+import {
+  applyAutoOptionsToGarageAb,
   defaultGarageLocation,
   defaultGarageLossRow,
   defaultGarageRemarkRow,
   defaultSection5LocationCoverage,
   defaultSection6LocationCoverage,
-  GARAGE_BENEFIT_CONDITION_OPTIONS,
   GARAGE_BUSINESS_TYPE_OPTIONS,
-  GARAGE_DEDUCTIBLE_PRESETS,
-  GARAGE_INCOME_REPLACEMENT_PRESETS,
-  GARAGE_LIABILITY_LIMIT_PRESETS,
-  GARAGE_MED_REHAB_OPTIONS,
+  GARAGE_DEDUCTIBLE_OPTIONS,
+  GARAGE_LIABILITY_LIMIT_OPTIONS,
   GARAGE_SECTION_5_RATING_BASIS_OPTIONS,
   GARAGE_SECTION_5_SUBSECTION_OPTIONS,
+  garageAbToAutoOptions,
   garageLocationLetter,
   normalizeGarageAutoContract,
-  type GarageAccidentBenefitRow,
   type GarageBusinessType,
   type GarageSection5Subsection,
   type RewriteGarageAutoContract,
@@ -131,6 +134,7 @@ const information = ref<RewritePolicyInformation>({
   ...defaultRewritePolicyInformation(),
   ...props.quote?.policy_information,
 });
+const autoCatalogue = ref<AutoCoverageCatalogue | null>(null);
 const lienholderSuggestions = ref<AdditionalInterest[]>([]);
 const activeTab = ref("policy-information");
 const loadingOptions = ref(false);
@@ -140,9 +144,62 @@ const conflict = ref(false);
 const formError = ref("");
 const optionError = ref("");
 let optionsRequest = 0;
+let catalogueRequest = 0;
 
 const busy = computed(() => saving.value);
 watch(busy, (value) => emit("busy", value), { immediate: true });
+
+// ─── Liability & Deductible Select Options (preserve custom saved values) ────
+
+const liabilityLimitOptions = computed(() => {
+  const current = form.contract.section_1_liability.inclusive_limit;
+  const options: Array<{ label: string; value: number }> = [...GARAGE_LIABILITY_LIMIT_OPTIONS];
+  if (current != null && !options.some((opt) => opt.value === current)) {
+    options.push({ label: formatCurrency(current), value: current });
+    options.sort((a, b) => a.value - b.value);
+  }
+  return options;
+});
+
+const dcpdDeductibleOptions = computed(() => {
+  const current = form.contract.section_4_dcpd.deductible;
+  const options: Array<{ label: string; value: number }> = [...GARAGE_DEDUCTIBLE_OPTIONS];
+  if (current != null && !options.some((opt) => opt.value === current)) {
+    options.push({ label: formatCurrency(current), value: current });
+    options.sort((a, b) => a.value - b.value);
+  }
+  return options;
+});
+
+// ─── Auto Accident Benefits Bridge ───────────────────────────────────────────
+
+const accidentBenefitsOptions = computed<AccidentBenefitsOptions>(() =>
+  garageAbToAutoOptions(form.contract.section_2_accident_benefits),
+);
+
+function updateAccidentBenefits(next: AccidentBenefitsOptions) {
+  applyAutoOptionsToGarageAb(form.contract.section_2_accident_benefits, next);
+}
+
+function patchAccidentBenefits(patch: Partial<AccidentBenefitsOptions>) {
+  const merged: AccidentBenefitsOptions = { ...accidentBenefitsOptions.value, ...patch };
+  applyAutoOptionsToGarageAb(form.contract.section_2_accident_benefits, merged);
+}
+
+async function loadAutoCatalogue() {
+  const effectiveDate = dateToIso(form.startDate);
+  if (!effectiveDate) return;
+  const request = ++catalogueRequest;
+  try {
+    const result = await autoCoverageCatalogueApi.get(effectiveDate, "owned");
+    if (request !== catalogueRequest) return;
+    autoCatalogue.value = result;
+  } catch {
+    if (request === catalogueRequest) autoCatalogue.value = null;
+  }
+}
+
+// ─── Insurer / Agreement Options ─────────────────────────────────────────────
 
 const filteredAgreements = computed(() =>
   lineOfBusinessId.value == null
@@ -166,19 +223,51 @@ const companyChoices = computed(() => {
   return [...choices].map(([id, name]) => ({ id, name }));
 });
 
-const agreementOptions = computed(() =>
-  filteredAgreements.value
-    .filter((item) => companyId.value == null || item.insurance_company_id === companyId.value)
-    .map((item) => ({
-      ...item,
-      disabled: !item.eligible,
-      display: `${item.label ?? "Agreement"} · ${(item.commission_rate * 100).toFixed(2)}%${item.eligible ? "" : " · unavailable"}`,
-    })),
-);
+const quoteFallbackAgreement = computed<PolicyRewriteAgreementOption | null>(() => {
+  const saved = props.quote;
+  if (!saved || saved.commission_agreement_id == null) return null;
+  if (companyId.value != null && saved.insurance_company_id !== companyId.value) return null;
+  if (lineOfBusinessId.value != null && saved.line_of_business_id !== lineOfBusinessId.value) {
+    return null;
+  }
+  const basisCompany = saved.commission_basis?.company;
+  const rawRate = basisCompany?.rate != null ? Number(basisCompany.rate) : null;
+  return {
+    id: saved.commission_agreement_id,
+    insurance_company_id: saved.insurance_company_id,
+    insurance_company_name: saved.insurance_company_name,
+    line_of_business_id: saved.line_of_business_id,
+    line_of_business_name: saved.line_of_business_name,
+    label: basisCompany?.label || "Recorded Agreement",
+    commission_rate: rawRate != null && Number.isFinite(rawRate) ? rawRate : 0,
+    eligible: true,
+    eligibility_error: null,
+  };
+});
+
+const agreementOptions = computed(() => {
+  const base = filteredAgreements.value.filter(
+    (item) => companyId.value == null || item.insurance_company_id === companyId.value,
+  );
+  const fallback = quoteFallbackAgreement.value;
+  const items =
+    fallback && !base.some((item) => item.id === fallback.id) ? [fallback, ...base] : base;
+  return items.map((item) => ({
+    ...item,
+    disabled: !item.eligible,
+    display: `${item.label ?? "Agreement"} · ${(item.commission_rate * 100).toFixed(2)}%${item.eligible ? "" : " · unavailable"}`,
+  }));
+});
 
 const selectedAgreement = computed(
-  () => filteredAgreements.value.find((item) => item.id === agreementId.value) ?? null,
+  () => agreementOptions.value.find((item) => item.id === agreementId.value) ?? null,
 );
+
+watch(agreementId, () => {
+  if (selectedAgreement.value && companyId.value !== selectedAgreement.value.insurance_company_id) {
+    companyId.value = selectedAgreement.value.insurance_company_id;
+  }
+});
 
 const policyInformationDraft = computed<RewritePolicyInformationDraft>({
   get: () => ({
@@ -221,6 +310,7 @@ const policyInformationDraft = computed<RewritePolicyInformationDraft>({
           form.expiryDate = isoToDate(value.expiry_date);
         }
         void loadOptions();
+        void loadAutoCatalogue();
       } else if (value.expiry_date) {
         form.expiryDate = isoToDate(value.expiry_date);
       }
@@ -233,8 +323,6 @@ const policyInformationDraft = computed<RewritePolicyInformationDraft>({
     }
   },
 });
-
-const calculatedAdvanceSum = computed(() => computeGarageAdvancePremiumSum(form.contract));
 
 async function loadOptions() {
   if (props.changeDraft) return;
@@ -271,9 +359,14 @@ async function loadOptions() {
     }
     if (
       agreementId.value != null &&
+      agreementId.value !== quoteFallbackAgreement.value?.id &&
       !filteredAgreements.value.some((item) => item.id === agreementId.value)
     ) {
       agreementId.value = null;
+    }
+    if (agreementId.value == null && companyId.value != null) {
+      const matching = agreementOptions.value.filter((item) => item.eligible);
+      if (matching.length === 1) agreementId.value = matching[0]!.id;
     }
   } catch (cause: unknown) {
     if (request !== optionsRequest) return;
@@ -353,57 +446,6 @@ function toggleSection5Subsection(
     row.subsections_insured.push(subsection);
   } else if (!checked) {
     row.subsections_insured = row.subsections_insured.filter((item) => item !== subsection);
-  }
-}
-
-// ─── Section 2 simple optional benefit rows metadata ─────────────────────────
-
-type SimpleBenefitKey =
-  | "optional_catastrophic_impairment"
-  | "non_earner"
-  | "lost_educational_expenses"
-  | "expenses_of_visitors"
-  | "damage_to_personal_items"
-  | "death"
-  | "funeral"
-  | "dependant_care"
-  | "indexation";
-
-const simpleBenefitRows: Array<{
-  key: SimpleBenefitKey;
-  label: string;
-  hint?: string;
-  defaultLimit?: number;
-}> = [
-  {
-    key: "optional_catastrophic_impairment",
-    label: "Optional Catastrophic Impairment",
-    hint: "Additional $1,000,000 added to Standard or Optional Medical, Rehab & Attendant Care",
-    defaultLimit: 1_000_000,
-  },
-  { key: "non_earner", label: "Non-Earner" },
-  { key: "lost_educational_expenses", label: "Lost Educational Expenses" },
-  { key: "expenses_of_visitors", label: "Expenses of Visitors" },
-  {
-    key: "damage_to_personal_items",
-    label: "Damage to Personal Items",
-    hint: "Clothing, prescription eyewear, dentures, hearing aids, etc.",
-  },
-  { key: "death", label: "Death" },
-  { key: "funeral", label: "Funeral" },
-  { key: "dependant_care", label: "Dependant Care" },
-  { key: "indexation", label: "Indexation (Consumer Price Index)" },
-];
-
-function benefitRow(key: SimpleBenefitKey): GarageAccidentBenefitRow {
-  return form.contract.section_2_accident_benefits[key];
-}
-
-function toggleSimpleBenefit(key: SimpleBenefitKey, checked: boolean, defaultLimit?: number) {
-  const row = benefitRow(key);
-  row.included = checked;
-  if (checked && row.limit == null && defaultLimit != null) {
-    row.limit = defaultLimit;
   }
 }
 
@@ -489,7 +531,15 @@ function buildContractPayload(): RewriteGarageAutoContract {
       full_time_employees: c.business.full_time_employees,
       part_time_employees: c.business.part_time_employees,
     },
-    section_1_liability: { ...c.section_1_liability },
+    section_1_liability: {
+      included: true,
+      inclusive_limit: c.section_1_liability.inclusive_limit,
+      bodily_injury_limit: null,
+      bodily_injury_premium: null,
+      property_damage_limit: null,
+      property_damage_premium: null,
+      advance_premium: c.section_1_liability.advance_premium,
+    },
     section_2_accident_benefits: {
       standard_benefits_included: c.section_2_accident_benefits.standard_benefits_included,
       standard_advance_premium: c.section_2_accident_benefits.standard_advance_premium,
@@ -665,7 +715,10 @@ async function save(action: "draft" | "issue" = "draft") {
   }
 }
 
-onMounted(() => void loadOptions());
+onMounted(() => {
+  void loadOptions();
+  void loadAutoCatalogue();
+});
 </script>
 
 <template>
@@ -756,7 +809,7 @@ onMounted(() => void loadOptions());
 
         <TabPanels>
           <!-- ─── TAB 1: POLICY INFORMATION & OAF 4 APPLICATION HEADER ─────── -->
-          <TabPanel value="policy-information" class="pt-4 space-y-5">
+          <TabPanel value="policy-information" class="pt-4 space-y-4">
             <PolicyInformationPanel
               v-model="policyInformationDraft"
               :account="account"
@@ -770,7 +823,7 @@ onMounted(() => void loadOptions());
               <template v-if="lineOptions.length > 1 && !changeDraft" #line>
                 <div class="flex flex-col gap-1">
                   <label
-                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                    class="text-[11px] font-semibold uppercase tracking-wider text-surface-500 mb-0.5"
                   >
                     Line of Business
                   </label>
@@ -789,7 +842,7 @@ onMounted(() => void loadOptions());
               <template #agreement>
                 <div class="flex flex-col gap-1">
                   <label
-                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                    class="text-[11px] font-semibold uppercase tracking-wider text-surface-500 mb-0.5"
                   >
                     Insurer Agreement
                   </label>
@@ -804,7 +857,7 @@ onMounted(() => void loadOptions());
                     placeholder="Select insurer agreement..."
                     class="w-full"
                   />
-                  <small v-if="selectedAgreement?.eligibility_error" class="text-red-600">
+                  <small v-if="selectedAgreement?.eligibility_error" class="text-red-600 text-xs">
                     {{ selectedAgreement.eligibility_error }}
                   </small>
                 </div>
@@ -812,17 +865,16 @@ onMounted(() => void loadOptions());
             </PolicyInformationPanel>
 
             <!-- OAF 4 Application Header & Policy Period Times -->
-            <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-4">
-              <div>
-                <h3 class="m-0 text-sm font-semibold text-surface-900">
+            <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
+              >
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   OAF 4 Application Details &amp; Policy Period
                 </h3>
-                <p class="m-0 mt-0.5 text-xs text-surface-500">
-                  Header details from Ontario Application for Automobile Insurance — Garage Form
-                  (OAF 4).
-                </p>
+                <span class="text-xs text-surface-500">Ontario Garage Form (AF-122E)</span>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="flex items-center gap-2 pt-5">
                   <Checkbox
                     v-model="form.contract.application.new_policy"
@@ -835,18 +887,22 @@ onMounted(() => void loadOptions());
                 </div>
 
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                  <label
+                    class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                  >
                     Replacing Policy No.
                   </label>
                   <InputText
                     v-model="form.contract.application.replacing_policy_number"
                     placeholder="Prior policy number"
-                    class="w-full"
+                    class="w-full tabular-nums"
                   />
                 </div>
 
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                  <label
+                    class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                  >
                     Language Preferred
                   </label>
                   <div class="flex items-center gap-4 pt-2">
@@ -870,7 +926,9 @@ onMounted(() => void loadOptions());
                 </div>
 
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                  <label
+                    class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                  >
                     From Time (Local)
                   </label>
                   <div class="flex items-center gap-2">
@@ -893,14 +951,18 @@ onMounted(() => void loadOptions());
                 </div>
 
                 <div v-if="!changeDraft" class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                  <label
+                    class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                  >
                     Statement Month
                   </label>
-                  <InputText v-model="form.statementMonth" type="month" class="w-full" />
+                  <InputText v-model="form.statementMonth" type="month" class="w-full tabular-nums" />
                 </div>
 
                 <div v-if="!changeDraft" class="sm:col-span-2 lg:col-span-3 flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                  <label
+                    class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                  >
                     Internal Notes
                   </label>
                   <Textarea v-model="form.notes" rows="2" auto-resize class="w-full" />
@@ -910,19 +972,15 @@ onMounted(() => void loadOptions());
           </TabPanel>
 
           <!-- ─── TAB 2: PREMISES & BUSINESS (ITEMS 1, 3, 4) ───────────────── -->
-          <TabPanel value="premises-business" class="pt-4 space-y-5">
+          <TabPanel value="premises-business" class="pt-4 space-y-4">
             <!-- Item 1: Premises Locations -->
-            <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-4">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 class="m-0 text-sm font-semibold text-surface-900">
-                    1. Business Premises &amp; Other Locations
-                  </h3>
-                  <p class="m-0 mt-0.5 text-xs text-surface-500">
-                    Location (A) is the Full Business Address. Add (B), (C), (D)… for other premises
-                    where business is conducted, showing each building and lot separately.
-                  </p>
-                </div>
+            <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
+              >
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                  1. Business Premises &amp; Other Locations
+                </h3>
                 <Button
                   label="Add Location"
                   icon="pi pi-plus"
@@ -933,12 +991,16 @@ onMounted(() => void loadOptions());
                   @click="addLocation"
                 />
               </div>
+              <div class="p-4 space-y-3">
+                <p class="m-0 text-xs text-surface-500">
+                  Location (A) is the Full Business Address. Add (B), (C), (D)… for other premises
+                  where business is conducted, showing each building and lot separately.
+                </p>
 
-              <div class="space-y-3">
                 <div
                   v-for="(loc, idx) in form.contract.locations"
                   :key="loc.location_id"
-                  class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 space-y-3"
+                  class="rounded-[2px] border border-surface-200 bg-surface-50 p-3.5 space-y-3"
                 >
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
@@ -978,7 +1040,9 @@ onMounted(() => void loadOptions());
 
                   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                     <div class="lg:col-span-2 flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                      <label
+                        class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                      >
                         Street Address *
                       </label>
                       <InputText
@@ -988,25 +1052,33 @@ onMounted(() => void loadOptions());
                       />
                     </div>
                     <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                      <label
+                        class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                      >
                         Unit / Suite
                       </label>
                       <InputText v-model="loc.address2" placeholder="Optional" class="w-full" />
                     </div>
                     <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                      <label
+                        class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                      >
                         City *
                       </label>
                       <InputText v-model="loc.city" placeholder="City" class="w-full" />
                     </div>
                     <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                      <label
+                        class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                      >
                         Province
                       </label>
                       <InputText v-model="loc.province" placeholder="ON" class="w-full" />
                     </div>
                     <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                      <label
+                        class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                      >
                         Postal Code
                       </label>
                       <InputText v-model="loc.postal_code" placeholder="A1A 1A1" class="w-full" />
@@ -1017,729 +1089,253 @@ onMounted(() => void loadOptions());
             </section>
 
             <!-- Item 3: Business Description -->
-            <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-4">
-              <div>
-                <h3 class="m-0 text-sm font-semibold text-surface-900">
+            <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+              <div class="border-b border-surface-200 bg-surface-50 px-4 py-2.5">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   3. Business Operations (Automobiles Used in Connection With)
                 </h3>
-                <p class="m-0 mt-0.5 text-xs text-surface-500">
+              </div>
+              <div class="p-4 space-y-4">
+                <p class="m-0 text-xs text-surface-500">
                   Specify whether automobile dealer, repair garage, service station, storage garage
                   or parking lot and describe all other business conducted at the Item 1 locations.
-                  <strong>NOTE:</strong> This form should not be used for rental or leasing
-                  exposures.
+                  <strong class="text-surface-700">NOTE:</strong> This form should not be used for
+                  rental or leasing exposures.
                 </p>
-              </div>
 
-              <div class="flex flex-wrap gap-x-6 gap-y-2">
-                <label
-                  v-for="opt in GARAGE_BUSINESS_TYPE_OPTIONS"
-                  :key="opt.value"
-                  class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer"
-                >
-                  <Checkbox
-                    :input-id="`biz-${opt.value}`"
-                    binary
-                    :model-value="form.contract.business.business_types.includes(opt.value)"
-                    @update:model-value="toggleBusinessType(opt.value, Boolean($event))"
+                <div class="flex flex-wrap gap-x-6 gap-y-2">
+                  <label
+                    v-for="opt in GARAGE_BUSINESS_TYPE_OPTIONS"
+                    :key="opt.value"
+                    class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer"
+                  >
+                    <Checkbox
+                      :input-id="`biz-${opt.value}`"
+                      binary
+                      :model-value="form.contract.business.business_types.includes(opt.value)"
+                      @update:model-value="toggleBusinessType(opt.value, Boolean($event))"
+                    />
+                    <span>{{ opt.label }}</span>
+                  </label>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <label
+                    class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                  >
+                    Detailed Business Description
+                  </label>
+                  <Textarea
+                    v-model="form.contract.business.description"
+                    rows="3"
+                    auto-resize
+                    placeholder="Describe all business operations conducted at the locations specified in Item 1..."
+                    class="w-full"
                   />
-                  <span>{{ opt.label }}</span>
-                </label>
-              </div>
-
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                  Detailed Business Description
-                </label>
-                <Textarea
-                  v-model="form.contract.business.description"
-                  rows="3"
-                  auto-resize
-                  placeholder="Describe all business operations conducted at the locations specified in Item 1..."
-                  class="w-full"
-                />
+                </div>
               </div>
             </section>
 
             <!-- Item 4: Basis of Rating, Payroll & Employees -->
-            <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-4">
-              <div>
-                <h3 class="m-0 text-sm font-semibold text-surface-900">
+            <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+              <div class="border-b border-surface-200 bg-surface-50 px-4 py-2.5">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   4. Basis of Rating, Payroll &amp; Employees
                 </h3>
-                <p class="m-0 mt-0.5 text-xs text-surface-500">
+              </div>
+              <div class="p-4 space-y-3">
+                <p class="m-0 text-xs text-surface-500">
                   The basis of rating and calculation of the premium payable shall be in accordance
                   with the premium computation statement attached hereto.
                 </p>
-              </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Estimated Total Payroll (Policy Period)
-                  </label>
-                  <InputNumber
-                    v-model="form.contract.business.estimated_total_payroll"
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="0"
-                    class="w-full tabular-nums"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Full-Time Employees (incl. Proprietors &amp; Officers)
-                  </label>
-                  <InputNumber
-                    v-model="form.contract.business.full_time_employees"
-                    :min="0"
-                    :use-grouping="false"
-                    class="w-full tabular-nums"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Part-Time Employees (incl. Proprietors &amp; Officers)
-                  </label>
-                  <InputNumber
-                    v-model="form.contract.business.part_time_employees"
-                    :min="0"
-                    :use-grouping="false"
-                    class="w-full tabular-nums"
-                  />
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Estimated Total Payroll (Policy Period)
+                    </label>
+                    <InputNumber
+                      v-model="form.contract.business.estimated_total_payroll"
+                      mode="currency"
+                      currency="CAD"
+                      locale="en-CA"
+                      :min="0"
+                      :min-fraction-digits="0"
+                      fluid
+                      input-class="tabular-nums"
+                      class="w-full tabular-nums"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Full-Time Employees (incl. Proprietors &amp; Officers)
+                    </label>
+                    <InputNumber
+                      v-model="form.contract.business.full_time_employees"
+                      :min="0"
+                      :use-grouping="false"
+                      fluid
+                      input-class="tabular-nums"
+                      class="w-full tabular-nums"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Part-Time Employees (incl. Proprietors &amp; Officers)
+                    </label>
+                    <InputNumber
+                      v-model="form.contract.business.part_time_employees"
+                      :min="0"
+                      :use-grouping="false"
+                      fluid
+                      input-class="tabular-nums"
+                      class="w-full tabular-nums"
+                    />
+                  </div>
                 </div>
               </div>
             </section>
           </TabPanel>
 
           <!-- ─── TAB 3: LIABILITY & ACCIDENT BENEFITS (SECTIONS 1–4) ──────── -->
-          <TabPanel value="liability-ab" class="pt-4 space-y-5">
-            <!-- Section 1: Third Party Liability -->
-            <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-4">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 class="m-0 text-sm font-semibold text-surface-900">
-                    Section 1 — Third Party Liability
-                  </h3>
-                  <p class="m-0 mt-0.5 text-xs text-surface-500">
-                    Standard mandatory Ontario coverage. Enter an inclusive limit or split Bodily
-                    Injury / Property Damage limits.
-                  </p>
-                </div>
-                <Tag value="Standard Mandatory" severity="success" />
+          <TabPanel value="liability-ab" class="pt-4 space-y-4">
+            <!-- Section 1: Third Party Liability (Single Liability Limit box) -->
+            <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
+              >
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                  Section 1 — Third Party Liability
+                </h3>
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+                >
+                  <span class="h-1.5 w-1.5 shrink-0 bg-emerald-600" />
+                  Standard Mandatory
+                </span>
               </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div class="flex flex-col gap-1.5">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Third Party Inclusive Limit
-                  </label>
-                  <InputNumber
-                    v-model="form.contract.section_1_liability.inclusive_limit"
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="0"
-                    class="w-full tabular-nums"
-                  />
-                  <div class="flex flex-wrap gap-1">
-                    <Button
-                      v-for="preset in GARAGE_LIABILITY_LIMIT_PRESETS"
-                      :key="preset"
-                      :label="`$${preset / 1_000_000}M`"
-                      size="small"
-                      :severity="
-                        form.contract.section_1_liability.inclusive_limit === preset
-                          ? 'primary'
-                          : 'secondary'
-                      "
-                      :outlined="form.contract.section_1_liability.inclusive_limit !== preset"
-                      @click="form.contract.section_1_liability.inclusive_limit = preset"
+              <div class="p-4">
+                <div class="max-w-sm">
+                  <div class="flex flex-col gap-1">
+                    <label
+                      for="garage-liability-limit"
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Third Party Liability Limit
+                    </label>
+                    <Select
+                      input-id="garage-liability-limit"
+                      v-model="form.contract.section_1_liability.inclusive_limit"
+                      :options="liabilityLimitOptions"
+                      option-label="label"
+                      option-value="value"
+                      placeholder="Select liability limit"
+                      class="w-full tabular-nums"
                     />
                   </div>
-                </div>
-
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Bodily Injury Limit (Optional Split)
-                  </label>
-                  <InputNumber
-                    v-model="form.contract.section_1_liability.bodily_injury_limit"
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="0"
-                    class="w-full tabular-nums"
-                  />
-                </div>
-
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Bodily Injury Premium
-                  </label>
-                  <InputNumber
-                    v-model="form.contract.section_1_liability.bodily_injury_premium"
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="2"
-                    class="w-full tabular-nums"
-                  />
-                </div>
-
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Property Damage Limit (Optional Split)
-                  </label>
-                  <InputNumber
-                    v-model="form.contract.section_1_liability.property_damage_limit"
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="0"
-                    class="w-full tabular-nums"
-                  />
-                </div>
-
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Property Damage Premium
-                  </label>
-                  <InputNumber
-                    v-model="form.contract.section_1_liability.property_damage_premium"
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="2"
-                    class="w-full tabular-nums"
-                  />
-                </div>
-
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Section 1 Advance Premium
-                  </label>
-                  <InputNumber
-                    v-model="form.contract.section_1_liability.advance_premium"
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="2"
-                    class="w-full tabular-nums"
-                  />
                 </div>
               </div>
             </section>
 
-            <!-- Section 2: Accident Benefits -->
-            <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-4">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 class="m-0 text-sm font-semibold text-surface-900">
-                    Section 2 — Accident Benefits
-                  </h3>
-                  <p class="m-0 mt-0.5 text-xs text-surface-500">
-                    Standard Statutory Accident Benefits plus Optional and Increased Accident
-                    Benefits (OAF 4 Page 3).
-                  </p>
-                </div>
-                <div class="flex items-center gap-3">
-                  <Tag value="Standard Benefits Included" severity="success" />
-                  <div class="flex items-center gap-2">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                      Standard Advance Premium
-                    </label>
-                    <InputNumber
-                      v-model="form.contract.section_2_accident_benefits.standard_advance_premium"
-                      mode="currency"
-                      currency="CAD"
-                      locale="en-CA"
-                      :min="0"
-                      :min-fraction-digits="2"
-                      class="w-36 tabular-nums"
-                    />
-                  </div>
-                </div>
+            <!-- Section 2: Accident Benefits (Standard Ontario Auto Dropdowns) -->
+            <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
+              >
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                  Section 2 — Accident Benefits
+                </h3>
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+                >
+                  <span class="h-1.5 w-1.5 shrink-0 bg-emerald-600" />
+                  Standard Benefits Included
+                </span>
               </div>
+              <div class="p-4 space-y-4">
+                <p class="m-0 text-xs text-surface-500">
+                  Standard Statutory Accident Benefits are always included under Ontario Garage
+                  Automobile Policy 4. Select any optional or increased Accident Benefits below.
+                </p>
 
-              <div class="overflow-x-auto border border-surface-200 rounded-[2px]">
-                <table class="w-full border-collapse text-sm">
-                  <thead>
-                    <tr class="bg-surface-50 border-b border-surface-200 text-left">
-                      <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500">
-                        Optional / Increased Benefit
-                      </th>
-                      <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 w-52">
-                        Selection / Limit
-                      </th>
-                      <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 w-36">
-                        Premium
-                      </th>
-                      <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 w-36">
-                        Advance Premium
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-surface-100">
-                    <!-- Medical, Rehabilitation & Attendant Care -->
-                    <tr>
-                      <td class="px-3 py-2.5 align-top">
-                        <div class="font-medium text-surface-900">
-                          Medical, Rehabilitation &amp; Attendant Care
-                        </div>
-                        <div class="text-xs text-surface-500">
-                          Supplementary ($130,000 / $1,000,000)
-                        </div>
-                      </td>
-                      <td class="px-3 py-2 align-top space-y-1.5">
-                        <Select
-                          v-model="
-                            form.contract.section_2_accident_benefits.medical_rehab_attendant_care
-                              .option
-                          "
-                          :options="GARAGE_MED_REHAB_OPTIONS"
-                          option-label="label"
-                          option-value="value"
-                          class="w-full"
-                          size="small"
-                        />
-                        <InputNumber
-                          v-if="
-                            form.contract.section_2_accident_benefits.medical_rehab_attendant_care
-                              .option !== 'standard'
-                          "
-                          v-model="
-                            form.contract.section_2_accident_benefits.medical_rehab_attendant_care
-                              .limit
-                          "
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          placeholder="Limit $"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="
-                            form.contract.section_2_accident_benefits.medical_rehab_attendant_care
-                              .premium
-                          "
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="
-                            form.contract.section_2_accident_benefits.medical_rehab_attendant_care
-                              .advance_premium
-                          "
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                    </tr>
-
-                    <!-- Income Replacement -->
-                    <tr>
-                      <td class="px-3 py-2.5 align-top">
-                        <label class="flex items-start gap-2 cursor-pointer">
-                          <Checkbox
-                            v-model="
-                              form.contract.section_2_accident_benefits.income_replacement.included
-                            "
-                            binary
-                            input-id="ab-income-replacement"
-                            class="mt-0.5"
-                          />
-                          <div>
-                            <div class="font-medium text-surface-900">Income Replacement</div>
-                            <div class="text-xs text-surface-500">Up to $ per week</div>
-                          </div>
-                        </label>
-                      </td>
-                      <td class="px-3 py-2 align-top space-y-1.5">
-                        <InputNumber
-                          v-model="
-                            form.contract.section_2_accident_benefits.income_replacement
-                              .weekly_limit
-                          "
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          placeholder="Up to $/wk"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                        <div class="flex flex-wrap gap-1">
-                          <Button
-                            v-for="wk in GARAGE_INCOME_REPLACEMENT_PRESETS"
-                            :key="wk"
-                            :label="`$${wk}`"
-                            size="small"
-                            severity="secondary"
-                            outlined
-                            @click="
-                              form.contract.section_2_accident_benefits.income_replacement.included = true;
-                              form.contract.section_2_accident_benefits.income_replacement.weekly_limit =
-                                wk;
-                            "
-                          />
-                        </div>
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="
-                            form.contract.section_2_accident_benefits.income_replacement.premium
-                          "
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="
-                            form.contract.section_2_accident_benefits.income_replacement
-                              .advance_premium
-                          "
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                    </tr>
-
-                    <!-- Caregiver (with Catastrophic Only / An Impairment) -->
-                    <tr>
-                      <td class="px-3 py-2.5 align-top">
-                        <label class="flex items-start gap-2 cursor-pointer">
-                          <Checkbox
-                            v-model="form.contract.section_2_accident_benefits.caregiver.included"
-                            binary
-                            input-id="ab-caregiver"
-                            class="mt-0.5"
-                          />
-                          <div>
-                            <div class="font-medium text-surface-900">Caregiver</div>
-                            <div class="flex flex-wrap gap-3 mt-1">
-                              <label
-                                v-for="cond in GARAGE_BENEFIT_CONDITION_OPTIONS"
-                                :key="cond.value"
-                                class="flex items-center gap-1.5 text-xs text-surface-700 cursor-pointer"
-                              >
-                                <RadioButton
-                                  v-model="
-                                    form.contract.section_2_accident_benefits.caregiver.condition
-                                  "
-                                  :input-id="`ab-caregiver-${cond.value}`"
-                                  :value="cond.value"
-                                />
-                                <span>{{ cond.label }}</span>
-                              </label>
-                            </div>
-                          </div>
-                        </label>
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="form.contract.section_2_accident_benefits.caregiver.limit"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          placeholder="Limit $"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="form.contract.section_2_accident_benefits.caregiver.premium"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="
-                            form.contract.section_2_accident_benefits.caregiver.advance_premium
-                          "
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                    </tr>
-
-                    <!-- Housekeeping & Home Maintenance (with Catastrophic Only / An Impairment) -->
-                    <tr>
-                      <td class="px-3 py-2.5 align-top">
-                        <label class="flex items-start gap-2 cursor-pointer">
-                          <Checkbox
-                            v-model="
-                              form.contract.section_2_accident_benefits
-                                .housekeeping_home_maintenance.included
-                            "
-                            binary
-                            input-id="ab-housekeeping"
-                            class="mt-0.5"
-                          />
-                          <div>
-                            <div class="font-medium text-surface-900">
-                              Housekeeping &amp; Home Maintenance
-                            </div>
-                            <div class="flex flex-wrap gap-3 mt-1">
-                              <label
-                                v-for="cond in GARAGE_BENEFIT_CONDITION_OPTIONS"
-                                :key="cond.value"
-                                class="flex items-center gap-1.5 text-xs text-surface-700 cursor-pointer"
-                              >
-                                <RadioButton
-                                  v-model="
-                                    form.contract.section_2_accident_benefits
-                                      .housekeeping_home_maintenance.condition
-                                  "
-                                  :input-id="`ab-housekeeping-${cond.value}`"
-                                  :value="cond.value"
-                                />
-                                <span>{{ cond.label }}</span>
-                              </label>
-                            </div>
-                          </div>
-                        </label>
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="
-                            form.contract.section_2_accident_benefits.housekeeping_home_maintenance
-                              .limit
-                          "
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          placeholder="Limit $"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="
-                            form.contract.section_2_accident_benefits.housekeeping_home_maintenance
-                              .premium
-                          "
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="
-                            form.contract.section_2_accident_benefits.housekeeping_home_maintenance
-                              .advance_premium
-                          "
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                    </tr>
-
-                    <!-- Remaining Optional Accident Benefits Rows -->
-                    <tr v-for="item in simpleBenefitRows" :key="item.key">
-                      <td class="px-3 py-2.5 align-top">
-                        <label class="flex items-start gap-2 cursor-pointer">
-                          <Checkbox
-                            :input-id="`ab-${item.key}`"
-                            binary
-                            :model-value="benefitRow(item.key).included"
-                            class="mt-0.5"
-                            @update:model-value="
-                              toggleSimpleBenefit(item.key, Boolean($event), item.defaultLimit)
-                            "
-                          />
-                          <div>
-                            <div class="font-medium text-surface-900">{{ item.label }}</div>
-                            <div v-if="item.hint" class="text-xs text-surface-500">
-                              {{ item.hint }}
-                            </div>
-                          </div>
-                        </label>
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="benefitRow(item.key).limit"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          placeholder="Limit $"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="benefitRow(item.key).premium"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="benefitRow(item.key).advance_premium"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                <RewriteAutoAccidentBenefitsEditor
+                  :model-value="accidentBenefitsOptions"
+                  :catalogue="autoCatalogue"
+                  standalone-opcf48
+                  @update:model-value="updateAccidentBenefits"
+                  @patch="patchAccidentBenefits"
+                />
               </div>
             </section>
 
             <!-- Section 3 & Section 4 -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <h3 class="m-0 text-sm font-semibold text-surface-900">
+              <section
+                class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden"
+              >
+                <div
+                  class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
+                >
+                  <h3
+                    class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                  >
                     Section 3 — Uninsured Automobile Coverage
                   </h3>
-                  <Tag value="Statutory Included" severity="success" />
+                  <span
+                    class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+                  >
+                    <span class="h-1.5 w-1.5 shrink-0 bg-emerald-600" />
+                    Statutory Included
+                  </span>
                 </div>
-                <p class="m-0 text-xs text-surface-500">
-                  Limits are as stated in Section 3 of the policy.
-                </p>
-                <div class="flex flex-col gap-1 max-w-60">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Advance Premium
-                  </label>
-                  <InputNumber
-                    v-model="form.contract.section_3_uninsured_auto.advance_premium"
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="2"
-                    class="w-full tabular-nums"
-                  />
+                <div class="p-4">
+                  <p class="m-0 text-xs text-surface-500">
+                    Limits are as stated in Section 3 of the Ontario Garage Automobile Policy (O.A.P.
+                    4).
+                  </p>
                 </div>
               </section>
 
-              <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <h3 class="m-0 text-sm font-semibold text-surface-900">
+              <section
+                class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden"
+              >
+                <div
+                  class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
+                >
+                  <h3
+                    class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                  >
                     Section 4 — Direct Compensation – Property Damage
                   </h3>
-                  <Tag value="Statutory Included" severity="success" />
+                  <span
+                    class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+                  >
+                    <span class="h-1.5 w-1.5 shrink-0 bg-emerald-600" />
+                    Statutory Included
+                  </span>
                 </div>
-                <p class="m-0 text-xs text-surface-500">
-                  Deductible applicable to each separate automobile. Contains a partial payment of
-                  recovery clause if a deductible is specified.
-                </p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div class="flex flex-col gap-1.5">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                <div class="p-4 space-y-3">
+                  <p class="m-0 text-xs text-surface-500">
+                    Deductible applicable to each separate automobile. Contains a partial payment of
+                    recovery clause if a deductible is specified.
+                  </p>
+                  <div class="flex flex-col gap-1 max-w-xs">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
                       Deductible per Automobile
                     </label>
-                    <InputNumber
+                    <Select
                       v-model="form.contract.section_4_dcpd.deductible"
-                      mode="currency"
-                      currency="CAD"
-                      locale="en-CA"
-                      :min="0"
-                      :min-fraction-digits="0"
-                      class="w-full tabular-nums"
-                    />
-                    <div class="flex flex-wrap gap-1">
-                      <Button
-                        v-for="ded in GARAGE_DEDUCTIBLE_PRESETS"
-                        :key="ded"
-                        :label="`$${ded}`"
-                        size="small"
-                        :severity="
-                          form.contract.section_4_dcpd.deductible === ded ? 'primary' : 'secondary'
-                        "
-                        :outlined="form.contract.section_4_dcpd.deductible !== ded"
-                        @click="form.contract.section_4_dcpd.deductible = ded"
-                      />
-                    </div>
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                      Advance Premium
-                    </label>
-                    <InputNumber
-                      v-model="form.contract.section_4_dcpd.advance_premium"
-                      mode="currency"
-                      currency="CAD"
-                      locale="en-CA"
-                      :min="0"
-                      :min-fraction-digits="2"
+                      :options="dcpdDeductibleOptions"
+                      option-label="label"
+                      option-value="value"
                       class="w-full tabular-nums"
                     />
                   </div>
@@ -1748,324 +1344,166 @@ onMounted(() => void loadOptions());
             </div>
           </TabPanel>
 
-          <!-- ─── TAB 4: OWNED & CUSTOMERS' AUTOS (SECTIONS 5, 6, OEF 81) ──── -->
-          <TabPanel value="owned-customers" class="pt-4 space-y-5">
+          <!-- ─── TAB 4: OWNED & CUSTOMERS' AUTOS (SECTIONS 5, 6, OEF 71/77/81) -->
+          <TabPanel value="owned-customers" class="pt-4 space-y-4">
             <!-- Section 5: Loss of or Damage to Owned Automobiles -->
-            <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-4">
-              <div>
-                <h3 class="m-0 text-sm font-semibold text-surface-900">
+            <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
+              >
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   Section 5 — Loss of or Damage to Owned Automobiles
                 </h3>
-                <p class="m-0 mt-0.5 text-xs text-surface-500">
+                <span
+                  v-if="form.contract.endorsements.oef_71_included"
+                  class="inline-flex items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800"
+                >
+                  <span class="h-1.5 w-1.5 shrink-0 bg-amber-500" />
+                  O.E.F. 71 Excluded
+                </span>
+              </div>
+              <div class="p-4 space-y-4">
+                <p class="m-0 text-xs text-surface-500">
                   This policy contains a partial payment loss clause. The Limit of Liability for
                   each automobile is ACV at time of loss not exceeding actual cost.
                 </p>
-              </div>
 
-              <!-- 5.1.1 Collision or Upset -->
-              <div
-                class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end"
-              >
-                <label class="flex items-center gap-2 text-sm font-medium text-surface-900 cursor-pointer pb-2">
-                  <Checkbox
-                    v-model="form.contract.section_5_owned_automobiles.collision_upset.included"
-                    binary
-                    input-id="sec5-collision"
-                  />
-                  <span>5.1.1 Collision or Upset</span>
-                </label>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Deductible per Separate Automobile
-                  </label>
-                  <InputNumber
-                    v-model="form.contract.section_5_owned_automobiles.collision_upset.deductible"
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="0"
-                    class="w-full tabular-nums"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Advance Premium
-                  </label>
-                  <InputNumber
-                    v-model="
-                      form.contract.section_5_owned_automobiles.collision_upset.advance_premium
-                    "
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="2"
-                    class="w-full tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <!-- Rating Basis for 5.1.2, 5.1.3, 5.1.4 -->
-              <div class="space-y-2">
-                <div class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                  Premium under subsections 5.1.2, 5.1.3 &amp; 5.1.4 calculated on:
-                </div>
-                <div class="flex flex-wrap items-center gap-5">
+                <!-- 5.1.1 Collision or Upset -->
+                <div
+                  class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 grid grid-cols-1 sm:grid-cols-2 gap-4 items-end max-w-2xl"
+                >
                   <label
-                    v-for="basis in GARAGE_SECTION_5_RATING_BASIS_OPTIONS"
-                    :key="basis.value"
-                    class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer"
+                    class="flex items-center gap-2 text-sm font-medium text-surface-900 cursor-pointer pb-2"
                   >
-                    <RadioButton
-                      v-model="form.contract.section_5_owned_automobiles.rating_basis"
-                      :input-id="`sec5-basis-${basis.value}`"
-                      :value="basis.value"
+                    <Checkbox
+                      v-model="form.contract.section_5_owned_automobiles.collision_upset.included"
+                      binary
+                      input-id="sec5-collision"
                     />
-                    <span>{{ basis.label }}</span>
+                    <span>5.1.1 Collision or Upset</span>
                   </label>
-                  <InputText
-                    v-if="form.contract.section_5_owned_automobiles.rating_basis === 'other'"
-                    v-model="form.contract.section_5_owned_automobiles.rating_basis_other"
-                    placeholder="Specify other rating basis"
-                    class="w-64"
-                    size="small"
-                  />
-                </div>
-              </div>
-
-              <!-- Per-Location Subsections Table -->
-              <div class="overflow-x-auto border border-surface-200 rounded-[2px]">
-                <table class="w-full border-collapse text-sm">
-                  <thead>
-                    <tr class="bg-surface-50 border-b border-surface-200 text-left">
-                      <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 min-w-44">
-                        Location (Item 1)
-                      </th>
-                      <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 min-w-64">
-                        Subsections Insured
-                      </th>
-                      <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 w-40">
-                        Limit of Liability
-                      </th>
-                      <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 w-36">
-                        Deductible
-                      </th>
-                      <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 w-36">
-                        Advance Premium
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-surface-100">
-                    <tr
-                      v-for="row in form.contract.section_5_owned_automobiles.location_coverages"
-                      :key="row.location_id"
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
-                      <td class="px-3 py-2.5 align-top font-medium text-surface-900">
-                        {{ locationSummary(row.location_id) }}
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <div class="flex flex-col gap-1">
-                          <label
-                            v-for="sub in GARAGE_SECTION_5_SUBSECTION_OPTIONS"
-                            :key="sub.value"
-                            class="flex items-center gap-1.5 text-xs text-surface-700 cursor-pointer"
-                          >
-                            <Checkbox
-                              :input-id="`sec5-${row.location_id}-${sub.value}`"
-                              binary
-                              :model-value="row.subsections_insured.includes(sub.value)"
-                              @update:model-value="
-                                toggleSection5Subsection(row.location_id, sub.value, Boolean($event))
-                              "
-                            />
-                            <span>{{ sub.label }}</span>
-                          </label>
-                        </div>
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="row.limit_of_liability"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="row.deductible"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                      <td class="px-3 py-2 align-top">
-                        <InputNumber
-                          v-model="row.advance_premium"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
+                      Deductible per Separate Automobile
+                    </label>
+                    <InputNumber
+                      v-model="form.contract.section_5_owned_automobiles.collision_upset.deductible"
+                      mode="currency"
+                      currency="CAD"
+                      locale="en-CA"
+                      :min="0"
+                      :min-fraction-digits="0"
+                      fluid
+                      input-class="tabular-nums"
+                      class="w-full tabular-nums"
+                    />
+                  </div>
+                </div>
 
-            <!-- Section 6: Liability for Damage to a Customer's Automobile -->
-            <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-4">
-              <div>
-                <h3 class="m-0 text-sm font-semibold text-surface-900">
-                  Section 6 — Liability for Damage to a Customer's Automobile
-                </h3>
-                <p class="m-0 mt-0.5 text-xs text-surface-500">
-                  While in the care, custody or control of the applicant (OAF 4 Page 5).
-                </p>
-              </div>
+                <!-- Rating Basis for 5.1.2, 5.1.3, 5.1.4 -->
+                <div class="space-y-2">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                    Premium under subsections 5.1.2, 5.1.3 &amp; 5.1.4 calculated on:
+                  </div>
+                  <div class="flex flex-wrap items-center gap-5">
+                    <label
+                      v-for="basis in GARAGE_SECTION_5_RATING_BASIS_OPTIONS"
+                      :key="basis.value"
+                      class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer"
+                    >
+                      <RadioButton
+                        v-model="form.contract.section_5_owned_automobiles.rating_basis"
+                        :input-id="`sec5-basis-${basis.value}`"
+                        :value="basis.value"
+                      />
+                      <span>{{ basis.label }}</span>
+                    </label>
+                    <InputText
+                      v-if="form.contract.section_5_owned_automobiles.rating_basis === 'other'"
+                      v-model="form.contract.section_5_owned_automobiles.rating_basis_other"
+                      placeholder="Specify other rating basis"
+                      class="w-64"
+                      size="small"
+                    />
+                  </div>
+                </div>
 
-              <!-- 6.1 Collision or Upset -->
-              <div
-                class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
-              >
-                <label class="flex items-center gap-2 text-sm font-medium text-surface-900 cursor-pointer pb-2">
-                  <Checkbox
-                    v-model="form.contract.section_6_customers_automobiles.collision_upset.included"
-                    binary
-                    input-id="sec6-collision"
-                  />
-                  <span>6.1 Collision or Upset</span>
-                </label>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Limit per Customer's Auto
-                  </label>
-                  <InputNumber
-                    v-model="
-                      form.contract.section_6_customers_automobiles.collision_upset
-                        .limit_per_automobile
-                    "
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="0"
-                    class="w-full tabular-nums"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Deductible per Occurrence
-                  </label>
-                  <InputNumber
-                    v-model="
-                      form.contract.section_6_customers_automobiles.collision_upset.deductible
-                    "
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="0"
-                    class="w-full tabular-nums"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Advance Premium
-                  </label>
-                  <InputNumber
-                    v-model="
-                      form.contract.section_6_customers_automobiles.collision_upset.advance_premium
-                    "
-                    mode="currency"
-                    currency="CAD"
-                    locale="en-CA"
-                    :min="0"
-                    :min-fraction-digits="2"
-                    class="w-full tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <!-- 6.4 Specified Perils (excluding open lot theft) -->
-              <div>
-                <div class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
-                  6.4 Specified Perils (excluding open lot theft) — Per Location
-                </div>
+                <!-- Per-Location Subsections Table -->
                 <div class="overflow-x-auto border border-surface-200 rounded-[2px]">
                   <table class="w-full border-collapse text-sm">
                     <thead>
                       <tr class="bg-surface-50 border-b border-surface-200 text-left">
-                        <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 min-w-44">
+                        <th
+                          class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-44"
+                        >
                           Location (Item 1)
                         </th>
-                        <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 w-24">
-                          Included
+                        <th
+                          class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-64"
+                        >
+                          Subsections Insured
                         </th>
-                        <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 w-36">
-                          Max Customers' Autos
+                        <th
+                          class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 w-40"
+                        >
+                          Limit of Liability
                         </th>
-                        <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 w-40">
-                          Limit Any One Occurrence
-                        </th>
-                        <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 w-36">
+                        <th
+                          class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 w-36"
+                        >
                           Deductible
-                        </th>
-                        <th class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-surface-500 w-36">
-                          Advance Premium
                         </th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-surface-100">
                       <tr
-                        v-for="row in form.contract.section_6_customers_automobiles
-                          .specified_perils_locations"
+                        v-for="row in form.contract.section_5_owned_automobiles.location_coverages"
                         :key="row.location_id"
+                        class="hover:bg-surface-50 transition-colors"
                       >
-                        <td class="px-3 py-2 font-medium text-surface-900">
+                        <td class="px-3 py-2.5 align-top font-medium text-surface-900">
                           {{ locationSummary(row.location_id) }}
                         </td>
-                        <td class="px-3 py-2">
-                          <Checkbox
-                            v-model="row.included"
-                            binary
-                            :input-id="`sec6-inc-${row.location_id}`"
-                          />
+                        <td class="px-3 py-2 align-top">
+                          <div class="flex flex-col gap-1">
+                            <label
+                              v-for="sub in GARAGE_SECTION_5_SUBSECTION_OPTIONS"
+                              :key="sub.value"
+                              class="flex items-center gap-1.5 text-xs text-surface-700 cursor-pointer"
+                            >
+                              <Checkbox
+                                :input-id="`sec5-${row.location_id}-${sub.value}`"
+                                binary
+                                :model-value="row.subsections_insured.includes(sub.value)"
+                                @update:model-value="
+                                  toggleSection5Subsection(
+                                    row.location_id,
+                                    sub.value,
+                                    Boolean($event),
+                                  )
+                                "
+                              />
+                              <span>{{ sub.label }}</span>
+                            </label>
+                          </div>
                         </td>
-                        <td class="px-3 py-2">
+                        <td class="px-3 py-2 align-top">
                           <InputNumber
-                            v-model="row.max_customers_automobiles"
-                            :min="0"
-                            :use-grouping="false"
-                            class="w-full tabular-nums"
-                            size="small"
-                          />
-                        </td>
-                        <td class="px-3 py-2">
-                          <InputNumber
-                            v-model="row.limit_any_one_occurrence"
+                            v-model="row.limit_of_liability"
                             mode="currency"
                             currency="CAD"
                             locale="en-CA"
                             :min="0"
                             :min-fraction-digits="0"
+                            fluid
+                            input-class="tabular-nums"
                             class="w-full tabular-nums"
                             size="small"
                           />
                         </td>
-                        <td class="px-3 py-2">
+                        <td class="px-3 py-2 align-top">
                           <InputNumber
                             v-model="row.deductible"
                             mode="currency"
@@ -2073,18 +1511,8 @@ onMounted(() => void loadOptions());
                             locale="en-CA"
                             :min="0"
                             :min-fraction-digits="0"
-                            class="w-full tabular-nums"
-                            size="small"
-                          />
-                        </td>
-                        <td class="px-3 py-2">
-                          <InputNumber
-                            v-model="row.advance_premium"
-                            mode="currency"
-                            currency="CAD"
-                            locale="en-CA"
-                            :min="0"
-                            :min-fraction-digits="2"
+                            fluid
+                            input-class="tabular-nums"
                             class="w-full tabular-nums"
                             size="small"
                           />
@@ -2096,146 +1524,315 @@ onMounted(() => void loadOptions());
               </div>
             </section>
 
+            <!-- Section 6: Liability for Damage to a Customer's Automobile -->
+            <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
+              >
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                  Section 6 — Liability for Damage to a Customer's Automobile
+                </h3>
+                <span class="text-xs text-surface-500">Care, custody or control (OAF 4 p. 5)</span>
+              </div>
+              <div class="p-4 space-y-4">
+                <!-- 6.1 Collision or Upset -->
+                <div
+                  class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"
+                >
+                  <label
+                    class="flex items-center gap-2 text-sm font-medium text-surface-900 cursor-pointer pb-2"
+                  >
+                    <Checkbox
+                      v-model="
+                        form.contract.section_6_customers_automobiles.collision_upset.included
+                      "
+                      binary
+                      input-id="sec6-collision"
+                    />
+                    <span>6.1 Collision or Upset</span>
+                  </label>
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Limit per Customer's Auto
+                    </label>
+                    <InputNumber
+                      v-model="
+                        form.contract.section_6_customers_automobiles.collision_upset
+                          .limit_per_automobile
+                      "
+                      mode="currency"
+                      currency="CAD"
+                      locale="en-CA"
+                      :min="0"
+                      :min-fraction-digits="0"
+                      fluid
+                      input-class="tabular-nums"
+                      class="w-full tabular-nums"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Deductible per Occurrence
+                    </label>
+                    <InputNumber
+                      v-model="
+                        form.contract.section_6_customers_automobiles.collision_upset.deductible
+                      "
+                      mode="currency"
+                      currency="CAD"
+                      locale="en-CA"
+                      :min="0"
+                      :min-fraction-digits="0"
+                      fluid
+                      input-class="tabular-nums"
+                      class="w-full tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                <!-- 6.4 Specified Perils (excluding open lot theft) -->
+                <div>
+                  <div
+                    class="text-[11px] font-semibold uppercase tracking-wider text-surface-500 mb-2"
+                  >
+                    6.4 Specified Perils (excluding open lot theft) — Per Location
+                  </div>
+                  <div class="overflow-x-auto border border-surface-200 rounded-[2px]">
+                    <table class="w-full border-collapse text-sm">
+                      <thead>
+                        <tr class="bg-surface-50 border-b border-surface-200 text-left">
+                          <th
+                            class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-44"
+                          >
+                            Location (Item 1)
+                          </th>
+                          <th
+                            class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 w-24"
+                          >
+                            Included
+                          </th>
+                          <th
+                            class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 w-36"
+                          >
+                            Max Customers' Autos
+                          </th>
+                          <th
+                            class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 w-40"
+                          >
+                            Limit Any One Occurrence
+                          </th>
+                          <th
+                            class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 w-36"
+                          >
+                            Deductible
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-surface-100">
+                        <tr
+                          v-for="row in form.contract.section_6_customers_automobiles
+                            .specified_perils_locations"
+                          :key="row.location_id"
+                          class="hover:bg-surface-50 transition-colors"
+                        >
+                          <td class="px-3 py-2 font-medium text-surface-900">
+                            {{ locationSummary(row.location_id) }}
+                          </td>
+                          <td class="px-3 py-2">
+                            <Checkbox
+                              v-model="row.included"
+                              binary
+                              :input-id="`sec6-inc-${row.location_id}`"
+                            />
+                          </td>
+                          <td class="px-3 py-2">
+                            <InputNumber
+                              v-model="row.max_customers_automobiles"
+                              :min="0"
+                              :use-grouping="false"
+                              fluid
+                              input-class="tabular-nums"
+                              class="w-full tabular-nums"
+                              size="small"
+                            />
+                          </td>
+                          <td class="px-3 py-2">
+                            <InputNumber
+                              v-model="row.limit_any_one_occurrence"
+                              mode="currency"
+                              currency="CAD"
+                              locale="en-CA"
+                              :min="0"
+                              :min-fraction-digits="0"
+                              fluid
+                              input-class="tabular-nums"
+                              class="w-full tabular-nums"
+                              size="small"
+                            />
+                          </td>
+                          <td class="px-3 py-2">
+                            <InputNumber
+                              v-model="row.deductible"
+                              mode="currency"
+                              currency="CAD"
+                              locale="en-CA"
+                              :min="0"
+                              :min-fraction-digits="0"
+                              fluid
+                              input-class="tabular-nums"
+                              class="w-full tabular-nums"
+                              size="small"
+                            />
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <!-- Endorsements (O.E.F. 71, 77, 81), Lienholder & Premium Summary -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-4">
-                <div>
-                  <h3 class="m-0 text-sm font-semibold text-surface-900">
+              <section
+                class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden"
+              >
+                <div class="border-b border-surface-200 bg-surface-50 px-4 py-2.5">
+                  <h3
+                    class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                  >
                     Garage Endorsements (O.E.F. 71 · 77 · 81)
                   </h3>
-                  <p class="m-0 mt-0.5 text-xs text-surface-500">
-                    Select applicable Ontario Garage Automobile Policy endorsements.
-                  </p>
                 </div>
-
-                <!-- O.E.F. 71 -->
-                <div class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 space-y-1.5">
-                  <label class="flex items-start gap-2 text-sm text-surface-900 cursor-pointer">
-                    <Checkbox
-                      v-model="form.contract.endorsements.oef_71_included"
-                      binary
-                      input-id="oef71-included"
-                      class="mt-0.5"
-                    />
-                    <div>
-                      <div class="font-medium">O.E.F. 71 — Excluding Owned Automobiles</div>
-                      <div class="text-xs text-surface-500">
-                        Excludes coverage for automobiles owned by the insured under this policy.
-                      </div>
-                    </div>
-                  </label>
-                </div>
-
-                <!-- O.E.F. 77 -->
-                <div class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 space-y-3">
-                  <label class="flex items-start gap-2 text-sm text-surface-900 cursor-pointer">
-                    <Checkbox
-                      v-model="form.contract.endorsements.oef_77_included"
-                      binary
-                      input-id="oef77-included"
-                      class="mt-0.5"
-                    />
-                    <div>
-                      <div class="font-medium">
-                        O.E.F. 77 — Liability for Comprehensive Damage to a Customer's Automobile
-                      </div>
-                      <div class="text-xs text-surface-500">
-                        Extends Section 6 customer's automobile liability to Comprehensive perils.
-                      </div>
-                    </div>
-                  </label>
-                  <div
-                    v-if="form.contract.endorsements.oef_77_included"
-                    class="grid grid-cols-1 sm:grid-cols-3 gap-3"
-                  >
-                    <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                        Limit
-                      </label>
-                      <InputNumber
-                        v-model="form.contract.endorsements.oef_77_limit"
-                        mode="currency"
-                        currency="CAD"
-                        locale="en-CA"
-                        :min="0"
-                        :min-fraction-digits="0"
-                        class="w-full tabular-nums"
-                        size="small"
-                      />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                        Deductible
-                      </label>
-                      <InputNumber
-                        v-model="form.contract.endorsements.oef_77_deductible"
-                        mode="currency"
-                        currency="CAD"
-                        locale="en-CA"
-                        :min="0"
-                        :min-fraction-digits="0"
-                        class="w-full tabular-nums"
-                        size="small"
-                      />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                        Advance Premium
-                      </label>
-                      <InputNumber
-                        v-model="form.contract.endorsements.oef_77_advance_premium"
-                        mode="currency"
-                        currency="CAD"
-                        locale="en-CA"
-                        :min="0"
-                        :min-fraction-digits="2"
-                        class="w-full tabular-nums"
-                        size="small"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <!-- O.E.F. 81 -->
-                <div class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 space-y-3">
-                  <div class="text-sm font-medium text-surface-900">
-                    O.E.F. 81 — Garage Family Protection Endorsement
-                  </div>
-                  <div class="flex flex-wrap items-center gap-5">
-                    <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
-                      <RadioButton
-                        v-model="form.contract.endorsements.oef_81_included"
-                        input-id="oef81-yes"
-                        :value="true"
-                      />
-                      <span>Yes</span>
-                    </label>
-                    <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
-                      <RadioButton
-                        v-model="form.contract.endorsements.oef_81_included"
-                        input-id="oef81-no"
-                        :value="false"
-                      />
-                      <span>No</span>
-                    </label>
-                  </div>
-
-                  <div v-if="form.contract.endorsements.oef_81_included" class="space-y-3">
-                    <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
+                <div class="p-4 space-y-3">
+                  <!-- O.E.F. 71 -->
+                  <div class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 space-y-1">
+                    <label class="flex items-start gap-2 text-sm text-surface-900 cursor-pointer">
                       <Checkbox
-                        v-model="form.contract.endorsements.oef_81_same_as_section_1"
+                        v-model="form.contract.endorsements.oef_71_included"
                         binary
-                        input-id="oef81-same-sec1"
+                        input-id="oef71-included"
+                        class="mt-0.5"
                       />
-                      <span>Limits are the same as in Section 1</span>
+                      <div>
+                        <div class="font-medium">O.E.F. 71 — Excluding Owned Automobiles</div>
+                        <div class="text-xs text-surface-500">
+                          Excludes coverage for automobiles owned by the insured under this policy.
+                        </div>
+                      </div>
                     </label>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  </div>
+
+                  <!-- O.E.F. 77 -->
+                  <div
+                    class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 space-y-3"
+                  >
+                    <label class="flex items-start gap-2 text-sm text-surface-900 cursor-pointer">
+                      <Checkbox
+                        v-model="form.contract.endorsements.oef_77_included"
+                        binary
+                        input-id="oef77-included"
+                        class="mt-0.5"
+                      />
+                      <div>
+                        <div class="font-medium">
+                          O.E.F. 77 — Liability for Comprehensive Damage to a Customer's Automobile
+                        </div>
+                        <div class="text-xs text-surface-500">
+                          Extends Section 6 customer's automobile liability to Comprehensive perils.
+                        </div>
+                      </div>
+                    </label>
+                    <div
+                      v-if="form.contract.endorsements.oef_77_included"
+                      class="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                    >
+                      <div class="flex flex-col gap-1">
+                        <label
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
+                          Limit
+                        </label>
+                        <InputNumber
+                          v-model="form.contract.endorsements.oef_77_limit"
+                          mode="currency"
+                          currency="CAD"
+                          locale="en-CA"
+                          :min="0"
+                          :min-fraction-digits="0"
+                          fluid
+                          input-class="tabular-nums"
+                          class="w-full tabular-nums"
+                          size="small"
+                        />
+                      </div>
+                      <div class="flex flex-col gap-1">
+                        <label
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
+                          Deductible
+                        </label>
+                        <InputNumber
+                          v-model="form.contract.endorsements.oef_77_deductible"
+                          mode="currency"
+                          currency="CAD"
+                          locale="en-CA"
+                          :min="0"
+                          :min-fraction-digits="0"
+                          fluid
+                          input-class="tabular-nums"
+                          class="w-full tabular-nums"
+                          size="small"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- O.E.F. 81 -->
+                  <div
+                    class="rounded-[2px] border border-surface-200 bg-surface-50 p-3 space-y-3"
+                  >
+                    <div class="text-sm font-medium text-surface-900">
+                      O.E.F. 81 — Garage Family Protection Endorsement
+                    </div>
+                    <div class="flex flex-wrap items-center gap-5">
+                      <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
+                        <RadioButton
+                          v-model="form.contract.endorsements.oef_81_included"
+                          input-id="oef81-yes"
+                          :value="true"
+                        />
+                        <span>Yes</span>
+                      </label>
+                      <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
+                        <RadioButton
+                          v-model="form.contract.endorsements.oef_81_included"
+                          input-id="oef81-no"
+                          :value="false"
+                        />
+                        <span>No</span>
+                      </label>
+                    </div>
+
+                    <div v-if="form.contract.endorsements.oef_81_included" class="space-y-3">
+                      <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
+                        <Checkbox
+                          v-model="form.contract.endorsements.oef_81_same_as_section_1"
+                          binary
+                          input-id="oef81-same-sec1"
+                        />
+                        <span>Limits are the same as in Section 1</span>
+                      </label>
                       <div
                         v-if="!form.contract.endorsements.oef_81_same_as_section_1"
-                        class="flex flex-col gap-1"
+                        class="flex flex-col gap-1 max-w-xs"
                       >
                         <label
-                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                         >
                           O.E.F. 81 Limit
                         </label>
@@ -2246,79 +1843,10 @@ onMounted(() => void loadOptions());
                           locale="en-CA"
                           :min="0"
                           :min-fraction-digits="0"
+                          fluid
+                          input-class="tabular-nums"
                           class="w-full tabular-nums"
                           size="small"
-                        />
-                      </div>
-                      <div class="flex flex-col gap-1">
-                        <label
-                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                        >
-                          O.E.F. 81 Advance Premium
-                        </label>
-                        <InputNumber
-                          v-model="form.contract.endorsements.oef_81_advance_premium"
-                          mode="currency"
-                          currency="CAD"
-                          locale="en-CA"
-                          :min="0"
-                          :min-fraction-digits="2"
-                          class="w-full tabular-nums"
-                          size="small"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="border-t border-surface-200 pt-3 space-y-3">
-                  <h4 class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-500">
-                    Advance Premium Summary
-                  </h4>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                        Minimum Retained Premium
-                      </label>
-                      <InputNumber
-                        v-model="form.contract.premium_summary.minimum_retained_premium"
-                        mode="currency"
-                        currency="CAD"
-                        locale="en-CA"
-                        :min="0"
-                        :min-fraction-digits="2"
-                        class="w-full tabular-nums"
-                      />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                        Total Advance Premium
-                      </label>
-                      <InputNumber
-                        v-model="form.contract.premium_summary.total_advance_premium"
-                        mode="currency"
-                        currency="CAD"
-                        locale="en-CA"
-                        :min="0"
-                        :min-fraction-digits="2"
-                        class="w-full tabular-nums"
-                      />
-                      <div
-                        v-if="calculatedAdvanceSum != null"
-                        class="flex items-center justify-between text-xs text-surface-500"
-                      >
-                        <span class="tabular-nums">
-                          Sum of sections: {{ formatCurrency(calculatedAdvanceSum) }}
-                        </span>
-                        <Button
-                          label="Apply"
-                          text
-                          size="small"
-                          class="!py-0 !px-1 text-xs"
-                          @click="
-                            form.contract.premium_summary.total_advance_premium =
-                              calculatedAdvanceSum
-                          "
                         />
                       </div>
                     </div>
@@ -2326,57 +1854,73 @@ onMounted(() => void loadOptions());
                 </div>
               </section>
 
-              <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-3">
-                <div>
-                  <h3 class="m-0 text-sm font-semibold text-surface-900">
+              <section
+                class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden"
+              >
+                <div class="border-b border-surface-200 bg-surface-50 px-4 py-2.5">
+                  <h3
+                    class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                  >
                     Lienholder / Mortgagee (Sections 4 &amp; 5)
                   </h3>
-                  <p class="m-0 mt-0.5 text-xs text-surface-500">
+                </div>
+                <div class="p-4 space-y-3">
+                  <p class="m-0 text-xs text-surface-500">
                     Name and address of the lienholder or mortgagee to whom, jointly with the
                     applicant, loss under Sections 4 and 5 is payable.
                   </p>
-                </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div class="sm:col-span-2 flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                      Lienholder / Mortgagee Name
-                    </label>
-                    <AutoComplete
-                      v-model="form.contract.lienholder.name"
-                      :suggestions="lienholderSuggestions"
-                      option-label="name"
-                      placeholder="Search directory or type name..."
-                      class="w-full"
-                      input-class="w-full"
-                      @complete="searchLienholders"
-                      @item-select="selectLienholder"
-                    />
-                  </div>
-                  <div class="sm:col-span-2 flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                      Street Address
-                    </label>
-                    <InputText v-model="form.contract.lienholder.address" class="w-full" />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                      City
-                    </label>
-                    <InputText v-model="form.contract.lienholder.city" class="w-full" />
-                  </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                        Province
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="sm:col-span-2 flex flex-col gap-1">
+                      <label
+                        class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                      >
+                        Lienholder / Mortgagee Name
                       </label>
-                      <InputText v-model="form.contract.lienholder.province" class="w-full" />
+                      <AutoComplete
+                        v-model="form.contract.lienholder.name"
+                        :suggestions="lienholderSuggestions"
+                        option-label="name"
+                        placeholder="Search directory or type name..."
+                        class="w-full"
+                        input-class="w-full"
+                        @complete="searchLienholders"
+                        @item-select="selectLienholder"
+                      />
+                    </div>
+                    <div class="sm:col-span-2 flex flex-col gap-1">
+                      <label
+                        class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                      >
+                        Street Address
+                      </label>
+                      <InputText v-model="form.contract.lienholder.address" class="w-full" />
                     </div>
                     <div class="flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                        Postal Code
+                      <label
+                        class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                      >
+                        City
                       </label>
-                      <InputText v-model="form.contract.lienholder.postal_code" class="w-full" />
+                      <InputText v-model="form.contract.lienholder.city" class="w-full" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <div class="flex flex-col gap-1">
+                        <label
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
+                          Province
+                        </label>
+                        <InputText v-model="form.contract.lienholder.province" class="w-full" />
+                      </div>
+                      <div class="flex flex-col gap-1">
+                        <label
+                          class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                        >
+                          Postal Code
+                        </label>
+                        <InputText v-model="form.contract.lienholder.postal_code" class="w-full" />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2385,85 +1929,88 @@ onMounted(() => void loadOptions());
           </TabPanel>
 
           <!-- ─── TAB 5: HISTORY & REMARKS (ITEMS 6, 7, 8) ─────────────────── -->
-          <TabPanel value="history-remarks" class="pt-4 space-y-5">
+          <TabPanel value="history-remarks" class="pt-4 space-y-4">
             <!-- Item 6: Prior Cancellation / Declination -->
-            <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-3">
-              <div>
-                <h3 class="m-0 text-sm font-semibold text-surface-900">
+            <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+              <div class="border-b border-surface-200 bg-surface-50 px-4 py-2.5">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   6. Prior Cancellation, Declination or Refusal to Renew (3 Years)
                 </h3>
-                <p class="m-0 mt-0.5 text-xs text-surface-500">
+              </div>
+              <div class="p-4 space-y-3">
+                <p class="m-0 text-xs text-surface-500">
                   Has any insurer cancelled, declined or refused to renew any insurance related to
                   the business of the applicant within the three years preceding this application?
                 </p>
-              </div>
-              <div class="flex flex-wrap items-center gap-5">
-                <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
-                  <RadioButton
-                    v-model="form.contract.prior_insurance_history.cancelled_declined_refused"
-                    input-id="item6-no"
-                    :value="false"
-                  />
-                  <span>No</span>
-                </label>
-                <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
-                  <RadioButton
-                    v-model="form.contract.prior_insurance_history.cancelled_declined_refused"
-                    input-id="item6-yes"
-                    :value="true"
-                  />
-                  <span>Yes</span>
-                </label>
-              </div>
-              <div
-                v-if="form.contract.prior_insurance_history.cancelled_declined_refused"
-                class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"
-              >
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Name of Insurer
+                <div class="flex flex-wrap items-center gap-5">
+                  <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
+                    <RadioButton
+                      v-model="form.contract.prior_insurance_history.cancelled_declined_refused"
+                      input-id="item6-no"
+                      :value="false"
+                    />
+                    <span>No</span>
                   </label>
-                  <InputText
-                    v-model="form.contract.prior_insurance_history.insurer_name"
-                    class="w-full"
-                  />
+                  <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
+                    <RadioButton
+                      v-model="form.contract.prior_insurance_history.cancelled_declined_refused"
+                      input-id="item6-yes"
+                      :value="true"
+                    />
+                    <span>Yes</span>
+                  </label>
                 </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Policy Number
-                  </label>
-                  <InputText
-                    v-model="form.contract.prior_insurance_history.policy_number"
-                    class="w-full"
-                  />
-                </div>
-                <div class="sm:col-span-2 flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Details
-                  </label>
-                  <Textarea
-                    v-model="form.contract.prior_insurance_history.details"
-                    rows="2"
-                    auto-resize
-                    class="w-full"
-                  />
+                <div
+                  v-if="form.contract.prior_insurance_history.cancelled_declined_refused"
+                  class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"
+                >
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Name of Insurer
+                    </label>
+                    <InputText
+                      v-model="form.contract.prior_insurance_history.insurer_name"
+                      class="w-full"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Policy Number
+                    </label>
+                    <InputText
+                      v-model="form.contract.prior_insurance_history.policy_number"
+                      class="w-full tabular-nums"
+                    />
+                  </div>
+                  <div class="sm:col-span-2 flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Details
+                    </label>
+                    <Textarea
+                      v-model="form.contract.prior_insurance_history.details"
+                      rows="2"
+                      auto-resize
+                      class="w-full"
+                    />
+                  </div>
                 </div>
               </div>
             </section>
 
             <!-- Item 7: 6-Year Losses / Claims History -->
-            <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-3">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 class="m-0 text-sm font-semibold text-surface-900">
-                    7. Accidents, Losses or Claims (Past 6 Years)
-                  </h3>
-                  <p class="m-0 mt-0.5 text-xs text-surface-500">
-                    Particulars of all accidents, losses or claims arising out of the ownership, use
-                    or operation of any automobile by the applicant or in connection with the
-                    business within six years preceding this application.
-                  </p>
-                </div>
+            <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
+              >
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                  7. Accidents, Losses or Claims (Past 6 Years)
+                </h3>
                 <Button
                   label="Add Loss"
                   icon="pi pi-plus"
@@ -2473,251 +2020,294 @@ onMounted(() => void loadOptions());
                   @click="addLossRow"
                 />
               </div>
+              <div class="p-4 space-y-3">
+                <p class="m-0 text-xs text-surface-500">
+                  Particulars of all accidents, losses or claims arising out of the ownership, use
+                  or operation of any automobile by the applicant or in connection with the business
+                  within six years preceding this application.
+                </p>
 
-              <div
-                v-if="form.contract.losses.length === 0"
-                class="text-sm text-surface-500 py-3 text-center border border-dashed border-surface-200 rounded-[2px]"
-              >
-                No losses recorded in the past 6 years.
-              </div>
+                <div
+                  v-if="form.contract.losses.length === 0"
+                  class="text-xs text-surface-500 py-3 text-center border border-dashed border-surface-200 rounded-[2px]"
+                >
+                  No losses recorded in the past 6 years.
+                </div>
 
-              <div v-else class="overflow-x-auto border border-surface-200 rounded-[2px]">
-                <table class="w-full border-collapse text-xs">
-                  <thead>
-                    <tr class="bg-surface-50 border-b border-surface-200 text-left">
-                      <th class="px-2 py-2 font-semibold uppercase tracking-wider text-surface-500 min-w-36">
-                        Loss Date
-                      </th>
-                      <th class="px-2 py-2 font-semibold uppercase tracking-wider text-surface-500 min-w-24">
-                        BI $
-                      </th>
-                      <th class="px-2 py-2 font-semibold uppercase tracking-wider text-surface-500 min-w-24">
-                        PD $
-                      </th>
-                      <th class="px-2 py-2 font-semibold uppercase tracking-wider text-surface-500 min-w-24">
-                        AB $
-                      </th>
-                      <th class="px-2 py-2 font-semibold uppercase tracking-wider text-surface-500 min-w-24">
-                        DC-PD $
-                      </th>
-                      <th class="px-2 py-2 font-semibold uppercase tracking-wider text-surface-500 min-w-24">
-                        UA $
-                      </th>
-                      <th class="px-2 py-2 font-semibold uppercase tracking-wider text-surface-500 min-w-24">
-                        Coll Owned $
-                      </th>
-                      <th class="px-2 py-2 font-semibold uppercase tracking-wider text-surface-500 min-w-24">
-                        Coll Cust. $
-                      </th>
-                      <th class="px-2 py-2 font-semibold uppercase tracking-wider text-surface-500 min-w-24">
-                        Comp/SP Owned $
-                      </th>
-                      <th class="px-2 py-2 font-semibold uppercase tracking-wider text-surface-500 min-w-24">
-                        Comp/SP Cust. $
-                      </th>
-                      <th class="px-2 py-2 font-semibold uppercase tracking-wider text-surface-500 min-w-44">
-                        Particulars
-                      </th>
-                      <th class="px-2 py-2 w-10" />
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-surface-100">
-                    <tr v-for="loss in form.contract.losses" :key="loss.id">
-                      <td class="p-1.5">
-                        <InputText v-model="loss.loss_date" type="date" size="small" class="w-full" />
-                      </td>
-                      <td class="p-1.5">
-                        <InputNumber
-                          v-model="loss.bi_amount"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          size="small"
-                          input-class="w-20 tabular-nums"
-                        />
-                      </td>
-                      <td class="p-1.5">
-                        <InputNumber
-                          v-model="loss.pd_amount"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          size="small"
-                          input-class="w-20 tabular-nums"
-                        />
-                      </td>
-                      <td class="p-1.5">
-                        <InputNumber
-                          v-model="loss.ab_amount"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          size="small"
-                          input-class="w-20 tabular-nums"
-                        />
-                      </td>
-                      <td class="p-1.5">
-                        <InputNumber
-                          v-model="loss.dcpd_amount"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          size="small"
-                          input-class="w-20 tabular-nums"
-                        />
-                      </td>
-                      <td class="p-1.5">
-                        <InputNumber
-                          v-model="loss.ua_amount"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          size="small"
-                          input-class="w-20 tabular-nums"
-                        />
-                      </td>
-                      <td class="p-1.5">
-                        <InputNumber
-                          v-model="loss.coll_owned_amount"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          size="small"
-                          input-class="w-20 tabular-nums"
-                        />
-                      </td>
-                      <td class="p-1.5">
-                        <InputNumber
-                          v-model="loss.coll_customer_amount"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          size="small"
-                          input-class="w-20 tabular-nums"
-                        />
-                      </td>
-                      <td class="p-1.5">
-                        <InputNumber
-                          v-model="loss.comp_sp_owned_amount"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          size="small"
-                          input-class="w-20 tabular-nums"
-                        />
-                      </td>
-                      <td class="p-1.5">
-                        <InputNumber
-                          v-model="loss.comp_sp_customer_amount"
-                          :min="0"
-                          :min-fraction-digits="0"
-                          size="small"
-                          input-class="w-20 tabular-nums"
-                        />
-                      </td>
-                      <td class="p-1.5">
-                        <InputText
-                          v-model="loss.details"
-                          size="small"
-                          placeholder="Details"
-                          class="w-full"
-                        />
-                      </td>
-                      <td class="p-1.5 text-center">
-                        <Button
-                          icon="pi pi-trash"
-                          text
-                          rounded
-                          size="small"
-                          severity="danger"
-                          aria-label="Remove loss row"
-                          @click="removeLossRow(loss.id)"
-                        />
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                <div v-else class="overflow-x-auto border border-surface-200 rounded-[2px]">
+                  <table class="w-full border-collapse text-xs">
+                    <thead>
+                      <tr class="bg-surface-50 border-b border-surface-200 text-left">
+                        <th
+                          class="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-36"
+                        >
+                          Loss Date
+                        </th>
+                        <th
+                          class="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-24"
+                        >
+                          BI $
+                        </th>
+                        <th
+                          class="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-24"
+                        >
+                          PD $
+                        </th>
+                        <th
+                          class="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-24"
+                        >
+                          AB $
+                        </th>
+                        <th
+                          class="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-24"
+                        >
+                          DC-PD $
+                        </th>
+                        <th
+                          class="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-24"
+                        >
+                          UA $
+                        </th>
+                        <th
+                          class="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-24"
+                        >
+                          Coll Owned $
+                        </th>
+                        <th
+                          class="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-24"
+                        >
+                          Coll Cust. $
+                        </th>
+                        <th
+                          class="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-24"
+                        >
+                          Comp/SP Owned $
+                        </th>
+                        <th
+                          class="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-24"
+                        >
+                          Comp/SP Cust. $
+                        </th>
+                        <th
+                          class="px-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500 min-w-44"
+                        >
+                          Particulars
+                        </th>
+                        <th class="px-2 py-2 w-10" />
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-surface-100">
+                      <tr v-for="loss in form.contract.losses" :key="loss.id">
+                        <td class="p-1.5">
+                          <InputText
+                            v-model="loss.loss_date"
+                            type="date"
+                            size="small"
+                            class="w-full tabular-nums"
+                          />
+                        </td>
+                        <td class="p-1.5">
+                          <InputNumber
+                            v-model="loss.bi_amount"
+                            :min="0"
+                            :min-fraction-digits="0"
+                            size="small"
+                            input-class="w-20 tabular-nums"
+                          />
+                        </td>
+                        <td class="p-1.5">
+                          <InputNumber
+                            v-model="loss.pd_amount"
+                            :min="0"
+                            :min-fraction-digits="0"
+                            size="small"
+                            input-class="w-20 tabular-nums"
+                          />
+                        </td>
+                        <td class="p-1.5">
+                          <InputNumber
+                            v-model="loss.ab_amount"
+                            :min="0"
+                            :min-fraction-digits="0"
+                            size="small"
+                            input-class="w-20 tabular-nums"
+                          />
+                        </td>
+                        <td class="p-1.5">
+                          <InputNumber
+                            v-model="loss.dcpd_amount"
+                            :min="0"
+                            :min-fraction-digits="0"
+                            size="small"
+                            input-class="w-20 tabular-nums"
+                          />
+                        </td>
+                        <td class="p-1.5">
+                          <InputNumber
+                            v-model="loss.ua_amount"
+                            :min="0"
+                            :min-fraction-digits="0"
+                            size="small"
+                            input-class="w-20 tabular-nums"
+                          />
+                        </td>
+                        <td class="p-1.5">
+                          <InputNumber
+                            v-model="loss.coll_owned_amount"
+                            :min="0"
+                            :min-fraction-digits="0"
+                            size="small"
+                            input-class="w-20 tabular-nums"
+                          />
+                        </td>
+                        <td class="p-1.5">
+                          <InputNumber
+                            v-model="loss.coll_customer_amount"
+                            :min="0"
+                            :min-fraction-digits="0"
+                            size="small"
+                            input-class="w-20 tabular-nums"
+                          />
+                        </td>
+                        <td class="p-1.5">
+                          <InputNumber
+                            v-model="loss.comp_sp_owned_amount"
+                            :min="0"
+                            :min-fraction-digits="0"
+                            size="small"
+                            input-class="w-20 tabular-nums"
+                          />
+                        </td>
+                        <td class="p-1.5">
+                          <InputNumber
+                            v-model="loss.comp_sp_customer_amount"
+                            :min="0"
+                            :min-fraction-digits="0"
+                            size="small"
+                            input-class="w-20 tabular-nums"
+                          />
+                        </td>
+                        <td class="p-1.5">
+                          <InputText
+                            v-model="loss.details"
+                            size="small"
+                            placeholder="Details"
+                            class="w-full"
+                          />
+                        </td>
+                        <td class="p-1.5 text-center">
+                          <Button
+                            icon="pi pi-trash"
+                            text
+                            rounded
+                            size="small"
+                            severity="danger"
+                            aria-label="Remove loss row"
+                            @click="removeLossRow(loss.id)"
+                          />
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </section>
 
             <!-- Item 8: Most Recent Auto Insurance & Remarks -->
-            <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 space-y-4">
-              <div>
-                <h3 class="m-0 text-sm font-semibold text-surface-900">
+            <section class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+              <div class="border-b border-surface-200 bg-surface-50 px-4 py-2.5">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   8. Applicant's Most Recent Auto Insurance &amp; Remarks
                 </h3>
               </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Insurer
-                  </label>
-                  <InputText v-model="form.contract.recent_auto_insurance.insurer" class="w-full" />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Policy #
-                  </label>
-                  <InputText
-                    v-model="form.contract.recent_auto_insurance.policy_number"
-                    class="w-full"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                    Expiry Date
-                  </label>
-                  <InputText
-                    v-model="form.contract.recent_auto_insurance.expiry_date"
-                    type="date"
-                    class="w-full"
-                  />
-                </div>
-              </div>
-
-              <div class="border-t border-surface-200 pt-3 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <h4 class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-500">
-                    Remarks / Endorsements (e.g. OPCF 77)
-                  </h4>
-                  <Button
-                    label="Add Remark"
-                    icon="pi pi-plus"
-                    size="small"
-                    severity="secondary"
-                    outlined
-                    @click="addRemarkRow"
-                  />
-                </div>
-
-                <div
-                  v-if="form.contract.remarks.length === 0"
-                  class="text-sm text-surface-500 py-2"
-                >
-                  No remarks added.
-                </div>
-
-                <div v-else class="space-y-2">
-                  <div
-                    v-for="remark in form.contract.remarks"
-                    :key="remark.id"
-                    class="grid grid-cols-1 sm:grid-cols-[120px_1fr_auto] gap-2 items-start"
-                  >
+              <div class="p-4 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Insurer
+                    </label>
+                    <InputText v-model="form.contract.recent_auto_insurance.insurer" class="w-full" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Policy #
+                    </label>
                     <InputText
-                      v-model="remark.item_no"
-                      placeholder="Item No."
-                      size="small"
-                      class="w-full"
+                      v-model="form.contract.recent_auto_insurance.policy_number"
+                      class="w-full tabular-nums"
                     />
-                    <Textarea
-                      v-model="remark.text"
-                      rows="1"
-                      auto-resize
-                      placeholder="Remark or endorsement (e.g. OPCF 77)"
-                      class="w-full"
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Expiry Date
+                    </label>
+                    <InputText
+                      v-model="form.contract.recent_auto_insurance.expiry_date"
+                      type="date"
+                      class="w-full tabular-nums"
                     />
+                  </div>
+                </div>
+
+                <div class="border-t border-surface-200 pt-3 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <h4
+                      class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Remarks / Endorsements (e.g. OPCF 77)
+                    </h4>
                     <Button
-                      icon="pi pi-trash"
-                      text
-                      rounded
+                      label="Add Remark"
+                      icon="pi pi-plus"
                       size="small"
-                      severity="danger"
-                      aria-label="Remove remark"
-                      @click="removeRemarkRow(remark.id)"
+                      severity="secondary"
+                      outlined
+                      @click="addRemarkRow"
                     />
+                  </div>
+
+                  <div
+                    v-if="form.contract.remarks.length === 0"
+                    class="text-xs text-surface-500 py-1"
+                  >
+                    No remarks added.
+                  </div>
+
+                  <div v-else class="space-y-2">
+                    <div
+                      v-for="remark in form.contract.remarks"
+                      :key="remark.id"
+                      class="grid grid-cols-1 sm:grid-cols-[120px_1fr_auto] gap-2 items-start"
+                    >
+                      <InputText
+                        v-model="remark.item_no"
+                        placeholder="Item No."
+                        size="small"
+                        class="w-full"
+                      />
+                      <Textarea
+                        v-model="remark.text"
+                        rows="1"
+                        auto-resize
+                        placeholder="Remark or endorsement (e.g. OPCF 77)"
+                        class="w-full"
+                      />
+                      <Button
+                        icon="pi pi-trash"
+                        text
+                        rounded
+                        size="small"
+                        severity="danger"
+                        aria-label="Remove remark"
+                        @click="removeRemarkRow(remark.id)"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>

@@ -3,7 +3,7 @@
 Replaces the legacy Marshmallow ``app/api/schemas.py`` and
 ``app/api/policy_rewrite_intake_schemas.py`` modules while preserving exact
 wire-format compatibility, strict contact/ID validation, and query-count
-gating on Account / PolicyTerm projections.
+gating on Account / Member projections.
 """
 
 from __future__ import annotations

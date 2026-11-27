@@ -676,5 +676,80 @@ def test_dashboard_summary_endpoint_consolidates_user_scoped_rewrite_data(
     assert data["cross_sell"]["items"][0]["missing_line"] == "Home"
     assert any(item["meta"].get("activity_id") == task.id for item in data["work_queue"]["items"])
 
+    # Verify the 7 shortlisted dashboard card payloads
+    assert data["book_snapshot"]["active_policies"] == 2
+    assert data["book_snapshot"]["active_clients"] >= 1
+    assert len(data["top_accounts"]["all"]) == 1
+    assert data["bundling_health"]["total_personal_clients"] == 1
+    assert data["bundling_health"]["auto_only_count"] == 1
+    assert len(data["renewal_wave"]["months"]) == 4
+    assert data["renewal_wave"]["total_count"] >= 1
+    assert data["book_growth"]["d30"]["nbs_count"] >= 1
+    assert data["prospect_pipeline"]["total_active"] >= 1
+    assert data["book_hygiene"]["unreconciled_prior_count"] == 1
+
+
+def test_cross_sell_opportunities_exclude_commercial_accounts_and_commercial_lines(
+    asgi_client, db, auth_headers, test_user,
+):
+    fx = _work_queue_fixture(db, test_user)
+    today = date.today()
+    brokerage = db.session.get(models.Brokerage, test_user.brokerage_id)
+    branch = db.session.get(models.Branch, test_user.branch_id)
+
+    # 1. Personal client with Personal Auto -> included (Pitch Home)
+    fx["make_quote"](number="PERS-AUTO-1", expiry=today + timedelta(days=30))
+
+    # 2. Commercial account with an auto policy -> excluded
+    commercial_acct = make_account(
+        db,
+        brokerage_id=brokerage.id,
+        branch_id=branch.id,
+        writing_user_id=test_user.id,
+        policy_rewrite_enabled=True,
+        customer_type="commercial",
+        name="Acme Contracting Ltd.",
+    )
+    fx["make_quote"](
+        acct=commercial_acct,
+        number="COMM-ACCT-AUTO-1",
+        expiry=today + timedelta(days=15),
+    )
+
+    # 3. Personal account holding a Commercial Auto LOB -> excluded
+    comm_auto_lob = models.LineOfBusiness(
+        name="Commercial Auto",
+        business_segment="commercial",
+        coverage_type="auto",
+    )
+    personal_comm_lob_acct = make_account(
+        db,
+        brokerage_id=brokerage.id,
+        branch_id=branch.id,
+        writing_user_id=test_user.id,
+        policy_rewrite_enabled=True,
+        customer_type="personal",
+        name="Personal With Comm Auto",
+    )
+    db.session.add(comm_auto_lob)
+    db.session.flush()
+    comm_quote = fx["make_quote"](
+        acct=personal_comm_lob_acct,
+        number="COMM-LOB-AUTO-1",
+        expiry=today + timedelta(days=12),
+    )
+    comm_quote.line_of_business_id = comm_auto_lob.id
+    db.session.commit()
+
+    resp = asgi_client.get("/api/policy-rewrite/analytics/dashboard/summary", headers=auth_headers)
+    assert resp.status_code == 200, resp.json()
+    cross_sell = resp.json()["data"]["cross_sell"]
+    codes = [item["customer_code"] for item in cross_sell["items"]]
+    assert cross_sell["total_count"] == 1
+    assert codes == [fx["account"].customer_code]
+    assert commercial_acct.customer_code not in codes
+    assert personal_comm_lob_acct.customer_code not in codes
+
+
 
 

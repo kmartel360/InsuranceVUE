@@ -52,11 +52,6 @@ def test_login_inactive_user_rejected(asgi_client, make_user):
     assert resp.status_code == 401
 
 
-def test_register_is_disabled(asgi_client):
-    resp = asgi_client.post("/api/auth/register", json={})
-    assert resp.status_code == 403
-
-
 def test_verify_and_logout_blacklist_access_token_and_revoke_refresh(asgi_client, test_user):
     login_resp = asgi_client.post(
         "/api/auth/login",
@@ -150,23 +145,6 @@ def test_password_reset_is_single_use_and_revokes_existing_refresh_tokens(asgi_c
         json={"email": "user@example.com", "password": "NewStrongPassword123!"},
     )
     assert new_login.status_code == 200
-
-
-def test_auth_providers_discovery_includes_authlib_oidc_when_configured(asgi_client, monkeypatch):
-    base = asgi_client.get("/api/auth/providers")
-    assert base.status_code == 200
-    ids = [p["id"] for p in base.json()["providers"]]
-    assert "password" in ids
-
-    monkeypatch.setenv("OIDC_ISSUER_URL", "https://sso.example.com/realms/insure")
-    monkeypatch.setenv("OIDC_CLIENT_ID", "insure-web")
-    monkeypatch.setenv("OIDC_CLIENT_SECRET", "super-secret")
-    monkeypatch.setenv("OIDC_PROVIDER_NAME", "Keycloak SSO")
-    with_oidc = asgi_client.get("/api/auth/providers")
-    assert with_oidc.status_code == 200
-    providers = {p["id"]: p for p in with_oidc.json()["providers"]}
-    assert providers["oidc"]["name"] == "Keycloak SSO"
-    assert providers["oidc"]["kind"] == "oidc"
 
 
 def test_auth_rate_limiter_enforces_429_when_enabled(asgi_client, app, monkeypatch):

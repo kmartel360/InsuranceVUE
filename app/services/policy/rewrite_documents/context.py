@@ -8,7 +8,6 @@ import models
 from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError, assigned_office_details
 
-
 _PRIVATE_OR_INTERNAL_KEYS = {
     "account_number",
     "bank_account",
@@ -207,7 +206,6 @@ def document_adapter(line, contract_type):
             (contract_type in {"auto", "home", "garage_auto"} and line.coverage_type == contract_type)
             or (contract_type == "commercial" and line.business_segment == "commercial"
                 and line.coverage_type not in {"auto", "home", "garage_auto"})
-            or (contract_type == "template" and line.coverage_template_id is not None)
             or contract_type == "form"
         )
         if not matches:
@@ -263,7 +261,7 @@ def build_field_catalogue(*, line_of_business_id=None, contract_type=None, form_
 
 def validate_selection_type(selection_type, contract_type):
     allowed = {
-        "policy": {None, "auto", "home", "commercial", "garage_auto", "form", "template"},
+        "policy": {None, "auto", "home", "commercial", "garage_auto", "form"},
         "vehicle": {"auto"},
         "location": {"home", "commercial", "garage_auto", "form"},
     }

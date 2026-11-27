@@ -103,8 +103,8 @@ beforeEach(() => {
       connected: true,
       source: "user",
       connected_at: "2026-11-27T10:00:00Z",
-      text_model: "gemini-2.5-flash",
-      image_model: "gemini-2.5-flash-image",
+      text_model: "gemini-3.8-flash",
+      image_model: "gemini-nano-banana-2.1",
     },
   });
   mocks.listBufferChannels.mockResolvedValue({
@@ -192,7 +192,7 @@ describe("Social Content workspace (Gemini + Buffer Studio)", () => {
     expect(wrapper.text()).toContain("No posts in this view");
     expect(wrapper.text()).toContain("2 channels");
     expect(wrapper.text()).toContain("Safe mode (Publish Now off)");
-    expect(wrapper.text()).toContain("gemini-2.5-flash");
+    expect(wrapper.text()).toContain("gemini-3.8-flash");
   });
 
   it("shows a setup banner when Gemini or Buffer is not connected", async () => {

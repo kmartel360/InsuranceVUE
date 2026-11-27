@@ -218,10 +218,9 @@ def test_asgi_echoes_request_id_and_records_verified_audit_operator(
 
 
 def test_fastapi_asgi_routes_auth_directly(asgi_client, db):
-    """Verify native FastAPI ASGI app serves auth providers and guards verify."""
-    providers = asgi_client.get("/api/auth/providers")
-    assert providers.status_code == 200
-    assert "providers" in providers.json()
+    """Verify native FastAPI ASGI app serves health and guards auth verify."""
+    health = asgi_client.get("/healthz")
+    assert health.status_code == 200
 
     verify = asgi_client.get("/api/auth/verify")
     assert verify.status_code == 401

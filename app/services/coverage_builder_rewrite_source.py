@@ -2,11 +2,12 @@
 
 import re
 
+import sqlalchemy as sa
+
 import models
 from app.extensions import db
 from app.schemas.coverage_builder_rewrite_definitions import PROVINCES
 from app.services import member_service
-
 
 _PROVINCE_ALIASES = {
     "alberta": "AB",
@@ -110,19 +111,35 @@ def build_source_context(customer_code):
     account = db.session.get(models.Account, customer_code)
     if account is None:
         return None
-    links = (
-        models.AccountMemberLink.query.filter_by(customer_code=customer_code, end_date=None)
-        .order_by(models.AccountMemberLink.is_primary.desc(), models.AccountMemberLink.id)
+    links = list(
+        db.session.execute(
+            sa.select(models.AccountMemberLink)
+            .where(
+                models.AccountMemberLink.customer_code == customer_code,
+                models.AccountMemberLink.end_date.is_(None),
+            )
+            .order_by(models.AccountMemberLink.is_primary.desc(), models.AccountMemberLink.id)
+        )
+        .scalars()
         .all()
     )
     links.sort(key=lambda link: _MEMBER_TYPE_ORDER.get(link.member_type, 3))
     member_ids = [link.member_id for link in links]
-    members = {
-        member.id: member
-        for member in models.AccountMember.query.filter(models.AccountMember.id.in_(member_ids)).all()
-    } if member_ids else {}
+    members = (
+        {
+            member.id: member
+            for member in db.session.execute(
+                sa.select(models.AccountMember).where(models.AccountMember.id.in_(member_ids))
+            )
+            .scalars()
+            .all()
+        }
+        if member_ids
+        else {}
+    )
     relationship_labels = {
-        row.code: row.label for row in models.MemberRelationshipType.query.all()
+        row.code: row.label
+        for row in db.session.execute(sa.select(models.MemberRelationshipType)).scalars().all()
     }
 
     serialized = []

@@ -172,13 +172,12 @@ const sections: AdminSection[] = [
   },
   {
     title: "Coverage Forms",
-    description: "Manage reusable components and rewrite coverage forms.",
+    description: "Manage rewrite coverage forms and layout templates.",
     icon: "pi-building-columns",
     headerClass: "bg-orange-50 border-orange-100",
     iconBgClass: "bg-orange-100",
     iconClass: "text-orange-600",
     links: [
-      { label: "Component Library", to: "/admin/component-library", icon: "pi-objects-column" },
       {
         label: "Coverage Builder Rewrite",
         to: "/admin/coverage-builder-rewrite",

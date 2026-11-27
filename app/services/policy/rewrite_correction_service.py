@@ -3,12 +3,18 @@
 from copy import deepcopy
 from decimal import Decimal
 
+import sqlalchemy as sa
+
 import models
 from app.extensions import db
 from app.utils.core.audit import create_audit_log
 from app.utils.core.optimistic_locking import check_version, increment_version
+
 from .rewrite_auto_quote_service import (
-    PolicyRewriteQuoteError, commission_amounts, json_safe, validate_financial_basis,
+    PolicyRewriteQuoteError,
+    commission_amounts,
+    json_safe,
+    validate_financial_basis,
 )
 from .rewrite_change_service import MONEY_FIELDS
 
@@ -49,23 +55,36 @@ def source_key(row):
 def financial_rows(quote, *, lock=False):
     rows = []
     for model in LEDGERS.values():
-        query = model.query.filter_by(quote_id=quote.id).order_by(model.id)
-        rows.extend((query.with_for_update() if lock else query).all())
+        stmt = sa.select(model).where(model.quote_id == quote.id).order_by(model.id)
+        if lock:
+            stmt = stmt.with_for_update()
+        rows.extend(db.session.execute(stmt).scalars().all())
     return rows
 
 
 def draft_renewals(quote, *, lock=False):
-    query = models.PolicyRewriteQuote.query.filter_by(
-        renewal_of_id=quote.id, status="quote",
-    ).order_by(models.PolicyRewriteQuote.id)
-    return (query.with_for_update() if lock else query).all()
+    stmt = (
+        sa.select(models.PolicyRewriteQuote)
+        .where(
+            models.PolicyRewriteQuote.renewal_of_id == quote.id,
+            models.PolicyRewriteQuote.status == "quote",
+        )
+        .order_by(models.PolicyRewriteQuote.id)
+    )
+    if lock:
+        stmt = stmt.with_for_update()
+    return db.session.execute(stmt).scalars().all()
 
 
 def insurer_agreements(quote):
-    rows = models.CommissionCompanyAgreement.query.filter_by(
-        insurance_company_id=quote.insurance_company_id,
-        line_of_business_id=quote.line_of_business_id,
-    ).order_by(models.CommissionCompanyAgreement.id).all()
+    rows = db.session.execute(
+        sa.select(models.CommissionCompanyAgreement)
+        .where(
+            models.CommissionCompanyAgreement.insurance_company_id == quote.insurance_company_id,
+            models.CommissionCompanyAgreement.line_of_business_id == quote.line_of_business_id,
+        )
+        .order_by(models.CommissionCompanyAgreement.id)
+    ).scalars().all()
     return [
         {
             "id": row.id,
@@ -111,11 +130,13 @@ def edit_transaction(quote, ledger, transaction_id, data):
     current_agreement_id = current_company.get("id")
     agreement_changed = agreement_id is not None and agreement_id != current_agreement_id
     if agreement_changed:
-        agreement = models.CommissionCompanyAgreement.query.filter_by(
-            id=agreement_id,
-            insurance_company_id=quote.insurance_company_id,
-            line_of_business_id=quote.line_of_business_id,
-        ).one_or_none()
+        agreement = db.session.execute(
+            sa.select(models.CommissionCompanyAgreement).where(
+                models.CommissionCompanyAgreement.id == agreement_id,
+                models.CommissionCompanyAgreement.insurance_company_id == quote.insurance_company_id,
+                models.CommissionCompanyAgreement.line_of_business_id == quote.line_of_business_id,
+            )
+        ).scalar_one_or_none()
         if agreement is None:
             raise PolicyRewriteQuoteError(
                 "Select a valid insurer commission agreement for this policy's insurer and line of business.",
@@ -203,11 +224,13 @@ def edit_policy_number(quote, data):
     number = data["policy_number"]
     if previous == number:
         raise PolicyRewriteQuoteError("The policy number has not changed.")
-    conflicts = models.PolicyRewriteQuote.query.filter(
-        models.PolicyRewriteQuote.status == "issued",
-        models.PolicyRewriteQuote.policy_number == number,
-        models.PolicyRewriteQuote.id != quote.id,
-    ).all()
+    conflicts = db.session.execute(
+        sa.select(models.PolicyRewriteQuote).where(
+            models.PolicyRewriteQuote.status == "issued",
+            models.PolicyRewriteQuote.policy_number == number,
+            models.PolicyRewriteQuote.id != quote.id,
+        )
+    ).scalars().all()
     if any(_chain_root(other) != _chain_root(quote) for other in conflicts):
         raise PolicyRewriteQuoteError("This policy number belongs to another policy chain.", 409)
     drafts = {row.id: row for row in draft_renewals(quote, lock=True)}

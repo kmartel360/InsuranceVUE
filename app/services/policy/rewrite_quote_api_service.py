@@ -173,14 +173,6 @@ def build_quote_options(
             models.LineOfBusiness.coverage_builder_rewrite_form_id
             == models.CoverageBuilderRewriteForm.id,
         ).where(models.CoverageBuilderRewriteForm.published_version > 0)
-    elif coverage_type == "template":
-        stmt = stmt.join(
-            models.CoverageTemplate,
-            models.LineOfBusiness.coverage_template_id == models.CoverageTemplate.id,
-        ).where(
-            models.CoverageTemplate.is_active.is_(True),
-            models.LineOfBusiness.coverage_builder_rewrite_form_id.is_(None),
-        )
     elif coverage_type == "commercial":
         stmt = stmt.where(
             models.LineOfBusiness.business_segment == "commercial",
@@ -311,12 +303,6 @@ def list_account_quotes(
                 models.LineOfBusiness,
                 models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
             ).where(models.LineOfBusiness.coverage_builder_rewrite_form_id.is_not(None))
-        elif coverage_type == "template":
-            stmt = stmt.where(
-                models.PolicyRewriteQuote.contract_data["template_version_id"]
-                .as_string()
-                .is_not(None)
-            )
         elif coverage_type == "commercial":
             stmt = stmt.join(
                 models.LineOfBusiness,

@@ -1,12 +1,13 @@
 """Accounts, members, links, activities, referrals, email templates, and Google contacts."""
 
-from datetime import date, datetime, timezone
-from decimal import Decimal
+from datetime import date
 
 from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref, declared_attr, validates
+from sqlalchemy.orm import validates
 
+from app.db import utc_now
 from app.extensions import db
+
 from .base import VersionedMixin
 
 
@@ -110,7 +111,9 @@ class Account(VersionedMixin, db.Model):
 
         while True:
             code = str(random.randint(100000, 999999))
-            if not Account.query.filter_by(customer_code=code).first():
+            if not db.session.execute(
+                db.select(Account.customer_code).where(Account.customer_code == code)
+            ).first():
                 return code
 
     @validates('customer_code')
@@ -185,8 +188,8 @@ class AccountMember(VersionedMixin, db.Model):
         db.ForeignKey('google_contact.id', ondelete='SET NULL'),
         nullable=True,
     )
-    created_at    = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at    = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at    = db.Column(db.DateTime, default=utc_now, nullable=False)
+    updated_at    = db.Column(db.DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
     google_contact_rel = db.relationship('GoogleContact', foreign_keys=[google_contact_id])
     policy_insureds    = db.relationship('PolicyInsured', back_populates='member', cascade='all, delete-orphan')
@@ -204,7 +207,7 @@ class AccountMember(VersionedMixin, db.Model):
         the same person can be 'insured' on their own account and 'contact'
         on another. Defaults to 'contact' when there's no active link (e.g.
         a driver-only member)."""
-        active_types = {l.member_type for l in self.account_links if l.end_date is None}
+        active_types = {link.member_type for link in self.account_links if link.end_date is None}
         for t in ('entity', 'insured', 'contact'):
             if t in active_types:
                 return t
@@ -261,8 +264,8 @@ class AccountMemberLink(db.Model):
     relationship  = db.Column(db.String(64),  nullable=True)  # FK code from member_relationship_types
     is_primary    = db.Column(db.Boolean,     default=False, nullable=False)
     end_date      = db.Column(db.Date,        nullable=True)  # NULL = active link
-    created_at    = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at    = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at    = db.Column(db.DateTime, default=utc_now, nullable=False)
+    updated_at    = db.Column(db.DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
     __table_args__ = (
         db.Index(
@@ -360,8 +363,8 @@ class ClientActivity(db.Model):
     reminder_sent = db.Column(db.Boolean, default=False)
     
     # Timestamps
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
     
     # Relationships (backrefs)
     client = db.relationship('Account', backref='activities', foreign_keys=[client_customer_code])
@@ -422,8 +425,8 @@ class EmailTemplate(db.Model):
     subject = db.Column(db.String(256), nullable=False)
     body = db.Column(db.Text, nullable=False)
     is_system = db.Column(db.Boolean, default=False, nullable=False)  # System templates can't be deleted
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
     
     def __repr__(self):
         return f"<EmailTemplate {self.key}: {self.name}>"
@@ -497,8 +500,8 @@ class GoogleContact(db.Model):
         index=True,
     )
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
     # Relationships
     user             = db.relationship('User', foreign_keys=[user_id], backref=db.backref('google_contacts', lazy='dynamic'))
@@ -538,7 +541,7 @@ class GoogleContactClient(db.Model):
     )
     # Optional human label to distinguish context, e.g. "personal" or "business"
     label             = db.Column(db.String(64), nullable=True)
-    created_at        = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at        = db.Column(db.DateTime, default=utc_now, nullable=False)
 
     __table_args__ = (
         db.UniqueConstraint('google_contact_id', 'customer_code', name='uq_gc_client_link'),

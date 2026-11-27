@@ -1297,8 +1297,8 @@ const geminiMeta = ref<GeminiIntegrationStatus>({
   connected: false,
   source: "none",
   connected_at: null,
-  text_model: "gemini-2.5-flash",
-  image_model: "gemini-2.5-flash-image",
+  text_model: "gemini-3.8-flash",
+  image_model: "gemini-nano-banana-2.1",
 });
 const bufferMeta = ref<SocialBufferChannelsData>({
   connected: false,

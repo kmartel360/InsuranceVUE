@@ -1,5 +1,5 @@
 <template>
-  <section class="im-panel overflow-hidden">
+  <section class="im-panel flex flex-col overflow-hidden">
     <div class="im-panel-header">
       <div class="flex items-center gap-2">
         <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
@@ -33,7 +33,7 @@
       </div>
     </div>
 
-    <div class="p-4 space-y-3">
+    <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-3">
       <div v-if="loading" class="space-y-2">
         <Skeleton v-for="n in 3" :key="n" height="2.4rem" />
       </div>
@@ -41,7 +41,7 @@
       <template v-else>
         <div
           v-if="!gcalConnected"
-          class="flex items-center justify-between gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2 text-xs text-surface-600"
+          class="shrink-0 flex items-center justify-between gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2 text-xs text-surface-600"
         >
           <span>Connect Google Calendar to see meetings here.</span>
           <RouterLink
@@ -52,7 +52,10 @@
           </RouterLink>
         </div>
 
-        <div v-if="todayEntries.length === 0 && tomorrowEntries.length === 0" class="py-4 text-center">
+        <div
+          v-if="todayEntries.length === 0 && tomorrowEntries.length === 0"
+          class="flex-1 flex items-center justify-center py-4 text-center"
+        >
           <p class="m-0 text-sm text-surface-500">Clear schedule for today and tomorrow.</p>
         </div>
 

@@ -163,7 +163,7 @@ def list_accounts(
     include_policies = bool({"policies", "policy"} & include_set)
     include_events = bool({"events", "event"} & include_set)
 
-    query: Any = apply_account_visibility(models.Account.query, user)
+    stmt: Any = apply_account_visibility(sa.select(models.Account), user)
 
     # Apply standard filter[field_op]=value query filters
     for key, value in query_params.items():
@@ -171,9 +171,9 @@ def list_accounts(
             # Legacy shorthand filter[active]=true/false
             lowered = value.strip().lower()
             if lowered in ("true", "1", "yes"):
-                query = query.filter(models.Account.active.is_(True))
+                stmt = stmt.where(models.Account.active.is_(True))
             elif lowered in ("false", "0", "no"):
-                query = query.filter(models.Account.active.is_(False))
+                stmt = stmt.where(models.Account.active.is_(False))
     # Apply typed query filters for all operator forms (e.g. filter[active_eq], filter[city_contains])
     non_shorthand = {k: v for k, v in query_params.items() if k != "filter[active]"}
     if non_shorthand:
@@ -184,14 +184,14 @@ def list_accounts(
             ACCOUNT_FILTER_FIELDS,
         )
         if sub_stmt._where_criteria:  # type: ignore[attr-defined]
-            query = query.filter(models.Account.customer_code.in_(sub_stmt))
+            stmt = stmt.where(models.Account.customer_code.in_(sub_stmt))
 
     # Default active-only unless caller explicitly filtered on active (either filter[active] or filter[active_*])
     has_active_filter = any(
         k == "filter[active]" or k.startswith("filter[active_") for k in query_params
     )
     if not has_active_filter:
-        query = query.filter(models.Account.active.is_(True))
+        stmt = stmt.where(models.Account.active.is_(True))
 
     # Custom filter: renewal_window (rewrite policies expiring in next N days)
     today = _today_utc()
@@ -206,7 +206,7 @@ def list_accounts(
                 _QuoteModel.expiry_date >= today,
                 _QuoteModel.expiry_date <= cutoff,
             )
-            query = query.filter(models.Account.customer_code.in_(expiring_rewrite))
+            stmt = stmt.where(models.Account.customer_code.in_(expiring_rewrite))
         except (ValueError, TypeError):
             pass
 
@@ -224,9 +224,9 @@ def list_accounts(
                 .group_by(_QuoteModel.client_customer_code)
                 .subquery()
             )
-            query = query.join(
+            stmt = stmt.join(
                 prem_subq, models.Account.customer_code == prem_subq.c.code
-            ).filter(prem_subq.c.total_premium >= min_premium)
+            ).where(prem_subq.c.total_premium >= min_premium)
         except (ValueError, TypeError):
             pass
 
@@ -250,7 +250,7 @@ def list_accounts(
             _QuoteModel.status == "issued",
             _QuoteModel.line_of_business_id.in_(home_lob_ids),
         )
-        query = query.filter(
+        stmt = stmt.where(
             sa.or_(
                 sa.and_(
                     models.Account.customer_code.in_(has_auto),
@@ -265,14 +265,20 @@ def list_accounts(
 
     sort_field = sort if sort in ACCOUNT_SORT_FIELDS else "name"
     sort_col = getattr(models.Account, sort_field)
-    query = query.order_by(sort_col.desc() if order.lower() == "desc" else sort_col.asc())
+    ordered = stmt.order_by(sort_col.desc() if order.lower() == "desc" else sort_col.asc())
 
     if use_pagination:
         safe_page = max(1, page or 1)
         raw_limit = limit if limit is not None else (per_page if per_page is not None else 50)
         safe_limit = max(1, min(raw_limit, 500))
-        total = int(query.count())
-        items = query.offset((safe_page - 1) * safe_limit).limit(safe_limit).all()
+        total = int(
+            session.execute(sa.select(sa.func.count()).select_from(stmt.subquery())).scalar_one()
+        )
+        items = list(
+            session.execute(ordered.offset((safe_page - 1) * safe_limit).limit(safe_limit))
+            .scalars()
+            .all()
+        )
         serialized = _dump_accounts(
             items,
             many=True,
@@ -293,7 +299,7 @@ def list_accounts(
             },
         }
 
-    items = query.all()
+    items = list(session.execute(ordered).scalars().all())
     serialized = _dump_accounts(
         items,
         many=True,

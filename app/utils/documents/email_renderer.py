@@ -67,24 +67,39 @@ def render_email_template(template_text, client=None, policy=None, insurance_com
             'updated_at': format_date(client.updated_at),
         })
     
-    # Policy fields
+    # Policy fields (PolicyRewriteQuote or preview stub)
     if policy:
+        is_renewal = bool(
+            getattr(policy, 'renewal_of_id', None) is not None
+            or getattr(policy, 'is_renewal', False)
+        )
+        premium = getattr(policy, 'premium', None)
+        latest_premium = getattr(policy, 'latest_premium', None)
+        if latest_premium is None:
+            latest_premium = premium
+        status = getattr(policy, 'status', None)
+        is_active = (status == 'issued') if status is not None else bool(getattr(policy, 'is_active', False))
+        commission_rate = getattr(policy, 'commission_rate', None)
+        statement_month = getattr(policy, 'statement_month', None) or format_date(
+            getattr(policy, 'last_statement_date', None)
+        )
         context.update({
-            'policy_number': policy.policy_number or '',
-            'start_date': format_date(policy.start_date),
-            'expiry_date': format_date(policy.expiry_date),
-            'is_renewal': 'Yes' if policy.is_renewal else 'No',
-            'premium': format_currency(policy.premium),
-            'latest_premium': format_currency(policy.latest_premium),
-            'is_active': 'Yes' if policy.is_active else 'No',
-            'commission_rate': f'{float(policy.commission_rate or 0) * 100:.2f}%' if policy.commission_rate else '',
-            'statement_month': format_date(policy.last_statement_date),
-            'actual_commission': format_currency(policy.actual_commission),
+            'policy_number': getattr(policy, 'policy_number', None) or '',
+            'start_date': format_date(getattr(policy, 'start_date', None)),
+            'expiry_date': format_date(getattr(policy, 'expiry_date', None)),
+            'is_renewal': 'Yes' if is_renewal else 'No',
+            'premium': format_currency(premium),
+            'latest_premium': format_currency(latest_premium),
+            'is_active': 'Yes' if is_active else 'No',
+            'commission_rate': f'{float(commission_rate or 0) * 100:.2f}%' if commission_rate else '',
+            'statement_month': statement_month,
+            'actual_commission': format_currency(getattr(policy, 'actual_commission', None)),
         })
-        
+
         # Add line of business name if available
-        if policy.line_of_business_rel:
-            context['line_of_business'] = policy.line_of_business_rel.name or ''
+        lob = getattr(policy, 'line_of_business_rel', None) or getattr(policy, 'line_of_business', None)
+        if lob is not None:
+            context['line_of_business'] = getattr(lob, 'name', '') or ''
     
     # Insurance Company fields (prefixed to avoid conflicts)
     if insurance_company:

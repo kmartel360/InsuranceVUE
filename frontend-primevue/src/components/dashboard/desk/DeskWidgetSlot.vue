@@ -3,15 +3,21 @@
     class="desk-widget-item"
     :class="editMode ? 'rounded-[2px] ring-1 ring-primary/40' : ''"
     :data-widget-id="widgetId"
+    :data-card-size="size"
   >
     <!-- Crisp v2.0 Drag Handle Bar (only visible in Customize mode) -->
     <div
       v-if="editMode"
-      class="desk-drag-handle flex items-center justify-between gap-2 border border-b-0 border-surface-200 bg-surface-100 px-3 py-1.5 text-xs select-none cursor-grab active:cursor-grabbing"
+      class="desk-drag-handle shrink-0 flex items-center justify-between gap-2 border border-b-0 border-surface-200 bg-surface-100 px-3 py-1.5 text-xs select-none cursor-grab active:cursor-grabbing"
     >
       <div class="flex items-center gap-2 min-w-0">
         <i class="pi pi-bars text-[11px] text-surface-500 shrink-0" aria-hidden="true" />
         <span class="font-semibold text-surface-800 truncate">{{ title }}</span>
+        <span
+          class="rounded-[2px] border border-surface-200 bg-surface-0 px-1.5 py-0.5 text-[10px] font-semibold text-surface-500 shrink-0"
+        >
+          {{ DESK_CARD_SIZE_LABELS[size] }}
+        </span>
         <span class="text-[11px] text-surface-400 hidden sm:inline">Drag to move</span>
       </div>
       <button
@@ -102,8 +108,60 @@
       :breakdown="summary?.book_breakdown ?? null"
       :loading="loadingSummary"
     />
+
+    <DeskBookSnapshotPanel
+      v-else-if="widgetId === 'book-snapshot'"
+      :snapshot="summary?.book_snapshot ?? null"
+      :loading="loadingSummary"
+    />
+
+    <DeskTopAccountsPanel
+      v-else-if="widgetId === 'top-accounts'"
+      :accounts="summary?.top_accounts ?? null"
+      :loading="loadingSummary"
+    />
+
+    <DeskBundlingHealthPanel
+      v-else-if="widgetId === 'bundling-health'"
+      :health="summary?.bundling_health ?? null"
+      :loading="loadingSummary"
+    />
+
+    <DeskRenewalWavePanel
+      v-else-if="widgetId === 'renewal-wave'"
+      :wave="summary?.renewal_wave ?? null"
+      :loading="loadingSummary"
+    />
+
+    <DeskBookGrowthPanel
+      v-else-if="widgetId === 'book-growth'"
+      :growth="summary?.book_growth ?? null"
+      :loading="loadingSummary"
+    />
+
+    <DeskProspectPipelinePanel
+      v-else-if="widgetId === 'prospect-pipeline'"
+      :pipeline="summary?.prospect_pipeline ?? null"
+      :loading="loadingSummary"
+    />
+
+    <DeskBookHygienePanel
+      v-else-if="widgetId === 'book-hygiene'"
+      :hygiene="summary?.book_hygiene ?? null"
+      :loading="loadingSummary"
+    />
   </div>
 </template>
+
+<script lang="ts">
+export type DeskCardSize = "compact" | "standard" | "grow";
+
+export const DESK_CARD_SIZE_LABELS: Record<DeskCardSize, string> = {
+  compact: "Compact",
+  standard: "Standard",
+  grow: "Scrollable",
+};
+</script>
 
 <script setup lang="ts">
 import type { CloseActivityTarget } from "@/components/CloseActivityDialog.vue";
@@ -115,13 +173,20 @@ import type { XDateAction } from "@/services/prospectsApi";
 import type { RecentClientRecord } from "@/utils/recentClients";
 import DeskActionQueue from "./DeskActionQueue.vue";
 import DeskBookBreakdown from "./DeskBookBreakdown.vue";
+import DeskBookGrowthPanel from "./DeskBookGrowthPanel.vue";
+import DeskBookHygienePanel from "./DeskBookHygienePanel.vue";
+import DeskBookSnapshotPanel from "./DeskBookSnapshotPanel.vue";
+import DeskBundlingHealthPanel from "./DeskBundlingHealthPanel.vue";
 import DeskCommissionWatch from "./DeskCommissionWatch.vue";
 import DeskCrossSellPanel from "./DeskCrossSellPanel.vue";
 import DeskMonthlyEarningsPanel from "./DeskMonthlyEarningsPanel.vue";
+import DeskProspectPipelinePanel from "./DeskProspectPipelinePanel.vue";
 import DeskRecentActivity from "./DeskRecentActivity.vue";
 import DeskRecentClients from "./DeskRecentClients.vue";
 import DeskRenewalPulse from "./DeskRenewalPulse.vue";
+import DeskRenewalWavePanel from "./DeskRenewalWavePanel.vue";
 import DeskTodaySchedule from "./DeskTodaySchedule.vue";
+import DeskTopAccountsPanel from "./DeskTopAccountsPanel.vue";
 import DeskWorkInProgress from "./DeskWorkInProgress.vue";
 import DeskYearlyEarningsPanel from "./DeskYearlyEarningsPanel.vue";
 
@@ -136,11 +201,19 @@ export type DeskWidgetId =
   | "commission-watch"
   | "recent-activity"
   | "cross-sell"
-  | "book-breakdown";
+  | "book-breakdown"
+  | "book-snapshot"
+  | "top-accounts"
+  | "bundling-health"
+  | "renewal-wave"
+  | "book-growth"
+  | "prospect-pipeline"
+  | "book-hygiene";
 
 defineProps<{
   widgetId: DeskWidgetId;
   title: string;
+  size: DeskCardSize;
   editMode: boolean;
   summary: DeskDashboardSummary | null;
   loadingSummary: boolean;

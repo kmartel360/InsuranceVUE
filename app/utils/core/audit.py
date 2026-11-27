@@ -1,6 +1,7 @@
 """Audit logging utilities for tracking changes."""
-from datetime import datetime
 import json
+
+from app.db import utc_now
 
 
 def get_operator():
@@ -51,7 +52,7 @@ def create_audit_log(db, operation, entity_type, entity_id, changes=None, note=N
         entity_id=str(entity_id),
         changes=json.dumps(changes) if changes else None,
         note=note,
-        timestamp=datetime.utcnow()
+        timestamp=utc_now()
     )
     
     db.session.add(audit)

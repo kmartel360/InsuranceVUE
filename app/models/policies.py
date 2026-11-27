@@ -1,12 +1,14 @@
 """Core policy identity, terms, transactions, insureds, carriers, and billing ledger."""
 
-from datetime import date, datetime, timezone
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref, declared_attr, validates
+from sqlalchemy.orm import backref as sa_backref
 
+from app.db import utc_now
 from app.extensions import db
+
 from .base import ReconciliationMixin, VersionedMixin
 
 
@@ -113,7 +115,7 @@ class ShortRateCancellationTable(db.Model):
     tiers = db.Column(db.JSON, nullable=False, default=list)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     notes = db.Column(db.Text, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now)
 
     insurance_company = db.relationship("InsuranceCompany", backref=db.backref("short_rate_tables", lazy="dynamic"))
     line_of_business = db.relationship("LineOfBusiness", backref=db.backref("short_rate_tables", lazy="dynamic"))
@@ -141,7 +143,7 @@ class Policy(db.Model):
         db.String(6), db.ForeignKey("account.customer_code"), nullable=False, index=True
     )
     current_term_id = db.Column(db.Integer, db.ForeignKey("policy_term.id", ondelete='SET NULL'), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utc_now)
 
     # Cached display fields (see class docstring) — denormalized from current_term.
     policy_number = db.Column(db.String(64), nullable=True, index=True)
@@ -340,11 +342,14 @@ class PolicyTerm(VersionedMixin, db.Model):
         if cached is not None:
             return cached
         # Use scalar subquery for efficiency (avoids loading the entire relationship)
-        from sqlalchemy import exists
+        from sqlalchemy import exists, select
+
         from .legacy_lines import CommercialPolicyCoverage
-        return db.session.query(
-            exists().where(CommercialPolicyCoverage.policy_id == self.id)
-        ).scalar() or False
+        return bool(
+            db.session.execute(
+                select(exists().where(CommercialPolicyCoverage.policy_id == self.id))
+            ).scalar()
+        )
 
     def latest_commission(self):
         """Return the latest commission for this policy.
@@ -518,8 +523,8 @@ class PolicyTransaction(ReconciliationMixin, db.Model):
 
     notes                   = db.Column(db.Text, nullable=True)
     deleted_at              = db.Column(db.Date, nullable=True)
-    created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at              = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at              = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
     # Relationships
     policy                  = db.relationship('PolicyTerm', backref=sa_backref('transactions', passive_deletes=True), foreign_keys=[policy_id])
@@ -595,7 +600,7 @@ class BillingLedger(db.Model):
     reconciled = db.Column(db.Boolean, nullable=False, default=False)
     notes = db.Column(db.String(512), nullable=True)
     
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     created_by = db.Column(
         db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True
     )

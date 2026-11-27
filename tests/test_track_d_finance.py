@@ -33,8 +33,6 @@ def test_track_d_requires_finance_personal_permission(asgi_client, db, make_user
     assert asgi_client.get("/api/debts", headers=headers).status_code == 403
     assert asgi_client.get("/api/tax-categories", headers=headers).status_code == 403
     assert asgi_client.get("/api/tax-profiles?year=2026", headers=headers).status_code == 403
-    assert asgi_client.get("/api/vehicle-expenses", headers=headers).status_code == 403
-    assert asgi_client.get("/api/home-office-expenses", headers=headers).status_code == 403
 
 
 def test_budgets_crud_monthly_rollover_actuals_copy_year_projection_and_isolation(
@@ -227,85 +225,3 @@ def test_debts_tax_profile_vehicle_and_home_office_crud_and_isolation(
     assert saved_tp.json()["rrsp_contributions"] == 12000.0
     assert asgi_client.delete(f"/api/tax-profiles/{tp_id}", headers=headers_b).status_code == 404
     assert asgi_client.delete(f"/api/tax-profiles/{tp_id}", headers=headers_a).status_code == 200
-
-    # ── Vehicle Expenses & CCA ───────────────────────────────────────────────
-    veh_resp = asgi_client.post(
-        "/api/vehicle-expenses",
-        headers=headers_a,
-        json={
-            "year": 2026,
-            "vehicle_description": "2024 Honda CR-V",
-            "business_km": 15000,
-            "personal_km": 5000,
-            "cca_rate": 0.30,
-            "ucc_beginning": 30000.0,
-            "fuel": 3200.0,
-            "insurance": 1800.0,
-        },
-    )
-    assert veh_resp.status_code == 201, veh_resp.json()
-    veh_id = veh_resp.json()["id"]
-    assert veh_resp.json()["business_percent"] == 75.0
-    assert veh_resp.json()["total_expenses"] == 5000.0
-    assert veh_resp.json()["deductible_expenses"] == 3750.0
-
-    # Duplicate vehicle returns 409
-    assert (
-        asgi_client.post(
-            "/api/vehicle-expenses",
-            headers=headers_a,
-            json={"year": 2026, "vehicle_description": "2024 Honda CR-V"},
-        ).status_code
-        == 409
-    )
-
-    # Half-year CCA calculation: 30000 * 0.30 * 0.5 = 4500; deductible = 4500 * 0.75 = 3375
-    cca_resp = asgi_client.post(
-        f"/api/vehicle-expenses/{veh_id}/calculate-cca",
-        headers=headers_a,
-        json={"half_year_rule": True},
-    )
-    assert cca_resp.status_code == 200
-    assert cca_resp.json()["cca_claimed"] == 4500.0
-    assert cca_resp.json()["deductible_cca"] == 3375.0
-    assert cca_resp.json()["ucc_ending"] == 25500.0
-    assert asgi_client.get(f"/api/vehicle-expenses/{veh_id}", headers=headers_b).status_code == 404
-    assert asgi_client.delete(f"/api/vehicle-expenses/{veh_id}", headers=headers_a).status_code == 204
-
-    # ── Home Office Expenses ─────────────────────────────────────────────────
-    ho_resp = asgi_client.post(
-        "/api/home-office-expenses",
-        headers=headers_a,
-        json={
-            "year": 2026,
-            "home_type": "own",
-            "total_square_feet": 2000.0,
-            "office_square_feet": 250.0,
-            "property_tax": 4000.0,
-            "electricity": 2000.0,
-        },
-    )
-    assert ho_resp.status_code == 201, ho_resp.json()
-    ho_id = ho_resp.json()["id"]
-    assert ho_resp.json()["business_percent"] == 12.5
-    assert ho_resp.json()["total_expenses"] == 6000.0
-    assert ho_resp.json()["deductible_amount"] == 750.0
-
-    assert (
-        asgi_client.post(
-            "/api/home-office-expenses", headers=headers_a, json={"year": 2026}
-        ).status_code
-        == 409
-    )
-    assert (
-        asgi_client.get("/api/home-office-expenses/by-year/2026", headers=headers_a).status_code
-        == 200
-    )
-    assert (
-        asgi_client.get("/api/home-office-expenses/by-year/2026", headers=headers_b).status_code
-        == 404
-    )
-    assert (
-        asgi_client.delete(f"/api/home-office-expenses/{ho_id}", headers=headers_a).status_code
-        == 204
-    )

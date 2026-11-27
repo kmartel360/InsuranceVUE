@@ -393,7 +393,7 @@ def test_business_tax_documents_are_owner_isolated_and_summarized(
     assert up.status_code == 201, up.json()
     receipt_id = up.json()["document"]["id"]
 
-    # Owner sees it in /business/documents, /tax-summary, and /tax-export-data — NOT in /api/documents
+    # Owner sees it in /business/documents and /tax-summary — NOT in /api/documents
     assert asgi_client.get("/api/documents", headers=owner_headers).json()["total"] == 0
     biz_list = asgi_client.get("/api/business/documents?tax_year=2026", headers=owner_headers)
     assert biz_list.status_code == 200
@@ -403,13 +403,6 @@ def test_business_tax_documents_are_owner_isolated_and_summarized(
     assert summary.status_code == 200
     assert summary.json()["grand_total"] == 84.5
     assert summary.json()["total_receipts"] == 1
-
-    export_data = asgi_client.get(
-        "/api/business/tax-export-data?tax_year=2026", headers=owner_headers
-    )
-    assert export_data.status_code == 200
-    assert export_data.json()["grand_total"] == 84.5
-    assert export_data.json()["total_items"] == 1
 
     # Another broker in the SAME branch CANNOT view, download, or delete owner's personal receipt
     assert asgi_client.get(f"/api/documents/{receipt_id}", headers=other_headers).status_code == 404

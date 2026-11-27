@@ -1,11 +1,12 @@
 """Brokerages, branches, commission agreements/calculations, and insurer statements."""
 
-from datetime import date, datetime, timezone
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import backref as sa_backref, declared_attr, validates
+from sqlalchemy.orm import backref as sa_backref
 
+from app.db import utc_now
 from app.extensions import db
 
 
@@ -41,8 +42,8 @@ class Brokerage(db.Model):
     
     # Status
     is_active = db.Column(db.Boolean, nullable=False, default=True, index=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
     
     # Relationships
     branches = db.relationship('Branch', backref='brokerage', lazy='dynamic', foreign_keys='Branch.brokerage_id')
@@ -215,8 +216,8 @@ class CommissionStructure(db.Model):
     
     # Audit
     notes = db.Column(db.Text)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
     created_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'))
     
     # Relationships
@@ -267,10 +268,7 @@ class CommissionStructure(db.Model):
             return False
         
         # Check end date
-        if self.end_date and check_date > self.end_date:
-            return False
-        
-        return True
+        return not (self.end_date and check_date > self.end_date)
 
 
 class CommissionCalculation(db.Model):
@@ -300,7 +298,7 @@ class CommissionCalculation(db.Model):
     override_reason = db.Column(db.Text)
     
     # Audit
-    calculated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    calculated_at = db.Column(db.DateTime, nullable=False, default=utc_now, index=True)
     calculated_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'))
     notes = db.Column(db.Text)
     
@@ -392,8 +390,8 @@ class CommissionCompanyAgreement(db.Model):
     
     # Audit
     notes = db.Column(db.Text)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
     created_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'))
     
     # Relationships
@@ -473,7 +471,7 @@ class BrokerageBranchAgreement(db.Model):
     end_date            = db.Column(db.Date, nullable=True)
     is_active           = db.Column(db.Boolean, nullable=False, default=True)
     notes               = db.Column(db.String(512), nullable=True)
-    created_at          = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at          = db.Column(db.DateTime, nullable=False, default=utc_now)
     created_by          = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'),
                                     nullable=True)
 
@@ -497,9 +495,7 @@ class BrokerageBranchAgreement(db.Model):
             return False
         if self.effective_date and check < self.effective_date:
             return False
-        if self.end_date and check > self.end_date:
-            return False
-        return True
+        return not (self.end_date and check > self.end_date)
 
     def to_dict(self):
         return {
@@ -557,7 +553,7 @@ class UserCommissionAgreement(db.Model):
     # False = negative commission on cancellation is absorbed by branch/brokerage, not clawed back from agent
     allow_chargeback = db.Column(db.Boolean, nullable=False, default=True)
     notes            = db.Column(db.String(512), nullable=True)
-    created_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at       = db.Column(db.DateTime, nullable=False, default=utc_now)
     created_by       = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'),
                                  nullable=True)
 
@@ -575,9 +571,7 @@ class UserCommissionAgreement(db.Model):
             return False
         if self.effective_date and check < self.effective_date:
             return False
-        if self.end_date and check > self.end_date:
-            return False
-        return True
+        return not (self.end_date and check > self.end_date)
 
     def to_dict(self, include_user=False):
         d = {
@@ -627,7 +621,7 @@ class CommissionAllocation(db.Model):
     allow_chargeback    = db.Column(db.Boolean, nullable=False, default=True)
     # Immutable snapshot of agreement rates at calculation time
     agreement_snapshot  = db.Column(db.JSON, nullable=True)
-    calculated_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    calculated_at       = db.Column(db.DateTime, nullable=False, default=utc_now)
     calculated_by       = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
     notes               = db.Column(db.Text, nullable=True)
 
@@ -676,7 +670,7 @@ class InsurerStatement(db.Model):
     file_name    = db.Column(db.String(255), nullable=True)
     notes        = db.Column(db.Text, nullable=True)
 
-    created_at    = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at    = db.Column(db.DateTime, nullable=False, default=utc_now)
     uploaded_by   = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
     reconciled_at = db.Column(db.DateTime, nullable=True)
     reconciled_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
@@ -778,7 +772,7 @@ class StatementItem(db.Model):
     )
 
     notes      = db.Column(db.String(512), nullable=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
     # Relationships
     statement        = db.relationship('InsurerStatement', back_populates='items')
@@ -831,8 +825,8 @@ class EarningsAdjustment(db.Model):
     user_id     = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     branch_id   = db.Column(db.Integer, db.ForeignKey("branches.id", ondelete="SET NULL"), nullable=True, index=True)
     created_by  = db.Column(db.String(200), nullable=True)
-    created_at  = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at  = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at  = db.Column(db.DateTime, default=utc_now)
+    updated_at  = db.Column(db.DateTime, default=utc_now, onupdate=utc_now)
 
     def __repr__(self):
         return f"<EarningsAdjustment {self.payment_month} {self.amount}>"

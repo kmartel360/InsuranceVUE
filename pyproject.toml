@@ -3,7 +3,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 line-length = 120
 
 [tool.ruff.lint]
@@ -33,13 +33,32 @@ include = [
     "app/services/catalog",
     "app/services/commissions/agreement_service.py",
     "app/services/commissions/earnings_adjustment_service.py",
+    "app/services/coverage_builder_rewrite.py",
+    "app/services/coverage_builder_rewrite_forms.py",
+    "app/services/coverage_builder_rewrite_pages.py",
+    "app/services/coverage_builder_rewrite_source.py",
     "app/services/crm",
+    "app/services/earnings_reporting.py",
+    "app/services/merge_service.py",
     "app/services/organizations",
+    "app/services/policy/rewrite_analytics.py",
+    "app/services/policy/rewrite_auto_quote_service.py",
+    "app/services/policy/rewrite_change_service.py",
+    "app/services/policy/rewrite_documents/auto_generation.py",
+    "app/services/policy/rewrite_documents/liability_slips.py",
+    "app/services/policy/rewrite_prospect_intake.py",
     "app/services/policy/rewrite_quote_api_service.py",
+    "app/services/policy/rewrite_renewal_service.py",
+    "app/services/policy/rewrite_rollout.py",
     "app/services/redis_client.py",
     "app/services/system_settings_service.py",
+    "app/services/test_account_reset_service.py",
     "app/validation",
+    "app/utils/core/audit.py",
     "app/utils/core/optimistic_locking.py",
+    "app/utils/core/settings_service.py",
+    "app/utils/documents/field_resolver.py",
+    "app/utils/documents/file_storage.py",
     "app/utils/uploads.py",
     "scripts/export_openapi.py",
 ]
