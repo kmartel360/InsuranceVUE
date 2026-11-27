@@ -1201,11 +1201,15 @@ const bundleCoverageOptions = computed(() =>
 
 watch(
   () => props.companyId,
-  () => void loadData(),
+  (companyId) => {
+    if (!Number.isInteger(companyId) || companyId <= 0) return;
+    void loadData();
+  },
   { immediate: true },
 );
 
 async function loadData() {
+  if (!Number.isInteger(props.companyId) || props.companyId <= 0) return;
   const request = ++loadSequence;
   loading.value = true;
   error.value = "";

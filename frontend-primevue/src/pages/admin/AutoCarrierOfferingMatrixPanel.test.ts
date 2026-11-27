@@ -357,4 +357,13 @@ describe("AutoCarrierOfferingMatrixPanel", () => {
     await flushPromises();
     expect(wrapper.text()).toContain("Third-Party Liability (BI/PD)");
   });
+
+  it("ignores invalid or NaN companyId transitions during route teardown", async () => {
+    await mountPanel();
+    expect(mocks.getForCompany).toHaveBeenCalledTimes(1);
+
+    await wrapper.setProps({ companyId: Number.NaN });
+    await flushPromises();
+    expect(mocks.getForCompany).toHaveBeenCalledTimes(1);
+  });
 });

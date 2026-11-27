@@ -405,14 +405,14 @@
           <!-- ─── Short Rate Tables Tab ───────────────────────────────────── -->
           <TabPanel v-if="isAdmin" value="short-rate">
             <div class="mt-2">
-              <ShortRateTablesPanel :insuranceCompanyId="companyId" :lobOptions="lobOptions" />
+              <ShortRateTablesPanel :insuranceCompanyId="company.id" :lobOptions="lobOptions" />
             </div>
           </TabPanel>
 
-          <!-- ─── Auto Offerings Prototype Tab ──────────────────────────── -->
+          <!-- ─── Auto Offerings Tab ──────────────────────────────────────── -->
           <TabPanel v-if="isAdmin" value="auto-offerings">
             <div class="mt-2">
-              <AutoCarrierOfferingMatrixPanel :company-id="companyId" />
+              <AutoCarrierOfferingMatrixPanel :company-id="company.id" />
             </div>
           </TabPanel>
         </TabPanels>
