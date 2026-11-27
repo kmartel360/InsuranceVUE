@@ -1,36 +1,41 @@
 <template>
-  <div class="p-4 md:p-5 space-y-5">
-    <!-- ── Top Header + Quick Actions + A/B Switcher ───────────────────────── -->
+  <div class="space-y-4">
+    <!-- ── Top Header + Quick Actions + Variant Switcher ──────────────────── -->
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="space-y-0.5">
         <div class="flex items-center gap-2.5 flex-wrap">
-          <h2 class="m-0 text-xl font-semibold text-surface-900">My Desk</h2>
-          <div class="inline-flex rounded-lg border border-surface-200 bg-surface-0 p-0.5 text-xs">
+          <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">My Desk</h2>
+          <div
+            class="inline-flex rounded border border-surface-200 bg-surface-100 p-0.5 text-xs"
+            role="group"
+            aria-label="Dashboard layout variant"
+          >
             <button
               type="button"
-              class="rounded-md bg-surface-700 px-2.5 py-1 font-semibold text-white border-0 cursor-default"
+              class="rounded-[2px] bg-surface-0 px-2.5 py-0.5 font-semibold text-surface-900 border-0 cursor-default"
+              aria-pressed="true"
             >
               New Desk
             </button>
             <button
               type="button"
-              class="rounded-md bg-transparent px-2.5 py-1 font-medium text-surface-600 hover:text-surface-900 border-0 cursor-pointer"
+              class="rounded-[2px] bg-transparent px-2.5 py-0.5 font-medium text-surface-500 hover:text-surface-900 border-0 cursor-pointer transition-colors"
+              aria-pressed="false"
               @click="emit('switch-classic')"
             >
               Classic
             </button>
           </div>
         </div>
-        <p class="m-0 text-sm text-surface-500">{{ todayHeading }}</p>
+        <p class="m-0 text-xs text-surface-500">{{ todayHeading }}</p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
         <Button
           label="Client"
           icon="pi pi-plus"
           size="small"
-          severity="secondary"
-          outlined
+          class="h-8!"
           @click="showAddClientDialog = true"
         />
         <Button
@@ -39,6 +44,7 @@
           size="small"
           severity="secondary"
           outlined
+          class="h-8!"
           @click="showAddProspectDialog = true"
         />
         <Button
@@ -47,6 +53,7 @@
           size="small"
           severity="secondary"
           outlined
+          class="h-8!"
           @click="openNewActivity"
         />
         <Button
@@ -56,14 +63,15 @@
           size="small"
           severity="secondary"
           outlined
+          class="h-8!"
           @click="openCreateGcalEvent"
         />
         <Button
           icon="pi pi-refresh"
           size="small"
           severity="secondary"
-          text
-          rounded
+          outlined
+          class="h-8! w-8!"
           :loading="loadingSummary"
           aria-label="Refresh desk"
           @click="refreshAll"
@@ -87,9 +95,9 @@
     />
 
     <!-- ── Zone 2: Asymmetric 2-Column Operational Workspace ──────────────── -->
-    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
       <!-- Left (Primary Action & Pipeline): 8/12 cols -->
-      <div class="xl:col-span-8 space-y-5">
+      <div class="xl:col-span-8 space-y-4">
         <DeskActionQueue
           :work-queue="summary?.work_queue ?? null"
           :loading="loadingSummary"
@@ -107,7 +115,7 @@
       </div>
 
       <!-- Right (My Day & Numbers): 4/12 cols -->
-      <div class="xl:col-span-4 space-y-5">
+      <div class="xl:col-span-4 space-y-4">
         <DeskTodaySchedule
           :gcal-connected="gcalConnected"
           :gcal-events="gcalEvents"
@@ -128,7 +136,7 @@
     </div>
 
     <!-- ── Zone 3: Operational Review Cards (2x2 Grid) ───────────────────── -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       <DeskWorkInProgress
         :wip="summary?.work_in_progress ?? null"
         :loading="loadingSummary"

@@ -1,70 +1,78 @@
 <template>
-  <section class="rounded-xl border border-surface-200 bg-surface-0 p-4 space-y-3">
-    <div class="flex items-center justify-between gap-2">
-      <div>
-        <h3 class="m-0 text-sm font-semibold uppercase tracking-wider text-surface-700">
+  <section class="im-panel overflow-hidden">
+    <div class="im-panel-header">
+      <div class="min-w-0">
+        <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Recent Book Activity
         </h3>
-        <p class="m-0 text-xs text-surface-400">Issued policies, changes &amp; cancellations (last 30 days)</p>
+        <p class="m-0 text-xs text-surface-400">
+          Issued policies, changes &amp; cancellations (last 30 days)
+        </p>
       </div>
       <RouterLink
         to="/rewrite-book-of-business"
-        class="text-xs font-medium text-primary hover:underline"
+        class="text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline no-underline shrink-0"
       >
-        Book →
+        Book &rarr;
       </RouterLink>
     </div>
 
-    <div v-if="loading && items === null" class="space-y-2">
-      <Skeleton v-for="n in 4" :key="n" height="2.4rem" />
-    </div>
+    <div class="p-4">
+      <div v-if="loading && items === null" class="space-y-2">
+        <Skeleton v-for="n in 4" :key="n" height="2.4rem" />
+      </div>
 
-    <div v-else-if="!items || items.length === 0" class="py-6 text-center text-xs text-surface-500">
-      No policy transactions recorded in the last 30 days.
-    </div>
+      <div v-else-if="!items || items.length === 0" class="py-6 text-center text-xs text-surface-500">
+        No policy transactions recorded in the last 30 days.
+      </div>
 
-    <div v-else class="divide-y divide-surface-100">
-      <div
-        v-for="row in items"
-        :key="row.id"
-        class="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
-      >
-        <div class="flex items-start gap-2 min-w-0 flex-1">
-          <Tag
-            :value="row.transaction_type"
-            :severity="txSeverity(row.transaction_type)"
-            class="shrink-0 mt-0.5 text-[10px]! py-0!"
-          />
-          <div class="min-w-0 flex-1">
-            <RouterLink
-              :to="targetRoute(row)"
-              class="text-sm font-semibold text-surface-900 hover:text-primary hover:underline truncate block"
+      <div v-else class="divide-y divide-surface-100">
+        <div
+          v-for="row in items"
+          :key="row.id"
+          class="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+        >
+          <div class="flex items-start gap-2 min-w-0 flex-1">
+            <Tag
+              :value="row.transaction_type"
+              :severity="txSeverity(row.transaction_type)"
+              class="shrink-0 mt-0.5 text-[10px]! py-0!"
+            />
+            <div class="min-w-0 flex-1">
+              <RouterLink
+                :to="targetRoute(row)"
+                class="text-sm font-semibold text-surface-900 hover:text-primary hover:underline truncate block no-underline"
+              >
+                {{ row.client_name }}
+              </RouterLink>
+              <p class="m-0 text-xs text-surface-500 truncate">
+                <span class="tabular-nums">{{ row.policy_number || `Policy #${row.quote_id}` }}</span>
+                <span v-if="row.line_of_business"> &middot; {{ row.line_of_business }}</span>
+                <span class="tabular-nums"> &middot; {{ fmtDate(row.effective_date) }}</span>
+              </p>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="m-0 text-xs font-semibold text-surface-900 tabular-nums">
+              {{ row.premium != null ? fmtSignedCurrency(row.premium) : "Pending" }}
+            </p>
+            <p
+              class="m-0 text-[11px] tabular-nums"
+              :class="
+                row.status === 'pending'
+                  ? 'text-amber-800 dark:text-amber-400 font-medium'
+                  : 'text-surface-400'
+              "
             >
-              {{ row.client_name }}
-            </RouterLink>
-            <p class="m-0 text-xs text-surface-500 truncate">
-              {{ row.policy_number || `Policy #${row.quote_id}` }}
-              <span v-if="row.line_of_business"> · {{ row.line_of_business }}</span>
-              <span> · {{ fmtDate(row.effective_date) }}</span>
+              {{
+                row.status === "pending"
+                  ? "Financials pending"
+                  : row.agent_commission != null
+                    ? `${fmtSignedCurrency(row.agent_commission)} comm`
+                    : "Confirmed"
+              }}
             </p>
           </div>
-        </div>
-        <div class="text-right shrink-0">
-          <p class="m-0 text-xs font-semibold text-surface-900 tabular-nums">
-            {{ row.premium != null ? fmtSignedCurrency(row.premium) : "Pending" }}
-          </p>
-          <p
-            class="m-0 text-[11px] tabular-nums"
-            :class="row.status === 'pending' ? 'text-amber-700 font-medium' : 'text-surface-400'"
-          >
-            {{
-              row.status === "pending"
-                ? "Financials pending"
-                : row.agent_commission != null
-                  ? `${fmtSignedCurrency(row.agent_commission)} comm`
-                  : "Confirmed"
-            }}
-          </p>
         </div>
       </div>
     </div>

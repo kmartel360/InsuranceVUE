@@ -1,15 +1,15 @@
 <template>
-  <section class="rounded-xl border border-surface-200 bg-surface-0 p-4 space-y-3">
-    <div class="flex items-center justify-between gap-2">
+  <section class="im-panel overflow-hidden">
+    <div class="im-panel-header">
       <div class="flex items-center gap-2">
-        <h3 class="m-0 text-sm font-semibold uppercase tracking-wider text-surface-700">
+        <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Today &amp; Tomorrow
         </h3>
         <span
           v-if="gcalConnected"
-          class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"
+          class="inline-flex items-center gap-1 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300"
         >
-          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          <span class="h-1.5 w-1.5 rounded-none bg-emerald-600" />
           Google
         </span>
       </div>
@@ -21,105 +21,108 @@
           size="small"
           severity="secondary"
           text
+          class="h-6! px-1.5! text-xs!"
           @click="emit('create-event')"
         />
         <RouterLink
           to="/activities?view=calendar"
-          class="text-xs font-medium text-primary hover:underline"
+          class="text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline no-underline"
         >
-          Calendar →
+          Calendar &rarr;
         </RouterLink>
       </div>
     </div>
 
-    <div v-if="loading" class="space-y-2">
-      <Skeleton v-for="n in 3" :key="n" height="2.4rem" />
-    </div>
+    <div class="p-4 space-y-3">
+      <div v-if="loading" class="space-y-2">
+        <Skeleton v-for="n in 3" :key="n" height="2.4rem" />
+      </div>
 
-    <template v-else>
-      <div
-        v-if="!gcalConnected"
-        class="flex items-center justify-between gap-2 rounded-lg border border-surface-200 bg-surface-50 px-3 py-2 text-xs text-surface-600"
-      >
-        <span>Connect Google Calendar to see meetings here.</span>
-        <RouterLink
-          to="/account-settings?tab=integrations"
-          class="font-semibold text-primary hover:underline shrink-0"
+      <template v-else>
+        <div
+          v-if="!gcalConnected"
+          class="flex items-center justify-between gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2 text-xs text-surface-600"
         >
-          Connect
-        </RouterLink>
-      </div>
-
-      <div v-if="todayEntries.length === 0 && tomorrowEntries.length === 0" class="py-4 text-center">
-        <p class="m-0 text-sm text-surface-500">Clear schedule for today and tomorrow.</p>
-      </div>
-
-      <div v-else class="space-y-3">
-        <!-- Today -->
-        <div v-if="todayEntries.length > 0" class="space-y-1.5">
-          <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-400">
-            Today · {{ todayLabel }}
-          </p>
-          <div class="divide-y divide-surface-100">
-            <button
-              v-for="entry in todayEntries"
-              :key="entry.key"
-              type="button"
-              class="flex w-full items-start justify-between gap-2 py-2 text-left bg-transparent border-0 cursor-pointer hover:bg-surface-50 rounded-md px-1 -mx-1 transition-colors"
-              @click="onSelect(entry)"
-            >
-              <div class="flex items-start gap-2 min-w-0">
-                <span
-                  class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                  :class="entryDotClass(entry.source)"
-                />
-                <div class="min-w-0">
-                  <p class="m-0 text-sm font-medium text-surface-900 truncate">{{ entry.title }}</p>
-                  <p v-if="entry.subtitle" class="m-0 text-xs text-surface-500 truncate">
-                    {{ entry.subtitle }}
-                  </p>
-                </div>
-              </div>
-              <span class="shrink-0 text-xs font-medium text-surface-500 tabular-nums">
-                {{ entry.timeLabel }}
-              </span>
-            </button>
-          </div>
+          <span>Connect Google Calendar to see meetings here.</span>
+          <RouterLink
+            to="/account-settings?tab=integrations"
+            class="font-semibold text-surface-900 hover:underline shrink-0 no-underline"
+          >
+            Connect
+          </RouterLink>
         </div>
 
-        <!-- Tomorrow -->
-        <div v-if="tomorrowEntries.length > 0" class="space-y-1.5">
-          <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-400">
-            Tomorrow · {{ tomorrowLabel }}
-          </p>
-          <div class="divide-y divide-surface-100">
-            <button
-              v-for="entry in tomorrowEntries"
-              :key="entry.key"
-              type="button"
-              class="flex w-full items-start justify-between gap-2 py-2 text-left bg-transparent border-0 cursor-pointer hover:bg-surface-50 rounded-md px-1 -mx-1 transition-colors"
-              @click="onSelect(entry)"
-            >
-              <div class="flex items-start gap-2 min-w-0">
-                <span
-                  class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                  :class="entryDotClass(entry.source)"
-                />
-                <div class="min-w-0">
-                  <p class="m-0 text-sm font-medium text-surface-900 truncate">{{ entry.title }}</p>
-                  <p v-if="entry.subtitle" class="m-0 text-xs text-surface-500 truncate">
-                    {{ entry.subtitle }}
-                  </p>
+        <div v-if="todayEntries.length === 0 && tomorrowEntries.length === 0" class="py-4 text-center">
+          <p class="m-0 text-sm text-surface-500">Clear schedule for today and tomorrow.</p>
+        </div>
+
+        <div v-else class="space-y-3">
+          <!-- Today -->
+          <div v-if="todayEntries.length > 0" class="space-y-1.5">
+            <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-400">
+              Today &middot; {{ todayLabel }}
+            </p>
+            <div class="divide-y divide-surface-100">
+              <button
+                v-for="entry in todayEntries"
+                :key="entry.key"
+                type="button"
+                class="flex w-full items-start justify-between gap-2 py-2 text-left bg-transparent border-0 cursor-pointer hover:bg-surface-50 rounded-[2px] px-1.5 -mx-1.5 transition-colors"
+                @click="onSelect(entry)"
+              >
+                <div class="flex items-start gap-2 min-w-0">
+                  <span
+                    class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-none"
+                    :class="entryDotClass(entry.source)"
+                  />
+                  <div class="min-w-0">
+                    <p class="m-0 text-sm font-medium text-surface-900 truncate">{{ entry.title }}</p>
+                    <p v-if="entry.subtitle" class="m-0 text-xs text-surface-500 truncate">
+                      {{ entry.subtitle }}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <span class="shrink-0 text-xs font-medium text-surface-500 tabular-nums">
-                {{ entry.timeLabel }}
-              </span>
-            </button>
+                <span class="shrink-0 text-xs font-medium text-surface-500 tabular-nums">
+                  {{ entry.timeLabel }}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tomorrow -->
+          <div v-if="tomorrowEntries.length > 0" class="space-y-1.5">
+            <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-400">
+              Tomorrow &middot; {{ tomorrowLabel }}
+            </p>
+            <div class="divide-y divide-surface-100">
+              <button
+                v-for="entry in tomorrowEntries"
+                :key="entry.key"
+                type="button"
+                class="flex w-full items-start justify-between gap-2 py-2 text-left bg-transparent border-0 cursor-pointer hover:bg-surface-50 rounded-[2px] px-1.5 -mx-1.5 transition-colors"
+                @click="onSelect(entry)"
+              >
+                <div class="flex items-start gap-2 min-w-0">
+                  <span
+                    class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-none"
+                    :class="entryDotClass(entry.source)"
+                  />
+                  <div class="min-w-0">
+                    <p class="m-0 text-sm font-medium text-surface-900 truncate">{{ entry.title }}</p>
+                    <p v-if="entry.subtitle" class="m-0 text-xs text-surface-500 truncate">
+                      {{ entry.subtitle }}
+                    </p>
+                  </div>
+                </div>
+                <span class="shrink-0 text-xs font-medium text-surface-500 tabular-nums">
+                  {{ entry.timeLabel }}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    </template>
+      </template>
+    </div>
   </section>
 </template>
 
@@ -167,9 +170,9 @@ function entryDotClass(source: ScheduleEntry["source"]): string {
     case "renewal":
       return "bg-amber-500";
     case "x_date":
-      return "bg-violet-500";
+      return "bg-navy-400";
     default:
-      return "bg-sky-500";
+      return "bg-navy-700";
   }
 }
 

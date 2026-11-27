@@ -3,29 +3,35 @@
     v-if="dashboardVariant === 'desk'"
     @switch-classic="setDashboardVariant('classic')"
   />
-  <div v-else class="p-4 space-y-5 md:p-5">
+  <div v-else class="space-y-4">
     <!-- ── Header ───────────────────────────────────────────────────────────── -->
     <div class="flex items-start justify-between gap-4 flex-wrap">
-      <div class="space-y-1">
+      <div class="space-y-0.5">
         <div class="flex items-center gap-2.5 flex-wrap">
-          <h2 class="text-xl font-semibold text-surface-900 m-0">Dashboard</h2>
-          <div class="inline-flex rounded-lg border border-surface-200 bg-surface-0 p-0.5 text-xs">
+          <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">Dashboard</h2>
+          <div
+            class="inline-flex rounded border border-surface-200 bg-surface-100 p-0.5 text-xs"
+            role="group"
+            aria-label="Dashboard layout variant"
+          >
             <button
               type="button"
-              class="rounded-md bg-transparent px-2.5 py-1 font-medium text-surface-600 hover:text-surface-900 border-0 cursor-pointer"
+              class="rounded-[2px] bg-transparent px-2.5 py-0.5 font-medium text-surface-500 hover:text-surface-900 border-0 cursor-pointer transition-colors"
+              aria-pressed="false"
               @click="setDashboardVariant('desk')"
             >
               New Desk
             </button>
             <button
               type="button"
-              class="rounded-md bg-surface-700 px-2.5 py-1 font-semibold text-white border-0 cursor-default"
+              class="rounded-[2px] bg-surface-0 px-2.5 py-0.5 font-semibold text-surface-900 border-0 cursor-default"
+              aria-pressed="true"
             >
               Classic
             </button>
           </div>
         </div>
-        <p class="text-sm text-surface-500 m-0">{{ monthLabel }} snapshot</p>
+        <p class="text-xs text-surface-500 m-0">{{ monthLabel }} snapshot</p>
         <p v-if="editMode" class="text-sm text-surface-500 m-0">
           Drag cards to reorder them, resize column cards, and pin priority cards full width.
         </p>
@@ -77,7 +83,7 @@
       class="space-y-4"
       :class="
         editMode && topCards.length === 0
-          ? 'min-h-20 rounded-xl border-2 border-dashed border-surface-200 p-3'
+          ? 'min-h-20 rounded-[2px] border-2 border-dashed border-surface-200 p-3'
           : ''
       "
       @end="persistLayout"
@@ -142,7 +148,7 @@
       :class="[
         columnGridClass,
         editMode && colCards.length === 0
-          ? 'min-h-20 rounded-xl border-2 border-dashed border-surface-200 p-3'
+          ? 'min-h-20 rounded-[2px] border-2 border-dashed border-surface-200 p-3'
           : '',
       ]"
       @end="persistLayout"
@@ -747,8 +753,8 @@ const kpiCards = computed(() => {
       sub: s ? `${s.activeClients} active` : (null as string | null),
       subClass: "text-surface-500",
       icon: "pi-users",
-      bgClass: "bg-sky-50",
-      textClass: "text-sky-600",
+      bgClass: "bg-surface-100",
+      textClass: "text-surface-700",
     },
     {
       label: "Active Policies",
@@ -843,8 +849,8 @@ const perfCards = computed(() => {
       label: "Renewals",
       premium: s?.renewalpremium ?? 0,
       commission: s?.renewalcommission ?? 0,
-      dotClass: "bg-sky-500",
-      commClass: "text-sky-700",
+      dotClass: "bg-navy-600",
+      commClass: "text-surface-900",
     },
     {
       label: "Total",

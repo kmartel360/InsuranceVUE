@@ -1,105 +1,120 @@
 <template>
-  <section class="rounded-xl border border-surface-200 bg-surface-0 p-4 space-y-4">
-    <div class="flex items-center justify-between gap-2">
-      <div>
-        <h3 class="m-0 text-sm font-semibold uppercase tracking-wider text-surface-700">
+  <section class="im-panel overflow-hidden">
+    <div class="im-panel-header">
+      <div class="flex items-center gap-2 min-w-0">
+        <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Earnings Snapshot
         </h3>
-        <p class="m-0 text-xs text-surface-400">
-          {{ earnings?.ytd.months_label || monthLabel }} payment YTD
-        </p>
-      </div>
-      <RouterLink to="/rewrite-earnings" class="text-xs font-medium text-primary hover:underline">
-        Earnings →
-      </RouterLink>
-    </div>
-
-    <div v-if="loading && !earnings" class="space-y-3">
-      <Skeleton height="3.5rem" />
-      <Skeleton height="3rem" />
-    </div>
-
-    <template v-else-if="earnings">
-      <!-- YTD Headline + YoY Delta -->
-      <div class="flex items-baseline justify-between gap-3">
-        <div>
-          <p class="m-0 text-2xl font-bold text-surface-900 tabular-nums">
-            {{ fmtCurrency(earnings.ytd.total_commission) }}
-          </p>
-          <p class="m-0 mt-0.5 text-xs text-surface-500">
-            vs {{ fmtCurrency(earnings.ytd.prev_total_commission) }} prior year
-          </p>
-        </div>
-        <span class="text-xs font-semibold" :class="deltaClass">
-          {{ deltaLabel }}
+        <span class="text-xs text-surface-400 truncate">
+          &middot; {{ earnings?.ytd.months_label || monthLabel }} YTD
         </span>
       </div>
-
-      <!-- 6-month trend sparkline -->
-      <div v-if="earnings.trend.length > 1" class="-mx-1">
-        <ApexChart
-          type="line"
-          height="54"
-          :options="sparklineOptions"
-          :series="sparklineSeries"
-        />
-      </div>
-
-      <!-- Current month breakdown (NBS vs RWL) -->
-      <div class="space-y-2 border-t border-surface-100 pt-3 text-xs">
-        <div class="flex items-center justify-between">
-          <span class="font-semibold text-surface-500 uppercase tracking-wider">
-            {{ monthLabel }} Statement
-          </span>
-          <span class="font-semibold text-surface-900 tabular-nums">
-            {{ fmtCurrency(earnings.current_month.adjusted_commission) }}
-          </span>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div class="rounded-lg bg-surface-50 px-2.5 py-2">
-            <p class="m-0 text-[11px] text-surface-500">New Business</p>
-            <p class="m-0 mt-0.5 text-sm font-semibold text-surface-900 tabular-nums">
-              {{ fmtCurrency(earnings.current_month.new_business_commission) }}
-            </p>
-            <p class="m-0 text-[11px] text-surface-400 tabular-nums">
-              {{ fmtCurrency(earnings.current_month.new_business_premium) }} prem
-            </p>
-          </div>
-          <div class="rounded-lg bg-surface-50 px-2.5 py-2">
-            <p class="m-0 text-[11px] text-surface-500">Renewals</p>
-            <p class="m-0 mt-0.5 text-sm font-semibold text-surface-900 tabular-nums">
-              {{ fmtCurrency(earnings.current_month.renewal_commission) }}
-            </p>
-            <p class="m-0 text-[11px] text-surface-400 tabular-nums">
-              {{ fmtCurrency(earnings.current_month.renewal_premium) }} prem
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Next payment estimate -->
-      <div class="flex items-center justify-between rounded-lg border border-surface-200 bg-surface-50 px-3 py-2 text-xs">
-        <span class="text-surface-600">Est. {{ earnings.ytd.next_payment_label }} payment</span>
-        <span class="font-semibold text-surface-900 tabular-nums">
-          {{ fmtCurrency(earnings.ytd.next_payment_commission) }}
-        </span>
-      </div>
-
-      <!-- Unreconciled statement callout (latest prior statement month) -->
       <RouterLink
-        v-if="commissionWatch && commissionWatch.latest_unreconciled_count > 0 && commissionWatch.latest_payment_month"
-        :to="`/rewrite-earnings/${commissionWatch.latest_payment_month}`"
-        class="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 hover:bg-amber-100/70 transition-colors"
+        to="/rewrite-earnings"
+        class="text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline no-underline shrink-0"
       >
-        <span>
-          {{ commissionWatch.latest_payment_label }} pay:
-          <strong>{{ commissionWatch.latest_unreconciled_count }}</strong> unreconciled
-        </span>
-        <span class="font-semibold tabular-nums shrink-0">
-          {{ fmtCurrency(commissionWatch.latest_unreconciled_commission) }} →
-        </span>
+        Earnings &rarr;
       </RouterLink>
-    </template>
+    </div>
+
+    <div class="p-4 space-y-3.5">
+      <div v-if="loading && !earnings" class="space-y-3">
+        <Skeleton height="3.5rem" />
+        <Skeleton height="3rem" />
+      </div>
+
+      <template v-else-if="earnings">
+        <!-- YTD Headline + YoY Delta -->
+        <div class="flex items-baseline justify-between gap-3">
+          <div>
+            <p class="m-0 text-2xl font-bold tracking-tight text-surface-900 tabular-nums">
+              {{ fmtCurrency(earnings.ytd.total_commission) }}
+            </p>
+            <p class="m-0 mt-0.5 text-xs text-surface-500 tabular-nums">
+              vs {{ fmtCurrency(earnings.ytd.prev_total_commission) }} prior year
+            </p>
+          </div>
+          <span class="text-xs font-semibold tabular-nums" :class="deltaClass">
+            {{ deltaLabel }}
+          </span>
+        </div>
+
+        <!-- 6-month trend sparkline -->
+        <div v-if="earnings.trend.length > 1" class="-mx-1">
+          <ApexChart
+            type="line"
+            height="54"
+            :options="sparklineOptions"
+            :series="sparklineSeries"
+          />
+        </div>
+
+        <!-- Current month breakdown (NBS vs RWL hairline grid) -->
+        <div class="space-y-2 border-t border-surface-100 pt-3 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              {{ monthLabel }} Statement
+            </span>
+            <span class="font-semibold text-surface-900 tabular-nums">
+              {{ fmtCurrency(earnings.current_month.adjusted_commission) }}
+            </span>
+          </div>
+          <div class="im-kpi-strip grid-cols-2">
+            <div class="im-kpi-cell px-3! py-2!">
+              <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                New Business
+              </p>
+              <p class="m-0 mt-0.5 text-sm font-bold text-surface-900 tabular-nums">
+                {{ fmtCurrency(earnings.current_month.new_business_commission) }}
+              </p>
+              <p class="m-0 text-[11px] text-surface-400 tabular-nums">
+                {{ fmtCurrency(earnings.current_month.new_business_premium) }} prem
+              </p>
+            </div>
+            <div class="im-kpi-cell px-3! py-2!">
+              <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                Renewals
+              </p>
+              <p class="m-0 mt-0.5 text-sm font-bold text-surface-900 tabular-nums">
+                {{ fmtCurrency(earnings.current_month.renewal_commission) }}
+              </p>
+              <p class="m-0 text-[11px] text-surface-400 tabular-nums">
+                {{ fmtCurrency(earnings.current_month.renewal_premium) }} prem
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Next payment estimate -->
+        <div
+          class="flex items-center justify-between rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2 text-xs"
+        >
+          <span class="text-surface-600">Est. {{ earnings.ytd.next_payment_label }} payment</span>
+          <span class="font-semibold text-surface-900 tabular-nums">
+            {{ fmtCurrency(earnings.ytd.next_payment_commission) }}
+          </span>
+        </div>
+
+        <!-- Unreconciled statement callout -->
+        <RouterLink
+          v-if="
+            commissionWatch &&
+            commissionWatch.latest_unreconciled_count > 0 &&
+            commissionWatch.latest_payment_month
+          "
+          :to="`/rewrite-earnings/${commissionWatch.latest_payment_month}`"
+          class="im-alert-bar no-underline hover:opacity-95 transition-opacity"
+        >
+          <span>
+            {{ commissionWatch.latest_payment_label }} pay:
+            <strong>{{ commissionWatch.latest_unreconciled_count }}</strong> unreconciled
+          </span>
+          <span class="font-semibold tabular-nums shrink-0">
+            {{ fmtCurrency(commissionWatch.latest_unreconciled_commission) }} &rarr;
+          </span>
+        </RouterLink>
+      </template>
+    </div>
   </section>
 </template>
 

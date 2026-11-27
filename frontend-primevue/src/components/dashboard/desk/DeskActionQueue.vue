@@ -1,30 +1,31 @@
 <template>
-  <section class="rounded-xl border border-surface-200 bg-surface-0">
-    <!-- Panel header + inline category filter tabs -->
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 px-4 py-3">
+  <section class="im-panel overflow-hidden">
+    <!-- Panel header -->
+    <div class="im-panel-header">
       <div class="flex items-center gap-2">
-        <h3 class="m-0 text-sm font-semibold uppercase tracking-wider text-surface-700">
+        <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Action Queue
         </h3>
         <span
           v-if="(workQueue?.counts.overdue ?? 0) > 0"
-          class="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600"
+          class="inline-flex items-center gap-1.5 rounded-[2px] border border-red-200 bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-600 tabular-nums dark:border-red-800/60 dark:bg-red-950/50 dark:text-red-300"
         >
+          <span class="h-1.5 w-1.5 shrink-0 rounded-none bg-red-600" />
           {{ workQueue?.counts.overdue }} urgent
         </span>
       </div>
       <RouterLink
         :to="fullQueueLink"
-        class="text-xs font-medium text-primary hover:underline"
+        class="text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline no-underline"
       >
-        Open full queue →
+        Open full queue &rarr;
       </RouterLink>
     </div>
 
     <!-- Filter strip -->
     <div
       v-if="workQueue"
-      class="flex flex-wrap items-center gap-1.5 border-b border-surface-100 bg-surface-50/50 px-4 py-2.5"
+      class="flex flex-wrap items-center gap-1.5 border-b border-surface-200 bg-surface-0 px-4 py-2"
       role="group"
       aria-label="Filter dashboard action queue"
     >
@@ -33,24 +34,24 @@
         :key="pill.value"
         type="button"
         :class="[
-          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
+          'inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-xs font-medium transition-colors cursor-pointer',
           activeFilter === pill.value
-            ? 'border-surface-700 bg-surface-700 text-white'
+            ? 'border-navy-900 bg-navy-900 text-white font-semibold dark:border-surface-0 dark:bg-surface-0 dark:text-surface-900'
             : pill.value === 'overdue' && pill.count > 0
-              ? 'border-red-200 bg-red-50 text-red-700 hover:border-red-300'
-              : 'border-surface-200 bg-surface-0 text-surface-700 hover:border-surface-300',
+              ? 'border-red-200 bg-red-50 text-red-700 hover:border-red-300 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300'
+              : 'border-surface-200 bg-surface-0 text-surface-700 hover:bg-surface-50 hover:text-surface-900',
         ]"
         @click="activeFilter = pill.value"
       >
         <span>{{ pill.label }}</span>
         <span
           :class="[
-            'rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none',
+            'rounded-[2px] px-1 py-0.5 text-[10px] font-semibold leading-none tabular-nums',
             activeFilter === pill.value
-              ? 'bg-white/20 text-white'
+              ? 'bg-white/20 text-white dark:bg-surface-900/20 dark:text-surface-900'
               : pill.value === 'overdue' && pill.count > 0
                 ? 'bg-red-600 text-white'
-                : 'bg-surface-100 text-surface-600',
+                : 'border border-surface-200 bg-surface-50 text-surface-600',
           ]"
         >
           {{ pill.count }}
@@ -142,9 +143,9 @@
               <Button
                 icon="pi pi-check"
                 text
-                rounded
                 size="small"
                 severity="success"
+                class="h-7! w-7!"
                 v-tooltip.left="'Close task'"
                 @click="
                   emit('close-activity', {
@@ -157,9 +158,9 @@
               <Button
                 icon="pi pi-pencil"
                 text
-                rounded
                 size="small"
                 severity="secondary"
+                class="h-7! w-7!"
                 v-tooltip.left="'Edit task'"
                 @click="emit('edit-activity', item.meta.activity_id)"
               />
@@ -185,9 +186,9 @@
               <Button
                 icon="pi pi-calendar-plus"
                 text
-                rounded
                 size="small"
                 severity="secondary"
+                class="h-7! w-7!"
                 v-tooltip.left="'Set for next year (+1 yr)'"
                 :disabled="busyIds.has(item.id)"
                 @click="emit('xdate-action', item.meta.quote_id, item.meta.version, 'next_year')"
@@ -195,9 +196,9 @@
               <Button
                 icon="pi pi-eye-slash"
                 text
-                rounded
                 size="small"
                 severity="secondary"
+                class="h-7! w-7!"
                 v-tooltip.left="'Ignore X-Date (keep quote)'"
                 :disabled="busyIds.has(item.id)"
                 @click="emit('xdate-action', item.meta.quote_id, item.meta.version, 'ignore')"
@@ -207,7 +208,7 @@
             <template v-else-if="item.kind === 'pending_financial'">
               <RouterLink
                 :to="resolveWorkQueueTargetRoute(item)"
-                class="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors"
+                class="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100 no-underline transition-colors dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300"
               >
                 Confirm
                 <i class="pi pi-arrow-right text-[10px]" />

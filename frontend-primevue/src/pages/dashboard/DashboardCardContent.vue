@@ -10,31 +10,31 @@
         </template>
         <template #content>
           <PageLoadState :loading="false" :error="ctx.cardStatsError" :on-retry="ctx.loadCoreStats">
-            <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+            <div class="im-kpi-strip grid-cols-2 xl:grid-cols-4">
               <div
                 v-for="kpi in ctx.kpiCards"
                 :key="kpi.label"
-                class="flex items-center gap-3 p-3 rounded-lg bg-surface-50"
+                class="im-kpi-cell flex items-center gap-3"
               >
                 <div
                   :class="[
-                    'shrink-0 w-9 h-9 rounded-lg flex items-center justify-center',
+                    'shrink-0 w-9 h-9 rounded-[2px] border border-surface-200 flex items-center justify-center',
                     kpi.bgClass,
                   ]"
                 >
-                  <i :class="['pi text-base', kpi.icon, kpi.textClass]" />
+                  <i :class="['pi text-sm', kpi.icon, kpi.textClass]" />
                 </div>
                 <div class="min-w-0">
-                  <p class="text-xs uppercase tracking-wide text-surface-400 m-0 leading-tight">
+                  <p class="text-[11px] font-semibold uppercase tracking-wider text-surface-500 m-0 leading-tight">
                     {{ kpi.label }}
                   </p>
-                  <p class="text-xl font-bold text-surface-900 m-0 leading-tight">
+                  <p class="text-xl font-bold tabular-nums text-surface-900 m-0 mt-0.5 leading-tight">
                     <template v-if="ctx.cardStats !== null">{{ kpi.value }}</template>
                     <Skeleton v-else height="1.5rem" width="2.5rem" />
                   </p>
                   <p
                     v-if="kpi.sub && ctx.cardStats !== null"
-                    class="text-xs m-0 leading-tight"
+                    class="text-xs m-0 mt-0.5 leading-tight tabular-nums"
                     :class="kpi.subClass"
                   >
                     {{ kpi.sub }}
@@ -58,16 +58,16 @@
               >
               <span
                 v-if="(ctx.workQueue?.counts.overdue ?? 0) > 0"
-                class="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600"
+                class="rounded-[2px] border border-red-200 bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-red-600"
               >
                 {{ ctx.workQueue?.counts.overdue }} need attention
               </span>
             </div>
             <RouterLink
               to="/activities?view=queue"
-              class="text-xs font-medium text-primary hover:underline"
+              class="text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline no-underline"
             >
-              Open full queue →
+              Open full queue &rarr;
             </RouterLink>
           </div>
         </template>
@@ -77,17 +77,17 @@
             :error="ctx.workQueueError"
             :on-retry="ctx.loadWorkQueue"
           >
-            <!-- Category count pills -->
+            <!-- Category count chips -->
             <div v-if="ctx.workQueue" class="flex flex-wrap gap-1.5 mb-3">
               <RouterLink
                 v-for="pill in workQueuePills"
                 :key="pill.kind"
                 :to="`/activities?view=queue&kind=${pill.kind}`"
-                class="inline-flex items-center gap-1.5 rounded-full border border-surface-200 bg-surface-50 px-2.5 py-1 text-xs font-medium text-surface-700 hover:border-primary hover:text-primary transition-colors"
+                class="inline-flex items-center gap-1.5 rounded-[2px] border border-surface-200 bg-surface-50 px-2 py-1 text-xs font-medium text-surface-700 hover:border-surface-300 hover:text-surface-900 no-underline transition-colors"
               >
                 <i :class="['pi text-[11px]', pill.icon]" />
                 <span>{{ pill.label }}</span>
-                <span class="rounded-full bg-surface-200/80 px-1.5 py-0.5 text-[10px] font-bold text-surface-800 leading-none">
+                <span class="rounded-[2px] border border-surface-200 bg-surface-0 px-1 py-0.5 text-[10px] font-semibold tabular-nums text-surface-700 leading-none">
                   {{ ctx.workQueue.counts.by_kind[pill.kind] }}
                 </span>
               </RouterLink>
@@ -217,7 +217,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div v-for="perf in ctx.perfCards" :key="perf.label" class="space-y-3">
                 <div class="flex items-center gap-2">
-                  <span :class="['w-2.5 h-2.5 rounded-full shrink-0', perf.dotClass]" />
+                  <span :class="['w-2 h-2 rounded-none shrink-0', perf.dotClass]" />
                   <span class="text-sm font-semibold text-surface-900">{{ perf.label }}</span>
                 </div>
                 <div class="flex justify-between items-baseline">
@@ -715,7 +715,7 @@
               </div>
               <div class="grid grid-cols-4 gap-2 items-baseline">
                 <span class="text-xs text-surface-400 uppercase tracking-wide">Renewals</span>
-                <span class="text-sm font-semibold text-sky-700 text-right">{{
+                <span class="text-sm font-semibold text-surface-900 tabular-nums text-right">{{
                   ctx.fmtDash(ctx.ytdEarnings.renewalcommission)
                 }}</span>
                 <span class="text-sm text-surface-400 text-right">{{

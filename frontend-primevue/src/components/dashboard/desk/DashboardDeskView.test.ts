@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import PrimeVue from "primevue/config";
 import ToastService from "primevue/toastservice";
 import DashboardDeskView from "@/components/dashboard/desk/DashboardDeskView.vue";
