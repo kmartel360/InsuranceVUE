@@ -1,251 +1,278 @@
 <template>
-  <div class="p-6">
+  <div class="space-y-4">
     <!-- Header -->
-    <div class="flex items-start justify-between mb-6">
-      <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Prospects</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
-          CRM pipeline — track leads before converting to clients
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">Prospects</h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
+          CRM pipeline &mdash; track leads before converting to clients
         </p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 shrink-0">
         <Button
           label="Import PDF"
           icon="pi pi-file-import"
           severity="secondary"
           outlined
+          size="small"
           @click="router.push({ name: 'prospect-quote-intake' })"
         />
-        <Button label="New Prospect" icon="pi pi-plus" @click="showNewProspectDialog = true" />
+        <Button
+          label="New Prospect"
+          icon="pi pi-plus"
+          size="small"
+          @click="showNewProspectDialog = true"
+        />
       </div>
-    </div>
+    </header>
 
-    <!-- Pipeline KPI strip -->
-    <div class="grid grid-cols-5 gap-3 mb-6">
-      <div
+    <!-- Pipeline Joined Hairline KPI Strip -->
+    <section aria-label="Prospect pipeline stages" class="im-kpi-strip grid-cols-2 sm:grid-cols-5">
+      <button
         v-for="stage in stages"
         :key="stage.value"
-        class="bg-white rounded-xl border border-surface-200 p-4 cursor-pointer transition-all"
+        type="button"
+        class="im-kpi-cell cursor-pointer border-0 text-left transition-colors hover:bg-surface-50"
         :class="
           activeStatus === stage.value
-            ? 'ring-2 ring-primary border-primary'
-            : 'hover:border-surface-300'
+            ? 'bg-surface-50! shadow-[inset_0_-2px_0_0_var(--color-navy-900)] dark:shadow-[inset_0_-2px_0_0_var(--p-surface-0)]'
+            : ''
         "
+        :aria-pressed="activeStatus === stage.value"
         @click="toggleStatus(stage.value)"
       >
-        <div class="text-xs uppercase tracking-wide text-surface-400">{{ stage.label }}</div>
-        <div class="text-2xl font-bold mt-1" :class="stage.color">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            {{ stage.label }}
+          </span>
+          <span class="h-1.5 w-1.5 shrink-0 rounded-none" :class="stage.dot" />
+        </div>
+        <div
+          class="mt-1 text-2xl font-bold tracking-tight tabular-nums"
+          :class="stage.color"
+        >
           {{ stageCounts[stage.value] ?? 0 }}
         </div>
+      </button>
+    </section>
+
+    <!-- Unified Workspace Panel (Filters + Tabs + Ledger) -->
+    <section class="im-panel overflow-hidden">
+      <!-- Single-Row Filter Toolbar -->
+      <div
+        class="flex flex-wrap items-center justify-between gap-2.5 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
+      >
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <InputText
+            v-model="search"
+            placeholder="Search name, company…"
+            size="small"
+            class="w-full sm:w-64"
+            aria-label="Search prospects"
+            @input="onSearchInput"
+          />
+          <Select
+            v-model="filterSource"
+            :options="sourceOptions"
+            option-label="label"
+            option-value="value"
+            placeholder="All sources"
+            show-clear
+            size="small"
+            class="w-40"
+            aria-label="Filter by source"
+            @change="loadProspects"
+          />
+          <Button
+            v-if="activeStatus || filterSource || search"
+            label="Clear"
+            icon="pi pi-times"
+            severity="secondary"
+            text
+            size="small"
+            @click="clearFilters"
+          />
+        </div>
+        <span class="text-xs text-surface-500 tabular-nums shrink-0">
+          {{ prospects.length }} {{ prospects.length === 1 ? "prospect" : "prospects" }}
+        </span>
       </div>
-    </div>
 
-    <!-- Filters row -->
-    <div class="flex items-end gap-3 mb-4 flex-wrap">
-      <div class="flex-1 min-w-50">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-          >Search</label
-        >
-        <InputText
-          v-model="search"
-          placeholder="Name, company…"
-          class="w-full"
-          @input="onSearchInput"
-        />
-      </div>
-      <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-          >Source</label
-        >
-        <Select
-          v-model="filterSource"
-          :options="sourceOptions"
-          option-label="label"
-          option-value="value"
-          placeholder="All sources"
-          show-clear
-          class="w-44"
-          @change="loadProspects"
-        />
-      </div>
-      <Button
-        v-if="activeStatus || filterSource || search"
-        label="Clear"
-        icon="pi pi-times"
-        severity="secondary"
-        text
-        @click="clearFilters"
-      />
-    </div>
+      <!-- Tabs -->
+      <Tabs v-model:value="activeTab">
+        <TabList>
+          <Tab value="prospects"><i class="pi pi-user-plus mr-1.5 text-xs" />All Prospects</Tab>
+          <Tab value="x-dates"><i class="pi pi-calendar-clock mr-1.5 text-xs" />X-Dates</Tab>
+        </TabList>
+        <TabPanels class="p-0!">
+          <TabPanel value="prospects">
+            <!-- Loading -->
+            <div v-if="loading" class="flex items-center justify-center py-16">
+              <i class="pi pi-spin pi-spinner text-2xl text-surface-400" />
+            </div>
 
-    <!-- Tabs -->
-    <Tabs v-model:value="activeTab">
-      <TabList>
-        <Tab value="prospects"><i class="pi pi-user-plus mr-1.5" />All Prospects</Tab>
-        <Tab value="x-dates"><i class="pi pi-calendar-clock mr-1.5" />X-Dates</Tab>
-      </TabList>
-      <TabPanels>
-        <TabPanel value="prospects">
-          <!-- Loading -->
-          <div v-if="loading" class="flex items-center justify-center py-20">
-            <i class="pi pi-spin pi-spinner text-3xl text-surface-400" />
-          </div>
+            <!-- Empty state -->
+            <div v-else-if="prospects.length === 0" class="text-center py-16">
+              <i class="pi pi-funnel text-3xl text-surface-300 mb-3 block" />
+              <p class="text-sm font-semibold text-surface-700 m-0">No prospects found</p>
+              <p class="text-xs text-surface-500 m-0 mt-1">Adjust filters or add a new prospect</p>
+            </div>
 
-          <!-- Empty state -->
-          <div v-else-if="prospects.length === 0" class="text-center py-20">
-            <i class="pi pi-funnel text-5xl text-surface-300 mb-4 block" />
-            <p class="text-sm font-semibold text-surface-700 m-0">No prospects found</p>
-            <p class="text-sm text-surface-400 m-0 mt-1">Adjust filters or add a new prospect</p>
-          </div>
-
-          <!-- Table -->
-          <DataTable v-else :value="prospects" size="small" row-hover striped-rows>
-            <!-- Name -->
-            <Column header="Name">
-              <template #body="{ data }: { data: Prospect }">
-                <RouterLink
-                  :to="`/accounts/${data.customer_code}`"
-                  class="text-sm font-semibold text-primary hover:underline"
-                >
-                  {{ data.display_name }}
-                </RouterLink>
-                <div class="text-xs text-surface-500 mt-0.5">
-                  {{ data.customer_type === "commercial" ? "Commercial" : "Personal" }}
-                </div>
-              </template>
-            </Column>
-
-            <!-- Contact -->
-            <Column header="Contact">
-              <template #body="{ data }: { data: Prospect }">
-                <div class="text-sm text-surface-700">
-                  {{ primaryEmail(data) || primaryPhone(data) || "—" }}
-                </div>
-              </template>
-            </Column>
-
-            <!-- Source -->
-            <Column header="Source">
-              <template #body="{ data }: { data: Prospect }">
-                <span class="text-sm text-surface-500">{{ sourceLabel(data.source) }}</span>
-              </template>
-            </Column>
-
-            <!-- Status -->
-            <Column header="Status">
-              <template #body="{ data }: { data: Prospect }">
-                <Tag :severity="statusSeverity(data.status)" :value="statusLabel(data.status)" />
-              </template>
-            </Column>
-
-            <!-- Assigned to -->
-            <Column header="Assigned To">
-              <template #body="{ data }: { data: Prospect }">
-                <span class="text-sm text-surface-700">{{ data.assigned_user_name || "—" }}</span>
-              </template>
-            </Column>
-
-            <!-- LOBs / Quotes -->
-            <Column header="Quotes" style="width: 130px">
-              <template #body="{ data }: { data: Prospect }">
-                <div v-if="data.quotes && data.quotes.length" class="flex flex-wrap gap-1">
+            <!-- Table -->
+            <DataTable v-else :value="prospects" size="small" row-hover striped-rows>
+              <!-- Name -->
+              <Column header="Name">
+                <template #body="{ data }: { data: Prospect }">
                   <RouterLink
-                    v-for="q in data.quotes"
-                    :key="q.id"
-                    :to="{
-                      name: rewritePolicyRoute(q, 'quote-edit'),
-                      params: { customerCode: data.customer_code, quoteId: q.id },
-                      query: { returnTo: route.fullPath },
-                    }"
-                    class="text-sm text-primary hover:underline"
-                    >{{ q.line_of_business_name }}</RouterLink
+                    :to="`/accounts/${data.customer_code}`"
+                    class="text-sm font-semibold text-surface-900 hover:text-primary hover:underline no-underline"
                   >
-                </div>
-                <span v-else class="text-surface-300">—</span>
-              </template>
-            </Column>
-
-            <!-- Earliest X-date -->
-            <Column header="X-Date" style="width: 120px">
-              <template #body="{ data }: { data: Prospect }">
-                <template v-if="earliestXDate(data)">
-                  <span
-                    class="text-sm"
-                    :class="
-                      daysUntilXDate(data) !== null && daysUntilXDate(data)! <= 30
-                        ? 'text-orange-600 font-semibold'
-                        : 'text-surface-700'
-                    "
-                    >{{ earliestXDate(data) }}</span
-                  >
-                  <div v-if="daysUntilXDate(data) !== null" class="text-[10px] text-surface-400">
-                    {{ daysUntilXDate(data) }}d remaining
+                    {{ data.display_name }}
+                  </RouterLink>
+                  <div class="text-xs text-surface-500 mt-0.5">
+                    {{ data.customer_type === "commercial" ? "Commercial" : "Personal" }}
                   </div>
                 </template>
-                <span v-else class="text-surface-300">—</span>
-              </template>
-            </Column>
+              </Column>
 
-            <!-- Follow-up -->
-            <Column header="Follow-up">
-              <template #body="{ data }: { data: Prospect }">
-                <span
-                  v-if="data.follow_up_date"
-                  class="text-sm"
-                  :class="
-                    isPast(data.follow_up_date) && data.status !== 'won' && data.status !== 'lost'
-                      ? 'text-red-600 font-semibold'
-                      : 'text-surface-700'
-                  "
-                >
-                  {{ formatDate(data.follow_up_date) }}
-                </span>
-                <span v-else class="text-surface-300">—</span>
-              </template>
-            </Column>
+              <!-- Contact -->
+              <Column header="Contact">
+                <template #body="{ data }: { data: Prospect }">
+                  <div class="text-sm text-surface-700 tabular-nums">
+                    {{ primaryEmail(data) || primaryPhone(data) || "—" }}
+                  </div>
+                </template>
+              </Column>
 
-            <!-- Actions -->
-            <Column header="" style="width: 100px">
-              <template #body="{ data }: { data: Prospect }">
-                <div class="flex items-center gap-1">
-                  <Button
-                    icon="pi pi-pencil"
-                    text
-                    rounded
-                    size="small"
-                    v-tooltip.top="'View / Edit'"
-                    @click="router.push(`/accounts/${data.customer_code}`)"
-                  />
-                  <Button
-                    v-if="data.status !== 'won' && data.status !== 'lost'"
-                    icon="pi pi-arrow-right-arrow-left"
-                    text
-                    rounded
-                    size="small"
-                    severity="success"
-                    v-tooltip.top="'Convert to client'"
-                    @click="confirmConvert(data)"
-                  />
-                  <Button
-                    icon="pi pi-trash"
-                    text
-                    rounded
-                    size="small"
-                    severity="danger"
-                    v-tooltip.top="'Delete'"
-                    @click="confirmDelete(data)"
-                  />
-                </div>
-              </template>
-            </Column>
-          </DataTable>
-        </TabPanel>
+              <!-- Source -->
+              <Column header="Source">
+                <template #body="{ data }: { data: Prospect }">
+                  <span class="text-sm text-surface-500">{{ sourceLabel(data.source) }}</span>
+                </template>
+              </Column>
 
-        <TabPanel value="x-dates">
-          <XDatesTab @updated="loadProspects" />
-        </TabPanel>
-      </TabPanels>
-    </Tabs>
+              <!-- Status -->
+              <Column header="Status">
+                <template #body="{ data }: { data: Prospect }">
+                  <Tag :severity="statusSeverity(data.status)" :value="statusLabel(data.status)" />
+                </template>
+              </Column>
+
+              <!-- Assigned to -->
+              <Column header="Assigned To">
+                <template #body="{ data }: { data: Prospect }">
+                  <span class="text-sm text-surface-700">{{ data.assigned_user_name || "—" }}</span>
+                </template>
+              </Column>
+
+              <!-- LOBs / Quotes -->
+              <Column header="Quotes" style="width: 130px">
+                <template #body="{ data }: { data: Prospect }">
+                  <div v-if="data.quotes && data.quotes.length" class="flex flex-wrap gap-1">
+                    <RouterLink
+                      v-for="q in data.quotes"
+                      :key="q.id"
+                      :to="{
+                        name: rewritePolicyRoute(q, 'quote-edit'),
+                        params: { customerCode: data.customer_code, quoteId: q.id },
+                        query: { returnTo: route.fullPath },
+                      }"
+                      class="text-sm text-primary hover:underline"
+                      >{{ q.line_of_business_name }}</RouterLink
+                    >
+                  </div>
+                  <span v-else class="text-surface-300">—</span>
+                </template>
+              </Column>
+
+              <!-- Earliest X-date -->
+              <Column header="X-Date" style="width: 120px">
+                <template #body="{ data }: { data: Prospect }">
+                  <template v-if="earliestXDate(data)">
+                    <span
+                      class="text-sm tabular-nums"
+                      :class="
+                        daysUntilXDate(data) !== null && daysUntilXDate(data)! <= 30
+                          ? 'text-amber-800 dark:text-amber-400 font-semibold'
+                          : 'text-surface-700'
+                      "
+                      >{{ earliestXDate(data) }}</span
+                    >
+                    <div
+                      v-if="daysUntilXDate(data) !== null"
+                      class="text-[11px] text-surface-400 tabular-nums"
+                    >
+                      {{ daysUntilXDate(data) }}d remaining
+                    </div>
+                  </template>
+                  <span v-else class="text-surface-300">—</span>
+                </template>
+              </Column>
+
+              <!-- Follow-up -->
+              <Column header="Follow-up">
+                <template #body="{ data }: { data: Prospect }">
+                  <span
+                    v-if="data.follow_up_date"
+                    class="text-sm tabular-nums"
+                    :class="
+                      isPast(data.follow_up_date) && data.status !== 'won' && data.status !== 'lost'
+                        ? 'text-red-600 font-semibold'
+                        : 'text-surface-700'
+                    "
+                  >
+                    {{ formatDate(data.follow_up_date) }}
+                  </span>
+                  <span v-else class="text-surface-300">—</span>
+                </template>
+              </Column>
+
+              <!-- Actions -->
+              <Column header="" style="width: 100px">
+                <template #body="{ data }: { data: Prospect }">
+                  <div class="flex items-center justify-end gap-0.5">
+                    <Button
+                      icon="pi pi-pencil"
+                      text
+                      size="small"
+                      severity="secondary"
+                      class="h-7! w-7!"
+                      v-tooltip.top="'View / Edit'"
+                      @click="router.push(`/accounts/${data.customer_code}`)"
+                    />
+                    <Button
+                      v-if="data.status !== 'won' && data.status !== 'lost'"
+                      icon="pi pi-arrow-right-arrow-left"
+                      text
+                      size="small"
+                      severity="success"
+                      class="h-7! w-7!"
+                      v-tooltip.top="'Convert to client'"
+                      @click="confirmConvert(data)"
+                    />
+                    <Button
+                      icon="pi pi-trash"
+                      text
+                      size="small"
+                      severity="danger"
+                      class="h-7! w-7!"
+                      v-tooltip.top="'Delete'"
+                      @click="confirmDelete(data)"
+                    />
+                  </div>
+                </template>
+              </Column>
+            </DataTable>
+          </TabPanel>
+
+          <TabPanel value="x-dates">
+            <div class="p-4">
+              <XDatesTab @updated="loadProspects" />
+            </div>
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
+    </section>
 
     <!-- Convert confirm -->
     <Dialog
@@ -347,11 +374,36 @@ const convertDialog = ref<{
 // ─── Pipeline stages ─────────────────────────────────────────────────────────
 
 const stages = [
-  { value: "new" as ProspectStatus, label: "New", color: "text-surface-700" },
-  { value: "contacted" as ProspectStatus, label: "Contacted", color: "text-blue-600" },
-  { value: "quoted" as ProspectStatus, label: "Quoted", color: "text-amber-600" },
-  { value: "won" as ProspectStatus, label: "Won", color: "text-emerald-600" },
-  { value: "lost" as ProspectStatus, label: "Lost", color: "text-red-500" },
+  {
+    value: "new" as ProspectStatus,
+    label: "New",
+    color: "text-surface-900",
+    dot: "bg-surface-400",
+  },
+  {
+    value: "contacted" as ProspectStatus,
+    label: "Contacted",
+    color: "text-surface-900",
+    dot: "bg-navy-600",
+  },
+  {
+    value: "quoted" as ProspectStatus,
+    label: "Quoted",
+    color: "text-amber-800 dark:text-amber-400",
+    dot: "bg-amber-500",
+  },
+  {
+    value: "won" as ProspectStatus,
+    label: "Won",
+    color: "text-emerald-700 dark:text-emerald-400",
+    dot: "bg-emerald-600",
+  },
+  {
+    value: "lost" as ProspectStatus,
+    label: "Lost",
+    color: "text-red-600 dark:text-red-400",
+    dot: "bg-red-600",
+  },
 ];
 
 const stageCounts = computed(() => {

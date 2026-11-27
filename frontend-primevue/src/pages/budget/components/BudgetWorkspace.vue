@@ -5,27 +5,27 @@
       <div class="flex flex-wrap items-center gap-2">
         <!-- Month stepper -->
         <div
-          class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-0 px-1 py-0.5"
+          class="inline-flex items-center rounded border border-surface-200 bg-surface-0 px-1 py-0.5"
         >
           <Button
             icon="pi pi-chevron-left"
             text
-            rounded
             size="small"
             severity="secondary"
+            class="h-7! w-7!"
             aria-label="Previous month"
             @click="stepMonth(-1)"
           />
-          <span class="min-w-[8.5rem] text-center text-sm font-semibold text-surface-900">
+          <span class="min-w-[8.5rem] text-center text-sm font-semibold text-surface-900 tabular-nums">
             {{ periodMode === "ytd" ? `Jan–${MONTH_SHORT[month - 1]}` : MONTH_FULL[month - 1] }}
             {{ year }}
           </span>
           <Button
             icon="pi pi-chevron-right"
             text
-            rounded
             size="small"
             severity="secondary"
+            class="h-7! w-7!"
             aria-label="Next month"
             @click="stepMonth(1)"
           />
@@ -43,7 +43,7 @@
 
         <!-- Month vs YTD toggle -->
         <div
-          class="inline-flex rounded-lg border border-surface-200 bg-surface-50 p-0.5 text-xs"
+          class="inline-flex rounded border border-surface-200 bg-surface-100 p-0.5 text-xs"
           role="group"
           aria-label="Period mode"
         >
@@ -51,10 +51,10 @@
             v-for="mode in (['month', 'ytd'] as const)"
             :key="mode"
             type="button"
-            class="rounded-md px-2.5 py-1 font-semibold transition-colors cursor-pointer border-none"
+            class="rounded-[2px] px-2.5 py-1 font-medium transition-colors cursor-pointer border-none"
             :class="
               periodMode === mode
-                ? 'bg-surface-0 text-surface-900 shadow-xs'
+                ? 'bg-surface-0 font-semibold text-surface-900'
                 : 'bg-transparent text-surface-500 hover:text-surface-900'
             "
             @click="emit('update:periodMode', mode)"
@@ -84,7 +84,7 @@
 
     <!-- ── Optional Tax Set-Aside Strip ───────────────────────────────────── -->
     <div
-      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-200 bg-surface-0 px-4 py-2.5"
+      class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
     >
       <div class="flex flex-wrap items-center gap-2.5">
         <Checkbox
@@ -117,7 +117,7 @@
         </span>
         <span
           v-if="taxSetAsideEnabled"
-          class="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-800 tabular-nums"
+          class="rounded-[2px] bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300 tabular-nums"
         >
           −{{ fmt(cashFlow.taxSetAside) }} reserved
         </span>
@@ -125,7 +125,7 @@
 
       <button
         type="button"
-        class="border-none bg-transparent p-0 text-xs font-semibold text-primary hover:underline cursor-pointer"
+        class="border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline cursor-pointer tabular-nums"
         @click="emit('open-tax-estimator')"
       >
         Deductible YTD: {{ fmt(cashFlow.deductibleActualYtd) }} · Open Tax Estimator →
@@ -134,14 +134,14 @@
 
     <!-- ── Hero Cash-Flow Strip (Honest Remaining Check-In) ───────────────── -->
     <div v-if="loading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-      <Skeleton v-for="n in 4" :key="n" height="6.5rem" border-radius="0.75rem" />
+      <Skeleton v-for="n in 4" :key="n" height="6.5rem" border-radius="2px" />
     </div>
 
-    <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div v-else class="im-kpi-strip grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
       <!-- 1. Income -->
-      <div class="rounded-xl border border-surface-200 bg-surface-0 p-4 space-y-1">
+      <div class="im-kpi-cell space-y-1">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             {{ taxSetAsideEnabled ? "Spendable Income" : "Income" }}
           </span>
           <Tag
@@ -150,7 +150,7 @@
             class="text-[11px]!"
           />
         </div>
-        <p class="m-0 text-2xl font-bold tabular-nums text-surface-900">
+        <p class="m-0 text-2xl font-bold tracking-tight tabular-nums text-surface-900">
           {{ fmt(cashFlow.spendableIncome) }}
         </p>
         <p class="m-0 text-xs text-surface-500 tabular-nums">
@@ -168,16 +168,16 @@
       </div>
 
       <!-- 2. Budgeted Expenses -->
-      <div class="rounded-xl border border-surface-200 bg-surface-0 p-4 space-y-1">
+      <div class="im-kpi-cell space-y-1">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Budgeted Expenses
           </span>
           <span class="text-xs text-surface-500 tabular-nums">
             {{ cashFlow.loggedExpenseCount }}/{{ cashFlow.totalExpenseCount }} logged
           </span>
         </div>
-        <p class="m-0 text-2xl font-bold tabular-nums text-surface-900">
+        <p class="m-0 text-2xl font-bold tracking-tight tabular-nums text-surface-900">
           {{ fmt(cashFlow.plannedExpenses) }}
         </p>
         <p class="m-0 text-xs text-surface-500 tabular-nums">
@@ -200,15 +200,15 @@
 
       <!-- 3. Remaining After Budget -->
       <div
-        class="rounded-xl border p-4 space-y-1"
+        class="im-kpi-cell space-y-1 border-l-[3px]"
         :class="
           cashFlow.remainingAfterBudget >= 0
-            ? 'border-emerald-200 bg-emerald-50/40'
-            : 'border-red-200 bg-red-50/40'
+            ? 'border-l-emerald-600'
+            : 'border-l-red-600'
         "
       >
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-surface-600">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Left After Budget
           </span>
           <span class="text-[11px] font-semibold text-surface-500 tabular-nums">
@@ -216,12 +216,12 @@
           </span>
         </div>
         <p
-          class="m-0 text-2xl font-bold tabular-nums"
+          class="m-0 text-2xl font-bold tracking-tight tabular-nums"
           :class="cashFlow.remainingAfterBudget >= 0 ? 'text-emerald-700' : 'text-red-600'"
         >
           {{ fmt(cashFlow.remainingAfterBudget) }}
         </p>
-        <p class="m-0 text-xs text-surface-600">
+        <p class="m-0 text-xs text-surface-500">
           {{
             cashFlow.remainingAfterBudget >= 0
               ? "Surplus if you stay on budget"
@@ -231,9 +231,9 @@
       </div>
 
       <!-- 4. Remaining After Actuals -->
-      <div class="rounded-xl border border-surface-200 bg-surface-0 p-4 space-y-1">
+      <div class="im-kpi-cell space-y-1">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Left After Spent
           </span>
           <span
@@ -248,7 +248,7 @@
           </span>
         </div>
         <p
-          class="m-0 text-2xl font-bold tabular-nums"
+          class="m-0 text-2xl font-bold tracking-tight tabular-nums"
           :class="cashFlow.remainingAfterActuals >= 0 ? 'text-surface-900' : 'text-red-600'"
         >
           {{ fmt(cashFlow.remainingAfterActuals) }}
@@ -264,31 +264,31 @@
     </div>
 
     <!-- ── Unified Grouped Budget Ledger ──────────────────────────────────── -->
-    <div class="rounded-xl border border-surface-200 bg-surface-0 overflow-hidden">
+    <div class="im-panel overflow-hidden">
       <!-- Filter bar -->
       <div
-        class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 px-4 py-3"
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
       >
         <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter categories">
           <button
             v-for="pill in filterPills"
             :key="pill.value"
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
+            class="inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-xs font-medium transition-colors cursor-pointer"
             :class="
               rowFilter === pill.value
-                ? 'border-primary bg-primary text-white'
-                : 'border-surface-200 bg-surface-0 text-surface-600 hover:border-primary hover:text-primary'
+                ? 'border-navy-900 bg-navy-900 text-white font-semibold dark:border-surface-0 dark:bg-surface-0 dark:text-surface-900'
+                : 'border-surface-200 bg-surface-0 text-surface-700 hover:bg-surface-100 hover:text-surface-900'
             "
             @click="rowFilter = pill.value"
           >
             <span>{{ pill.label }}</span>
             <span
-              class="rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold"
+              class="rounded-[2px] px-1 py-0.5 text-[10px] leading-none font-semibold tabular-nums"
               :class="
                 rowFilter === pill.value
-                  ? 'bg-white/20 text-white'
-                  : 'bg-surface-100 text-surface-600'
+                  ? 'bg-white/20 text-white dark:bg-surface-900/20 dark:text-surface-900'
+                  : 'border border-surface-200 bg-surface-50 text-surface-600'
               "
             >
               {{ pill.count }}
@@ -562,8 +562,8 @@
                   icon="pi pi-calendar"
                   size="small"
                   text
-                  rounded
                   severity="secondary"
+                  class="h-7! w-7!"
                   aria-label="12-month schedule"
                   v-tooltip.top="'12-month plan'"
                   @click="openSchedule(row)"
@@ -572,8 +572,8 @@
                   icon="pi pi-pencil"
                   size="small"
                   text
-                  rounded
                   severity="secondary"
+                  class="h-7! w-7!"
                   aria-label="Edit category"
                   v-tooltip.top="'Edit category'"
                   @click="openEdit(row)"
@@ -582,8 +582,8 @@
                   icon="pi pi-trash"
                   size="small"
                   text
-                  rounded
                   severity="danger"
+                  class="h-7! w-7!"
                   aria-label="Delete category"
                   v-tooltip.top="'Delete'"
                   @click="askDelete(row)"
@@ -767,10 +767,10 @@
                   </template>
                   <span v-else class="text-surface-400">Not logged</span>
                 </div>
-                <div class="h-1.5 w-full rounded-full bg-surface-100 overflow-hidden">
+                <div class="h-1.5 w-full rounded-[2px] bg-surface-100 overflow-hidden">
                   <div
                     v-if="actualForRow(row).hasAny"
-                    class="h-full rounded-full transition-all"
+                    class="h-full transition-all"
                     :class="expenseBarClass(row)"
                     :style="{ width: expenseBarPct(row) + '%' }"
                   />
@@ -783,8 +783,8 @@
                   icon="pi pi-calendar"
                   size="small"
                   text
-                  rounded
                   severity="secondary"
+                  class="h-7! w-7!"
                   aria-label="12-month schedule"
                   v-tooltip.top="'12-month plan'"
                   @click="openSchedule(row)"
@@ -793,8 +793,8 @@
                   icon="pi pi-pencil"
                   size="small"
                   text
-                  rounded
                   severity="secondary"
+                  class="h-7! w-7!"
                   aria-label="Edit category"
                   v-tooltip.top="'Edit category'"
                   @click="openEdit(row)"
@@ -803,8 +803,8 @@
                   icon="pi pi-trash"
                   size="small"
                   text
-                  rounded
                   severity="danger"
+                  class="h-7! w-7!"
                   aria-label="Delete category"
                   v-tooltip.top="'Delete'"
                   @click="askDelete(row)"

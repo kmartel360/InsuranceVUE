@@ -12,7 +12,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <!-- Window segmented control -->
         <div
-          class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-100 p-0.5"
+          class="inline-flex items-center rounded border border-surface-200 bg-surface-100 p-0.5"
           role="group"
           aria-label="Renewal window"
         >
@@ -20,7 +20,7 @@
             v-for="opt in filterOptions"
             :key="opt.value"
             type="button"
-            class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
+            class="cursor-pointer rounded-[2px] border-none px-3 py-1.5 text-xs font-medium transition-colors"
             :class="
               activeFilter === opt.value
                 ? 'bg-surface-0 font-semibold text-surface-900'
@@ -36,26 +36,26 @@
         <!-- Month stepper (when in Month mode) -->
         <div
           v-if="activeFilter === 'month'"
-          class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-0 px-1 py-0.5"
+          class="inline-flex items-center rounded border border-surface-200 bg-surface-0 px-1 py-0.5"
         >
           <Button
             icon="pi pi-chevron-left"
             text
-            rounded
             size="small"
             severity="secondary"
+            class="h-7! w-7!"
             aria-label="Previous month"
             @click="stepSelectedMonth(-1)"
           />
-          <span class="min-w-[7.5rem] text-center text-xs font-semibold text-surface-900">
+          <span class="min-w-[7.5rem] text-center text-xs font-semibold text-surface-900 tabular-nums">
             {{ selectedMonthLabel }}
           </span>
           <Button
             icon="pi pi-chevron-right"
             text
-            rounded
             size="small"
             severity="secondary"
+            class="h-7! w-7!"
             aria-label="Next month"
             @click="stepSelectedMonth(1)"
           />
@@ -76,15 +76,15 @@
     <!-- ── Loading Skeleton ───────────────────────────────────────────────── -->
     <div v-if="loading && !loaded" class="space-y-4">
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <Skeleton v-for="i in 5" :key="i" height="5.5rem" class="rounded-xl" />
+        <Skeleton v-for="i in 5" :key="i" height="5.5rem" border-radius="2px" />
       </div>
-      <Skeleton height="22rem" class="rounded-xl" />
+      <Skeleton height="22rem" border-radius="2px" />
     </div>
 
     <!-- ── Error State ────────────────────────────────────────────────────── -->
     <div
       v-else-if="error"
-      class="flex flex-col items-center justify-center gap-3 rounded-[2px] border border-surface-200 bg-surface-0 py-14 text-surface-500"
+      class="im-panel flex flex-col items-center justify-center gap-3 py-14 text-surface-500"
     >
       <i class="pi pi-exclamation-circle text-3xl text-red-500" />
       <p class="m-0 text-sm">{{ error }}</p>
@@ -103,7 +103,7 @@
       <!-- 1. Five-Cell Joined Hairline KPI Strip -->
       <section
         aria-label="Renewal summary"
-        class="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 md:grid-cols-3 xl:grid-cols-5"
+        class="im-kpi-strip grid-cols-2 md:grid-cols-3 xl:grid-cols-5"
       >
         <div class="bg-surface-0 px-4 py-3.5">
           <div class="flex items-center justify-between gap-2">
@@ -189,10 +189,10 @@
       </section>
 
       <!-- 2. Unified Pipeline Card (Filters + Table) -->
-      <div class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+      <div class="im-panel overflow-hidden">
         <!-- Toolbar -->
         <div
-          class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 px-4 py-3"
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 bg-surface-50 px-4 py-2.5"
         >
           <!-- Status & urgency filter pills -->
           <div
@@ -204,25 +204,25 @@
               v-for="pill in statusPills"
               :key="pill.value"
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-xs font-medium transition-colors cursor-pointer"
               :class="
                 statusFilter === pill.value
-                  ? 'border-primary bg-primary text-white'
+                  ? 'border-navy-900 bg-navy-900 text-white font-semibold dark:border-surface-0 dark:bg-surface-0 dark:text-surface-900'
                   : pill.value === 'urgent' && pill.count > 0
-                    ? 'border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300'
-                    : 'border-surface-200 bg-surface-0 text-surface-600 hover:border-primary hover:text-primary'
+                    ? 'border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300'
+                    : 'border-surface-200 bg-surface-0 text-surface-700 hover:bg-surface-100 hover:text-surface-900'
               "
               @click="statusFilter = pill.value"
             >
               <span>{{ pill.label }}</span>
               <span
-                class="rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold"
+                class="rounded-[2px] px-1 py-0.5 text-[10px] leading-none font-semibold tabular-nums"
                 :class="
                   statusFilter === pill.value
-                    ? 'bg-white/20 text-white'
+                    ? 'bg-white/20 text-white dark:bg-surface-900/20 dark:text-surface-900'
                     : pill.value === 'urgent' && pill.count > 0
                       ? 'bg-amber-600 text-white'
-                      : 'bg-surface-100 text-surface-600'
+                      : 'border border-surface-200 bg-surface-50 text-surface-600'
                 "
               >
                 {{ pill.count }}
@@ -329,14 +329,14 @@
             <template #body="{ data }: { data: RewriteRenewalTerm }">
               <div class="flex items-start gap-2 min-w-0">
                 <div
-                  class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-surface-200 bg-surface-50 text-surface-600"
+                  class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50 text-surface-600"
                 >
                   <i :class="lobIcon(data)" class="text-xs" />
                 </div>
                 <div class="min-w-0">
                   <RouterLink
                     :to="policyDetailRoute(data)"
-                    class="block text-sm font-semibold text-primary hover:underline truncate"
+                    class="block text-sm font-semibold text-primary hover:underline truncate tabular-nums"
                   >
                     {{ data.policy_number || `Policy ${data.id}` }}
                   </RouterLink>
@@ -422,7 +422,7 @@
                 <template #value="{ value }">
                   <span class="inline-flex items-center gap-1.5 text-xs font-semibold">
                     <span
-                      class="h-2 w-2 rounded-full shrink-0"
+                      class="h-1.5 w-1.5 rounded-none shrink-0"
                       :class="statusDotClass(value)"
                     />
                     <span>{{ statusLabel(value) }}</span>
@@ -431,7 +431,7 @@
                 <template #option="{ option }">
                   <span class="inline-flex items-center gap-2 text-xs">
                     <span
-                      class="h-2 w-2 rounded-full shrink-0"
+                      class="h-1.5 w-1.5 rounded-none shrink-0"
                       :class="statusDotClass(option.value)"
                     />
                     <span>{{ option.label }}</span>
@@ -458,7 +458,7 @@
                   size="small"
                   severity="secondary"
                   text
-                  rounded
+                  class="h-7! w-7!"
                   :disabled="savingStatusIds.has(data.id) || data.renewal_status === 'non_renewed'"
                   aria-label="Mark non-renewed"
                   v-tooltip.top="'Mark Non-Renewed (pipeline only)'"
@@ -469,7 +469,7 @@
                   size="small"
                   severity="secondary"
                   text
-                  rounded
+                  class="h-7! w-7!"
                   aria-label="Open policy details"
                   v-tooltip.top="'Open policy details'"
                   @click="openPolicyDetail(data)"

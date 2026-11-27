@@ -18,7 +18,7 @@
         size="small"
         @change="load"
       />
-      <span class="text-sm text-surface-500 ml-auto">
+      <span class="text-xs text-surface-500 ml-auto tabular-nums">
         {{ records.length }} result{{ records.length !== 1 ? "s" : "" }}
       </span>
     </div>
@@ -48,7 +48,7 @@
       <Column header="Expires" style="width: 110px">
         <template #body="{ data: r }: { data: XDateRecord }">
           <span
-            class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full"
+            class="inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded-[2px] border tabular-nums"
             :class="urgencyClass(r.days_remaining, r.overdue)"
           >
             <template v-if="r.overdue">Overdue {{ Math.abs(r.days_remaining) }}d</template>
@@ -59,7 +59,7 @@
 
       <Column header="X-Date" style="width: 110px">
         <template #body="{ data: r }: { data: XDateRecord }">
-          <span class="text-sm text-surface-700">{{ r.x_date || r.start_date }}</span>
+          <span class="text-sm text-surface-700 tabular-nums">{{ r.x_date || r.start_date }}</span>
         </template>
       </Column>
 
@@ -107,23 +107,25 @@
         </template>
       </Column>
 
-      <Column header="Premium" style="width: 110px">
+      <Column header="Premium" header-class="text-right" style="width: 110px">
         <template #body="{ data: r }: { data: XDateRecord }">
-          <span class="text-sm font-semibold text-primary">
-            {{ r.premium != null ? `$${Number(r.premium).toFixed(2)}` : "—" }}
-          </span>
+          <div class="text-right tabular-nums">
+            <span class="text-sm font-semibold text-surface-900">
+              {{ r.premium != null ? `$${Number(r.premium).toFixed(2)}` : "—" }}
+            </span>
+          </div>
         </template>
       </Column>
 
-      <Column header="" style="width: 180px" body-class="text-right">
+      <Column header="" style="width: 160px" body-class="text-right">
         <template #body="{ data: r }: { data: XDateRecord }">
           <div class="flex items-center justify-end gap-0.5">
             <Button
               icon="pi pi-calendar-plus"
               text
-              rounded
               size="small"
               severity="secondary"
+              class="h-7! w-7!"
               v-tooltip.top="'Set for next year (+1 yr)'"
               :loading="actingId === r.id"
               :disabled="actingId === r.id"
@@ -132,9 +134,9 @@
             <Button
               icon="pi pi-eye-slash"
               text
-              rounded
               size="small"
               severity="secondary"
+              class="h-7! w-7!"
               v-tooltip.top="'Ignore X-Date (keep quote)'"
               :disabled="actingId === r.id"
               @click="handleXDateAction(r, 'ignore')"
@@ -142,9 +144,9 @@
             <Button
               icon="pi pi-envelope"
               text
-              rounded
               size="small"
               severity="secondary"
+              class="h-7! w-7!"
               v-tooltip.top="'Send email'"
               :disabled="!firstEmail(r.prospect.emails)"
               @click="openEmailDialog(r)"
@@ -152,9 +154,9 @@
             <Button
               icon="pi pi-arrow-right"
               text
-              rounded
               size="small"
               severity="secondary"
+              class="h-7! w-7!"
               v-tooltip.top="'View prospect'"
               @click="$router.push(`/accounts/${r.prospect.id}`)"
             />
@@ -272,11 +274,17 @@ onMounted(load);
 defineExpose({ load });
 
 function urgencyClass(days: number | null, overdue?: boolean): string {
-  if (overdue) return "bg-red-100 text-red-700";
-  if (days === null) return "bg-surface-100 text-surface-500";
-  if (days <= 14) return "bg-red-100 text-red-700";
-  if (days <= 30) return "bg-orange-100 text-orange-700";
-  return "bg-surface-100 text-surface-700";
+  if (overdue) {
+    return "border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-950/50 dark:text-red-300";
+  }
+  if (days === null) return "border-surface-200 bg-surface-50 text-surface-500";
+  if (days <= 14) {
+    return "border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-950/50 dark:text-red-300";
+  }
+  if (days <= 30) {
+    return "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300";
+  }
+  return "border-surface-200 bg-surface-50 text-surface-700";
 }
 
 function firstEmail(emails: Array<{ email: string }>): string | null {

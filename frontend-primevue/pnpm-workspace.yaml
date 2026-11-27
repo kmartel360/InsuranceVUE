@@ -7,20 +7,20 @@ catalog:
   # shares one Vitest copy. vite-plus 0.1.24 used to bundle its own wrapper package
   # (`@voidzero-dev/vite-plus-test`, abandoned at 0.1.24), but 0.2.8+ depends on real
   # `vitest` directly - do not alias `vitest` to `@voidzero-dev/vite-plus-test` anymore.
-  vite: npm:@voidzero-dev/vite-plus-core@1.3.0
-  vitest: 5.0.5
-  vite-plus: ^1.3.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vitest: 5.1.1
+  vite-plus: ^1.8.0
 minimumReleaseAgeExclude:
-  - '@voidzero-dev/vite-plus-core@1.3.0'
-  - '@voidzero-dev/vite-plus-darwin-arm64@1.3.0'
-  - '@voidzero-dev/vite-plus-darwin-x64@1.3.0'
-  - '@voidzero-dev/vite-plus-linux-arm64-gnu@1.3.0'
-  - '@voidzero-dev/vite-plus-linux-arm64-musl@1.3.0'
-  - '@voidzero-dev/vite-plus-linux-x64-gnu@1.3.0'
-  - '@voidzero-dev/vite-plus-linux-x64-musl@1.3.0'
-  - '@voidzero-dev/vite-plus-win32-arm64-msvc@1.3.0'
-  - '@voidzero-dev/vite-plus-win32-x64-msvc@1.3.0'
-  - vite-plus@1.3.0
+  - '@voidzero-dev/vite-plus-core@8.3.8001'
+  - '@voidzero-dev/vite-plus-darwin-arm64@1.8.0'
+  - '@voidzero-dev/vite-plus-darwin-x64@1.8.0'
+  - '@voidzero-dev/vite-plus-linux-arm64-gnu@1.8.0'
+  - '@voidzero-dev/vite-plus-linux-arm64-musl@1.8.0'
+  - '@voidzero-dev/vite-plus-linux-x64-gnu@1.8.0'
+  - '@voidzero-dev/vite-plus-linux-x64-musl@1.8.0'
+  - '@voidzero-dev/vite-plus-win32-arm64-msvc@1.8.0'
+  - '@voidzero-dev/vite-plus-win32-x64-msvc@1.8.0'
+  - vite-plus@1.8.0
   - '@full-ui/headless-calendar@7.1.3'
   - '@fullcalendar/core@7.1.3'
   - '@fullcalendar/icalendar@7.1.3'
@@ -28,9 +28,17 @@ minimumReleaseAgeExclude:
 overrides:
   vite: "catalog:"
   vitest: "catalog:"
-  glob: "^11.0.0"
+  glob: ">=14.0.2"
+  minimatch: ">=11.0.1"
   "minimatch@9>brace-expansion": "^2.1.4"
   "xcode>uuid": "^11.1.1"
+  zod: ">=4.6.6"
+  body-parser: ">=2.4.0"
+  follow-redirects: ">=1.16.2"
+  fast-uri: ">=3.1.9"
+  postcss-selector-parser: ">=6.1.5"
+  "@hono/node-server": ">=2.1.6"
+  hono: ">=4.13.16"
 peerDependencyRules:
   allowAny:
     - vite

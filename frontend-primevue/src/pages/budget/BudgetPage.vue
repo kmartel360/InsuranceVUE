@@ -1,21 +1,21 @@
 <template>
-  <div class="p-4 sm:p-6 space-y-4">
+  <div class="space-y-4">
     <!-- Header -->
-    <div class="flex items-center justify-between flex-wrap gap-3">
+    <header class="flex items-center justify-between flex-wrap gap-3">
       <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Budget &amp; Tax</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">Budget &amp; Tax</h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
           Track monthly cash flow, remaining budget, debt payoff, and Ontario tax estimates
         </p>
       </div>
-    </div>
+    </header>
 
     <Message v-if="earningsError" severity="warn" :closable="false">
       {{ earningsError }}
     </Message>
 
     <Tabs :value="activeTab" @update:value="onTabChange">
-      <TabList>
+      <TabList class="rounded-[2px] border border-surface-200 bg-surface-0 px-2">
         <Tab value="budget">
           <span class="inline-flex items-center gap-1.5">
             <i class="pi pi-wallet text-xs" />
@@ -36,46 +36,40 @@
         </Tab>
       </TabList>
 
-      <TabPanels>
+      <TabPanels class="bg-transparent! p-0! pt-4!">
         <TabPanel value="budget">
-          <div class="pt-3">
-            <BudgetWorkspace
-              :budgets="budgets"
-              :earnings-monthly="earningsMonthly"
-              :loading="loadingBudgets"
-              :year="selectedYear"
-              :month="selectedMonth"
-              :period-mode="periodMode"
-              :year-options="yearOptions"
-              :tax-category-options="taxCategoryOptions"
-              :tax-set-aside-enabled="taxSetAsideEnabled"
-              :tax-set-aside-pct="taxSetAsidePct"
-              @update:year="onYearChange"
-              @update:month="selectedMonth = $event"
-              @update:period-mode="periodMode = $event"
-              @update:tax-set-aside-enabled="taxSetAsideEnabled = $event"
-              @update:tax-set-aside-pct="taxSetAsidePct = $event"
-              @reload="loadBudgets"
-              @patched="onBudgetPatched"
-              @open-tax-estimator="onTabChange('tax')"
-            />
-          </div>
+          <BudgetWorkspace
+            :budgets="budgets"
+            :earnings-monthly="earningsMonthly"
+            :loading="loadingBudgets"
+            :year="selectedYear"
+            :month="selectedMonth"
+            :period-mode="periodMode"
+            :year-options="yearOptions"
+            :tax-category-options="taxCategoryOptions"
+            :tax-set-aside-enabled="taxSetAsideEnabled"
+            :tax-set-aside-pct="taxSetAsidePct"
+            @update:year="onYearChange"
+            @update:month="selectedMonth = $event"
+            @update:period-mode="periodMode = $event"
+            @update:tax-set-aside-enabled="taxSetAsideEnabled = $event"
+            @update:tax-set-aside-pct="taxSetAsidePct = $event"
+            @reload="loadBudgets"
+            @patched="onBudgetPatched"
+            @open-tax-estimator="onTabChange('tax')"
+          />
         </TabPanel>
 
         <TabPanel value="debt">
-          <div class="pt-3">
-            <DebtPayoffPanel
-              :debts="debts"
-              :budget-surplus="monthlyBudgetSurplus"
-              @reload="loadDebts"
-            />
-          </div>
+          <DebtPayoffPanel
+            :debts="debts"
+            :budget-surplus="monthlyBudgetSurplus"
+            @reload="loadDebts"
+          />
         </TabPanel>
 
         <TabPanel value="tax">
-          <div class="pt-3">
-            <TaxEstimatorPage v-if="activeTab === 'tax'" />
-          </div>
+          <TaxEstimatorPage v-if="activeTab === 'tax'" />
         </TabPanel>
       </TabPanels>
     </Tabs>

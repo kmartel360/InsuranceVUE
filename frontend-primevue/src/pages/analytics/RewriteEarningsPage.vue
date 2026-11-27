@@ -10,7 +10,7 @@
             v-tooltip.top="
               'Confirmed transactions plus manual payment-month adjustments. Pending transactions are excluded. Insurer and LOB breakdowns show transaction commission only.'
             "
-            class="inline-flex items-center gap-1 rounded-full border border-surface-200 bg-surface-50 px-2 py-0.5 text-xs text-surface-500 cursor-help"
+            class="inline-flex items-center gap-1 rounded-[2px] border border-surface-200 bg-surface-50 px-2 py-0.5 text-xs text-surface-500 cursor-help"
           >
             <i class="pi pi-info-circle text-xs" />
             Confirmed + Adj.
@@ -62,18 +62,18 @@
     <!-- ── Loading / Error States ────────────────────────────────────── -->
     <div v-if="loading" class="space-y-4">
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Skeleton v-for="i in 4" :key="i" height="7rem" border-radius="0.75rem" />
+        <Skeleton v-for="i in 4" :key="i" height="7rem" border-radius="2px" />
       </div>
-      <Skeleton height="19rem" border-radius="0.75rem" />
+      <Skeleton height="19rem" border-radius="2px" />
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <Skeleton class="xl:col-span-8" height="22rem" border-radius="0.75rem" />
-        <Skeleton class="xl:col-span-4" height="22rem" border-radius="0.75rem" />
+        <Skeleton class="xl:col-span-8" height="22rem" border-radius="2px" />
+        <Skeleton class="xl:col-span-4" height="22rem" border-radius="2px" />
       </div>
     </div>
 
     <div
       v-else-if="error"
-      class="flex flex-col items-center gap-3 rounded-[2px] border border-surface-200 bg-surface-0 py-16 text-surface-500"
+      class="im-panel flex flex-col items-center gap-3 py-16 text-surface-500"
     >
       <i class="pi pi-exclamation-circle text-4xl text-red-500" />
       <p class="m-0 text-sm">{{ error }}</p>
@@ -84,24 +84,24 @@
       <!-- ── Executive 4-Cell Joined Hairline KPI Strip ─────────────── -->
       <section
         aria-label="Earnings summary"
-        class="grid grid-cols-1 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 sm:grid-cols-2 xl:grid-cols-4"
+        class="im-kpi-strip grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
       >
         <!-- Total Earnings -->
         <div class="flex flex-col justify-between bg-surface-0 p-4">
           <div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                 Total Earnings
               </span>
               <span
                 v-if="kpiTotals.prevTotal > 0"
-                class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+                class="rounded-[2px] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
                 :class="deltaPillClass(kpiTotals.total, kpiTotals.prevTotal)"
               >
                 {{ fmtPctDelta(kpiTotals.total, kpiTotals.prevTotal) }}
               </span>
             </div>
-            <p class="m-0 mt-2 text-2xl font-bold tabular-nums text-surface-900">
+            <p class="m-0 mt-2 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
               {{ fmt(kpiTotals.total) }}
             </p>
           </div>
@@ -125,27 +125,27 @@
           <div>
             <div class="flex items-center justify-between gap-2">
               <span
-                class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-surface-500"
+                class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
               >
-                <span class="h-2 w-2 rounded-full bg-navy-700" />
+                <span class="h-1.5 w-1.5 rounded-none bg-navy-700" />
                 Renewals
               </span>
               <span
                 v-if="kpiTotals.prevRenewal > 0"
-                class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+                class="rounded-[2px] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
                 :class="deltaPillClass(kpiTotals.renewal, kpiTotals.prevRenewal)"
               >
                 {{ fmtPctDelta(kpiTotals.renewal, kpiTotals.prevRenewal) }}
               </span>
             </div>
-            <p class="m-0 mt-2 text-2xl font-bold tabular-nums text-surface-900">
+            <p class="m-0 mt-2 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
               {{ fmt(kpiTotals.renewal) }}
             </p>
           </div>
           <div class="mt-3 space-y-1.5">
-            <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-100">
+            <div class="h-1.5 w-full overflow-hidden rounded-[2px] bg-surface-100">
               <div
-                class="h-full rounded-full bg-navy-700 transition-all"
+                class="h-full bg-navy-700 transition-all"
                 :style="{ width: `${renewalSharePct}%` }"
               />
             </div>
@@ -161,27 +161,27 @@
           <div>
             <div class="flex items-center justify-between gap-2">
               <span
-                class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-surface-500"
+                class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
               >
-                <span class="h-2 w-2 rounded-full bg-emerald-600" />
+                <span class="h-1.5 w-1.5 rounded-none bg-emerald-600" />
                 New Business
               </span>
               <span
                 v-if="kpiTotals.prevNewBusiness > 0"
-                class="rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+                class="rounded-[2px] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
                 :class="deltaPillClass(kpiTotals.newBusiness, kpiTotals.prevNewBusiness)"
               >
                 {{ fmtPctDelta(kpiTotals.newBusiness, kpiTotals.prevNewBusiness) }}
               </span>
             </div>
-            <p class="m-0 mt-2 text-2xl font-bold tabular-nums text-surface-900">
+            <p class="m-0 mt-2 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
               {{ fmt(kpiTotals.newBusiness) }}
             </p>
           </div>
           <div class="mt-3 space-y-1.5">
-            <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-100">
+            <div class="h-1.5 w-full overflow-hidden rounded-[2px] bg-surface-100">
               <div
-                class="h-full rounded-full bg-emerald-600 transition-all"
+                class="h-full bg-emerald-600 transition-all"
                 :style="{ width: `${newBusinessSharePct}%` }"
               />
             </div>
@@ -196,16 +196,16 @@
         <div class="flex flex-col justify-between bg-surface-0 p-4">
           <div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                 Monthly Average
               </span>
               <span
-                class="rounded-full border border-surface-200 bg-surface-50 px-2 py-0.5 text-xs font-medium tabular-nums text-surface-600"
+                class="rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-surface-600"
               >
                 {{ kpiTotals.txns }} txns
               </span>
             </div>
-            <p class="m-0 mt-2 text-2xl font-bold tabular-nums text-surface-900">
+            <p class="m-0 mt-2 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
               {{ fmt(monthlyAverage) }}
               <span class="text-xs font-normal text-surface-500">/ mo</span>
             </p>
@@ -222,12 +222,10 @@
       </section>
 
       <!-- ── Unified Monthly Performance Chart ──────────────────────── -->
-      <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4">
-        <div
-          class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-100 pb-3"
-        >
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header flex-wrap">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Monthly Performance
             </span>
             <span class="text-xs text-surface-400">
@@ -240,13 +238,13 @@
           </div>
 
           <div
-            class="inline-flex rounded-lg border border-surface-200 bg-surface-50 p-0.5 text-xs"
+            class="inline-flex rounded border border-surface-200 bg-surface-100 p-0.5 text-xs"
             role="group"
             aria-label="Chart display mode"
           >
             <button
               type="button"
-              class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+              class="rounded-[2px] border-none px-2.5 py-0.5 text-xs font-medium transition-colors cursor-pointer"
               :class="
                 chartMode === 'stacked'
                   ? 'bg-surface-0 font-semibold text-surface-900'
@@ -259,7 +257,7 @@
             </button>
             <button
               type="button"
-              class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+              class="rounded-[2px] border-none px-2.5 py-0.5 text-xs font-medium transition-colors cursor-pointer"
               :class="
                 chartMode === 'yoy'
                   ? 'bg-surface-0 font-semibold text-surface-900'
@@ -274,7 +272,7 @@
           </div>
         </div>
 
-        <div class="mt-2">
+        <div class="p-4 pt-2">
           <ApexChart
             v-if="chartMode === 'stacked'"
             type="bar"
@@ -298,14 +296,10 @@
       <!-- ── Analytical Split: Monthly Ledger (Left) + Revenue Mix (Right) ── -->
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-12 items-start">
         <!-- LEFT: Monthly Ledger -->
-        <section
-          class="xl:col-span-8 rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden"
-        >
-          <div
-            class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 px-4 py-3"
-          >
+        <section class="im-panel xl:col-span-8 overflow-hidden">
+          <div class="im-panel-header flex-wrap">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                 Monthly Ledger
               </span>
               <span class="text-xs text-surface-400">(click a row to view transactions)</span>
@@ -314,11 +308,11 @@
               <span class="text-surface-500">Sort:</span>
               <button
                 type="button"
-                class="rounded-md border px-2 py-0.5 text-xs cursor-pointer transition-colors"
+                class="rounded-[2px] border px-2 py-0.5 text-xs cursor-pointer transition-colors"
                 :class="
                   monthlySortField === 'month'
-                    ? 'border-primary bg-primary text-white font-semibold'
-                    : 'border-surface-200 bg-surface-50 text-surface-600 hover:text-surface-900'
+                    ? 'border-navy-900 bg-navy-900 text-white font-semibold dark:border-surface-0 dark:bg-surface-0 dark:text-surface-900'
+                    : 'border-surface-200 bg-surface-0 text-surface-600 hover:text-surface-900'
                 "
                 @click="setMonthlySort('month')"
               >
@@ -326,11 +320,11 @@
               </button>
               <button
                 type="button"
-                class="rounded-md border px-2 py-0.5 text-xs cursor-pointer transition-colors"
+                class="rounded-[2px] border px-2 py-0.5 text-xs cursor-pointer transition-colors"
                 :class="
                   monthlySortField === 'total'
-                    ? 'border-primary bg-primary text-white font-semibold'
-                    : 'border-surface-200 bg-surface-50 text-surface-600 hover:text-surface-900'
+                    ? 'border-navy-900 bg-navy-900 text-white font-semibold dark:border-surface-0 dark:bg-surface-0 dark:text-surface-900'
+                    : 'border-surface-200 bg-surface-0 text-surface-600 hover:text-surface-900'
                 "
                 @click="setMonthlySort('total')"
               >
@@ -405,10 +399,10 @@
                   v-if="row.adjustment !== 0"
                   v-tooltip.top="adjMap[row.month]?.description || 'Manual payment-month adjustment'"
                   :class="[
-                    'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
+                    'inline-flex items-center rounded-[2px] px-1.5 py-0.5 text-xs font-semibold tabular-nums',
                     row.adjustment > 0
-                      ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                      : 'bg-red-50 text-red-600 border border-red-200',
+                      ? 'bg-amber-50 text-amber-800 border border-amber-200 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300'
+                      : 'bg-red-50 text-red-600 border border-red-200 dark:border-red-800/60 dark:bg-red-950/50 dark:text-red-300',
                   ]"
                 >
                   {{ fmtSigned(row.adjustment) }}
@@ -474,9 +468,9 @@
                   <Button
                     icon="pi pi-file-pdf"
                     text
-                    rounded
                     size="small"
                     severity="secondary"
+                    class="h-7! w-7!"
                     v-tooltip.top="'Download statement PDF'"
                     :aria-label="`Download statement PDF for ${fmtMonth(row.month)}`"
                     :loading="downloadingStatementMonth === row.month"
@@ -486,9 +480,9 @@
                   <Button
                     icon="pi pi-sliders-h"
                     text
-                    rounded
                     size="small"
                     severity="secondary"
+                    class="h-7! w-7!"
                     v-tooltip.top="'Edit adjustment'"
                     :aria-label="`Edit adjustment for ${fmtMonth(row.month)}`"
                     @click="openAdjDialog(row)"
@@ -501,23 +495,19 @@
         </section>
 
         <!-- RIGHT: Revenue Mix (By Insurer | By LOB) -->
-        <aside
-          class="xl:col-span-4 rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden"
-        >
-          <div
-            class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 px-4 py-3"
-          >
-            <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+        <aside class="im-panel xl:col-span-4 overflow-hidden">
+          <div class="im-panel-header flex-wrap">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Revenue Mix
             </span>
             <div
-              class="inline-flex rounded-lg border border-surface-200 bg-surface-50 p-0.5 text-xs"
+              class="inline-flex rounded border border-surface-200 bg-surface-100 p-0.5 text-xs"
               role="group"
               aria-label="Revenue mix dimension"
             >
               <button
                 type="button"
-                class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+                class="rounded-[2px] border-none px-2.5 py-0.5 text-xs font-medium transition-colors cursor-pointer"
                 :class="
                   mixTab === 'company'
                     ? 'bg-surface-0 font-semibold text-surface-900'
@@ -530,7 +520,7 @@
               </button>
               <button
                 type="button"
-                class="rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+                class="rounded-[2px] border-none px-2.5 py-0.5 text-xs font-medium transition-colors cursor-pointer"
                 :class="
                   mixTab === 'lob'
                     ? 'bg-surface-0 font-semibold text-surface-900'
@@ -547,16 +537,16 @@
           <div
             class="flex items-center justify-between border-b border-surface-100 bg-surface-50 px-4 py-2 text-xs text-surface-500"
           >
-            <span>
+            <span class="tabular-nums">
               {{ mixItems.length }}
               {{ mixTab === "company" ? "insurers" : "lines" }} &middot; txn commission only
             </span>
             <span class="inline-flex items-center gap-2.5">
               <span class="inline-flex items-center gap-1">
-                <span class="h-2 w-2 rounded-full bg-emerald-600" />NB
+                <span class="h-1.5 w-1.5 rounded-none bg-emerald-600" />NB
               </span>
               <span class="inline-flex items-center gap-1">
-                <span class="h-2 w-2 rounded-full bg-navy-700" />Ren
+                <span class="h-1.5 w-1.5 rounded-none bg-navy-700" />Ren
               </span>
             </span>
           </div>
@@ -574,7 +564,7 @@
                 v-model="mixQuery"
                 type="search"
                 :placeholder="`Filter ${mixItems.length} ${mixTab === 'company' ? 'insurers' : 'lines'}...`"
-                class="w-full rounded-lg border border-surface-200 bg-surface-50 py-1.5 pl-8 pr-3 text-xs text-surface-900 placeholder:text-surface-400 focus:border-primary focus:bg-surface-0 focus:outline-none"
+                class="w-full rounded border border-surface-200 bg-surface-50 py-1.5 pl-8 pr-3 text-xs text-surface-900 placeholder:text-surface-400 focus:border-primary focus:bg-surface-0 focus:outline-none"
               />
             </span>
           </div>
@@ -605,7 +595,7 @@
                 </div>
               </div>
 
-              <div class="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-100">
+              <div class="flex h-1.5 w-full overflow-hidden rounded-[2px] bg-surface-100">
                 <div
                   class="h-full bg-emerald-600"
                   :style="{ width: `${item.nbBarPct}%` }"
@@ -644,7 +634,7 @@
                   {{ fmt(otherMixSummary.total) }}
                 </span>
               </div>
-              <div class="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-200/70">
+              <div class="flex h-1.5 w-full overflow-hidden rounded-[2px] bg-surface-200/70">
                 <div
                   class="h-full bg-emerald-600/70"
                   :style="{ width: `${otherMixSummary.nbBarPct}%` }"
@@ -1221,7 +1211,7 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
         },
       },
     },
-    plotOptions: { bar: { columnWidth: "56%", borderRadius: 3 } },
+    plotOptions: { bar: { columnWidth: "56%", borderRadius: 2 } },
     colors: ["#273f57", "#059669", "#d97706"],
     xaxis: {
       categories: rows.map((m) => fmtMonthShort(m.month)),

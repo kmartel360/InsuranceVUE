@@ -1,9 +1,16 @@
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <!-- Header -->
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <Button icon="pi pi-arrow-left" text rounded severity="secondary" @click="router.back()" />
+      <div class="flex items-center gap-2.5">
+        <Button
+          icon="pi pi-arrow-left"
+          text
+          size="small"
+          severity="secondary"
+          class="h-8! w-8!"
+          @click="router.back()"
+        />
         <div>
           <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
             {{ month ? fmtMonth(month) : "Transactions" }}
@@ -26,13 +33,16 @@
     <!-- Loading -->
     <div v-if="loading" class="space-y-3">
       <div class="grid grid-cols-3 gap-4">
-        <Skeleton v-for="i in 3" :key="i" height="5rem" class="rounded-xl" />
+        <Skeleton v-for="i in 3" :key="i" height="5rem" border-radius="2px" />
       </div>
-      <Skeleton height="22rem" class="rounded-xl" />
+      <Skeleton height="22rem" border-radius="2px" />
     </div>
 
     <!-- Error -->
-    <div v-else-if="error" class="flex flex-col items-center gap-3 py-16 text-surface-500">
+    <div
+      v-else-if="error"
+      class="im-panel flex flex-col items-center gap-3 py-16 text-surface-500"
+    >
       <i class="pi pi-exclamation-circle text-4xl text-red-500" />
       <p class="m-0 text-sm">{{ error }}</p>
       <Button label="Retry" size="small" severity="secondary" @click="load" />
@@ -40,14 +50,12 @@
 
     <template v-else-if="detail">
       <!-- KPI row -->
-      <div
-        class="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 lg:grid-cols-4"
-      >
+      <div class="im-kpi-strip grid-cols-2 lg:grid-cols-4">
         <div class="bg-surface-0 p-4">
           <p class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Adjusted Commission
           </p>
-          <p class="m-0 text-2xl font-bold tabular-nums text-surface-900">
+          <p class="m-0 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
             {{ fmt(detail.total_commission) }}
           </p>
           <p class="m-0 mt-1 text-xs tabular-nums text-surface-500">
@@ -59,7 +67,7 @@
           <p class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Premium
           </p>
-          <p class="m-0 text-2xl font-bold tabular-nums text-surface-900">
+          <p class="m-0 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
             {{ fmt(totals.premium) }}
           </p>
         </div>
@@ -67,7 +75,7 @@
           <p class="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Transactions
           </p>
-          <p class="m-0 text-2xl font-bold tabular-nums text-surface-900">
+          <p class="m-0 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
             {{ detail.transactions.length }}
           </p>
         </div>
@@ -76,7 +84,7 @@
             Reconciled
           </p>
           <p
-            class="m-0 text-2xl font-bold tabular-nums"
+            class="m-0 text-2xl font-bold tabular-nums tracking-tight"
             :class="
               reconciledCount === detail.transactions.length && detail.transactions.length > 0
                 ? 'text-emerald-700'
@@ -88,144 +96,177 @@
         </div>
       </div>
 
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+      <!-- Manual Adjustments -->
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header flex-wrap">
+          <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Manual Adjustments
+          </h3>
+          <span class="text-xs text-surface-400">
+            Applied to this payment month only, not individual policy reconciliation
           </span>
-        </template>
-        <template #content>
-          <p class="text-sm text-surface-500 mt-0">
-            Applied to this payment month only, not to individual policies or transaction
-            reconciliation.
-          </p>
-          <DataTable :value="detail.adjustments" size="small">
-            <template #empty>No manual adjustments for this payment month.</template>
-            <Column header="Description">
-              <template #body="{ data }">
-                <span class="text-sm text-surface-700">{{ data.description ?? "—" }}</span>
-              </template>
-            </Column>
-            <Column header="Amount">
-              <template #body="{ data }">
-                <span class="text-sm font-semibold text-primary">{{ fmt(data.amount) }}</span>
-              </template>
-            </Column>
-          </DataTable>
-        </template>
-      </Card>
+        </div>
+        <DataTable :value="detail.adjustments" size="small">
+          <template #empty>
+            <div class="py-6 text-center text-xs text-surface-500">
+              No manual adjustments for this payment month.
+            </div>
+          </template>
+          <Column header="Description">
+            <template #body="{ data }">
+              <span class="text-sm text-surface-700">{{ data.description ?? "—" }}</span>
+            </template>
+          </Column>
+          <Column header="Amount" header-class="text-right" style="width: 140px">
+            <template #body="{ data }">
+              <div class="text-right tabular-nums">
+                <span class="text-sm font-semibold text-surface-900">{{ fmt(data.amount) }}</span>
+              </div>
+            </template>
+          </Column>
+        </DataTable>
+      </section>
 
       <!-- Transactions table -->
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Transactions</span
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header flex-wrap">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Transactions
+            </h3>
+            <span class="text-xs text-surface-400">
+              sorted by last name, first name (entity name for commercial)
+            </span>
+          </div>
+          <span class="text-xs text-surface-500 tabular-nums">
+            {{ sortedTransactions.length }}
+            {{ sortedTransactions.length === 1 ? "entry" : "entries" }}
+          </span>
+        </div>
+        <DataTable
+          :value="sortedTransactions"
+          size="small"
+          striped-rows
+          row-hover
+          paginator
+          :rows="50"
+          :rows-per-page-options="[25, 50, 100]"
+          sort-field="sort_label"
+          :sort-order="1"
+          :data-key="rowKey"
+        >
+          <template #empty>No transactions for this month.</template>
+
+          <Column field="sort_label" header="Client" sortable>
+            <template #body="{ data: tx }">
+              <RouterLink
+                v-if="tx.client_customer_code"
+                :to="`/accounts/${tx.client_customer_code}`"
+                class="text-surface-900 hover:text-primary hover:underline text-sm font-semibold no-underline"
+                >{{ tx.sort_label }}</RouterLink
+              >
+              <span v-else class="text-sm font-semibold text-surface-900">{{
+                tx.sort_label
+              }}</span>
+            </template>
+          </Column>
+
+          <Column field="policy_number" header="Policy #" sortable style="width: 140px">
+            <template #body="{ data: tx }: { data: EarningsTransaction }">
+              <RouterLink
+                v-if="tx.client_customer_code"
+                :to="`/accounts/${tx.client_customer_code}`"
+                class="text-primary hover:underline text-sm font-semibold tabular-nums no-underline"
+                >{{ tx.policy_number }}</RouterLink
+              >
+              <span v-else class="text-sm font-semibold text-surface-900 tabular-nums">{{
+                tx.policy_number
+              }}</span>
+            </template>
+          </Column>
+
+          <Column field="company_name" header="Company" sortable style="width: 160px">
+            <template #body="{ data: tx }: { data: EarningsTransaction }">
+              <span class="text-sm text-surface-700">{{ tx.company_name }}</span>
+            </template>
+          </Column>
+
+          <Column field="lob_name" header="Line of Business" sortable style="width: 160px">
+            <template #body="{ data: tx }: { data: EarningsTransaction }">
+              <span class="text-sm text-surface-500">{{ tx.lob_name }}</span>
+            </template>
+          </Column>
+
+          <Column field="transaction_type" header="Type" sortable style="width: 80px">
+            <template #body="{ data: tx }: { data: EarningsTransaction }">
+              <Tag
+                :value="tx.transaction_type"
+                :severity="txSeverity(tx.transaction_type)"
+                class="text-xs"
+              />
+            </template>
+          </Column>
+
+          <Column
+            field="commission_rate"
+            header="Insurer Rate"
+            sortable
+            header-class="text-right"
+            style="width: 115px"
           >
-          <span class="text-xs text-surface-400 font-normal ml-2"
-            >sorted by last name, first name (entity name for commercial)</span
-          >
-        </template>
-        <template #content>
-          <DataTable
-            :value="sortedTransactions"
-            size="small"
-            striped-rows
-            paginator
-            :rows="50"
-            :rows-per-page-options="[25, 50, 100]"
-            sort-field="sort_label"
-            :sort-order="1"
-            :data-key="rowKey"
-          >
-            <template #empty>No transactions for this month.</template>
-
-            <Column field="sort_label" header="Client" sortable>
-              <template #body="{ data: tx }">
-                <RouterLink
-                  v-if="tx.client_customer_code"
-                  :to="`/accounts/${tx.client_customer_code}`"
-                  class="text-primary hover:underline text-sm font-semibold"
-                  >{{ tx.sort_label }}</RouterLink
-                >
-                <span v-else class="text-sm font-semibold text-surface-900">{{
-                  tx.sort_label
-                }}</span>
-              </template>
-            </Column>
-
-            <Column field="policy_number" header="Policy #" sortable style="width: 140px">
-              <template #body="{ data: tx }: { data: EarningsTransaction }">
-                <RouterLink
-                  v-if="tx.client_customer_code"
-                  :to="`/accounts/${tx.client_customer_code}`"
-                  class="text-primary hover:underline text-sm font-semibold"
-                  >{{ tx.policy_number }}</RouterLink
-                >
-                <span v-else class="text-sm font-semibold text-surface-900">{{
-                  tx.policy_number
-                }}</span>
-              </template>
-            </Column>
-
-            <Column field="company_name" header="Company" sortable style="width: 160px">
-              <template #body="{ data: tx }: { data: EarningsTransaction }">
-                <span class="text-sm text-surface-700">{{ tx.company_name }}</span>
-              </template>
-            </Column>
-
-            <Column field="lob_name" header="Line of Business" sortable style="width: 160px">
-              <template #body="{ data: tx }: { data: EarningsTransaction }">
-                <span class="text-sm text-surface-500">{{ tx.lob_name }}</span>
-              </template>
-            </Column>
-
-            <Column field="transaction_type" header="Type" sortable style="width: 80px">
-              <template #body="{ data: tx }: { data: EarningsTransaction }">
-                <Tag
-                  :value="tx.transaction_type"
-                  :severity="txSeverity(tx.transaction_type)"
-                  class="text-xs"
-                />
-              </template>
-            </Column>
-
-            <Column field="commission_rate" header="Insurer Rate" sortable style="width: 110px">
-              <template #body="{ data: tx }: { data: EarningsTransaction }">
+            <template #body="{ data: tx }: { data: EarningsTransaction }">
+              <div class="text-right tabular-nums">
                 <span class="text-sm text-surface-500">{{ fmtRate(tx.commission_rate) }}</span>
-              </template>
-            </Column>
+              </div>
+            </template>
+          </Column>
 
-            <Column field="premium" header="Premium" sortable style="width: 120px">
-              <template #body="{ data: tx }: { data: EarningsTransaction }">
+          <Column
+            field="premium"
+            header="Premium"
+            sortable
+            header-class="text-right"
+            style="width: 120px"
+          >
+            <template #body="{ data: tx }: { data: EarningsTransaction }">
+              <div class="text-right tabular-nums">
                 <span class="text-sm font-semibold text-surface-900">{{ fmt(tx.premium) }}</span>
-              </template>
-            </Column>
+              </div>
+            </template>
+          </Column>
 
-            <Column field="commission" header="Commission" sortable style="width: 120px">
-              <template #body="{ data: tx }: { data: EarningsTransaction }">
-                <span class="text-sm font-semibold text-primary">{{ fmt(tx.commission) }}</span>
-              </template>
-            </Column>
+          <Column
+            field="commission"
+            header="Commission"
+            sortable
+            header-class="text-right"
+            style="width: 125px"
+          >
+            <template #body="{ data: tx }: { data: EarningsTransaction }">
+              <div class="text-right tabular-nums">
+                <span class="text-sm font-semibold text-surface-900">{{ fmt(tx.commission) }}</span>
+              </div>
+            </template>
+          </Column>
 
-            <Column field="reconciled" header="Reconciled" sortable style="width: 100px">
-              <template #body="{ data: tx }: { data: EarningsTransaction }">
-                <Checkbox
-                  :model-value="tx.reconciled"
-                  binary
-                  :disabled="reconcilingKeys.has(rowKey(tx))"
-                  :aria-label="`Reconciled ${tx.policy_number ?? ''} ${tx.transaction_type}`"
-                  v-tooltip.top="
-                    tx.reconciled && tx.reconciled_by
-                      ? `Reconciled by ${tx.reconciled_by}`
-                      : undefined
-                  "
-                  @update:model-value="(val: boolean) => toggleReconciled(tx, val)"
-                />
-              </template>
-            </Column>
-          </DataTable>
-        </template>
-      </Card>
+          <Column field="reconciled" header="Reconciled" sortable style="width: 100px">
+            <template #body="{ data: tx }: { data: EarningsTransaction }">
+              <Checkbox
+                :model-value="tx.reconciled"
+                binary
+                :disabled="reconcilingKeys.has(rowKey(tx))"
+                :aria-label="`Reconciled ${tx.policy_number ?? ''} ${tx.transaction_type}`"
+                v-tooltip.top="
+                  tx.reconciled && tx.reconciled_by
+                    ? `Reconciled by ${tx.reconciled_by}`
+                    : undefined
+                "
+                @update:model-value="(val: boolean) => toggleReconciled(tx, val)"
+              />
+            </template>
+          </Column>
+        </DataTable>
+      </section>
     </template>
   </div>
 </template>
@@ -234,7 +275,6 @@
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";
 import Button from "primevue/button";
-import Card from "primevue/card";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Checkbox from "primevue/checkbox";

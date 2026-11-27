@@ -9,16 +9,16 @@
         </span>
         <div
           v-if="debts.length > 0"
-          class="inline-flex rounded-lg border border-surface-200 bg-surface-50 p-0.5 text-xs"
+          class="inline-flex rounded border border-surface-200 bg-surface-100 p-0.5 text-xs"
           role="group"
           aria-label="Payoff strategy"
         >
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 font-semibold transition-colors cursor-pointer border-none"
+            class="rounded-[2px] px-2.5 py-1 font-medium transition-colors cursor-pointer border-none"
             :class="
               strategy === 'avalanche'
-                ? 'bg-surface-0 text-surface-900 shadow-xs'
+                ? 'bg-surface-0 font-semibold text-surface-900'
                 : 'bg-transparent text-surface-500 hover:text-surface-900'
             "
             title="Highest interest rate first — saves the most interest"
@@ -28,10 +28,10 @@
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 font-semibold transition-colors cursor-pointer border-none"
+            class="rounded-[2px] px-2.5 py-1 font-medium transition-colors cursor-pointer border-none"
             :class="
               strategy === 'snowball'
-                ? 'bg-surface-0 text-surface-900 shadow-xs'
+                ? 'bg-surface-0 font-semibold text-surface-900'
                 : 'bg-transparent text-surface-500 hover:text-surface-900'
             "
             title="Smallest balance first — quickest momentum"
@@ -47,29 +47,31 @@
 
     <!-- Extra payment & KPI strip -->
     <template v-if="debts.length > 0">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="rounded-xl border border-surface-200 bg-surface-0 p-4 space-y-1">
-          <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+      <div class="im-kpi-strip grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="im-kpi-cell space-y-1">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Total Balance
           </span>
-          <p class="m-0 text-2xl font-bold text-red-600 tabular-nums">{{ fmt(totalDebt) }}</p>
+          <p class="m-0 text-2xl font-bold tracking-tight text-red-600 tabular-nums">
+            {{ fmt(totalDebt) }}
+          </p>
           <p class="m-0 text-xs text-surface-500 tabular-nums">
             Minimums: {{ fmt(totalMinPayment) }}/mo
           </p>
         </div>
 
-        <div class="rounded-xl border border-surface-200 bg-surface-0 p-4 space-y-2">
+        <div class="im-kpi-cell space-y-2">
           <div class="flex items-center justify-between gap-2">
             <label
               for="debt-extra-payment"
-              class="text-xs font-semibold uppercase tracking-wider text-surface-500"
+              class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >
               Extra / Month
             </label>
             <button
               v-if="budgetSurplus > 0"
               type="button"
-              class="border-none bg-transparent p-0 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+              class="border-none bg-transparent p-0 text-[11px] font-semibold text-surface-700 hover:text-surface-900 hover:underline cursor-pointer"
               @click="extraPayment = Math.floor(budgetSurplus)"
             >
               Use surplus ({{ fmtCompact(budgetSurplus) }})
@@ -90,11 +92,11 @@
           </p>
         </div>
 
-        <div class="rounded-xl border border-surface-200 bg-surface-0 p-4 space-y-1">
-          <span class="text-xs font-semibold uppercase tracking-wider text-surface-500">
+        <div class="im-kpi-cell space-y-1">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Debt-Free Target
           </span>
-          <p class="m-0 text-2xl font-bold text-surface-900 tabular-nums">
+          <p class="m-0 text-2xl font-bold tracking-tight text-surface-900 tabular-nums">
             {{ plan.debtFreeDateLabel ?? "—" }}
           </p>
           <p class="m-0 text-xs text-surface-500 tabular-nums">
@@ -107,25 +109,25 @@
           </p>
         </div>
 
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-1">
-          <span class="text-xs font-semibold uppercase tracking-wider text-surface-600">
+        <div class="im-kpi-cell space-y-1 border-l-[3px] border-l-emerald-600">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Interest Saved
           </span>
-          <p class="m-0 text-2xl font-bold text-emerald-700 tabular-nums">
+          <p class="m-0 text-2xl font-bold tracking-tight text-emerald-700 tabular-nums">
             {{ fmt(plan.interestSaved) }}
           </p>
-          <p class="m-0 text-xs text-surface-600 tabular-nums">
+          <p class="m-0 text-xs text-surface-500 tabular-nums">
             Total interest: {{ fmt(plan.totalInterest) }}
           </p>
         </div>
       </div>
 
       <!-- Debts table -->
-      <div class="rounded-xl border border-surface-200 bg-surface-0 overflow-hidden">
+      <div class="im-panel overflow-hidden">
         <DataTable :value="plan.orderedDebts" size="small" row-hover striped-rows data-key="id">
           <Column header="#" style="width: 2.5rem">
             <template #body="{ index }">
-              <span class="text-xs font-semibold text-surface-500">{{ index + 1 }}</span>
+              <span class="text-xs font-semibold text-surface-500 tabular-nums">{{ index + 1 }}</span>
             </template>
           </Column>
           <Column header="Account">
@@ -136,9 +138,9 @@
               </div>
             </template>
           </Column>
-          <Column header="Balance">
+          <Column header="Balance" header-class="text-right">
             <template #body="{ data }">
-              <div class="tabular-nums">
+              <div class="text-right tabular-nums">
                 <span class="text-sm font-semibold text-red-600">{{ fmt(data.balance) }}</span>
                 <span v-if="data.credit_limit" class="text-xs text-surface-400 ml-1">
                   / {{ fmt(data.credit_limit) }}
@@ -147,43 +149,51 @@
               </div>
             </template>
           </Column>
-          <Column header="APR">
+          <Column header="APR" header-class="text-right">
             <template #body="{ data }">
-              <span class="text-sm tabular-nums text-surface-700">
-                {{ (data.interest_rate * 100).toFixed(2) }}%
-              </span>
+              <div class="text-right tabular-nums">
+                <span class="text-sm text-surface-700">
+                  {{ (data.interest_rate * 100).toFixed(2) }}%
+                </span>
+              </div>
             </template>
           </Column>
-          <Column header="Min. Payment">
+          <Column header="Min. Payment" header-class="text-right">
             <template #body="{ data }">
-              <span class="text-sm tabular-nums text-surface-700">
-                {{ fmt(data.minimum_payment) }}
-              </span>
+              <div class="text-right tabular-nums">
+                <span class="text-sm text-surface-700">
+                  {{ fmt(data.minimum_payment) }}
+                </span>
+              </div>
             </template>
           </Column>
-          <Column header="Payoff">
+          <Column header="Payoff" header-class="text-right">
             <template #body="{ data }">
-              <span class="text-sm font-semibold tabular-nums text-surface-900">
-                {{ payoffMonths(data.id) !== null ? `${payoffMonths(data.id)} mo` : "—" }}
-              </span>
+              <div class="text-right tabular-nums">
+                <span class="text-sm font-semibold text-surface-900">
+                  {{ payoffMonths(data.id) !== null ? `${payoffMonths(data.id)} mo` : "—" }}
+                </span>
+              </div>
             </template>
           </Column>
-          <Column header="Interest">
+          <Column header="Interest" header-class="text-right">
             <template #body="{ data }">
-              <span class="text-sm tabular-nums text-red-600">
-                {{ payoffInterest(data.id) !== null ? fmt(payoffInterest(data.id)!) : "—" }}
-              </span>
+              <div class="text-right tabular-nums">
+                <span class="text-sm text-red-600">
+                  {{ payoffInterest(data.id) !== null ? fmt(payoffInterest(data.id)!) : "—" }}
+                </span>
+              </div>
             </template>
           </Column>
           <Column header="" style="width: 5.5rem">
             <template #body="{ data }">
-              <div class="flex justify-end gap-1">
+              <div class="flex justify-end gap-0.5">
                 <Button
                   icon="pi pi-pencil"
                   size="small"
                   text
-                  rounded
                   severity="secondary"
+                  class="h-7! w-7!"
                   aria-label="Edit debt"
                   @click="openDebtDialog(data)"
                 />
@@ -191,8 +201,8 @@
                   icon="pi pi-trash"
                   size="small"
                   text
-                  rounded
                   severity="danger"
+                  class="h-7! w-7!"
                   aria-label="Delete debt"
                   @click="askDeleteDebt(data)"
                 />
@@ -205,10 +215,10 @@
       <!-- Payoff schedule -->
       <div
         v-if="plan.schedule.length > 0"
-        class="rounded-xl border border-surface-200 bg-surface-0 overflow-hidden"
+        class="im-panel overflow-hidden"
       >
         <div
-          class="flex items-center justify-between gap-2 border-b border-surface-200 px-4 py-3 cursor-pointer select-none"
+          class="im-panel-header cursor-pointer select-none"
           @click="showSchedule = !showSchedule"
         >
           <div class="flex items-center gap-2">
@@ -216,12 +226,14 @@
               class="pi text-xs text-surface-400"
               :class="showSchedule ? 'pi-chevron-down' : 'pi-chevron-right'"
             />
-            <span class="text-xs font-bold uppercase tracking-wider text-surface-700">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Month-by-Month Payoff Schedule
             </span>
-            <span class="text-xs text-surface-400">({{ plan.schedule.length }} months)</span>
+            <span class="text-xs text-surface-400 tabular-nums">
+              ({{ plan.schedule.length }} months)
+            </span>
           </div>
-          <span class="text-xs text-surface-500">
+          <span class="text-xs font-semibold text-surface-700">
             {{ showSchedule ? "Hide" : "Show" }}
           </span>
         </div>
@@ -268,7 +280,7 @@
     <!-- Empty state -->
     <div
       v-else
-      class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-surface-200 bg-surface-0 py-14 px-4 text-center"
+      class="im-panel flex flex-col items-center gap-3 py-14 px-4 text-center"
     >
       <i class="pi pi-credit-card text-3xl text-surface-300" />
       <div class="space-y-1">

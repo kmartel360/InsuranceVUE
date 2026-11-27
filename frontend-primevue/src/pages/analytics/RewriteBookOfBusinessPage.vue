@@ -13,13 +13,13 @@
       <div class="flex flex-wrap items-center gap-2">
         <!-- Scope segmented control -->
         <div
-          class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-100 p-0.5"
+          class="inline-flex items-center rounded border border-surface-200 bg-surface-100 p-0.5"
           role="group"
           aria-label="Term scope"
         >
           <button
             type="button"
-            class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
+            class="cursor-pointer rounded-[2px] border-none px-3 py-1.5 text-xs font-medium transition-colors"
             :class="
               activeOnly
                 ? 'bg-surface-0 font-semibold text-surface-900'
@@ -32,7 +32,7 @@
           </button>
           <button
             type="button"
-            class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
+            class="cursor-pointer rounded-[2px] border-none px-3 py-1.5 text-xs font-medium transition-colors"
             :class="
               !activeOnly
                 ? 'bg-surface-0 font-semibold text-surface-900'
@@ -47,7 +47,7 @@
 
         <!-- Segment filter pills -->
         <div
-          class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-100 p-0.5"
+          class="inline-flex items-center rounded border border-surface-200 bg-surface-100 p-0.5"
           role="group"
           aria-label="Business segment filter"
         >
@@ -55,7 +55,7 @@
             v-for="opt in segmentOptions"
             :key="opt.value"
             type="button"
-            class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
+            class="cursor-pointer rounded-[2px] border-none px-3 py-1.5 text-xs font-medium transition-colors"
             :class="
               segmentFilter === opt.value
                 ? 'bg-surface-0 font-semibold text-surface-900'
@@ -94,19 +94,19 @@
     <!-- Loading state -->
     <div v-if="loading && !data" class="space-y-4">
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <Skeleton v-for="i in 5" :key="i" height="5.5rem" class="rounded-xl" />
+        <Skeleton v-for="i in 5" :key="i" height="5.5rem" border-radius="2px" />
       </div>
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <Skeleton class="rounded-xl xl:col-span-7" height="22rem" />
-        <Skeleton class="rounded-xl xl:col-span-5" height="22rem" />
+        <Skeleton class="xl:col-span-7" height="22rem" border-radius="2px" />
+        <Skeleton class="xl:col-span-5" height="22rem" border-radius="2px" />
       </div>
-      <Skeleton height="18rem" class="rounded-xl" />
+      <Skeleton height="18rem" border-radius="2px" />
     </div>
 
     <!-- Error state -->
     <div
       v-else-if="error"
-      class="flex flex-col items-center justify-center gap-3 rounded-[2px] border border-surface-200 bg-surface-0 py-14 text-surface-500"
+      class="im-panel flex flex-col items-center justify-center gap-3 py-14 text-surface-500"
     >
       <i class="pi pi-exclamation-circle text-3xl text-red-500" />
       <p class="m-0 text-sm">{{ error }}</p>
@@ -118,7 +118,7 @@
       <!-- Empty state -->
       <div
         v-if="data.summary.total_policies === 0"
-        class="flex flex-col items-center justify-center gap-2 rounded-[2px] border border-surface-200 bg-surface-0 py-16 text-center text-surface-500"
+        class="im-panel flex flex-col items-center justify-center gap-2 py-16 text-center text-surface-500"
       >
         <i class="pi pi-briefcase text-3xl text-surface-300" />
         <p class="m-0 text-sm font-semibold text-surface-700">No policies in this window</p>
@@ -135,7 +135,7 @@
         <!-- 1. Five-Cell Joined Hairline KPI Strip -->
         <section
           aria-label="Portfolio summary"
-          class="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 md:grid-cols-3 xl:grid-cols-5"
+          class="im-kpi-strip grid-cols-2 md:grid-cols-3 xl:grid-cols-5"
         >
           <div class="bg-surface-0 px-4 py-3.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
@@ -215,13 +215,13 @@
         <!-- 2. Height-Balanced 2-Column Portfolio Analytics Row -->
         <section class="grid grid-cols-1 gap-4 xl:grid-cols-12">
           <!-- Left (7 cols): Personal vs Commercial + Top 8 Insurers + Other -->
-          <div class="flex flex-col rounded-[2px] border border-surface-200 bg-surface-0 p-4 xl:col-span-7">
-            <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-              <h3 class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-500">
+          <div class="im-panel flex flex-col overflow-hidden xl:col-span-7">
+            <div class="im-panel-header flex-wrap">
+              <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                 Portfolio Split &amp; Carrier Concentration
               </h3>
               <div
-                class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-100 p-0.5"
+                class="inline-flex items-center rounded border border-surface-200 bg-surface-100 p-0.5"
                 role="group"
                 aria-label="Carrier metric"
               >
@@ -229,7 +229,7 @@
                   v-for="m in metricOptions"
                   :key="m.value"
                   type="button"
-                  class="cursor-pointer rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors"
+                  class="cursor-pointer rounded-[2px] border-none px-2.5 py-0.5 text-xs font-medium transition-colors"
                   :class="
                     carrierMetric === m.value
                       ? 'bg-surface-0 font-semibold text-surface-900'
@@ -243,193 +243,197 @@
               </div>
             </div>
 
-            <!-- Compact Personal vs Commercial Strip -->
-            <div class="mb-4 rounded-lg border border-surface-200 bg-surface-50 px-3.5 py-3">
-              <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="h-2.5 w-2.5 shrink-0 rounded-xs bg-navy-700" />
-                  <span class="text-xs font-semibold text-surface-900">Personal</span>
-                  <span class="text-sm font-bold tabular-nums text-surface-900">
-                    {{ fmt(segmentSummary.personal.premium) }}
-                  </span>
-                  <span
-                    class="rounded-full bg-surface-200/80 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-surface-700"
-                  >
-                    {{ pct(segmentSummary.personal.premium, segmentSummary.totalPremium) }}
-                  </span>
+            <div class="flex flex-1 flex-col p-4">
+              <!-- Compact Personal vs Commercial Strip -->
+              <div class="mb-4 rounded-[2px] border border-surface-200 bg-surface-50 px-3.5 py-3">
+                <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="h-1.5 w-1.5 shrink-0 rounded-none bg-navy-700" />
+                    <span class="text-xs font-semibold text-surface-900">Personal</span>
+                    <span class="text-sm font-bold tabular-nums text-surface-900">
+                      {{ fmt(segmentSummary.personal.premium) }}
+                    </span>
+                    <span
+                      class="rounded-[2px] border border-surface-200 bg-surface-0 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-surface-700"
+                    >
+                      {{ pct(segmentSummary.personal.premium, segmentSummary.totalPremium) }}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span
+                      class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300"
+                    >
+                      {{ pct(segmentSummary.commercial.premium, segmentSummary.totalPremium) }}
+                    </span>
+                    <span class="text-sm font-bold tabular-nums text-emerald-700">
+                      {{ fmt(segmentSummary.commercial.premium) }}
+                    </span>
+                    <span class="text-xs font-semibold text-surface-900">Commercial</span>
+                    <span class="h-1.5 w-1.5 shrink-0 rounded-none bg-emerald-600" />
+                  </div>
                 </div>
-                <div class="flex items-center gap-2">
-                  <span
-                    class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-700"
-                  >
-                    {{ pct(segmentSummary.commercial.premium, segmentSummary.totalPremium) }}
-                  </span>
-                  <span class="text-sm font-bold tabular-nums text-emerald-700">
-                    {{ fmt(segmentSummary.commercial.premium) }}
-                  </span>
-                  <span class="text-xs font-semibold text-surface-900">Commercial</span>
-                  <span class="h-2.5 w-2.5 shrink-0 rounded-xs bg-emerald-600" />
-                </div>
-              </div>
 
-              <div class="mb-2.5 flex h-2.5 overflow-hidden rounded-full bg-surface-200">
-                <div
-                  class="h-full bg-navy-700 transition-all duration-200"
-                  :style="{ width: `${segmentSummary.personalPct}%` }"
-                />
-                <div
-                  class="h-full bg-emerald-600 transition-all duration-200"
-                  :style="{ width: `${segmentSummary.commercialPct}%` }"
-                />
-              </div>
-
-              <div class="grid grid-cols-1 gap-2 text-xs text-surface-500 sm:grid-cols-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="tabular-nums">
-                    <strong class="font-semibold text-surface-900">{{
-                      segmentSummary.personal.count
-                    }}</strong>
-                    policies · Avg
-                    <strong class="font-semibold text-surface-900">{{
-                      fmt(segmentSummary.personalAvg)
-                    }}</strong>
-                  </span>
-                  <span class="tabular-nums">
-                    Comm
-                    <strong class="font-semibold text-surface-900">{{
-                      fmt(segmentSummary.personal.commission)
-                    }}</strong>
-                  </span>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="tabular-nums">
-                    <strong class="font-semibold text-surface-900">{{
-                      segmentSummary.commercial.count
-                    }}</strong>
-                    policies · Avg
-                    <strong class="font-semibold text-surface-900">{{
-                      fmt(segmentSummary.commercialAvg)
-                    }}</strong>
-                  </span>
-                  <span class="tabular-nums">
-                    Comm
-                    <strong class="font-semibold text-surface-900">{{
-                      fmt(segmentSummary.commercial.commission)
-                    }}</strong>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Top 8 Insurers + Other horizontal bar list -->
-            <div class="flex-1 space-y-2">
-              <button
-                v-for="item in topCarrierBars"
-                :key="item.key"
-                type="button"
-                class="grid w-full grid-cols-[minmax(110px,175px)_1fr_auto] items-center gap-2.5 rounded-md border-none bg-transparent px-1.5 py-1 text-left transition-colors"
-                :class="[
-                  item.isOther ? 'cursor-default' : 'cursor-pointer hover:bg-surface-50',
-                  selectedCarrierKey === item.key ? 'bg-surface-100!' : '',
-                ]"
-                @click="!item.isOther && toggleCarrierFilter(item.key)"
-              >
-                <span
-                  class="truncate text-xs font-medium"
-                  :class="item.isOther ? 'italic text-surface-500' : 'text-surface-700'"
-                  :title="item.name"
-                >
-                  {{ item.name }}
-                </span>
-                <div class="h-2 overflow-hidden rounded-full bg-surface-100">
+                <div class="mb-2.5 flex h-2 overflow-hidden rounded-[2px] bg-surface-200">
                   <div
-                    class="h-full rounded-full transition-all duration-200"
-                    :class="item.isOther ? 'bg-surface-300' : 'bg-navy-400'"
-                    :style="{ width: `${item.widthPct}%` }"
+                    class="h-full bg-navy-700 transition-all duration-200"
+                    :style="{ width: `${segmentSummary.personalPct}%` }"
+                  />
+                  <div
+                    class="h-full bg-emerald-600 transition-all duration-200"
+                    :style="{ width: `${segmentSummary.commercialPct}%` }"
                   />
                 </div>
-                <span class="min-w-[110px] text-right text-xs font-semibold tabular-nums text-surface-900">
-                  {{ item.formattedValue }}
-                  <span class="ml-1 font-medium text-surface-400">{{ item.sharePct }}</span>
-                </span>
-              </button>
-            </div>
 
-            <div
-              class="mt-3 flex items-center justify-between border-t border-surface-100 pt-2.5 text-xs text-surface-500"
-            >
-              <span>Click any carrier bar to focus the breakdown table below.</span>
-              <button
-                v-if="selectedCarrierKey"
-                type="button"
-                class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
-                @click="selectedCarrierKey = null"
+                <div class="grid grid-cols-1 gap-2 text-xs text-surface-500 sm:grid-cols-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="tabular-nums">
+                      <strong class="font-semibold text-surface-900">{{
+                        segmentSummary.personal.count
+                      }}</strong>
+                      policies · Avg
+                      <strong class="font-semibold text-surface-900">{{
+                        fmt(segmentSummary.personalAvg)
+                      }}</strong>
+                    </span>
+                    <span class="tabular-nums">
+                      Comm
+                      <strong class="font-semibold text-surface-900">{{
+                        fmt(segmentSummary.personal.commission)
+                      }}</strong>
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="tabular-nums">
+                      <strong class="font-semibold text-surface-900">{{
+                        segmentSummary.commercial.count
+                      }}</strong>
+                      policies · Avg
+                      <strong class="font-semibold text-surface-900">{{
+                        fmt(segmentSummary.commercialAvg)
+                      }}</strong>
+                    </span>
+                    <span class="tabular-nums">
+                      Comm
+                      <strong class="font-semibold text-surface-900">{{
+                        fmt(segmentSummary.commercial.commission)
+                      }}</strong>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Top 8 Insurers + Other horizontal bar list -->
+              <div class="flex-1 space-y-2">
+                <button
+                  v-for="item in topCarrierBars"
+                  :key="item.key"
+                  type="button"
+                  class="grid w-full grid-cols-[minmax(110px,175px)_1fr_auto] items-center gap-2.5 rounded-[2px] border-none bg-transparent px-1.5 py-1 text-left transition-colors"
+                  :class="[
+                    item.isOther ? 'cursor-default' : 'cursor-pointer hover:bg-surface-50',
+                    selectedCarrierKey === item.key ? 'bg-surface-100!' : '',
+                  ]"
+                  @click="!item.isOther && toggleCarrierFilter(item.key)"
+                >
+                  <span
+                    class="truncate text-xs font-medium"
+                    :class="item.isOther ? 'italic text-surface-500' : 'text-surface-700'"
+                    :title="item.name"
+                  >
+                    {{ item.name }}
+                  </span>
+                  <div class="h-1.5 overflow-hidden rounded-[2px] bg-surface-100">
+                    <div
+                      class="h-full transition-all duration-200"
+                      :class="item.isOther ? 'bg-surface-300' : 'bg-navy-400'"
+                      :style="{ width: `${item.widthPct}%` }"
+                    />
+                  </div>
+                  <span class="min-w-[110px] text-right text-xs font-semibold tabular-nums text-surface-900">
+                    {{ item.formattedValue }}
+                    <span class="ml-1 font-medium text-surface-400">{{ item.sharePct }}</span>
+                  </span>
+                </button>
+              </div>
+
+              <div
+                class="mt-3 flex items-center justify-between border-t border-surface-100 pt-2.5 text-xs text-surface-500"
               >
-                Clear carrier filter
-              </button>
+                <span>Click any carrier bar to focus the breakdown table below.</span>
+                <button
+                  v-if="selectedCarrierKey"
+                  type="button"
+                  class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
+                  @click="selectedCarrierKey = null"
+                >
+                  Clear carrier filter
+                </button>
+              </div>
             </div>
           </div>
 
           <!-- Right (5 cols): Cross-Carrier Line of Business Mix (Top 8 + Other) -->
-          <div class="flex flex-col rounded-[2px] border border-surface-200 bg-surface-0 p-4 xl:col-span-5">
-            <div class="mb-3.5 flex items-center justify-between gap-2">
-              <h3 class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-500">
+          <div class="im-panel flex flex-col overflow-hidden xl:col-span-5">
+            <div class="im-panel-header">
+              <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                 Line of Business Mix
               </h3>
               <span
-                class="rounded-full bg-surface-100 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-surface-600"
+                class="rounded-[2px] border border-surface-200 bg-surface-0 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-surface-600"
               >
                 {{ lobRollup.length }} {{ lobRollup.length === 1 ? "line" : "lines" }}
               </span>
             </div>
 
-            <div class="flex-1 space-y-2.5">
-              <button
-                v-for="item in topLobBars"
-                :key="item.name"
-                type="button"
-                class="grid w-full grid-cols-[minmax(110px,160px)_1fr_auto] items-center gap-2.5 rounded-md border-none bg-transparent px-1.5 py-1 text-left transition-colors"
-                :class="item.isOther ? 'cursor-default' : 'cursor-pointer hover:bg-surface-50'"
-                @click="!item.isOther && focusLobRow(item.name)"
-              >
-                <span
-                  class="truncate text-xs font-medium"
-                  :class="item.isOther ? 'italic text-surface-500' : 'text-surface-700'"
-                  :title="item.name"
+            <div class="flex flex-1 flex-col p-4">
+              <div class="flex-1 space-y-2.5">
+                <button
+                  v-for="item in topLobBars"
+                  :key="item.name"
+                  type="button"
+                  class="grid w-full grid-cols-[minmax(110px,160px)_1fr_auto] items-center gap-2.5 rounded-[2px] border-none bg-transparent px-1.5 py-1 text-left transition-colors"
+                  :class="item.isOther ? 'cursor-default' : 'cursor-pointer hover:bg-surface-50'"
+                  @click="!item.isOther && focusLobRow(item.name)"
                 >
-                  {{ item.name }}
-                </span>
-                <div class="h-2 overflow-hidden rounded-full bg-surface-100">
-                  <div
-                    class="h-full rounded-full transition-all duration-200"
-                    :class="
-                      item.isOther
-                        ? 'bg-surface-300'
-                        : item.segment === 'commercial'
-                          ? 'bg-emerald-600'
-                          : 'bg-navy-400'
-                    "
-                    :style="{ width: `${item.widthPct}%` }"
-                  />
-                </div>
-                <span class="min-w-[106px] text-right text-xs font-semibold tabular-nums text-surface-900">
-                  {{ fmt(item.premium) }}
-                  <span class="ml-1 font-medium text-surface-400">{{ item.sharePct }}</span>
-                </span>
-              </button>
-            </div>
+                  <span
+                    class="truncate text-xs font-medium"
+                    :class="item.isOther ? 'italic text-surface-500' : 'text-surface-700'"
+                    :title="item.name"
+                  >
+                    {{ item.name }}
+                  </span>
+                  <div class="h-1.5 overflow-hidden rounded-[2px] bg-surface-100">
+                    <div
+                      class="h-full transition-all duration-200"
+                      :class="
+                        item.isOther
+                          ? 'bg-surface-300'
+                          : item.segment === 'commercial'
+                            ? 'bg-emerald-600'
+                            : 'bg-navy-400'
+                      "
+                      :style="{ width: `${item.widthPct}%` }"
+                    />
+                  </div>
+                  <span class="min-w-[106px] text-right text-xs font-semibold tabular-nums text-surface-900">
+                    {{ fmt(item.premium) }}
+                    <span class="ml-1 font-medium text-surface-400">{{ item.sharePct }}</span>
+                  </span>
+                </button>
+              </div>
 
-            <div
-              class="mt-3 flex items-center justify-between border-t border-surface-100 pt-2.5 text-xs text-surface-500"
-            >
-              <span>Rolled up across all active insurers (Top 8 + Other)</span>
-              <button
-                type="button"
-                class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
-                @click="switchToFullLobTable"
+              <div
+                class="mt-3 flex items-center justify-between border-t border-surface-100 pt-2.5 text-xs text-surface-500"
               >
-                View full LOB table &rarr;
-              </button>
+                <span>Rolled up across all active insurers (Top 8 + Other)</span>
+                <button
+                  type="button"
+                  class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
+                  @click="switchToFullLobTable"
+                >
+                  View full LOB table &rarr;
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -438,21 +442,21 @@
         <section
           v-if="activeOnly && renewalExposure"
           aria-label="Upcoming renewal exposure"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-surface-200 bg-surface-0 px-4 py-3"
+          class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3"
         >
           <div class="flex items-center gap-2">
             <i class="pi pi-calendar text-xs text-surface-500" />
-            <span class="text-xs font-semibold uppercase tracking-wider text-surface-700">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-700">
               Upcoming Renewal Exposure
             </span>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
             <div
-              class="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs"
+              class="inline-flex items-center gap-2 rounded-[2px] border px-3 py-1.5 text-xs"
               :class="
                 renewalExposure.days_0_30.policy_count > 0
-                  ? 'border-amber-200 bg-amber-50 text-amber-800'
+                  ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300'
                   : 'border-surface-200 bg-surface-50 text-surface-700'
               "
             >
@@ -463,7 +467,7 @@
               </span>
             </div>
             <div
-              class="inline-flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-3 py-1.5 text-xs text-surface-700"
+              class="inline-flex items-center gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-1.5 text-xs text-surface-700"
             >
               <span class="font-semibold">31–60d</span>
               <span class="tabular-nums">
@@ -472,7 +476,7 @@
               </span>
             </div>
             <div
-              class="inline-flex items-center gap-2 rounded-lg border border-surface-200 bg-surface-50 px-3 py-1.5 text-xs text-surface-700"
+              class="inline-flex items-center gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-1.5 text-xs text-surface-700"
             >
               <span class="font-semibold">61–90d</span>
               <span class="tabular-nums">
@@ -493,17 +497,17 @@
         </section>
 
         <!-- 4. Searchable / Sortable / Expandable Breakdown Workspace -->
-        <section class="rounded-[2px] border border-surface-200 bg-surface-0 p-4">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+        <section class="im-panel overflow-hidden">
+          <div class="im-panel-header flex-wrap">
             <div class="flex flex-wrap items-center gap-2">
               <div
-                class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-100 p-0.5"
+                class="inline-flex items-center rounded border border-surface-200 bg-surface-100 p-0.5"
                 role="group"
                 aria-label="Breakdown grouping"
               >
                 <button
                   type="button"
-                  class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
+                  class="cursor-pointer rounded-[2px] border-none px-3 py-1 text-xs font-medium transition-colors"
                   :class="
                     tableGroup === 'company'
                       ? 'bg-surface-0 font-semibold text-surface-900'
@@ -516,7 +520,7 @@
                 </button>
                 <button
                   type="button"
-                  class="cursor-pointer rounded-md border-none px-3 py-1.5 text-xs font-medium transition-colors"
+                  class="cursor-pointer rounded-[2px] border-none px-3 py-1 text-xs font-medium transition-colors"
                   :class="
                     tableGroup === 'lob'
                       ? 'bg-surface-0 font-semibold text-surface-900'
@@ -639,13 +643,13 @@
                       <div class="flex flex-wrap items-center gap-1.5">
                         <span
                           v-if="row.hasPersonal"
-                          class="rounded-full bg-surface-200/80 px-2 py-0.5 text-[11px] font-semibold text-surface-700"
+                          class="rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-[11px] font-semibold text-surface-700"
                         >
                           Personal
                         </span>
                         <span
                           v-if="row.hasCommercial"
-                          class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700"
+                          class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300"
                         >
                           Commercial
                         </span>
@@ -669,9 +673,9 @@
                     </td>
                     <td class="px-3 py-2.5 text-right tabular-nums">
                       <div class="inline-flex w-28 items-center justify-end gap-2">
-                        <div class="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-surface-200">
+                        <div class="h-1.5 w-14 shrink-0 overflow-hidden rounded-[2px] bg-surface-200">
                           <div
-                            class="h-full rounded-full bg-navy-400"
+                            class="h-full bg-navy-400"
                             :style="{ width: `${Math.min(100, row.shareNum * 2.5)}%` }"
                           />
                         </div>
@@ -744,10 +748,10 @@
                             <td class="px-3 py-2 text-right tabular-nums">
                               <div class="inline-flex w-28 items-center justify-end gap-2">
                                 <div
-                                  class="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-surface-200"
+                                  class="h-1.5 w-14 shrink-0 overflow-hidden rounded-[2px] bg-surface-200"
                                 >
                                   <div
-                                    class="h-full rounded-full bg-navy-400"
+                                    class="h-full bg-navy-400"
                                     :style="{ width: `${sub.parentShareNum}%` }"
                                   />
                                 </div>
@@ -766,8 +770,8 @@
             </table>
           </div>
 
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-surface-500">
-            <span>
+          <div class="border-t border-surface-100 bg-surface-50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-surface-500">
+            <span class="tabular-nums">
               Showing {{ tableRows.length }} of
               {{ tableGroup === "company" ? scopedCompanies.length : lobRollup.length }}
               {{ tableGroup === "company" ? "insurers" : "lines of business" }}

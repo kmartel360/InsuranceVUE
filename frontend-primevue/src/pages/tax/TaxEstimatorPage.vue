@@ -764,89 +764,95 @@ const employmentTypeOptions = [
 <template>
   <div class="flex flex-col gap-4">
     <!-- ── Header ─────────────────────────────────────────────────────────── -->
-    <Card>
-      <template #title>
-        <div class="flex flex-wrap items-center gap-3">
-          <i class="pi pi-calculator text-lg text-surface-400" />
-          <h2 class="text-xl font-semibold text-surface-900 m-0">Tax Estimator</h2>
-          <span class="text-sm text-surface-500 m-0">Ontario · {{ taxYear }}</span>
-
-          <div class="ml-auto flex flex-wrap items-center gap-2">
-            <!-- Save status -->
-            <span
-              v-if="saveStatus === 'saved'"
-              class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600"
-            >
-              <i class="pi pi-check" />
-              Saved
-            </span>
-            <span
-              v-else-if="saveStatus === 'saving'"
-              class="inline-flex items-center gap-1 text-xs font-semibold text-primary"
-            >
-              <i class="pi pi-spin pi-spinner" />
-              Saving…
-            </span>
-            <span
-              v-else-if="saveStatus === 'error'"
-              class="inline-flex items-center gap-1 text-xs font-semibold text-red-600"
-            >
-              <i class="pi pi-exclamation-circle" />
-              Save error
-            </span>
-
-            <Select v-model="taxYear" :options="yearOptions" class="w-28" />
-            <Button
-              label="Load from Budget"
-              icon="pi pi-download"
-              severity="secondary"
-              :loading="loading"
-              @click="loadBudgetData"
-            />
-            <Button
-              label="Save"
-              icon="pi pi-save"
-              :loading="saveStatus === 'saving'"
-              @click="saveTaxProfile"
-            />
-          </div>
+    <section class="im-panel overflow-hidden">
+      <div class="im-panel-header flex-wrap">
+        <div class="flex flex-wrap items-center gap-2">
+          <i class="pi pi-calculator text-sm text-surface-400" />
+          <h3 class="m-0 text-sm font-semibold tracking-tight text-surface-900">Tax Estimator</h3>
+          <span class="text-xs text-surface-500 tabular-nums">&middot; Ontario &middot; {{ taxYear }}</span>
         </div>
-      </template>
-      <template #content>
-        <Message v-if="earningsError" severity="warn" :closable="false" class="mb-3">
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Save status -->
+          <span
+            v-if="saveStatus === 'saved'"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+          >
+            <i class="pi pi-check text-[11px]" />
+            Saved
+          </span>
+          <span
+            v-else-if="saveStatus === 'saving'"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-surface-600"
+          >
+            <i class="pi pi-spin pi-spinner text-[11px]" />
+            Saving…
+          </span>
+          <span
+            v-else-if="saveStatus === 'error'"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-red-600"
+          >
+            <i class="pi pi-exclamation-circle text-[11px]" />
+            Save error
+          </span>
+
+          <Select v-model="taxYear" :options="yearOptions" size="small" class="w-24" />
+          <Button
+            label="Load from Budget"
+            icon="pi pi-download"
+            severity="secondary"
+            outlined
+            size="small"
+            :loading="loading"
+            @click="loadBudgetData"
+          />
+          <Button
+            label="Save"
+            icon="pi pi-save"
+            size="small"
+            :loading="saveStatus === 'saving'"
+            @click="saveTaxProfile"
+          />
+        </div>
+      </div>
+
+      <div class="p-4 space-y-2.5">
+        <Message v-if="earningsError" severity="warn" :closable="false">
           {{ earningsError }}
         </Message>
-        <Message severity="warn" :closable="false" class="mb-3">
-          <strong>Disclaimer:</strong> This is an estimation tool for planning purposes only. It
-          provides reasonable guidelines but is not a substitute for professional tax advice.
-          Consult with a licensed accountant or tax professional for accurate tax filing.
-        </Message>
-        <Message v-if="loading" severity="info" :closable="false" class="mb-3">
+        <div class="im-alert-bar">
+          <span>
+            <strong class="font-semibold">Disclaimer:</strong> This is an estimation tool for
+            planning purposes only — not a substitute for professional tax advice. Consult a
+            licensed accountant for accurate tax filing.
+          </span>
+        </div>
+        <Message v-if="loading" severity="info" :closable="false">
           <strong>Loading budget data…</strong>
         </Message>
         <Message v-if="isProjection" severity="warn" :closable="false">
           <strong>Projection Mode:</strong> This year's data is projected based on
           {{ taxYear - 1 }}. Add actual budget items and expenses to see real numbers.
         </Message>
-      </template>
-    </Card>
+      </div>
+    </section>
 
     <!-- ── Main Grid ──────────────────────────────────────────────────────── -->
     <div class="grid grid-cols-12 gap-4">
       <!-- ── Left: Input Panels ─────────────────────────────────────────── -->
       <div class="col-span-12 lg:col-span-8 flex flex-col gap-4">
         <!-- Personal Information -->
-        <Card>
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Personal Information</span
-            >
-          </template>
-          <template #content>
+        <section class="im-panel overflow-hidden">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Personal Information
+            </h3>
+          </div>
+          <div class="p-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >Marital Status</label
                 >
                 <Select
@@ -859,28 +865,28 @@ const employmentTypeOptions = [
               </div>
               <div v-if="maritalStatus === 'married'">
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >Spouse Net Income</label
                 >
                 <InputNumber v-model="spouseIncome" prefix="$" :min="0" fluid />
               </div>
               <div>
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >Children Under 18</label
                 >
                 <InputNumber v-model="numberOfChildren" :min="0" :max="20" fluid />
               </div>
               <div v-if="numberOfChildren > 0">
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >Children Under 7</label
                 >
                 <InputNumber v-model="childrenUnder7" :min="0" :max="numberOfChildren" fluid />
               </div>
               <div>
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >Employment Type (EI)</label
                 >
                 <Select
@@ -892,21 +898,21 @@ const employmentTypeOptions = [
                 />
               </div>
             </div>
-          </template>
-        </Card>
+          </div>
+        </section>
 
         <!-- Business Income -->
-        <Card>
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Business Income</span
-            >
-          </template>
-          <template #content>
+        <section class="im-panel overflow-hidden">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Business Income
+            </h3>
+          </div>
+          <div class="p-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >Gross Business Revenue</label
                 >
                 <InputNumber v-model="grossRevenue" prefix="$" :min="0" fluid />
@@ -916,24 +922,24 @@ const employmentTypeOptions = [
               </div>
               <div>
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >Other Income</label
                 >
                 <InputNumber v-model="otherIncome" prefix="$" :min="0" fluid />
                 <p class="text-xs text-surface-500 mt-1">Interest, dividends, rental income</p>
               </div>
             </div>
-          </template>
-        </Card>
+          </div>
+        </section>
 
         <!-- Business Expenses (T2125) -->
-        <Card>
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Business Expenses (T2125)</span
-            >
-          </template>
-          <template #content>
+        <section class="im-panel overflow-hidden">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Business Expenses (T2125)
+            </h3>
+          </div>
+          <div class="p-4">
             <Accordion>
               <!-- Operating Expenses -->
               <AccordionPanel value="operating">
@@ -1389,51 +1395,51 @@ const employmentTypeOptions = [
                 </AccordionContent>
               </AccordionPanel>
             </Accordion>
-          </template>
-        </Card>
+          </div>
+        </section>
 
         <!-- Personal Deductions & Credits -->
-        <Card>
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Personal Deductions &amp; Credits</span
-            >
-          </template>
-          <template #content>
+        <section class="im-panel overflow-hidden">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Personal Deductions &amp; Credits
+            </h3>
+          </div>
+          <div class="p-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >RRSP Contributions</label
                 >
                 <InputNumber v-model="rrspContributions" prefix="$" :min="0" fluid />
-                <p class="text-xs text-surface-500 mt-1">Room: ${{ fmt(rrspRoom) }}</p>
+                <p class="text-xs text-surface-500 mt-1 tabular-nums">Room: ${{ fmt(rrspRoom) }}</p>
               </div>
               <div v-if="numberOfChildren > 0">
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >Child Care Expenses</label
                 >
                 <InputNumber v-model="childcareExpenses" prefix="$" :min="0" fluid />
-                <p class="text-xs text-surface-500 mt-1">Max: ${{ fmt(childcareMax) }}</p>
+                <p class="text-xs text-surface-500 mt-1 tabular-nums">Max: ${{ fmt(childcareMax) }}</p>
               </div>
               <div>
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >Medical Expenses</label
                 >
                 <InputNumber v-model="medicalExpenses" prefix="$" :min="0" fluid />
               </div>
               <div>
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >Tuition Fees</label
                 >
                 <InputNumber v-model="tuitionFees" prefix="$" :min="0" fluid />
               </div>
               <div>
                 <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
                   >Tax Installments Paid</label
                 >
                 <InputNumber v-model="taxInstallmentsPaid" prefix="$" :min="0" fluid />
@@ -1442,21 +1448,21 @@ const employmentTypeOptions = [
                 </p>
               </div>
             </div>
-          </template>
-        </Card>
+          </div>
+        </section>
       </div>
 
       <!-- ── Right: Results ─────────────────────────────────────────────── -->
       <div class="col-span-12 lg:col-span-4 flex flex-col gap-4">
         <!-- Tax Summary -->
-        <Card>
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Tax Summary</span
-            >
-          </template>
-          <template #content>
-            <div class="flex flex-col gap-2 text-sm">
+        <section class="im-panel overflow-hidden">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Tax Summary
+            </h3>
+          </div>
+          <div class="p-4">
+            <div class="flex flex-col gap-2 text-sm tabular-nums">
               <div class="flex justify-between">
                 <span class="text-surface-700">Gross Revenue</span>
                 <span class="font-semibold text-surface-900">${{ fmt(grossRevenue) }}</span>
@@ -1565,7 +1571,9 @@ const employmentTypeOptions = [
 
               <div class="flex justify-between items-center">
                 <span class="font-semibold text-surface-900">Total Tax Payable</span>
-                <span class="text-2xl font-bold text-red-600">${{ fmt(totalTaxPayable) }}</span>
+                <span class="text-2xl font-bold tracking-tight text-red-600"
+                  >${{ fmt(totalTaxPayable) }}</span
+                >
               </div>
               <div class="flex justify-between text-sm mt-1">
                 <span class="text-surface-700">Effective Tax Rate</span>
@@ -1576,33 +1584,31 @@ const employmentTypeOptions = [
                 <span class="font-semibold text-surface-900">{{ fmtPct(marginalTaxRate) }}%</span>
               </div>
             </div>
-          </template>
-        </Card>
+          </div>
+        </section>
 
         <!-- Quarterly Installments -->
-        <Card v-if="quarterlyInstallments > 0 || taxInstallmentsPaid > 0">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Tax Installments</span
-            >
-          </template>
-          <template #content>
-            <Message
-              v-if="quarterlyInstallments > 0"
-              severity="warn"
-              :closable="false"
-              class="mb-3"
-            >
-              Tax owing exceeds $3,000 — installments required
-            </Message>
-            <div class="flex flex-col gap-2 text-sm">
+        <section
+          v-if="quarterlyInstallments > 0 || taxInstallmentsPaid > 0"
+          class="im-panel overflow-hidden"
+        >
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Tax Installments
+            </h3>
+          </div>
+          <div class="p-4">
+            <div v-if="quarterlyInstallments > 0" class="im-alert-bar mb-3">
+              <span>Tax owing exceeds $3,000 &mdash; quarterly installments required</span>
+            </div>
+            <div class="flex flex-col gap-2 text-sm tabular-nums">
               <div v-if="quarterlyInstallments > 0" class="flex justify-between items-center">
                 <span class="font-semibold text-surface-900">Per Quarter</span>
-                <span class="text-2xl font-bold text-primary"
+                <span class="text-2xl font-bold tracking-tight text-surface-900"
                   >${{ fmt(quarterlyInstallments) }}</span
                 >
               </div>
-              <p v-if="quarterlyInstallments > 0" class="text-xs text-surface-500">
+              <p v-if="quarterlyInstallments > 0" class="m-0 text-xs text-surface-500">
                 Due: March 15, June 15, Sept 15, Dec 15
               </p>
               <template v-if="taxInstallmentsPaid > 0">
@@ -1619,25 +1625,25 @@ const employmentTypeOptions = [
                 </div>
                 <div v-if="refundExpected > 0" class="flex justify-between">
                   <span class="font-semibold text-surface-900">Refund Expected</span>
-                  <span class="text-lg font-bold text-emerald-600">${{ fmt(refundExpected) }}</span>
+                  <span class="text-lg font-bold text-emerald-700">${{ fmt(refundExpected) }}</span>
                 </div>
               </template>
             </div>
-          </template>
-        </Card>
+          </div>
+        </section>
 
         <!-- GST/HST -->
-        <Card v-if="gstHstRequired">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >GST / HST</span
-            >
-          </template>
-          <template #content>
-            <Message severity="info" :closable="false" class="mb-3">
-              Revenue exceeds $30,000 — GST/HST registration required
-            </Message>
-            <div class="flex flex-col gap-2 text-sm">
+        <section v-if="gstHstRequired" class="im-panel overflow-hidden">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              GST / HST
+            </h3>
+          </div>
+          <div class="p-4">
+            <div class="im-alert-bar mb-3">
+              <span>Revenue exceeds $30,000 &mdash; GST/HST registration required</span>
+            </div>
+            <div class="flex flex-col gap-2 text-sm tabular-nums">
               <div class="flex justify-between">
                 <span class="text-surface-700">Estimated HST Collected</span>
                 <span class="font-semibold text-surface-900"
@@ -1653,27 +1659,27 @@ const employmentTypeOptions = [
               <Divider class="my-1" />
               <div class="flex justify-between">
                 <span class="font-semibold text-surface-900">Net HST Remittance</span>
-                <span class="font-semibold text-primary">${{ fmt(estimatedHST) }}</span>
+                <span class="font-semibold text-surface-900">${{ fmt(estimatedHST) }}</span>
               </div>
             </div>
-          </template>
-        </Card>
+          </div>
+        </section>
 
         <!-- Optimization Tips -->
-        <Card>
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Optimization Tips</span
-            >
-          </template>
-          <template #content>
+        <section class="im-panel overflow-hidden">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Optimization Tips
+            </h3>
+          </div>
+          <div class="p-4">
             <ul class="flex flex-col gap-3 list-none p-0 m-0">
               <li
                 v-if="rrspRoom - rrspContributions > 1000"
                 class="text-sm text-surface-700 flex gap-2 items-start"
               >
-                <i class="pi pi-lightbulb text-yellow-500 mt-0.5 shrink-0" />
-                <span>
+                <i class="pi pi-lightbulb text-amber-600 mt-0.5 shrink-0" />
+                <span class="tabular-nums">
                   Additional RRSP contribution of
                   <strong>${{ fmt(rrspRoom - rrspContributions) }}</strong> could save ~<strong
                     >${{
@@ -1686,23 +1692,23 @@ const employmentTypeOptions = [
                 v-if="totalVehicleExpenses === 0 && grossRevenue > 50000"
                 class="text-sm text-surface-700 flex gap-2 items-start"
               >
-                <i class="pi pi-car text-sky-600 mt-0.5 shrink-0" />
+                <i class="pi pi-car text-navy-600 dark:text-surface-300 mt-0.5 shrink-0" />
                 <span>Consider tracking vehicle expenses if you drive for business</span>
               </li>
               <li
                 v-if="totalHomeOfficeExpenses === 0"
                 class="text-sm text-surface-700 flex gap-2 items-start"
               >
-                <i class="pi pi-home text-sky-600 mt-0.5 shrink-0" />
+                <i class="pi pi-home text-navy-600 dark:text-surface-300 mt-0.5 shrink-0" />
                 <span>If you work from home, consider claiming home office expenses</span>
               </li>
               <li class="text-sm text-surface-700 flex gap-2 items-start">
-                <i class="pi pi-file text-emerald-500 mt-0.5 shrink-0" />
+                <i class="pi pi-file text-emerald-600 mt-0.5 shrink-0" />
                 <span>Keep all receipts and records for 6 years</span>
               </li>
             </ul>
-          </template>
-        </Card>
+          </div>
+        </section>
       </div>
     </div>
   </div>
