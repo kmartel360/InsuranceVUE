@@ -20643,6 +20643,328 @@
         "title": "RewriteReviewResultEnvelope",
         "type": "object"
       },
+      "RewriteTemplateTestPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "blank_fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blank Fields"
+          },
+          "cancellation_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellation Id"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "home",
+                  "commercial",
+                  "garage_auto",
+                  "form",
+                  "template"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "customer_code": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "field_mappings": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "maxLength": 512,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RewritePdfMappingRule"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "maxLength": 256,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Mappings"
+          },
+          "form_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Id"
+          },
+          "form_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Version"
+          },
+          "input_fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RewriteDocumentInputField"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Fields"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "line_of_business_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Id"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "enum": [
+                  "declarations",
+                  "change_letter",
+                  "cancellation_letter",
+                  "renewal_letter",
+                  "pink_card",
+                  "certificate",
+                  "insurer_form",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose"
+          },
+          "quote_id": {
+            "minimum": 1.0,
+            "title": "Quote Id",
+            "type": "integer"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "saved_quote": {
+            "default": true,
+            "title": "Saved Quote",
+            "type": "boolean"
+          },
+          "selection_key": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Key"
+          },
+          "selection_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "policy",
+                  "vehicle",
+                  "location"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection Type"
+          }
+        },
+        "required": [
+          "customer_code",
+          "quote_id"
+        ],
+        "title": "RewriteTemplateTestPreviewRequest",
+        "type": "object"
+      },
+      "RewriteTemplateTestSourceResponse": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "active_cancellation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Cancellation Id"
+          },
+          "contract_type": {
+            "title": "Contract Type",
+            "type": "string"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "expiry_date": {
+            "title": "Expiry Date",
+            "type": "string"
+          },
+          "latest_change_revision_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Change Revision Id"
+          },
+          "line_of_business_name": {
+            "title": "Line Of Business Name",
+            "type": "string"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          },
+          "quote_id": {
+            "title": "Quote Id",
+            "type": "integer"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quote_id",
+          "customer_code",
+          "account_name",
+          "policy_number",
+          "status",
+          "line_of_business_name",
+          "contract_type",
+          "start_date",
+          "expiry_date"
+        ],
+        "title": "RewriteTemplateTestSourceResponse",
+        "type": "object"
+      },
+      "RewriteTemplateTestSourcesEnvelope": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteTemplateTestSourceResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteTemplateTestSourcesEnvelope",
+        "type": "object"
+      },
       "RewriteTransactionResponse": {
         "properties": {
           "agent_amount": {
@@ -39395,6 +39717,213 @@
           }
         },
         "summary": "Download Document Template Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/policy-rewrite/document-templates/{template_id}/test-preview": {
+      "post": {
+        "operationId": "test_preview_document_template_route_api_policy_rewrite_document_templates__template_id__test_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteTemplateTestPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Preview Document Template Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/policy-rewrite/document-templates/{template_id}/test-sources": {
+      "get": {
+        "operationId": "list_template_test_sources_route_api_policy_rewrite_document_templates__template_id__test_sources_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "contract_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "auto",
+                    "home",
+                    "commercial",
+                    "garage_auto",
+                    "form",
+                    "template"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Contract Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line_of_business_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line Of Business Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "form_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Form Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "form_version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Form Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "use_draft_scope",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Use Draft Scope",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteTemplateTestSourcesEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Template Test Sources Route",
         "tags": [
           "Policy Rewrite Documents"
         ]

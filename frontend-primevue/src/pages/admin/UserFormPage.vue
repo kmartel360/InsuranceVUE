@@ -5,7 +5,6 @@ import { useToast } from "primevue/usetoast";
 
 // ── PrimeVue component imports (required — not auto-registered) ───────────────
 import Button from "primevue/button";
-import Card from "primevue/card";
 import Checkbox from "primevue/checkbox";
 import Column from "primevue/column";
 import DataTable from "primevue/datatable";
@@ -615,27 +614,30 @@ onMounted(async () => {
 <template>
   <Toast />
 
-  <div>
+  <div class="space-y-4">
     <!-- ── Page Header ──────────────────────────────────────────────────────── -->
-    <div class="flex items-center gap-3 mb-6">
-      <Button
-        icon="pi pi-arrow-left"
-        severity="secondary"
-        text
-        rounded
-        @click="router.push(backRoute)"
-      />
-      <div>
-        <h2 class="text-2xl font-bold text-surface-900 m-0">{{ pageTitle }}</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
-          {{
-            isEditMode
-              ? "Update user details and commission agreements"
-              : "Fill in the details to create a new system user"
-          }}
-        </p>
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <Button
+          icon="pi pi-arrow-left"
+          severity="secondary"
+          outlined
+          size="small"
+          aria-label="Back"
+          @click="router.push(backRoute)"
+        />
+        <div class="min-w-0">
+          <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">{{ pageTitle }}</h2>
+          <p class="m-0 mt-0.5 text-sm text-surface-500">
+            {{
+              isEditMode
+                ? "Update user details and commission agreements"
+                : "Fill in the details to create a new system user"
+            }}
+          </p>
+        </div>
       </div>
-    </div>
+    </header>
 
     <!-- ── Tabs ────────────────────────────────────────────────────────────── -->
     <Tabs v-model:value="activeTab">
@@ -650,70 +652,74 @@ onMounted(async () => {
       <TabPanels>
         <!-- ── Profile Tab ─────────────────────────────────────────────────── -->
         <TabPanel value="profile">
-          <Card>
-            <template #content>
+          <section class="im-panel mt-2 overflow-hidden">
+            <div class="space-y-6 p-4">
               <!-- Account Information -->
-              <div class="mb-6">
+              <div>
                 <h3
-                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                  class="m-0 mb-4 border-b border-surface-100 pb-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                 >
                   Account Information
                 </h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
-                      Email <span class="text-red-500">*</span>
+                      Email <span class="text-red-600">*</span>
                     </label>
                     <InputText
                       v-model="form.email"
                       type="email"
                       placeholder="user@example.com"
+                      size="small"
                       class="w-full"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Username
                     </label>
                     <InputText
                       v-model="form.username"
                       placeholder="Optional login username"
+                      size="small"
                       class="w-full"
                     />
                   </div>
                   <div v-if="!isEditMode">
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
-                      Password <span class="text-red-500">*</span>
+                      Password <span class="text-red-600">*</span>
                     </label>
                     <InputText
                       v-model="form.password"
                       type="password"
                       placeholder="Min. 12 chars (upper, lower, number)"
+                      size="small"
                       class="w-full"
                     />
                     <small
                       v-if="form.password && !isStrongPassword(form.password)"
-                      class="text-amber-600 text-xs mt-1 block"
+                      class="mt-1 block text-xs text-amber-700"
                     >
                       Requires 12+ characters, uppercase, lowercase, and a number
                     </small>
                   </div>
                   <div v-if="!isEditMode">
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
-                      Confirm Password <span class="text-red-500">*</span>
+                      Confirm Password <span class="text-red-600">*</span>
                     </label>
                     <InputText
                       v-model="form.confirmPassword"
                       type="password"
                       placeholder="Repeat password"
+                      size="small"
                       class="w-full"
                       :class="
                         form.confirmPassword && form.password !== form.confirmPassword
@@ -723,7 +729,7 @@ onMounted(async () => {
                     />
                     <small
                       v-if="form.confirmPassword && form.password !== form.confirmPassword"
-                      class="text-red-500 text-xs mt-1"
+                      class="mt-1 text-xs text-red-600"
                       >Passwords do not match</small
                     >
                   </div>
@@ -731,71 +737,84 @@ onMounted(async () => {
               </div>
 
               <!-- Personal & Contact Information -->
-              <div class="mb-6">
+              <div>
                 <h3
-                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                  class="m-0 mb-4 border-b border-surface-100 pb-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                 >
                   Personal &amp; Contact Information
                 </h3>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       First Name
                     </label>
-                    <InputText v-model="form.first_name" placeholder="First name" class="w-full" />
+                    <InputText
+                      v-model="form.first_name"
+                      placeholder="First name"
+                      size="small"
+                      class="w-full"
+                    />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Middle Name
                     </label>
                     <InputText
                       v-model="form.middle_name"
                       placeholder="Middle name"
+                      size="small"
                       class="w-full"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Last Name
                     </label>
-                    <InputText v-model="form.last_name" placeholder="Last name" class="w-full" />
+                    <InputText
+                      v-model="form.last_name"
+                      placeholder="Last name"
+                      size="small"
+                      class="w-full"
+                    />
                   </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Office Phone
                     </label>
                     <InputText
                       v-model="form.office_phone"
                       placeholder="e.g. (416) 555-0100"
-                      class="w-full"
+                      size="small"
+                      class="w-full tabular-nums"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Mobile / Cell Phone
                     </label>
                     <InputText
                       v-model="form.mobile_phone"
                       placeholder="e.g. (416) 555-0199"
-                      class="w-full"
+                      size="small"
+                      class="w-full tabular-nums"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Primary Contact Phone
                     </label>
@@ -804,50 +823,53 @@ onMounted(async () => {
                       :options="primaryPhoneOptions"
                       option-label="label"
                       option-value="value"
+                      size="small"
                       :allow-empty="false"
                     />
                   </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Business / Producer Name
                     </label>
                     <InputText
                       v-model="form.business_name"
                       placeholder="Optional incorporated / DBA name"
+                      size="small"
                       class="w-full"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Street Address
                     </label>
                     <InputText
                       v-model="form.address"
                       placeholder="123 Main Street"
+                      size="small"
                       class="w-full"
                     />
                   </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       City
                     </label>
-                    <InputText v-model="form.city" placeholder="Toronto" class="w-full" />
+                    <InputText v-model="form.city" placeholder="Toronto" size="small" class="w-full" />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Province
                     </label>
@@ -857,32 +879,38 @@ onMounted(async () => {
                       option-label="label"
                       option-value="value"
                       placeholder="Select province"
+                      size="small"
                       show-clear
                       class="w-full"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Postal Code
                     </label>
-                    <InputText v-model="form.postal_code" placeholder="M5V 3A8" class="w-full" />
+                    <InputText
+                      v-model="form.postal_code"
+                      placeholder="M5V 3A8"
+                      size="small"
+                      class="w-full tabular-nums"
+                    />
                   </div>
                 </div>
               </div>
 
               <!-- Organization -->
-              <div class="mb-6">
+              <div>
                 <h3
-                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                  class="m-0 mb-4 border-b border-surface-100 pb-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                 >
                   Organization
                 </h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Brokerage
                     </label>
@@ -892,6 +920,7 @@ onMounted(async () => {
                       option-label="name"
                       option-value="id"
                       placeholder="Select brokerage"
+                      size="small"
                       show-clear
                       class="w-full"
                       @change="form.branch_id = null"
@@ -899,7 +928,7 @@ onMounted(async () => {
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Branch
                     </label>
@@ -909,6 +938,7 @@ onMounted(async () => {
                       option-label="name"
                       option-value="id"
                       placeholder="Select branch"
+                      size="small"
                       show-clear
                       :disabled="!form.brokerage_id"
                       class="w-full"
@@ -916,7 +946,7 @@ onMounted(async () => {
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       User Level
                     </label>
@@ -925,18 +955,20 @@ onMounted(async () => {
                       :options="userLevels"
                       option-label="label"
                       option-value="value"
+                      size="small"
                       class="w-full"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Department
                     </label>
                     <InputText
                       v-model="form.department"
                       placeholder="e.g. Personal Lines"
+                      size="small"
                       class="w-full"
                     />
                   </div>
@@ -944,28 +976,29 @@ onMounted(async () => {
               </div>
 
               <!-- Employment -->
-              <div class="mb-6">
+              <div>
                 <h3
-                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                  class="m-0 mb-4 border-b border-surface-100 pb-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                 >
                   Employment
                 </h3>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Employee Number
                     </label>
                     <InputText
                       v-model="form.employee_number"
                       placeholder="EMP-001"
-                      class="w-full"
+                      size="small"
+                      class="w-full tabular-nums"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Employment Type
                     </label>
@@ -974,43 +1007,45 @@ onMounted(async () => {
                       :options="employmentTypes"
                       option-label="label"
                       option-value="value"
+                      size="small"
                       class="w-full"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Hire Date
                     </label>
-                    <InputText v-model="form.hire_date" type="date" class="w-full" />
+                    <InputText v-model="form.hire_date" type="date" size="small" class="w-full" />
                   </div>
                 </div>
               </div>
 
               <!-- Licensing -->
-              <div class="mb-6">
+              <div>
                 <h3
-                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                  class="m-0 mb-4 border-b border-surface-100 pb-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                 >
                   Licensing
                 </h3>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       License Number
                     </label>
                     <InputText
                       v-model="form.license_number"
                       placeholder="License #"
-                      class="w-full"
+                      size="small"
+                      class="w-full tabular-nums"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Province
                     </label>
@@ -1020,35 +1055,45 @@ onMounted(async () => {
                       option-label="label"
                       option-value="value"
                       placeholder="Province"
+                      size="small"
                       show-clear
                       class="w-full"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Expiry Date
                     </label>
-                    <InputText v-model="form.license_expiry" type="date" class="w-full" />
+                    <InputText
+                      v-model="form.license_expiry"
+                      type="date"
+                      size="small"
+                      class="w-full"
+                    />
                   </div>
                 </div>
               </div>
 
               <!-- Roles & Access Controls -->
-              <div class="mb-6">
+              <div>
                 <h3
-                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                  class="m-0 mb-4 border-b border-surface-100 pb-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                 >
                   Roles &amp; Access Controls
                 </h3>
-                <Message :severity="effectiveScopePreview.severity" :closable="false" class="mb-4 text-sm">
+                <Message
+                  :severity="effectiveScopePreview.severity"
+                  :closable="false"
+                  class="mb-4 text-xs"
+                >
                   {{ effectiveScopePreview.text }}
                 </Message>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Roles
                     </label>
@@ -1059,12 +1104,13 @@ onMounted(async () => {
                       option-value="id"
                       placeholder="Select roles"
                       display="chip"
+                      size="small"
                       class="w-full"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
                       Additional Accessible Branches
                     </label>
@@ -1075,207 +1121,209 @@ onMounted(async () => {
                       option-value="id"
                       placeholder="Optional multi-branch visibility"
                       display="chip"
+                      size="small"
                       filter
                       class="w-full"
                     />
                   </div>
-                  <div class="flex flex-col gap-3 justify-center">
+                  <div class="flex flex-col justify-center gap-3">
                     <div class="flex items-center gap-2">
                       <Checkbox v-model="form.can_view_all_clients" binary input-id="chk-view-all" />
-                      <label for="chk-view-all" class="text-sm text-surface-700 cursor-pointer"
+                      <label for="chk-view-all" class="cursor-pointer text-sm text-surface-700"
                         >Can View All Clients (Unrestricted)</label
                       >
                     </div>
                     <div class="flex items-center gap-2">
-                      <Checkbox v-model="form.can_manage_branches" binary input-id="chk-manage-branches" />
-                      <label for="chk-manage-branches" class="text-sm text-surface-700 cursor-pointer"
+                      <Checkbox
+                        v-model="form.can_manage_branches"
+                        binary
+                        input-id="chk-manage-branches"
+                      />
+                      <label for="chk-manage-branches" class="cursor-pointer text-sm text-surface-700"
                         >Can Manage Branches</label
                       >
                     </div>
                   </div>
-                  <div class="flex flex-col gap-3 justify-center">
+                  <div class="flex flex-col justify-center gap-3">
                     <div class="flex items-center gap-2">
                       <Checkbox v-model="form.is_admin" binary input-id="chk-admin" />
-                      <label for="chk-admin" class="text-sm text-surface-700 cursor-pointer"
+                      <label for="chk-admin" class="cursor-pointer text-sm text-surface-700"
                         >Admin User</label
                       >
                     </div>
                     <div class="flex items-center gap-2">
                       <Checkbox v-model="form.active" binary input-id="chk-active" />
-                      <label for="chk-active" class="text-sm text-surface-700 cursor-pointer"
+                      <label for="chk-active" class="cursor-pointer text-sm text-surface-700"
                         >Active</label
                       >
                     </div>
                   </div>
                 </div>
               </div>
+            </div>
 
-              <!-- Actions -->
-              <div class="flex justify-end gap-2 pt-4 border-t border-surface-100">
-                <Button
-                  label="Cancel"
-                  severity="secondary"
-                  outlined
-                  @click="router.push(backRoute)"
-                />
-                <Button
-                  :label="isEditMode ? 'Update User' : 'Create User'"
-                  icon="pi pi-save"
-                  :loading="loading"
-                  :disabled="!formValid"
-                  @click="saveUser"
-                />
-              </div>
-            </template>
-          </Card>
+            <!-- Actions -->
+            <div
+              class="flex justify-end gap-2 border-t border-surface-200 bg-surface-50 px-4 py-3"
+            >
+              <Button
+                label="Cancel"
+                severity="secondary"
+                outlined
+                size="small"
+                @click="router.push(backRoute)"
+              />
+              <Button
+                :label="isEditMode ? 'Update User' : 'Create User'"
+                icon="pi pi-save"
+                size="small"
+                :loading="loading"
+                :disabled="!formValid"
+                @click="saveUser"
+              />
+            </div>
+          </section>
         </TabPanel>
 
         <!-- ── Commission Agreements Tab (edit mode only) ───────────────────── -->
         <TabPanel v-if="isEditMode" value="agreements">
-          <Card>
-            <template #content>
-              <div class="flex items-start justify-between gap-4 mb-4">
-                <div>
-                  <h3 class="text-sm font-semibold text-surface-900 m-0">Commission Agreements</h3>
-                  <p class="text-sm text-surface-500 m-0 mt-0.5">
-                    Managed per branch. User must be assigned to a branch to add agreements.
-                  </p>
-                </div>
-                <Button
-                  label="Add Agreement"
-                  icon="pi pi-plus"
-                  :disabled="!form.branch_id"
-                  @click="openAddAgreement"
-                />
+          <section class="im-panel mt-2 overflow-hidden">
+            <div class="im-panel-header">
+              <div class="min-w-0">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                  Commission Agreements
+                </h3>
               </div>
+              <Button
+                label="Add Agreement"
+                icon="pi pi-plus"
+                size="small"
+                :disabled="!form.branch_id"
+                @click="openAddAgreement"
+              />
+            </div>
 
-              <Message
-                v-if="!form.branch_id"
-                severity="info"
-                :closable="false"
-                class="mb-4 text-sm"
-              >
+            <div v-if="!form.branch_id" class="border-b border-surface-100 px-4 py-3">
+              <Message severity="info" :closable="false" class="text-xs">
                 This user is not assigned to a branch. Assign them on the Profile tab first.
               </Message>
+            </div>
 
-              <DataTable
-                :value="agreements"
-                :loading="loadingAgreements"
-                size="small"
-                striped-rows
-                class="w-full"
-              >
-                <template #empty>
-                  <div class="text-center py-6 text-surface-400 text-sm">
-                    No commission agreements yet
+            <DataTable
+              :value="agreements"
+              :loading="loadingAgreements"
+              size="small"
+              striped-rows
+              class="w-full"
+            >
+              <template #empty>
+                <div class="py-6 text-center text-sm text-surface-400">
+                  No commission agreements yet
+                </div>
+              </template>
+
+              <Column header="Type" class="w-24">
+                <template #body="{ data }">
+                  <Tag
+                    :value="data.transaction_type"
+                    :severity="data.transaction_type === 'NBS' ? 'info' : 'secondary'"
+                  />
+                </template>
+              </Column>
+
+              <Column header="User %" class="w-24 text-right">
+                <template #body="{ data }">
+                  <span class="text-sm font-semibold tabular-nums text-surface-900">{{
+                    formatPct(data.user_percentage)
+                  }}</span>
+                </template>
+              </Column>
+
+              <Column header="Branch" class="min-w-36">
+                <template #body="{ data }">
+                  <span class="text-sm text-surface-700">{{ data.branch_name || "—" }}</span>
+                </template>
+              </Column>
+
+              <Column header="Effective" class="w-32">
+                <template #body="{ data }">
+                  <span class="text-sm tabular-nums text-surface-700">{{
+                    formatDate(data.effective_date)
+                  }}</span>
+                </template>
+              </Column>
+
+              <Column header="End Date" class="w-32">
+                <template #body="{ data }">
+                  <span class="text-sm tabular-nums text-surface-500">{{
+                    data.end_date ? formatDate(data.end_date) : "—"
+                  }}</span>
+                </template>
+              </Column>
+
+              <Column header="Status" class="w-24">
+                <template #body="{ data }">
+                  <Tag
+                    :value="data.is_active ? 'Active' : 'Inactive'"
+                    :severity="data.is_active ? 'success' : 'danger'"
+                  />
+                </template>
+              </Column>
+
+              <Column header="Chargeback" class="w-28">
+                <template #body="{ data }">
+                  <Tag
+                    :value="data.allow_chargeback ? 'Allowed' : 'No'"
+                    :severity="data.allow_chargeback ? 'success' : 'warn'"
+                  />
+                </template>
+              </Column>
+
+              <Column header="Notes" class="min-w-32">
+                <template #body="{ data }">
+                  <span class="text-sm text-surface-500">{{ data.notes || "—" }}</span>
+                </template>
+              </Column>
+
+              <Column header="" class="w-20">
+                <template #body="{ data }">
+                  <div class="flex items-center justify-end gap-1">
+                    <Button
+                      icon="pi pi-pencil"
+                      severity="secondary"
+                      text
+                      size="small"
+                      v-tooltip.top="'Edit'"
+                      @click="openEditAgreement(data)"
+                    />
+                    <Button
+                      icon="pi pi-ban"
+                      severity="danger"
+                      text
+                      size="small"
+                      v-tooltip.top="'Deactivate'"
+                      :disabled="!data.is_active"
+                      :loading="deactivatingAgr === data.id"
+                      @click="deactivateAgreement(data)"
+                    />
                   </div>
                 </template>
-
-                <Column header="Type" class="w-24">
-                  <template #body="{ data }">
-                    <Tag
-                      :value="data.transaction_type"
-                      :severity="data.transaction_type === 'NBS' ? 'info' : 'secondary'"
-                    />
-                  </template>
-                </Column>
-
-                <Column header="User %" class="w-24 text-right">
-                  <template #body="{ data }">
-                    <span class="text-sm font-semibold text-primary">{{
-                      formatPct(data.user_percentage)
-                    }}</span>
-                  </template>
-                </Column>
-
-                <Column header="Branch" class="min-w-36">
-                  <template #body="{ data }">
-                    <span class="text-sm text-surface-700">{{ data.branch_name || "—" }}</span>
-                  </template>
-                </Column>
-
-                <Column header="Effective" class="w-32">
-                  <template #body="{ data }">
-                    <span class="text-sm text-surface-700">{{
-                      formatDate(data.effective_date)
-                    }}</span>
-                  </template>
-                </Column>
-
-                <Column header="End Date" class="w-32">
-                  <template #body="{ data }">
-                    <span class="text-sm text-surface-500">{{
-                      data.end_date ? formatDate(data.end_date) : "—"
-                    }}</span>
-                  </template>
-                </Column>
-
-                <Column header="Status" class="w-24">
-                  <template #body="{ data }">
-                    <Tag
-                      :value="data.is_active ? 'Active' : 'Inactive'"
-                      :severity="data.is_active ? 'success' : 'danger'"
-                    />
-                  </template>
-                </Column>
-
-                <Column header="Chargeback" class="w-28">
-                  <template #body="{ data }">
-                    <Tag
-                      :value="data.allow_chargeback ? 'Allowed' : 'No'"
-                      :severity="data.allow_chargeback ? 'success' : 'warn'"
-                    />
-                  </template>
-                </Column>
-
-                <Column header="Notes" class="min-w-32">
-                  <template #body="{ data }">
-                    <span class="text-sm text-surface-500">{{ data.notes || "—" }}</span>
-                  </template>
-                </Column>
-
-                <Column header="" class="w-20">
-                  <template #body="{ data }">
-                    <div class="flex items-center gap-1 justify-end">
-                      <Button
-                        icon="pi pi-pencil"
-                        severity="secondary"
-                        text
-                        rounded
-                        size="small"
-                        v-tooltip.top="'Edit'"
-                        @click="openEditAgreement(data)"
-                      />
-                      <Button
-                        icon="pi pi-ban"
-                        severity="danger"
-                        text
-                        rounded
-                        size="small"
-                        v-tooltip.top="'Deactivate'"
-                        :disabled="!data.is_active"
-                        :loading="deactivatingAgr === data.id"
-                        @click="deactivateAgreement(data)"
-                      />
-                    </div>
-                  </template>
-                </Column>
-              </DataTable>
-            </template>
-          </Card>
+              </Column>
+            </DataTable>
+          </section>
         </TabPanel>
 
         <!-- ── Security Tab ────────────────────────────────────────────────── -->
         <TabPanel v-if="isEditMode" value="security">
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Card>
-              <template #content>
-                <h3
-                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
-                >
+          <div class="mt-2 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <section class="im-panel overflow-hidden">
+              <div class="im-panel-header">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                   Reset Password
                 </h3>
-                <p class="text-sm text-surface-500 mb-4">
+              </div>
+              <div class="p-4">
+                <p class="m-0 mb-4 text-xs text-surface-500">
                   Set a new password for <strong class="text-surface-900">{{ form.email }}</strong
                   >. Existing sessions will be signed out immediately.
                 </p>
@@ -1283,69 +1331,72 @@ onMounted(async () => {
                 <div class="flex flex-col gap-4">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
-                      New Password <span class="text-red-500">*</span>
+                      New Password <span class="text-red-600">*</span>
                     </label>
                     <InputText
                       v-model="securityForm.newPassword"
                       type="password"
                       placeholder="Min. 12 chars (upper, lower, number)"
+                      size="small"
                       class="w-full"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
-                      Confirm New Password <span class="text-red-500">*</span>
+                      Confirm New Password <span class="text-red-600">*</span>
                     </label>
                     <InputText
                       v-model="securityForm.confirmPassword"
                       type="password"
                       placeholder="Repeat new password"
+                      size="small"
                       class="w-full"
                       :class="securityForm.confirmPassword && !passwordsMatch ? 'p-invalid' : ''"
                     />
                     <small
                       v-if="securityForm.confirmPassword && !passwordsMatch"
-                      class="text-red-500 text-xs mt-1"
+                      class="mt-1 text-xs text-red-600"
                     >
                       Passwords do not match
                     </small>
                   </div>
-                  <div class="pt-2">
+                  <div class="pt-1">
                     <Button
                       label="Update Password"
                       icon="pi pi-lock"
+                      size="small"
                       :loading="savingPassword"
                       :disabled="!securityForm.newPassword || !passwordsMatch"
                       @click="resetPasswordAdmin"
                     />
                   </div>
                 </div>
-              </template>
-            </Card>
+              </div>
+            </section>
 
-            <Card>
-              <template #content>
-                <div class="flex items-center justify-between gap-2 mb-4 border-b border-surface-100 pb-2">
-                  <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider m-0">
-                    Active Sessions &amp; Linked Accounts
-                  </h3>
-                  <Button
-                    label="Revoke All Sessions"
-                    icon="pi pi-sign-out"
-                    severity="danger"
-                    outlined
-                    size="small"
-                    :disabled="userSessions.length === 0"
-                    :loading="revokingSessions"
-                    @click="revokeAllUserSessions"
-                  />
-                </div>
+            <section class="im-panel overflow-hidden">
+              <div class="im-panel-header">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                  Active Sessions &amp; Linked Accounts
+                </h3>
+                <Button
+                  label="Revoke All Sessions"
+                  icon="pi pi-sign-out"
+                  severity="danger"
+                  outlined
+                  size="small"
+                  :disabled="userSessions.length === 0"
+                  :loading="revokingSessions"
+                  @click="revokeAllUserSessions"
+                />
+              </div>
 
-                <div class="flex flex-wrap gap-2 mb-4">
+              <div class="border-b border-surface-100 px-4 py-3">
+                <div class="flex flex-wrap gap-2">
                   <Tag
                     :value="
                       linkedStatus.google_linked
@@ -1356,34 +1407,48 @@ onMounted(async () => {
                     icon="pi pi-google"
                   />
                   <Tag
-                    :value="linkedStatus.copilot_linked ? 'GitHub Copilot: Connected' : 'GitHub Copilot: Not connected'"
+                    :value="
+                      linkedStatus.copilot_linked
+                        ? 'GitHub Copilot: Connected'
+                        : 'GitHub Copilot: Not connected'
+                    "
                     :severity="linkedStatus.copilot_linked ? 'info' : 'secondary'"
                     icon="pi pi-github"
                   />
                 </div>
+              </div>
 
-                <DataTable
-                  :value="userSessions"
-                  :loading="loadingSessions"
-                  size="small"
-                  striped-rows
-                  class="w-full"
-                >
-                  <template #empty>
-                    <div class="text-center py-4 text-surface-400 text-sm">
-                      No active refresh sessions
-                    </div>
+              <DataTable
+                :value="userSessions"
+                :loading="loadingSessions"
+                size="small"
+                striped-rows
+                class="w-full"
+              >
+                <template #empty>
+                  <div class="py-6 text-center text-sm text-surface-400">
+                    No active refresh sessions
+                  </div>
+                </template>
+                <Column field="jti_prefix" header="Session ID">
+                  <template #body="{ data }">
+                    <span class="text-xs font-medium tabular-nums text-surface-700">{{
+                      data.jti_prefix
+                    }}</span>
                   </template>
-                  <Column field="jti_prefix" header="Session ID" />
-                  <Column header="Issued">
-                    <template #body="{ data }">{{ fmtDateTime(data.issued_at) }}</template>
-                  </Column>
-                  <Column header="Expires">
-                    <template #body="{ data }">{{ fmtDateTime(data.expires_at) }}</template>
-                  </Column>
-                </DataTable>
-              </template>
-            </Card>
+                </Column>
+                <Column header="Issued">
+                  <template #body="{ data }">
+                    <span class="text-xs tabular-nums">{{ fmtDateTime(data.issued_at) }}</span>
+                  </template>
+                </Column>
+                <Column header="Expires">
+                  <template #body="{ data }">
+                    <span class="text-xs tabular-nums">{{ fmtDateTime(data.expires_at) }}</span>
+                  </template>
+                </Column>
+              </DataTable>
+            </section>
           </div>
         </TabPanel>
       </TabPanels>
@@ -1399,18 +1464,19 @@ onMounted(async () => {
   >
     <div class="flex flex-col gap-4">
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-          Transaction Type <span class="text-red-500">*</span>
+        <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          Transaction Type <span class="text-red-600">*</span>
         </label>
         <SelectButton
           v-model="agrForm.transaction_type"
           :options="['NBS', 'RWL']"
+          size="small"
           :disabled="!!editingAgr"
         />
       </div>
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-          User Percentage (0–100) <span class="text-red-500">*</span>
+        <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          User Percentage (0–100) <span class="text-red-600">*</span>
         </label>
         <InputNumber
           v-model="agrForm.user_percentage"
@@ -1419,44 +1485,57 @@ onMounted(async () => {
           :min-fraction-digits="2"
           :max-fraction-digits="2"
           suffix="%"
+          size="small"
           class="w-full"
         />
       </div>
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-          Effective Date <span class="text-red-500">*</span>
+        <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          Effective Date <span class="text-red-600">*</span>
         </label>
-        <InputText v-model="agrForm.effective_date" type="date" class="w-full" />
+        <InputText v-model="agrForm.effective_date" type="date" size="small" class="w-full" />
       </div>
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-          End Date <span class="text-xs font-normal text-surface-400 ml-1">(optional)</span>
+        <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          End Date <span class="ml-1 text-xs font-normal normal-case text-surface-400">(optional)</span>
         </label>
-        <InputText v-model="agrForm.end_date" type="date" class="w-full" />
+        <InputText v-model="agrForm.end_date" type="date" size="small" class="w-full" />
       </div>
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+        <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Notes
         </label>
         <Textarea v-model="agrForm.notes" rows="2" class="w-full" />
       </div>
       <div class="flex items-center gap-2">
         <Checkbox v-model="agrForm.allow_chargeback" binary input-id="agr-chargeback" />
-        <label for="agr-chargeback" class="text-sm text-surface-700 cursor-pointer">
+        <label for="agr-chargeback" class="cursor-pointer text-sm text-surface-700">
           Allow chargeback
         </label>
       </div>
       <div v-if="!editingAgr" class="flex items-center gap-2">
         <Checkbox v-model="agrForm.auto_close_previous" binary input-id="agr-auto-close" />
-        <label for="agr-auto-close" class="text-sm text-surface-700 cursor-pointer">
+        <label for="agr-auto-close" class="cursor-pointer text-sm text-surface-700">
           Auto-close previous open-ended agreement on the day before this effective date
         </label>
       </div>
     </div>
 
     <template #footer>
-      <Button label="Cancel" severity="secondary" outlined @click="agrDialog = false" />
-      <Button label="Save" icon="pi pi-check" :loading="savingAgr" @click="saveAgreement" />
+      <Button
+        label="Cancel"
+        severity="secondary"
+        outlined
+        size="small"
+        @click="agrDialog = false"
+      />
+      <Button
+        label="Save"
+        icon="pi pi-check"
+        size="small"
+        :loading="savingAgr"
+        @click="saveAgreement"
+      />
     </template>
   </Dialog>
 </template>

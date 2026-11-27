@@ -1120,7 +1120,7 @@ async function save(action: "draft" | "issue" = "draft") {
 
     <section
       v-if="importPreview"
-      class="space-y-3 rounded-md border border-surface-200 bg-surface-0 p-4"
+      class="im-panel space-y-3 p-4"
       aria-label="Home quote import preview"
     >
       <div>
@@ -1141,7 +1141,7 @@ async function save(action: "draft" | "issue" = "draft") {
           save the quote or select an insurer agreement.
         </p>
       </div>
-      <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-surface-700">
+      <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums text-surface-700">
         <span>Annual premium: {{ importPreview.premium.annual ?? "Not identified" }}</span>
         <span>Tax: {{ importPreview.premium.tax ?? "Not identified" }}</span>
         <span>Total: {{ importPreview.premium.total ?? "Not identified" }}</span>
@@ -1347,8 +1347,8 @@ async function save(action: "draft" | "issue" = "draft") {
                 role="status"
                 aria-label="Loading property fields"
               >
-                <div class="h-10 animate-pulse rounded bg-surface-200" />
-                <div class="h-10 animate-pulse rounded bg-surface-200" />
+                <div class="h-10 animate-pulse rounded-[2px] bg-surface-200" />
+                <div class="h-10 animate-pulse rounded-[2px] bg-surface-200" />
               </div>
               <div v-else-if="catalogue" class="home-property-edit-columns">
                 <div class="flex min-w-0 flex-col gap-6">
@@ -1447,9 +1447,9 @@ async function save(action: "draft" | "issue" = "draft") {
                         <Button
                           icon="pi pi-times"
                           text
-                          rounded
                           severity="danger"
                           size="small"
+                          class="h-7! w-7!"
                           :aria-label="`Remove mortgage company ${index + 1}`"
                           @click="removeMortgage(index)"
                         />
@@ -1523,7 +1523,7 @@ async function save(action: "draft" | "issue" = "draft") {
                           <div class="home-coverage-controls">
                             <span
                               v-if="item.required"
-                              class="home-coverage-required text-emerald-700"
+                              class="home-coverage-required text-emerald-700 dark:text-emerald-400"
                             >
                               Always included
                             </span>
@@ -1748,6 +1748,8 @@ async function save(action: "draft" | "issue" = "draft") {
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   padding: 1rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 2px;
   background: var(--p-surface-50);
 }
 
@@ -1756,7 +1758,7 @@ async function save(action: "draft" | "issue" = "draft") {
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--p-content-border-color);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--p-content-background);
 }
 

@@ -421,7 +421,7 @@ onActivated(() => {
 <template>
   <div class="space-y-4">
     <!-- Clean Policy Header Card (3 controls replacing 10 buttons + hairline metadata strip) -->
-    <header class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+    <header class="im-panel overflow-hidden">
       <div class="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5">
         <div class="flex min-w-0 items-start gap-2.5">
           <Button
@@ -430,10 +430,9 @@ onActivated(() => {
               detail?.status === 'issued' ? 'Back to account policies' : 'Back to account quotes'
             "
             text
-            rounded
             severity="secondary"
             size="small"
-            class="mt-0.5 shrink-0"
+            class="mt-0.5 h-8! w-8! shrink-0"
             @click="back"
           />
           <div class="min-w-0">
@@ -461,7 +460,7 @@ onActivated(() => {
               <button
                 v-if="detail?.status === 'issued' && detail.transaction?.status === 'pending'"
                 type="button"
-                class="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80"
                 aria-label="Finance pending — open Financials tab"
                 @click="viewFinancials"
               >
@@ -572,12 +571,12 @@ onActivated(() => {
             Financial Status
           </div>
           <div
-            class="mt-0.5 text-xs font-semibold"
+            class="mt-0.5 text-xs font-semibold tabular-nums"
             :class="
               detail?.transaction?.status === 'pending'
-                ? 'text-amber-700'
+                ? 'text-amber-700 dark:text-amber-400'
                 : detail?.transaction?.status === 'confirmed'
-                  ? 'text-emerald-700'
+                  ? 'text-emerald-700 dark:text-emerald-400'
                   : 'text-surface-700'
             "
           >
@@ -608,7 +607,7 @@ onActivated(() => {
           <div class="mt-0.5 text-xs font-semibold text-surface-900">
             <span aria-current="page">{{ revisionLabel(revision) }}</span>
           </div>
-          <div class="truncate text-[11px] text-surface-500">
+          <div class="truncate text-[11px] tabular-nums text-surface-500">
             Saved {{ timestamp(revision.created_at) }} · Operator
             {{ revision.created_by_user_id ?? "not recorded" }}
           </div>
@@ -634,7 +633,7 @@ onActivated(() => {
       </div>
     </header>
     <div v-if="loading" class="space-y-4" role="status" aria-label="Loading saved contract">
-      <Skeleton height="4rem" /><Skeleton height="22rem" />
+      <Skeleton height="4rem" border-radius="2px" /><Skeleton height="22rem" border-radius="2px" />
     </div>
     <div v-else-if="error" class="space-y-3">
       <Message severity="error" :closable="false">{{ error }}</Message>
@@ -697,7 +696,7 @@ onActivated(() => {
             </TabPanel>
 
             <TabPanel value="vehicles" class="pt-4">
-              <section>
+              <section class="im-panel overflow-hidden">
                 <DataTable
                   :value="snapshot.contract_data.vehicles"
                   v-model:expanded-rows="expandedVehicles"
@@ -711,14 +710,16 @@ onActivated(() => {
                   <Column expander style="width: 40px" />
                   <Column header="Vehicle">
                     <template #body="{ data }"
-                      ><span class="font-semibold text-surface-900"
+                      ><span class="font-semibold tabular-nums text-surface-900"
                         >{{ data.year }} {{ data.make }} {{ data.model }}</span
                       ></template
                     >
                   </Column>
                   <Column header="VIN">
                     <template #body="{ data }"
-                      ><span class="text-surface-700">{{ data.vin || "—" }}</span></template
+                      ><span class="tabular-nums text-surface-700">{{
+                        data.vin || "—"
+                      }}</span></template
                     >
                   </Column>
                   <Column header="Use">
@@ -743,10 +744,12 @@ onActivated(() => {
             </TabPanel>
 
             <TabPanel value="drivers" class="pt-4">
-              <section>
-                <h3 class="m-0 mb-4 text-base font-semibold text-surface-900">
-                  Drivers &amp; assignments
-                </h3>
+              <section class="im-panel overflow-hidden">
+                <div class="im-panel-header">
+                  <h3 class="m-0 text-sm font-semibold text-surface-900">
+                    Drivers &amp; assignments
+                  </h3>
+                </div>
                 <DataTable
                   :value="snapshot.contract_data.drivers"
                   v-model:expanded-rows="expandedDrivers"
@@ -766,7 +769,7 @@ onActivated(() => {
                   </Column>
                   <Column header="DOB">
                     <template #body="{ data }"
-                      ><span class="text-sm text-surface-700">{{
+                      ><span class="text-sm tabular-nums text-surface-700">{{
                         driverIdentity(data).date_of_birth
                           ? formatDate(driverIdentity(data).date_of_birth)
                           : "-"
@@ -783,7 +786,7 @@ onActivated(() => {
                   </Column>
                   <Column header="Licence #">
                     <template #body="{ data }"
-                      ><span class="text-sm text-surface-700">{{
+                      ><span class="text-sm tabular-nums text-surface-700">{{
                         data.licence_number || "-"
                       }}</span></template
                     >
@@ -881,7 +884,7 @@ onActivated(() => {
                 ref="financialSection"
                 tabindex="-1"
                 aria-label="Issued new-business financials"
-                class="rounded-[2px] border border-surface-200 bg-surface-0 p-4 md:p-5"
+                class="im-panel p-4 md:p-5"
               >
                 <div class="mb-2 flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -1013,15 +1016,18 @@ onActivated(() => {
       <section
         v-if="activeTab === 'policy-information' && detail.status === 'issued'"
         aria-label="Change Drafts"
-        class="space-y-3"
+        class="im-panel overflow-hidden"
       >
-        <h3 class="m-0 text-base font-semibold text-surface-900">Change Drafts</h3>
-        <Message v-if="historyError" severity="warn" :closable="false">{{ historyError }}</Message>
+        <div class="im-panel-header">
+          <h3 class="m-0 text-sm font-semibold text-surface-900">Change Drafts</h3>
+        </div>
+        <div v-if="historyError" class="px-4 pt-3">
+          <Message severity="warn" :closable="false">{{ historyError }}</Message>
+        </div>
         <DataTable
           :value="drafts"
           data-key="id"
           size="small"
-          class="border border-surface-200 rounded-md overflow-hidden"
           :table-style="{ minWidth: '40rem' }"
         >
           <template #empty
@@ -1031,7 +1037,7 @@ onActivated(() => {
           >
           <Column header="Effective Date"
             ><template #body="{ data }"
-              ><span class="text-sm text-surface-700">{{
+              ><span class="text-sm tabular-nums text-surface-700">{{
                 historyEffectiveDate(data.effective_at)
               }}</span></template
             ></Column
@@ -1047,14 +1053,14 @@ onActivated(() => {
                 Policy Change</button
               ><Tag value="Draft" severity="info" class="ml-2" /></template
           ></Column>
-          <Column header="Premium"
+          <Column header="Premium" header-class="text-right" body-class="text-right"
             ><template #body="{ data }"
-              ><span class="text-sm font-semibold text-surface-900">{{
+              ><span class="text-sm font-semibold tabular-nums text-surface-900">{{
                 historyAmount(data.premium)
               }}</span></template
             ></Column
           >
-          <Column header="Commission"
+          <Column header="Commission" header-class="text-right" body-class="text-right"
             ><template #body><span class="text-surface-300">-</span></template></Column
           >
           <Column header="Statement Month"
@@ -1067,6 +1073,7 @@ onActivated(() => {
                   icon="pi pi-pencil"
                   text
                   size="small"
+                  class="h-7! w-7!"
                   :aria-label="`Open change draft ${data.id}`"
                   :disabled="withdrawing"
                   @click="openDraft(data)"
@@ -1075,6 +1082,7 @@ onActivated(() => {
                   text
                   severity="danger"
                   size="small"
+                  class="h-7! w-7!"
                   :aria-label="`Withdraw change draft ${data.id}`"
                   :disabled="withdrawing || draftConflict || historyVersion == null"
                   @click="
@@ -1083,9 +1091,11 @@ onActivated(() => {
                   "
                 /></div></template
           ></Column>
-          <Column header="Version"
+          <Column header="Version" header-class="text-right" body-class="text-right"
             ><template #body
-              ><span class="text-sm text-surface-700">{{ historyVersion ?? "-" }}</span></template
+              ><span class="text-sm tabular-nums text-surface-700">{{
+                historyVersion ?? "-"
+              }}</span></template
             ></Column
           >
         </DataTable>
@@ -1093,23 +1103,27 @@ onActivated(() => {
       <section
         v-if="activeTab === 'policy-information' && detail.status === 'issued'"
         aria-label="Transaction History"
-        class="space-y-3"
+        class="im-panel overflow-hidden"
       >
-        <h3 class="m-0 text-base font-semibold text-surface-900">Transaction History</h3>
-        <Message v-if="historyError" severity="warn" :closable="false">{{ historyError }}</Message>
-        <Button
-          v-if="historyError"
-          label="Reload transaction history"
-          icon="pi pi-refresh"
-          severity="secondary"
-          text
-          @click="load"
-        />
+        <div class="im-panel-header">
+          <h3 class="m-0 text-sm font-semibold text-surface-900">Transaction History</h3>
+          <Button
+            v-if="historyError"
+            label="Reload transaction history"
+            icon="pi pi-refresh"
+            severity="secondary"
+            size="small"
+            text
+            @click="load"
+          />
+        </div>
+        <div v-if="historyError" class="px-4 pt-3">
+          <Message severity="warn" :closable="false">{{ historyError }}</Message>
+        </div>
         <DataTable
           :value="transactions"
           data-key="key"
           size="small"
-          class="border border-surface-200 rounded-md overflow-hidden"
           :table-style="{ minWidth: '36rem' }"
         >
           <template #empty
@@ -1119,7 +1133,7 @@ onActivated(() => {
           >
           <Column header="Effective Date">
             <template #body="{ data }">
-              <span class="text-sm text-surface-700">{{
+              <span class="text-sm tabular-nums text-surface-700">{{
                 historyEffectiveDate(
                   data.revision?.contract_snapshot._change?.effective_at ??
                     data.transaction.effective_date,
@@ -1156,30 +1170,30 @@ onActivated(() => {
               />
             </template>
           </Column>
-          <Column header="Premium">
+          <Column header="Premium" header-class="text-right" body-class="text-right">
             <template #body="{ data }">
-              <span class="text-sm font-semibold text-surface-900">{{
+              <span class="text-sm font-semibold tabular-nums text-surface-900">{{
                 historyAmount(data.transaction.premium)
               }}</span>
             </template>
           </Column>
-          <Column header="Commission">
+          <Column header="Commission" header-class="text-right" body-class="text-right">
             <template #body="{ data }">
-              <span class="text-sm font-semibold text-primary">{{
+              <span class="text-sm font-semibold tabular-nums text-primary">{{
                 historyAmount(data.transaction.gross_commission)
               }}</span>
             </template>
           </Column>
           <Column header="Statement Month">
             <template #body="{ data }">
-              <span class="text-sm text-surface-700">{{
+              <span class="text-sm tabular-nums text-surface-700">{{
                 data.transaction.statement_month ?? "-"
               }}</span>
             </template>
           </Column>
-          <Column header="Version"
+          <Column header="Version" header-class="text-right" body-class="text-right"
             ><template #body="{ data }"
-              ><span class="text-sm text-surface-700">{{
+              ><span class="text-sm tabular-nums text-surface-700">{{
                 data.revision?.quote_version ?? "-"
               }}</span></template
             ></Column

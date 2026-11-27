@@ -82,7 +82,7 @@ const selectionSeverity = (status: string) =>
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <Message v-if="!normalizedContract.locations.length" severity="info" :closable="false">
       Property and coverage details have not been recorded for this policy. An administrator can
       enter them using Edit assets.
@@ -90,103 +90,126 @@ const selectionSeverity = (status: string) =>
     <section
       v-for="(location, index) in normalizedContract.locations"
       :key="location.location_id"
-      class="space-y-5 bg-surface-50 p-4"
+      class="im-panel overflow-hidden"
     >
-      <section class="space-y-4">
-        <div>
-          <h3 class="m-0 text-base font-semibold text-surface-900">
-            Location {{ index + 1 }} · {{ fieldLabel(location.policy_type) }}
-          </h3>
-        </div>
-        <dl
-          v-if="propertyRows(location).length"
-          class="m-0 grid grid-cols-1 gap-x-6 gap-y-3 rounded-md border border-surface-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-3"
-        >
-          <div v-for="[key, value] in propertyRows(location)" :key="key" class="min-w-0">
-            <dt class="text-sm text-surface-500">{{ fieldLabel(key) }}</dt>
-            <dd class="m-0 break-words text-sm text-surface-900">
-              {{ propertyValue(key, value) }}
-            </dd>
-          </div>
-        </dl>
-        <p v-else class="m-0 text-sm text-surface-500">No property details were recorded.</p>
-      </section>
-
-      <section v-if="location.mortgages?.length" aria-label="Mortgage companies">
-        <h4 class="m-0 mb-2 text-sm font-semibold text-surface-900">Mortgage Companies</h4>
-        <div
-          class="divide-y divide-surface-100 overflow-hidden rounded-lg border border-surface-200"
-        >
-          <div
-            v-for="(mortgage, mortgageIndex) in location.mortgages"
-            :key="`${mortgage.name}-${mortgageIndex}`"
-            class="bg-surface-0 px-4 py-3"
+      <div class="im-panel-header">
+        <h3 class="m-0 text-sm font-semibold text-surface-900">
+          Location {{ index + 1 }} · {{ fieldLabel(location.policy_type) }}
+        </h3>
+      </div>
+      <div class="space-y-5 bg-surface-50 p-4">
+        <section class="space-y-3">
+          <dl
+            v-if="propertyRows(location).length"
+            class="m-0 grid grid-cols-1 gap-x-6 gap-y-3 rounded-[2px] border border-surface-200 bg-surface-0 p-4 sm:grid-cols-2 xl:grid-cols-3"
           >
-            <p class="m-0 font-semibold text-surface-900">{{ mortgage.name }}</p>
-            <p
-              v-if="mortgage.address || mortgage.city || mortgage.province || mortgage.postal_code"
-              class="m-0 mt-0.5 text-sm text-surface-700"
+            <div v-for="[key, value] in propertyRows(location)" :key="key" class="min-w-0">
+              <dt class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                {{ fieldLabel(key) }}
+              </dt>
+              <dd class="m-0 mt-0.5 break-words text-sm tabular-nums text-surface-900">
+                {{ propertyValue(key, value) }}
+              </dd>
+            </div>
+          </dl>
+          <p v-else class="m-0 text-sm text-surface-500">No property details were recorded.</p>
+        </section>
+
+        <section v-if="location.mortgages?.length" aria-label="Mortgage companies">
+          <h4 class="m-0 mb-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Mortgage Companies
+          </h4>
+          <div
+            class="divide-y divide-surface-100 overflow-hidden rounded-[2px] border border-surface-200"
+          >
+            <div
+              v-for="(mortgage, mortgageIndex) in location.mortgages"
+              :key="`${mortgage.name}-${mortgageIndex}`"
+              class="bg-surface-0 px-4 py-3"
             >
-              {{
-                [mortgage.address, mortgage.city, mortgage.province, mortgage.postal_code]
-                  .filter(Boolean)
-                  .join(", ")
-              }}
+              <p class="m-0 font-semibold text-surface-900">{{ mortgage.name }}</p>
+              <p
+                v-if="mortgage.address || mortgage.city || mortgage.province || mortgage.postal_code"
+                class="m-0 mt-0.5 text-sm text-surface-700"
+              >
+                {{
+                  [mortgage.address, mortgage.city, mortgage.province, mortgage.postal_code]
+                    .filter(Boolean)
+                    .join(", ")
+                }}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="space-y-3">
+          <div>
+            <h3 class="m-0 text-sm font-semibold text-surface-900">Coverages &amp; Endorsements</h3>
+            <p class="m-0 mt-0.5 text-xs text-surface-500">
+              Selections recorded for this location in the saved contract snapshot.
             </p>
           </div>
-        </div>
-      </section>
-
-      <section class="space-y-4">
-        <div>
-          <h3 class="m-0 text-base font-semibold text-surface-900">Coverages &amp; Endorsements</h3>
-          <p class="m-0 mt-1 text-sm text-surface-700">
-            Selections recorded for this location in the saved contract snapshot.
-          </p>
-        </div>
-        <DataTable :value="location.coverages" data-key="code" size="small" class="text-sm">
-          <template #empty>
-            <span class="text-sm text-surface-700">No coverage selections were recorded.</span>
-          </template>
-          <Column header="Coverage" style="min-width: 180px">
-            <template #body="{ data }">
-              <span class="font-semibold text-surface-900">{{ data.label }}</span>
-              <span v-if="data.source_pages.length" class="ml-1 text-sm text-surface-500">
-                PDF p. {{ data.source_pages.join(", ") }}
-              </span>
-            </template>
-          </Column>
-          <Column header="Selection" style="min-width: 130px">
-            <template #body="{ data }">
-              <Tag
-                :value="selectionLabel(data.status)"
-                :severity="selectionSeverity(data.status)"
-              />
-            </template>
-          </Column>
-          <Column header="Limit" style="min-width: 120px">
-            <template #body="{ data }">
-              <span class="text-sm text-surface-700">
-                {{ data.limit_amount == null ? "—" : formatCurrency(data.limit_amount) }}
-              </span>
-            </template>
-          </Column>
-          <Column header="Deductible" style="min-width: 120px">
-            <template #body="{ data }">
-              <span class="text-sm text-surface-700">
-                {{ coverageDeductible(location, data.code, data.deductible) }}
-              </span>
-            </template>
-          </Column>
-          <Column header="Quoted premium" style="min-width: 130px">
-            <template #body="{ data }">
-              <span class="text-sm font-semibold text-surface-900">
-                {{ data.premium == null ? "—" : formatCurrency(data.premium) }}
-              </span>
-            </template>
-          </Column>
-        </DataTable>
-      </section>
+          <div class="overflow-hidden rounded-[2px] border border-surface-200 bg-surface-0">
+            <DataTable :value="location.coverages" data-key="code" size="small" class="text-sm">
+              <template #empty>
+                <span class="text-sm text-surface-700">No coverage selections were recorded.</span>
+              </template>
+              <Column header="Coverage" style="min-width: 180px">
+                <template #body="{ data }">
+                  <span class="font-semibold text-surface-900">{{ data.label }}</span>
+                  <span v-if="data.source_pages.length" class="ml-1 text-xs tabular-nums text-surface-500">
+                    PDF p. {{ data.source_pages.join(", ") }}
+                  </span>
+                </template>
+              </Column>
+              <Column header="Selection" style="min-width: 130px">
+                <template #body="{ data }">
+                  <Tag
+                    :value="selectionLabel(data.status)"
+                    :severity="selectionSeverity(data.status)"
+                  />
+                </template>
+              </Column>
+              <Column
+                header="Limit"
+                style="min-width: 120px"
+                header-class="text-right"
+                body-class="text-right"
+              >
+                <template #body="{ data }">
+                  <span class="text-sm tabular-nums text-surface-700">
+                    {{ data.limit_amount == null ? "—" : formatCurrency(data.limit_amount) }}
+                  </span>
+                </template>
+              </Column>
+              <Column
+                header="Deductible"
+                style="min-width: 120px"
+                header-class="text-right"
+                body-class="text-right"
+              >
+                <template #body="{ data }">
+                  <span class="text-sm tabular-nums text-surface-700">
+                    {{ coverageDeductible(location, data.code, data.deductible) }}
+                  </span>
+                </template>
+              </Column>
+              <Column
+                header="Quoted premium"
+                style="min-width: 130px"
+                header-class="text-right"
+                body-class="text-right"
+              >
+                <template #body="{ data }">
+                  <span class="text-sm font-semibold tabular-nums text-surface-900">
+                    {{ data.premium == null ? "—" : formatCurrency(data.premium) }}
+                  </span>
+                </template>
+              </Column>
+            </DataTable>
+          </div>
+        </section>
+      </div>
     </section>
   </div>
 </template>

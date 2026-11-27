@@ -73,7 +73,7 @@ watch(
           >
           <Column header="DOB"
             ><template #body="{ data }"
-              ><span class="text-sm text-surface-700">{{
+              ><span class="text-sm tabular-nums text-surface-700">{{
                 driverIdentity(data).date_of_birth
                   ? formatDate(driverIdentity(data).date_of_birth)
                   : "-"
@@ -89,7 +89,7 @@ watch(
           >
           <Column header="Licence #"
             ><template #body="{ data }"
-              ><span class="text-sm text-surface-700">{{
+              ><span class="text-sm tabular-nums text-surface-700">{{
                 data.licence_number || "-"
               }}</span></template
             ></Column
@@ -169,14 +169,16 @@ watch(
           <Column expander style="width: 40px" />
           <Column header="Vehicle"
             ><template #body="{ data }"
-              ><span class="text-sm font-semibold text-surface-900">{{
+              ><span class="text-sm font-semibold tabular-nums text-surface-900">{{
                 [data.year, data.make, data.model].filter(Boolean).join(" ")
               }}</span></template
             ></Column
           >
           <Column header="VIN"
             ><template #body="{ data }"
-              ><span class="text-sm text-surface-700">{{ data.vin || "-" }}</span></template
+              ><span class="text-sm tabular-nums text-surface-700">{{
+                data.vin || "-"
+              }}</span></template
             ></Column
           >
           <Column header="Use"
@@ -205,7 +207,7 @@ watch(
 <style scoped>
 .white-panel {
   border: 1px solid var(--p-content-border-color);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--p-content-background);
 }
 .contract-columns {

@@ -1,17 +1,27 @@
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <!-- Header -->
-    <div>
-      <h2 class="text-xl font-semibold text-surface-900 m-0">Member Audit</h2>
-      <p class="text-sm text-surface-500 m-0 mt-0.5">
-        Data-quality checks — combine link status with missing-field filters.
-      </p>
-    </div>
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">Member Audit</h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
+          Data-quality checks — combine link status with missing-field filters.
+        </p>
+      </div>
+      <Button
+        label="Merge Selected"
+        icon="pi pi-code-merge"
+        size="small"
+        :disabled="selected.length !== 2"
+        @click="mergeDialogVisible = true"
+      />
+    </header>
 
     <!-- Filter bar -->
-    <div class="border border-surface-200 rounded-lg p-4 flex flex-wrap items-end gap-4">
+    <section class="im-panel flex flex-wrap items-end gap-4 px-4 py-3">
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+        <label
+          class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
           >Google Contact Link Status</label
         >
         <Select
@@ -19,17 +29,20 @@
           :options="linkStatusOptions"
           optionLabel="label"
           optionValue="value"
+          size="small"
           class="w-48"
         />
       </div>
 
-      <div class="flex flex-wrap gap-x-5 gap-y-2 items-center pb-0.5">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pb-0.5">
         <div v-for="f in missingFlags" :key="f.key" class="flex items-center gap-2">
           <Checkbox v-model="flags[f.key]" :input-id="f.key" binary />
-          <label :for="f.key" class="text-sm text-surface-700 cursor-pointer">{{ f.label }}</label>
+          <label :for="f.key" class="cursor-pointer text-xs font-medium text-surface-700">{{
+            f.label
+          }}</label>
         </div>
         <div
-          class="flex items-center gap-2 pl-3 border-l border-surface-200"
+          class="flex items-center gap-2 border-l border-surface-200 pl-3"
           v-tooltip.top="
             flags.missing_account
               ? 'Members who only exist as a driver on someone else\'s policy are expected to have no account of their own — hidden by default'
@@ -44,7 +57,7 @@
           />
           <label
             for="include_driver_only"
-            class="text-sm cursor-pointer"
+            class="cursor-pointer text-xs font-medium"
             :class="flags.missing_account ? 'text-surface-700' : 'text-surface-400'"
             >Include driver-only members</label
           >
@@ -60,28 +73,20 @@
         class="ml-auto"
         @click="resetFilters"
       />
-    </div>
+    </section>
 
     <!-- Results -->
-    <div>
-      <div class="flex items-center justify-between mb-3">
-        <p class="text-sm text-surface-500 m-0">
-          <span class="font-semibold text-surface-700">{{ total ?? 0 }}</span> matching member{{
-            total === 1 ? "" : "s"
-          }}
-          <span v-if="selected.length > 0" class="text-surface-400">
-            — {{ selected.length }} selected<span v-if="selected.length === 1"
+    <section class="im-panel overflow-hidden">
+      <div class="im-panel-header">
+        <p class="m-0 text-xs text-surface-500">
+          <span class="font-semibold tabular-nums text-surface-900">{{ total ?? 0 }}</span> matching
+          member{{ total === 1 ? "" : "s" }}
+          <span v-if="selected.length > 0" class="tabular-nums text-surface-400">
+            · {{ selected.length }} selected<span v-if="selected.length === 1"
               >, select one more to merge</span
             >
           </span>
         </p>
-        <Button
-          label="Merge Selected"
-          icon="pi pi-code-merge"
-          size="small"
-          :disabled="selected.length !== 2"
-          @click="mergeDialogVisible = true"
-        />
       </div>
       <DataTable
         v-model:selection="selected"
@@ -105,16 +110,16 @@
           <template #body="{ data }: { data: AuditMemberRow }">
             <RouterLink
               :to="`/members/${data.id}`"
-              class="text-sm font-semibold text-primary hover:underline"
+              class="text-sm font-semibold text-surface-900 no-underline hover:text-primary hover:underline"
               @click.stop
               >{{ data.name }}</RouterLink
             >
-            <Tag v-if="data.is_entity" value="Entity" severity="warn" class="text-xs! ml-2" />
+            <Tag v-if="data.is_entity" value="Entity" severity="warn" class="ml-2 text-xs!" />
           </template>
         </Column>
         <Column header="Phone" style="width: 150px">
           <template #body="{ data }: { data: AuditMemberRow }">
-            <span v-if="data.has_phone" class="text-sm text-surface-700">{{
+            <span v-if="data.has_phone" class="text-sm tabular-nums text-surface-700">{{
               data.phones[0]?.number
             }}</span>
             <Tag v-else value="Missing" severity="secondary" />
@@ -154,28 +159,30 @@
         </Column>
         <Column header="Accounts" style="width: 130px">
           <template #body="{ data }: { data: AuditMemberRow }">
-            <span class="text-sm text-surface-700">{{ data.account_count }}</span>
+            <span class="text-sm tabular-nums text-surface-700">{{ data.account_count }}</span>
             <Tag
               v-if="data.is_driver_only"
               value="Driver only"
               severity="secondary"
-              class="text-xs! ml-1.5"
+              class="ml-1.5 text-xs!"
               v-tooltip.top="'No account link — exists only as a driver on a policy'"
             />
           </template>
         </Column>
         <Column header="Created" style="width: 120px">
           <template #body="{ data }: { data: AuditMemberRow }">
-            <span class="text-sm text-surface-500">{{ formatDate(data.created_at) }}</span>
+            <span class="text-sm tabular-nums text-surface-500">{{
+              formatDate(data.created_at)
+            }}</span>
           </template>
         </Column>
         <template #empty>
-          <div class="text-center py-10 text-sm text-surface-400">
+          <div class="py-10 text-center text-sm text-surface-400">
             {{ loading ? "Loading…" : "No members match these filters." }}
           </div>
         </template>
       </DataTable>
-    </div>
+    </section>
 
     <MergeMemberDialog
       v-if="selected.length === 2"

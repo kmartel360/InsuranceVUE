@@ -39,7 +39,7 @@
         <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Total Carriers
         </div>
-        <div class="mt-1 text-2xl font-bold tabular-nums text-surface-900">
+        <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
           {{ loading && companies.length === 0 ? "—" : companies.length }}
         </div>
         <div class="mt-0.5 text-xs text-surface-500">Active insurers in directory</div>
@@ -61,7 +61,7 @@
             {{ missingAgreementsCount }} missing
           </span>
         </div>
-        <div class="mt-1 text-2xl font-bold tabular-nums text-surface-900">
+        <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
           {{ withAgreementsCount }}
           <span class="text-sm font-medium text-surface-400">/ {{ companies.length }}</span>
         </div>
@@ -72,7 +72,7 @@
         <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Short Rate Tables
         </div>
-        <div class="mt-1 text-2xl font-bold tabular-nums text-surface-900">
+        <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
           {{ withShortRateCount }}
           <span class="text-sm font-medium text-surface-400">/ {{ companies.length }}</span>
         </div>
@@ -95,7 +95,7 @@
             {{ missingContactCount }} incomplete
           </span>
         </div>
-        <div class="mt-1 text-2xl font-bold tabular-nums text-surface-900">
+        <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
           {{ withContactCount }}
           <span class="text-sm font-medium text-surface-400">/ {{ companies.length }}</span>
         </div>
@@ -104,10 +104,10 @@
     </section>
 
     <!-- Directory Card -->
-    <section class="rounded-[2px] border border-surface-200 bg-surface-0">
+    <section class="im-panel overflow-hidden">
       <!-- Filter & Search Toolbar -->
       <div
-        class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 px-4 py-3"
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 px-4 py-2.5"
       >
         <div class="flex flex-wrap items-center gap-2.5">
           <div class="relative w-72 max-w-full">
@@ -124,7 +124,7 @@
           </div>
 
           <div
-            class="inline-flex items-center rounded-lg border border-surface-200 bg-surface-100 p-0.5"
+            class="inline-flex items-center rounded border border-surface-200 bg-surface-100 p-0.5"
             role="group"
             aria-label="Filter carriers by readiness"
           >
@@ -132,7 +132,7 @@
               v-for="pill in filterPills"
               :key="pill.value"
               type="button"
-              class="cursor-pointer rounded-md border-none px-2.5 py-1 text-xs font-medium transition-colors"
+              class="cursor-pointer rounded-[2px] border-none px-2.5 py-1 text-xs font-medium transition-colors"
               :class="
                 readinessFilter === pill.value
                   ? 'bg-surface-0 font-semibold text-surface-900'
@@ -162,7 +162,7 @@
 
       <!-- Loading Skeleton -->
       <div v-if="loading && companies.length === 0" class="space-y-2 p-4">
-        <Skeleton v-for="i in 6" :key="i" height="3.25rem" class="rounded-lg" />
+        <Skeleton v-for="i in 6" :key="i" height="3.25rem" border-radius="2px" />
       </div>
 
       <!-- Clickable Directory Table (No row expander, no duplicate View/Edit buttons) -->
@@ -261,25 +261,25 @@
                 <span v-else class="text-xs text-surface-400">No contact info</span>
               </td>
 
-              <!-- Commission Agreements Status Pill (deep-links to Agreements tab) -->
+              <!-- Commission Agreements Status Badge (deep-links to Agreements tab) -->
               <td class="px-4 py-3" @click.stop>
                 <button
                   type="button"
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold tabular-nums transition-colors"
                   :class="
                     (company.active_agreements_count ?? 0) > 0
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                      : 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                      : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
                   "
                   :aria-label="`Manage commission agreements for ${company.name}`"
                   @click="openCompany(company, 'agreements')"
                 >
-                  <i
-                    class="pi text-[10px]"
+                  <span
+                    class="h-1.5 w-1.5 shrink-0"
                     :class="
                       (company.active_agreements_count ?? 0) > 0
-                        ? 'pi-check-circle'
-                        : 'pi-exclamation-circle'
+                        ? 'bg-emerald-600'
+                        : 'bg-amber-500'
                     "
                   />
                   {{
@@ -290,11 +290,11 @@
                 </button>
               </td>
 
-              <!-- Short Rate Status Pill (deep-links to Short Rate tab) -->
+              <!-- Short Rate Status Badge (deep-links to Short Rate tab) -->
               <td class="px-4 py-3" @click.stop>
                 <button
                   type="button"
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums transition-colors"
+                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border px-2 py-0.5 text-[11px] font-medium tabular-nums transition-colors"
                   :class="
                     (company.short_rate_tables_count ?? 0) > 0
                       ? 'border-surface-200 bg-surface-100 text-surface-700 hover:bg-surface-200'
@@ -318,7 +318,6 @@
                     v-if="isAdmin"
                     icon="pi pi-ellipsis-h"
                     text
-                    rounded
                     size="small"
                     severity="secondary"
                     :aria-label="`More actions for ${company.name}`"
@@ -327,7 +326,6 @@
                   <Button
                     icon="pi pi-chevron-right"
                     text
-                    rounded
                     size="small"
                     severity="secondary"
                     :aria-label="`Open ${company.name}`"
@@ -369,18 +367,21 @@
 
         <!-- Name -->
         <div>
-          <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">
-            Company Name <span class="text-red-500">*</span>
+          <label
+            class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+          >
+            Company Name <span class="text-red-600">*</span>
           </label>
           <InputText
             v-model="form.name"
             class="w-full"
+            size="small"
             placeholder="e.g. Intact Insurance"
             :invalid="formErrors.name"
             maxlength="200"
             @blur="validateName"
           />
-          <small v-if="formErrors.name" class="text-xs text-red-500">
+          <small v-if="formErrors.name" class="text-xs text-red-600">
             Company name is required
           </small>
         </div>
@@ -389,19 +390,29 @@
         <div class="space-y-3">
           <div>
             <label
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >
               Address Line 1
             </label>
-            <InputText v-model="form.address1" class="w-full" placeholder="Street address" />
+            <InputText
+              v-model="form.address1"
+              class="w-full"
+              size="small"
+              placeholder="Street address"
+            />
           </div>
           <div>
             <label
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >
               Address Line 2
             </label>
-            <InputText v-model="form.address2" class="w-full" placeholder="Suite, unit, floor" />
+            <InputText
+              v-model="form.address2"
+              class="w-full"
+              size="small"
+              placeholder="Suite, unit, floor"
+            />
           </div>
         </div>
 
@@ -409,40 +420,46 @@
         <div class="grid grid-cols-3 gap-3">
           <div>
             <label
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >
               City
             </label>
-            <InputText v-model="form.city" class="w-full" />
+            <InputText v-model="form.city" class="w-full" size="small" />
           </div>
           <div>
             <label
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >
               Province
             </label>
             <InputText
               v-model="form.province"
               class="w-full"
+              size="small"
               maxlength="2"
               placeholder="ON"
               :invalid="formErrors.province"
               @blur="validateProvince"
             />
-            <small v-if="formErrors.province" class="text-xs text-red-500">Max 2 characters</small>
+            <small v-if="formErrors.province" class="text-xs text-red-600">Max 2 characters</small>
           </div>
           <div>
             <label
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >
               Postal Code
             </label>
-            <InputText v-model="form.postal_code" class="w-full" placeholder="N6A 1A1" />
+            <InputText
+              v-model="form.postal_code"
+              class="w-full tabular-nums"
+              size="small"
+              placeholder="N6A 1A1"
+            />
           </div>
         </div>
 
         <!-- Phones & Emails -->
-        <div class="rounded-lg border border-surface-200 p-3.5">
+        <div class="rounded-[2px] border border-surface-200 p-3.5">
           <PhoneEmailEditor v-model:phones="form.phones" v-model:emails="form.emails" />
         </div>
       </div>
@@ -453,6 +470,7 @@
             label="Cancel"
             severity="secondary"
             text
+            size="small"
             :disabled="saving"
             @click="drawerVisible = false"
           />
@@ -460,6 +478,7 @@
             label="Create &amp; Configure"
             icon="pi pi-arrow-right"
             icon-pos="right"
+            size="small"
             :loading="saving"
             @click="createCompany(true)"
           />

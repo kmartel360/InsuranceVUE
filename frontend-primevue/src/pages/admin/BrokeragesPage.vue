@@ -1,128 +1,137 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4">
     <!-- Page header -->
-    <div class="flex items-start justify-between">
-      <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Brokerages</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">Brokerages</h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
           Manage broker organizations and their settings.
         </p>
       </div>
-      <Button label="New Brokerage" icon="pi pi-plus" @click="openCreate" />
-    </div>
+      <Button label="New Brokerage" icon="pi pi-plus" size="small" @click="openCreate" />
+    </header>
 
     <!-- Filters -->
-    <div class="flex flex-wrap items-center gap-3">
-      <IconField>
-        <InputIcon class="pi pi-search" />
-        <InputText
-          v-model="search"
-          placeholder="Search by name or code…"
-          class="w-72"
-          @keyup.enter="fetchBrokerages"
+    <section class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <IconField>
+          <InputIcon class="pi pi-search" />
+          <InputText
+            v-model="search"
+            placeholder="Search by name or code…"
+            size="small"
+            class="w-72"
+            @keyup.enter="fetchBrokerages"
+          />
+        </IconField>
+        <Select
+          v-model="statusFilter"
+          :options="statusOptions"
+          option-label="label"
+          option-value="value"
+          placeholder="Status"
+          size="small"
+          class="w-36"
+          show-clear
+          @change="fetchBrokerages"
         />
-      </IconField>
-      <Select
-        v-model="statusFilter"
-        :options="statusOptions"
-        option-label="label"
-        option-value="value"
-        placeholder="Status"
-        class="w-36"
-        show-clear
-        @change="fetchBrokerages"
-      />
-      <Button icon="pi pi-refresh" outlined @click="fetchBrokerages" v-tooltip="'Refresh'" />
-    </div>
+        <Button
+          icon="pi pi-refresh"
+          severity="secondary"
+          outlined
+          size="small"
+          @click="fetchBrokerages"
+          v-tooltip="'Refresh'"
+        />
+      </div>
+      <span class="text-xs font-medium tabular-nums text-surface-500">
+        {{ brokerages.length }} {{ brokerages.length === 1 ? "brokerage" : "brokerages" }}
+      </span>
+    </section>
 
     <!-- Table -->
-    <Card class="!shadow-sm">
-      <template #content>
-        <DataTable
-          :value="brokerages"
-          :loading="loading"
-          size="small"
-          striped-rows
-          :rows="25"
-          paginator
-          paginator-template="RowsPerPageDropdown FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink"
-          :rows-per-page-options="[25, 50, 100]"
-          current-page-report-template="{first} to {last} of {totalRecords}"
-          empty-message="No brokerages found."
-        >
-          <Column field="name" header="Name" sortable>
-            <template #body="{ data }">
-              <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
-              <div v-if="data.legal_name" class="text-xs text-surface-500">
-                {{ data.legal_name }}
-              </div>
-            </template>
-          </Column>
+    <section class="im-panel overflow-hidden">
+      <DataTable
+        :value="brokerages"
+        :loading="loading"
+        size="small"
+        striped-rows
+        :rows="25"
+        paginator
+        paginator-template="RowsPerPageDropdown FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink"
+        :rows-per-page-options="[25, 50, 100]"
+        current-page-report-template="{first} to {last} of {totalRecords}"
+        empty-message="No brokerages found."
+      >
+        <Column field="name" header="Name" sortable>
+          <template #body="{ data }">
+            <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
+            <div v-if="data.legal_name" class="text-xs text-surface-500">
+              {{ data.legal_name }}
+            </div>
+          </template>
+        </Column>
 
-          <Column field="city" header="Location" sortable>
-            <template #body="{ data }">
-              <span v-if="data.city || data.province" class="text-sm text-surface-700">
-                {{ [data.city, data.province].filter(Boolean).join(", ") }}
-              </span>
-              <span v-else class="text-surface-300">—</span>
-            </template>
-          </Column>
+        <Column field="city" header="Location" sortable>
+          <template #body="{ data }">
+            <span v-if="data.city || data.province" class="text-sm text-surface-700">
+              {{ [data.city, data.province].filter(Boolean).join(", ") }}
+            </span>
+            <span v-else class="text-surface-300">—</span>
+          </template>
+        </Column>
 
-          <Column field="phone" header="Contact">
-            <template #body="{ data }">
-              <div v-if="data.phone" class="text-sm text-surface-700 flex items-center gap-1">
-                <i class="pi pi-phone text-xs text-surface-400" />{{ data.phone }}
-              </div>
-              <div v-if="data.email" class="text-sm text-surface-700 flex items-center gap-1">
-                <i class="pi pi-envelope text-xs text-surface-400" />{{ data.email }}
-              </div>
-              <span v-if="!data.phone && !data.email" class="text-surface-300">—</span>
-            </template>
-          </Column>
+        <Column field="phone" header="Contact">
+          <template #body="{ data }">
+            <div v-if="data.phone" class="flex items-center gap-1 text-sm tabular-nums text-surface-700">
+              <i class="pi pi-phone text-xs text-surface-400" />{{ data.phone }}
+            </div>
+            <div v-if="data.email" class="flex items-center gap-1 text-sm text-surface-700">
+              <i class="pi pi-envelope text-xs text-surface-400" />{{ data.email }}
+            </div>
+            <span v-if="!data.phone && !data.email" class="text-surface-300">—</span>
+          </template>
+        </Column>
 
-          <Column field="is_active" header="Status" sortable style="text-align: center">
-            <template #body="{ data }">
-              <Tag
-                :value="data.is_active ? 'Active' : 'Inactive'"
-                :severity="data.is_active ? 'success' : 'secondary'"
+        <Column field="is_active" header="Status" sortable style="text-align: center">
+          <template #body="{ data }">
+            <Tag
+              :value="data.is_active ? 'Active' : 'Inactive'"
+              :severity="data.is_active ? 'success' : 'secondary'"
+            />
+          </template>
+        </Column>
+
+        <Column header="" style="width: 130px; text-align: center">
+          <template #body="{ data }">
+            <div class="flex items-center justify-center gap-1">
+              <Button
+                icon="pi pi-sitemap"
+                text
+                size="small"
+                v-tooltip="'View Branches'"
+                @click="viewBranches(data.id)"
               />
-            </template>
-          </Column>
-
-          <Column header="" style="width: 130px; text-align: center">
-            <template #body="{ data }">
-              <div class="flex items-center justify-center gap-1">
-                <Button
-                  icon="pi pi-sitemap"
-                  text
-                  rounded
-                  size="small"
-                  v-tooltip="'View Branches'"
-                  @click="viewBranches(data.id)"
-                />
-                <Button
-                  icon="pi pi-pencil"
-                  text
-                  rounded
-                  size="small"
-                  v-tooltip="'Edit'"
-                  @click="openEdit(data)"
-                />
-                <Button
-                  icon="pi pi-trash"
-                  text
-                  rounded
-                  size="small"
-                  severity="danger"
-                  v-tooltip="'Delete'"
-                  @click="openDelete(data)"
-                />
-              </div>
-            </template>
-          </Column>
-        </DataTable>
-      </template>
-    </Card>
+              <Button
+                icon="pi pi-pencil"
+                text
+                size="small"
+                v-tooltip="'Edit'"
+                @click="openEdit(data)"
+              />
+              <Button
+                icon="pi pi-trash"
+                text
+                size="small"
+                severity="danger"
+                v-tooltip="'Delete'"
+                @click="openDelete(data)"
+              />
+            </div>
+          </template>
+        </Column>
+      </DataTable>
+    </section>
 
     <!-- Create / Edit Dialog -->
     <Dialog
@@ -133,7 +142,7 @@
     >
       <div class="grid grid-cols-2 gap-4">
         <div class="col-span-2 flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Brokerage Name *</label
           >
           <InputText
@@ -141,32 +150,32 @@
             placeholder="Brokerage name"
             :class="{ 'p-invalid': nameError }"
           />
-          <small v-if="nameError" class="text-red-500">{{ nameError }}</small>
+          <small v-if="nameError" class="text-red-600">{{ nameError }}</small>
         </div>
 
         <div class="col-span-2 flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Legal Name</label
           >
           <InputText v-model="form.legal_name" placeholder="Legal registered name" />
         </div>
 
         <div class="col-span-2 flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Address</label
           >
           <InputText v-model="form.address_line1" placeholder="Street address" />
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >City</label
           >
           <InputText v-model="form.city" />
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Province</label
           >
           <Select
@@ -180,28 +189,28 @@
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Postal Code</label
           >
           <InputText v-model="form.postal_code" />
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Phone</label
           >
           <InputText v-model="form.phone" />
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Email</label
           >
           <InputText v-model="form.email" type="email" />
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Website</label
           >
           <InputText v-model="form.website" placeholder="https://..." />
@@ -214,8 +223,8 @@
       </div>
 
       <template #footer>
-        <Button label="Cancel" text @click="dialog = false" :disabled="saving" />
-        <Button label="Save" :loading="saving" @click="save" />
+        <Button label="Cancel" text size="small" @click="dialog = false" :disabled="saving" />
+        <Button label="Save" size="small" :loading="saving" @click="save" />
       </template>
     </Dialog>
 
@@ -226,7 +235,7 @@
       modal
       :style="{ width: '440px' }"
     >
-      <p class="text-sm text-surface-700 m-0 mb-3">
+      <p class="m-0 mb-3 text-sm text-surface-700">
         Are you sure you want to delete <strong>{{ deleteTarget?.name }}</strong
         >?
       </p>
@@ -234,8 +243,14 @@
         This cannot be undone. The brokerage must have no branches or users to be deleted.
       </Message>
       <template #footer>
-        <Button label="Cancel" text @click="deleteDialog = false" :disabled="deleting" />
-        <Button label="Delete" severity="danger" :loading="deleting" @click="confirmDelete" />
+        <Button label="Cancel" text size="small" @click="deleteDialog = false" :disabled="deleting" />
+        <Button
+          label="Delete"
+          severity="danger"
+          size="small"
+          :loading="deleting"
+          @click="confirmDelete"
+        />
       </template>
     </Dialog>
 
@@ -251,7 +266,6 @@ import { useToast } from "primevue/usetoast";
 import { brokeragesApi, type Brokerage } from "@/services/organizationsApi";
 
 import Button from "primevue/button";
-import Card from "primevue/card";
 import Column from "primevue/column";
 import DataTable from "primevue/datatable";
 import Dialog from "primevue/dialog";

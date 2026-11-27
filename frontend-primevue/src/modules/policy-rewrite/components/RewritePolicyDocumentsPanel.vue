@@ -118,9 +118,9 @@ function generated(document: RewriteGeneratedDocument) {
 </script>
 
 <template>
-  <section aria-labelledby="rewrite-documents-heading" class="space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 id="rewrite-documents-heading" class="m-0 text-base font-semibold text-surface-900">
+  <section aria-labelledby="rewrite-documents-heading" class="im-panel overflow-hidden">
+    <div class="im-panel-header">
+      <h3 id="rewrite-documents-heading" class="m-0 text-sm font-semibold text-surface-900">
         Documents
       </h3>
       <Button
@@ -131,33 +131,37 @@ function generated(document: RewriteGeneratedDocument) {
         @click="showDialog = true"
       />
     </div>
-    <Message v-if="!canGenerate" severity="info" :closable="false">
-      The policy's document source could not be resolved. Existing documents can still be viewed or
-      downloaded here.
-    </Message>
+    <div v-if="!canGenerate" class="px-4 pt-3">
+      <Message severity="info" :closable="false">
+        The policy's document source could not be resolved. Existing documents can still be viewed or
+        downloaded here.
+      </Message>
+    </div>
 
     <div
       v-if="loading && documents === null"
       role="status"
       aria-label="Loading documents"
-      class="space-y-2"
+      class="space-y-2 p-4"
     >
-      <Skeleton height="2rem" />
-      <Skeleton height="2rem" />
-      <Skeleton height="2rem" />
+      <Skeleton height="2rem" border-radius="2px" />
+      <Skeleton height="2rem" border-radius="2px" />
+      <Skeleton height="2rem" border-radius="2px" />
     </div>
-    <Message v-if="loadError" severity="error" :closable="false">
-      <div class="flex flex-wrap items-center gap-3">
-        <span>{{ loadError }}</span>
-        <Button
-          label="Try again"
-          size="small"
-          severity="secondary"
-          :loading="loading"
-          @click="load"
-        />
-      </div>
-    </Message>
+    <div v-if="loadError" class="px-4 pt-3">
+      <Message severity="error" :closable="false">
+        <div class="flex flex-wrap items-center gap-3">
+          <span>{{ loadError }}</span>
+          <Button
+            label="Try again"
+            size="small"
+            severity="secondary"
+            :loading="loading"
+            @click="load"
+          />
+        </div>
+      </Message>
+    </div>
 
     <DataTable
       v-if="documents"
@@ -199,7 +203,7 @@ function generated(document: RewriteGeneratedDocument) {
       </Column>
       <Column header="Created" style="width: 130px">
         <template #body="{ data }">
-          <span v-if="data.uploaded_at" class="text-sm text-surface-700">{{
+          <span v-if="data.uploaded_at" class="text-sm tabular-nums text-surface-700">{{
             formatDate(data.uploaded_at)
           }}</span>
           <span v-else class="text-surface-300">—</span>
@@ -219,8 +223,8 @@ function generated(document: RewriteGeneratedDocument) {
             <Button
               icon="pi pi-eye"
               text
-              rounded
               size="small"
+              class="h-7! w-7!"
               severity="secondary"
               v-tooltip.left="'View'"
               :aria-label="`View ${displayName(data)}`"
@@ -229,8 +233,8 @@ function generated(document: RewriteGeneratedDocument) {
             <Button
               icon="pi pi-download"
               text
-              rounded
               size="small"
+              class="h-7! w-7!"
               severity="secondary"
               v-tooltip.left="'Download'"
               :aria-label="`Download ${displayName(data)}`"

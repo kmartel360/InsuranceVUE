@@ -3617,6 +3617,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/policy-rewrite/document-templates/{template_id}/test-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Preview Document Template Route */
+        post: operations["test_preview_document_template_route_api_policy_rewrite_document_templates__template_id__test_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-rewrite/document-templates/{template_id}/test-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Template Test Sources Route */
+        get: operations["list_template_test_sources_route_api_policy_rewrite_document_templates__template_id__test_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-rewrite/home/coverage-catalogue": {
         parameters: {
             query?: never;
@@ -10569,6 +10603,83 @@ export interface components {
         /** RewriteReviewResultEnvelope */
         RewriteReviewResultEnvelope: {
             data: components["schemas"]["RewriteReviewResultData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewriteTemplateTestPreviewRequest */
+        RewriteTemplateTestPreviewRequest: {
+            /** Blank Fields */
+            blank_fields?: string[] | null;
+            /** Cancellation Id */
+            cancellation_id?: number | null;
+            /** Contract Type */
+            contract_type?: ("auto" | "home" | "commercial" | "garage_auto" | "form" | "template") | null;
+            /** Customer Code */
+            customer_code: string;
+            /** Field Mappings */
+            field_mappings?: {
+                [key: string]: string | components["schemas"]["RewritePdfMappingRule"];
+            } | null;
+            /** Form Id */
+            form_id?: number | null;
+            /** Form Version */
+            form_version?: number | null;
+            /** Input Fields */
+            input_fields?: components["schemas"]["RewriteDocumentInputField"][] | null;
+            /** Inputs */
+            inputs?: {
+                [key: string]: unknown;
+            };
+            /** Line Of Business Id */
+            line_of_business_id?: number | null;
+            /** Purpose */
+            purpose?: ("declarations" | "change_letter" | "cancellation_letter" | "renewal_letter" | "pink_card" | "certificate" | "insurer_form" | "other") | null;
+            /** Quote Id */
+            quote_id: number;
+            /** Revision Id */
+            revision_id?: number | null;
+            /**
+             * Saved Quote
+             * @default true
+             */
+            saved_quote: boolean;
+            /** Selection Key */
+            selection_key?: string | null;
+            /** Selection Type */
+            selection_type?: ("policy" | "vehicle" | "location") | null;
+        };
+        /** RewriteTemplateTestSourceResponse */
+        RewriteTemplateTestSourceResponse: {
+            /** Account Name */
+            account_name: string;
+            /** Active Cancellation Id */
+            active_cancellation_id?: number | null;
+            /** Contract Type */
+            contract_type: string;
+            /** Customer Code */
+            customer_code: string;
+            /** Expiry Date */
+            expiry_date: string;
+            /** Latest Change Revision Id */
+            latest_change_revision_id?: number | null;
+            /** Line Of Business Name */
+            line_of_business_name: string;
+            /** Policy Number */
+            policy_number: string | null;
+            /** Quote Id */
+            quote_id: number;
+            /** Start Date */
+            start_date: string;
+            /** Status */
+            status: string;
+        };
+        /** RewriteTemplateTestSourcesEnvelope */
+        RewriteTemplateTestSourcesEnvelope: {
+            /** Data */
+            data: components["schemas"]["RewriteTemplateTestSourceResponse"][];
             /**
              * Success
              * @default true
@@ -20873,6 +20984,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_preview_document_template_route_api_policy_rewrite_document_templates__template_id__test_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteTemplateTestPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_template_test_sources_route_api_policy_rewrite_document_templates__template_id__test_sources_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                contract_type?: ("auto" | "home" | "commercial" | "garage_auto" | "form" | "template") | null;
+                line_of_business_id?: number | null;
+                form_id?: number | null;
+                form_version?: number | null;
+                use_draft_scope?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteTemplateTestSourcesEnvelope"];
                 };
             };
             /** @description Validation Error */

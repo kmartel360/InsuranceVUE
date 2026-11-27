@@ -41,9 +41,9 @@
             v-if="showSubstitute !== false"
             icon="pi pi-arrow-right-arrow-left"
             text
-            rounded
             severity="secondary"
             size="small"
+            class="h-7! w-7!"
             v-tooltip="'Substitute vehicle'"
             @click="emit('substitute')"
           />
@@ -51,9 +51,9 @@
             v-if="props.showRemove !== false"
             icon="pi pi-trash"
             text
-            rounded
             severity="danger"
             size="small"
+            class="h-7! w-7!"
             v-tooltip="'Remove vehicle'"
             @click="emit('remove')"
           />
@@ -262,9 +262,11 @@
           <!-- Commercial details -->
           <div
             v-if="props.modelValue.is_commercial"
-            class="mb-4 p-3 bg-amber-50 rounded-lg border border-amber-200"
+            class="mb-4 p-3 rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/40"
           >
-            <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-3">
+            <p
+              class="text-[11px] font-semibold text-amber-800 dark:text-amber-300 uppercase tracking-wider mb-3"
+            >
               Commercial Details
             </p>
             <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">
@@ -619,7 +621,7 @@ function onOwnershipChange(val: string) {
   gap: 0;
   overflow: hidden;
   border: 1px solid var(--p-content-border-color);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--p-content-background);
 }
 .vehicle-card-compact .vehicle-details-pane > .grid > div {

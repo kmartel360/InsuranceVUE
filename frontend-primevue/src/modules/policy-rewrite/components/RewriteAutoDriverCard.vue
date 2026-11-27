@@ -21,7 +21,7 @@
           </span>
           <span
             v-if="driver.member_id"
-            class="text-xs font-medium text-emerald-700 rounded-full bg-emerald-50 px-2 py-0.5"
+            class="inline-flex items-center rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300"
           >
             <i class="pi pi-link mr-1" />linked
           </span>
@@ -31,17 +31,17 @@
             v-if="allowMemberLookup !== false"
             icon="pi pi-search"
             text
-            rounded
             size="small"
+            class="h-7! w-7!"
             v-tooltip="'Link existing driver'"
             @click="showMemberFinder = true"
           />
           <Button
             icon="pi pi-trash"
             text
-            rounded
             severity="danger"
             size="small"
+            class="h-7! w-7!"
             v-tooltip="'Remove driver'"
             @click="emit('remove')"
           />
@@ -420,9 +420,9 @@
                   <Button
                     icon="pi pi-times"
                     text
-                    rounded
                     severity="danger"
                     size="small"
+                    class="h-7! w-7!"
                     @click="removeConviction(i)"
                   />
                 </template>
@@ -517,9 +517,9 @@
                   <Button
                     icon="pi pi-times"
                     text
-                    rounded
                     severity="danger"
                     size="small"
+                    class="h-7! w-7!"
                     @click="removeClaim(i)"
                   />
                 </template>
@@ -591,9 +591,9 @@
                   <Button
                     icon="pi pi-times"
                     text
-                    rounded
                     severity="danger"
                     size="small"
+                    class="h-7! w-7!"
                     aria-label="Remove suspension"
                     @click="
                       update(
@@ -676,9 +676,9 @@
                   <Button
                     icon="pi pi-times"
                     text
-                    rounded
                     severity="danger"
                     size="small"
+                    class="h-7! w-7!"
                     @click="removeLapse(i)"
                   />
                 </template>
@@ -712,14 +712,14 @@
       <div
         v-for="c in pendingCandidates"
         :key="c.id"
-        class="border border-surface-200 rounded-md p-3 cursor-pointer hover:bg-surface-50"
+        class="border border-surface-200 rounded-[2px] p-3 cursor-pointer hover:bg-surface-50"
         @click="chooseCandidate(c)"
       >
-        <div class="text-sm font-semibold text-surface-900">
+        <div class="text-sm font-semibold tabular-nums text-surface-900">
           Policy #{{ c.auto_policy_id ?? "—" }} — updated
           {{ c.added_date ?? "unknown date" }}
         </div>
-        <div class="text-xs text-surface-500">
+        <div class="text-xs tabular-nums text-surface-500">
           Licence: {{ c.licence_number ?? "—" }} ({{ c.licence_province ?? "—" }}) · DOB:
           {{ c.date_of_birth ?? "—" }}
         </div>
@@ -1030,7 +1030,7 @@ function updateLapse(i: number, field: string, val: unknown) {
 }
 .driver-card-compact .driver-details-fields {
   border: 1px solid var(--p-content-border-color);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--p-content-background);
 }
 .driver-card-compact .driver-details-fields > .grid {
@@ -1087,7 +1087,7 @@ function updateLapse(i: number, field: string, val: unknown) {
 .driver-card-compact .driver-history-pane > div,
 .driver-card-compact .driver-history-pane > section {
   border: 1px solid var(--p-content-border-color);
-  border-radius: 6px;
+  border-radius: 2px;
   padding: 0.65rem;
   background: var(--p-content-background);
 }

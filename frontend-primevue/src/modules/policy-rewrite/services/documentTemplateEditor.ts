@@ -686,6 +686,78 @@ export function inputFieldProblems(
 
 export type DocumentFieldKind = "data" | "input" | "blank" | "unassigned";
 
+/** Friendly display title for raw PDF/Word field names like `brokerage_address1` -> `Brokerage Address 1`. */
+export function humanizeFieldName(target: string): string {
+  const cleaned = target
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/([A-Za-z])(\d+)/g, "$1 $2")
+    .replace(/[._-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return target;
+  return cleaned
+    .split(" ")
+    .map((word) => (word.length <= 3 && word === word.toUpperCase() ? word : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(" ");
+}
+
+/** Input paths selectable when binding a document field to an existing user-input question. */
+export function existingInputBindingOptions(
+  fields: readonly RewriteDocumentInputField[],
+): { label: string; path: string; key: string; isContactPart: boolean }[] {
+  return fields
+    .filter((field) => field.key !== "")
+    .flatMap((field): { label: string; path: string; key: string; isContactPart: boolean }[] => {
+      const label = field.label.trim() || field.key;
+      if (field.type === "entity") {
+        return CONTACT_PARTS.map(([part, partLabel]) => ({
+          label: `${label} › ${partLabel}`,
+          path: `input.${field.key}.${part}`,
+          key: field.key,
+          isContactPart: true,
+        }));
+      }
+      return [{ label, path: `input.${field.key}`, key: field.key, isContactPart: false }];
+    });
+}
+
+/** Suggest a brand-new question from a PDF/Word field without touching other questions. */
+export function createInputForTarget(
+  target: string,
+  inputs: readonly RewriteDocumentInputField[],
+  metadata?: import("@/services/policyRewriteDocumentsApi").RewritePdfField,
+  overrideType?: RewriteDocumentInputType,
+): RewriteDocumentInputField {
+  const key = suggestInputKey(
+    target,
+    inputs.map((field) => field.key),
+  );
+  const options = metadata?.options.filter((option) => option !== "Off") ?? [];
+  const choice = !overrideType && (metadata?.radio || metadata?.type === "Choice");
+  const type: RewriteDocumentInputType =
+    overrideType ?? (choice ? "choice" : metadata?.type === "Button" ? "checkbox" : "text");
+  return {
+    ...newInputField(),
+    key:
+      key ||
+      suggestInputKey(
+        "Answer",
+        inputs.map((field) => field.key),
+      ),
+    label: humanizeFieldName(target),
+    type,
+    entity_type: type === "entity" ? "additional_interest" : null,
+    ...(type === "choice"
+      ? {
+          options:
+            options.length > 0
+              ? options.map((value) => ({ label: value, value }))
+              : [{ label: "", value: "" }],
+        }
+      : {}),
+  };
+}
+
 export function documentFieldKind(
   row: MappingRow,
   blankFields: readonly string[],

@@ -1,119 +1,126 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4">
     <!-- Page header -->
-    <div class="flex items-start justify-between">
-      <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Lines of Business</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
+          Lines of Business
+        </h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
           Manage available lines of business and their policy coverage forms.
         </p>
       </div>
-      <Button label="New Line of Business" icon="pi pi-plus" @click="openNew" />
-    </div>
+      <Button label="New Line of Business" icon="pi pi-plus" size="small" @click="openNew" />
+    </header>
 
-    <!-- Search + table -->
-    <Card class="!shadow-sm">
-      <template #content>
-        <div class="mb-4">
-          <IconField>
-            <InputIcon class="pi pi-search" />
-            <InputText v-model="search" placeholder="Search by name or raw LOBs…" class="w-80" />
-          </IconField>
-        </div>
-
-        <DataTable
-          :value="filtered"
-          :loading="loading"
+    <!-- Search bar -->
+    <section class="im-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+      <IconField>
+        <InputIcon class="pi pi-search" />
+        <InputText
+          v-model="search"
+          placeholder="Search by name or raw LOBs…"
           size="small"
-          striped-rows
-          :rows="50"
-          paginator
-          paginator-template="RowsPerPageDropdown FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink"
-          :rows-per-page-options="[25, 50, 100]"
-          current-page-report-template="{first} to {last} of {totalRecords}"
-          empty-message="No lines of business found."
-        >
-          <Column field="name" header="Name" sortable>
-            <template #body="{ data }">
-              <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
-            </template>
-          </Column>
+          class="w-80"
+        />
+      </IconField>
+      <span class="text-xs font-medium tabular-nums text-surface-500">
+        {{ filtered.length }} {{ filtered.length === 1 ? "line" : "lines" }}
+      </span>
+    </section>
 
-          <Column field="business_segment" header="Segment" sortable>
-            <template #body="{ data }">
-              <Tag
-                v-if="data.business_segment"
-                :value="data.business_segment === 'commercial' ? 'Commercial' : 'Personal'"
-                :severity="data.business_segment === 'commercial' ? 'warn' : 'info'"
-              />
-              <span v-else class="text-surface-300">—</span>
-            </template>
-          </Column>
+    <!-- Table -->
+    <section class="im-panel overflow-hidden">
+      <DataTable
+        :value="filtered"
+        :loading="loading"
+        size="small"
+        striped-rows
+        :rows="50"
+        paginator
+        paginator-template="RowsPerPageDropdown FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink"
+        :rows-per-page-options="[25, 50, 100]"
+        current-page-report-template="{first} to {last} of {totalRecords}"
+        empty-message="No lines of business found."
+      >
+        <Column field="name" header="Name" sortable>
+          <template #body="{ data }">
+            <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
+          </template>
+        </Column>
 
-          <Column field="coverage_type" header="Coverage Form" sortable>
-            <template #body="{ data }">
-              <Tag
-                v-if="data.coverage_builder_rewrite_form_id"
-                :value="`${data.coverage_builder_rewrite_form_name ?? 'Rewrite form'} (Coverage Builder)`"
-                severity="contrast"
-              />
-              <Tag v-else-if="data.coverage_type === 'auto'" value="Auto" severity="info" />
-              <Tag v-else-if="data.coverage_type === 'home'" value="Home" severity="success" />
-              <Tag
-                v-else-if="data.coverage_type === 'commercial'"
-                value="Commercial"
-                severity="warn"
-              />
-              <Tag
-                v-else-if="data.coverage_type === 'garage_auto'"
-                value="Garage Auto"
-                severity="info"
-              />
-              <span v-else class="text-surface-300">—</span>
-            </template>
-          </Column>
+        <Column field="business_segment" header="Segment" sortable>
+          <template #body="{ data }">
+            <Tag
+              v-if="data.business_segment"
+              :value="data.business_segment === 'commercial' ? 'Commercial' : 'Personal'"
+              :severity="data.business_segment === 'commercial' ? 'warn' : 'info'"
+            />
+            <span v-else class="text-surface-300">—</span>
+          </template>
+        </Column>
 
-          <Column field="raw_lobs" header="Raw LOBs">
-            <template #body="{ data }">
-              <span class="text-sm text-surface-500">{{ data.raw_lobs || "—" }}</span>
-            </template>
-          </Column>
+        <Column field="coverage_type" header="Coverage Form" sortable>
+          <template #body="{ data }">
+            <Tag
+              v-if="data.coverage_builder_rewrite_form_id"
+              :value="`${data.coverage_builder_rewrite_form_name ?? 'Rewrite form'} (Coverage Builder)`"
+              severity="contrast"
+            />
+            <Tag v-else-if="data.coverage_type === 'auto'" value="Auto" severity="info" />
+            <Tag v-else-if="data.coverage_type === 'home'" value="Home" severity="success" />
+            <Tag
+              v-else-if="data.coverage_type === 'commercial'"
+              value="Commercial"
+              severity="warn"
+            />
+            <Tag
+              v-else-if="data.coverage_type === 'garage_auto'"
+              value="Garage Auto"
+              severity="info"
+            />
+            <span v-else class="text-surface-300">—</span>
+          </template>
+        </Column>
 
-          <Column field="is_active" header="Status" sortable style="text-align: center">
-            <template #body="{ data }">
-              <Tag
-                :value="data.is_active ? 'Active' : 'Inactive'"
-                :severity="data.is_active ? 'success' : 'secondary'"
+        <Column field="raw_lobs" header="Raw LOBs">
+          <template #body="{ data }">
+            <span class="text-sm text-surface-500">{{ data.raw_lobs || "—" }}</span>
+          </template>
+        </Column>
+
+        <Column field="is_active" header="Status" sortable style="text-align: center">
+          <template #body="{ data }">
+            <Tag
+              :value="data.is_active ? 'Active' : 'Inactive'"
+              :severity="data.is_active ? 'success' : 'secondary'"
+            />
+          </template>
+        </Column>
+
+        <Column header="" style="width: 90px; text-align: center">
+          <template #body="{ data }">
+            <div class="flex items-center justify-center gap-1">
+              <Button
+                icon="pi pi-pencil"
+                text
+                size="small"
+                v-tooltip="'Edit'"
+                @click="openEdit(data)"
               />
-            </template>
-          </Column>
-
-          <Column header="" style="width: 90px; text-align: center">
-            <template #body="{ data }">
-              <div class="flex items-center justify-center gap-1">
-                <Button
-                  icon="pi pi-pencil"
-                  text
-                  rounded
-                  size="small"
-                  v-tooltip="'Edit'"
-                  @click="openEdit(data)"
-                />
-                <Button
-                  icon="pi pi-trash"
-                  text
-                  rounded
-                  size="small"
-                  severity="danger"
-                  v-tooltip="'Delete'"
-                  @click="openDelete(data)"
-                />
-              </div>
-            </template>
-          </Column>
-        </DataTable>
-      </template>
-    </Card>
+              <Button
+                icon="pi pi-trash"
+                text
+                size="small"
+                severity="danger"
+                v-tooltip="'Delete'"
+                @click="openDelete(data)"
+              />
+            </div>
+          </template>
+        </Column>
+      </DataTable>
+    </section>
 
     <!-- Create / Edit Dialog -->
     <Dialog
@@ -122,13 +129,16 @@
       modal
       :style="{ width: '560px' }"
     >
-      <div v-if="formError" class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200">
-        <p class="text-sm text-red-700 m-0">{{ formError }}</p>
+      <div
+        v-if="formError"
+        class="mb-4 rounded-[2px] border border-red-200 border-l-[3px] border-l-red-600 bg-red-50 px-3 py-2"
+      >
+        <p class="m-0 text-xs text-red-700">{{ formError }}</p>
       </div>
 
       <div class="grid grid-cols-2 gap-4">
         <div class="col-span-2 flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Name *</label
           >
           <InputText
@@ -136,11 +146,11 @@
             placeholder="e.g. Commercial General Liability"
             :class="{ 'p-invalid': nameError }"
           />
-          <small v-if="nameError" class="text-red-500">{{ nameError }}</small>
+          <small v-if="nameError" class="text-red-600">{{ nameError }}</small>
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Business Segment</label
           >
           <Select
@@ -154,7 +164,7 @@
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Coverage Form</label
           >
           <Select
@@ -167,7 +177,7 @@
             placeholder="Select coverage form"
             show-clear
           />
-          <small class="text-sm text-surface-500">
+          <small class="text-xs text-surface-500">
             Choose a coded form or a published Coverage Builder form.
           </small>
           <small v-if="form.coverage_template_id" class="text-red-600" role="alert">
@@ -184,7 +194,7 @@
         </div>
 
         <div class="col-span-2 flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Raw LOBs</label
           >
           <InputText v-model="form.raw_lobs" placeholder="Comma-separated raw values" />
@@ -193,8 +203,8 @@
       </div>
 
       <template #footer>
-        <Button label="Cancel" text @click="dialog = false" :disabled="saving" />
-        <Button label="Save" :loading="saving" @click="save" />
+        <Button label="Cancel" text size="small" @click="dialog = false" :disabled="saving" />
+        <Button label="Save" size="small" :loading="saving" @click="save" />
       </template>
     </Dialog>
 
@@ -205,13 +215,19 @@
       modal
       :style="{ width: '420px' }"
     >
-      <p class="text-sm text-surface-700 m-0">
+      <p class="m-0 text-sm text-surface-700">
         Are you sure you want to delete <strong>{{ deleteTarget?.name }}</strong
         >? This cannot be undone.
       </p>
       <template #footer>
-        <Button label="Cancel" text @click="deleteDialog = false" :disabled="saving" />
-        <Button label="Delete" severity="danger" :loading="saving" @click="confirmDelete" />
+        <Button label="Cancel" text size="small" @click="deleteDialog = false" :disabled="saving" />
+        <Button
+          label="Delete"
+          severity="danger"
+          size="small"
+          :loading="saving"
+          @click="confirmDelete"
+        />
       </template>
     </Dialog>
   </div>
@@ -223,7 +239,6 @@ import { lobApi, type LineOfBusiness } from "@/services/organizationsApi";
 import { formsApi, type FormSummary } from "@/modules/coverage-builder-rewrite/services/formsApi";
 
 import Button from "primevue/button";
-import Card from "primevue/card";
 import Column from "primevue/column";
 import DataTable from "primevue/datatable";
 import Dialog from "primevue/dialog";

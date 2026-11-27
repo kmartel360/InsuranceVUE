@@ -1,222 +1,245 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4">
     <!-- Loading -->
     <div v-if="loading" class="flex items-center justify-center py-20">
-      <ProgressSpinner style="width: 48px; height: 48px" />
+      <ProgressSpinner style="width: 40px; height: 40px" />
     </div>
 
     <template v-else-if="branch">
       <!-- Page header -->
-      <div class="flex items-start justify-between">
-        <div class="flex items-center gap-3">
-          <Button icon="pi pi-arrow-left" text rounded @click="router.back()" />
-          <div>
-            <h2 class="text-2xl font-bold text-surface-900 m-0">{{ branch.name }}</h2>
-            <p class="text-sm text-surface-500 m-0 mt-0.5">
-              {{ brokerage?.name }}
-              <Tag
-                :value="branch.is_active ? 'Active' : 'Inactive'"
-                :severity="branch.is_active ? 'success' : 'secondary'"
-                class="ml-2"
-              />
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <Button
+            icon="pi pi-arrow-left"
+            severity="secondary"
+            outlined
+            size="small"
+            aria-label="Back to branches"
+            @click="router.back()"
+          />
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="m-0 truncate text-xl font-semibold tracking-tight text-surface-900">
+                {{ branch.name }}
+              </h2>
+              <span
+                class="inline-flex items-center gap-1.5 rounded-[2px] border px-1.5 py-0.5 text-[11px] font-semibold"
+                :class="
+                  branch.is_active
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border-surface-200 bg-surface-100 text-surface-600'
+                "
+              >
+                <span
+                  class="h-1.5 w-1.5 shrink-0"
+                  :class="branch.is_active ? 'bg-emerald-600' : 'bg-surface-400'"
+                />
+                {{ branch.is_active ? "Active" : "Inactive" }}
+              </span>
+            </div>
+            <p class="m-0 mt-0.5 text-sm text-surface-500">
+              {{ brokerage?.name || "Branch detail" }}
+              <span v-if="branch.office_code" class="tabular-nums text-surface-400">
+                · {{ branch.office_code }}
+              </span>
             </p>
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <Button label="Edit Branch" icon="pi pi-pencil" @click="openEditDialog" />
+          <Button label="Edit Branch" icon="pi pi-pencil" size="small" @click="openEditDialog" />
           <Button
             label="Delete Branch"
             icon="pi pi-trash"
             severity="danger"
             outlined
+            size="small"
             @click="deleteDialog = true"
           />
         </div>
-      </div>
+      </header>
 
-      <!-- KPI Cards -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card class="!shadow-sm text-center">
-          <template #content>
-            <div class="text-2xl font-bold text-primary">{{ stats?.total_users ?? 0 }}</div>
-            <div class="text-xs uppercase tracking-wide text-surface-400 mt-1">Total Users</div>
-          </template>
-        </Card>
-        <Card class="!shadow-sm text-center">
-          <template #content>
-            <div class="text-2xl font-bold text-emerald-600">{{ stats?.active_users ?? 0 }}</div>
-            <div class="text-xs uppercase tracking-wide text-surface-400 mt-1">Active Users</div>
-          </template>
-        </Card>
-        <Card class="!shadow-sm text-center">
-          <template #content>
-            <div class="text-2xl font-bold text-surface-700">{{ stats?.total_policies ?? 0 }}</div>
-            <div class="text-xs uppercase tracking-wide text-surface-400 mt-1">Policies</div>
-          </template>
-        </Card>
-        <Card class="!shadow-sm text-center">
-          <template #content>
-            <div class="text-2xl font-bold text-surface-700">
-              ${{ Number(stats?.monthly_premium ?? 0).toLocaleString() }}
-            </div>
-            <div class="text-xs uppercase tracking-wide text-surface-400 mt-1">Monthly Premium</div>
-          </template>
-        </Card>
-      </div>
+      <!-- Joined Hairline KPI Strip -->
+      <section
+        class="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 md:grid-cols-4"
+      >
+        <div class="bg-surface-0 px-4 py-3">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Total Users
+          </div>
+          <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
+            {{ stats?.total_users ?? 0 }}
+          </div>
+        </div>
+        <div class="bg-surface-0 px-4 py-3">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Active Users
+          </div>
+          <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-emerald-700">
+            {{ stats?.active_users ?? 0 }}
+          </div>
+        </div>
+        <div class="bg-surface-0 px-4 py-3">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Policies
+          </div>
+          <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
+            {{ stats?.total_policies ?? 0 }}
+          </div>
+        </div>
+        <div class="bg-surface-0 px-4 py-3">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Monthly Premium
+          </div>
+          <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
+            ${{ Number(stats?.monthly_premium ?? 0).toLocaleString() }}
+          </div>
+        </div>
+      </section>
 
       <!-- Brokerage Agreements -->
-      <Card class="!shadow-sm">
-        <template #title>
-          <div class="flex items-center justify-between w-full">
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Brokerage Agreements</span
-            >
-            <Button
-              label="Add Agreement"
-              icon="pi pi-plus"
-              size="small"
-              @click="openAddBrokerageAgreement"
-            />
-          </div>
-        </template>
-        <template #content>
-          <DataTable
-            :value="brokerageAgreements"
-            class="text-xs"
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Brokerage Agreements
+          </h3>
+          <Button
+            label="Add Agreement"
+            icon="pi pi-plus"
             size="small"
-            :rows="50"
-            empty-message="No agreements yet — add NBS and RWL rates above."
-          >
-            <Column field="transaction_type" header="Type" style="width: 90px">
-              <template #body="{ data }">
-                <Tag
-                  :value="data.transaction_type"
-                  :severity="data.transaction_type === 'NBS' ? undefined : 'secondary'"
+            @click="openAddBrokerageAgreement"
+          />
+        </div>
+        <DataTable
+          :value="brokerageAgreements"
+          class="text-xs"
+          size="small"
+          :rows="50"
+          empty-message="No agreements yet — add NBS and RWL rates above."
+        >
+          <Column field="transaction_type" header="Type" style="width: 90px">
+            <template #body="{ data }">
+              <Tag
+                :value="data.transaction_type"
+                :severity="data.transaction_type === 'NBS' ? undefined : 'secondary'"
+              />
+            </template>
+          </Column>
+          <Column field="brokerage_percentage" header="Brokerage %" style="text-align: right">
+            <template #body="{ data }">
+              <span class="font-semibold tabular-nums text-surface-900">{{
+                formatPct(data.brokerage_percentage)
+              }}</span>
+            </template>
+          </Column>
+          <Column field="branch_percentage" header="Branch %" style="text-align: right">
+            <template #body="{ data }">
+              <span class="tabular-nums text-surface-700">{{
+                formatPct(data.branch_percentage)
+              }}</span>
+            </template>
+          </Column>
+          <Column field="effective_date" header="Effective">
+            <template #body="{ data }">
+              <span class="tabular-nums text-surface-700">{{ data.effective_date }}</span>
+            </template>
+          </Column>
+          <Column field="end_date" header="End Date">
+            <template #body="{ data }">
+              <span class="tabular-nums text-surface-500">{{ data.end_date || "—" }}</span>
+            </template>
+          </Column>
+          <Column field="is_active" header="Status" style="text-align: center">
+            <template #body="{ data }">
+              <Tag
+                :value="data.is_active ? 'Active' : 'Inactive'"
+                :severity="data.is_active ? 'success' : 'secondary'"
+              />
+            </template>
+          </Column>
+          <Column field="notes" header="Notes">
+            <template #body="{ data }">
+              <span class="text-surface-500">{{ data.notes || "—" }}</span>
+            </template>
+          </Column>
+          <Column header="" style="width: 80px; text-align: center">
+            <template #body="{ data }">
+              <div class="flex items-center justify-center gap-1">
+                <Button
+                  icon="pi pi-pencil"
+                  text
+                  size="small"
+                  v-tooltip="'Edit'"
+                  @click="openEditBrokerageAgreement(data)"
                 />
-              </template>
-            </Column>
-            <Column field="brokerage_percentage" header="Brokerage %" style="text-align: right">
-              <template #body="{ data }">
-                <span class="font-semibold text-surface-900">{{
-                  formatPct(data.brokerage_percentage)
-                }}</span>
-              </template>
-            </Column>
-            <Column field="branch_percentage" header="Branch %" style="text-align: right">
-              <template #body="{ data }">
-                <span class="text-surface-700">{{ formatPct(data.branch_percentage) }}</span>
-              </template>
-            </Column>
-            <Column field="effective_date" header="Effective">
-              <template #body="{ data }">
-                <span class="text-surface-700">{{ data.effective_date }}</span>
-              </template>
-            </Column>
-            <Column field="end_date" header="End Date">
-              <template #body="{ data }">
-                <span class="text-surface-500">{{ data.end_date || "—" }}</span>
-              </template>
-            </Column>
-            <Column field="is_active" header="Status" style="text-align: center">
-              <template #body="{ data }">
-                <Tag
-                  :value="data.is_active ? 'Active' : 'Inactive'"
-                  :severity="data.is_active ? 'success' : 'secondary'"
+                <Button
+                  icon="pi pi-ban"
+                  text
+                  size="small"
+                  severity="danger"
+                  v-tooltip="'Deactivate'"
+                  :disabled="!data.is_active"
+                  @click="deactivateBrokerageAgreement(data)"
                 />
-              </template>
-            </Column>
-            <Column field="notes" header="Notes">
-              <template #body="{ data }">
-                <span class="text-surface-500">{{ data.notes || "—" }}</span>
-              </template>
-            </Column>
-            <Column header="" style="width: 80px; text-align: center">
-              <template #body="{ data }">
-                <div class="flex items-center justify-center gap-1">
-                  <Button
-                    icon="pi pi-pencil"
-                    text
-                    rounded
-                    size="small"
-                    v-tooltip="'Edit'"
-                    @click="openEditBrokerageAgreement(data)"
-                  />
-                  <Button
-                    icon="pi pi-ban"
-                    text
-                    rounded
-                    size="small"
-                    severity="danger"
-                    v-tooltip="'Deactivate'"
-                    :disabled="!data.is_active"
-                    @click="deactivateBrokerageAgreement(data)"
-                  />
-                </div>
-              </template>
-            </Column>
-          </DataTable>
-        </template>
-      </Card>
+              </div>
+            </template>
+          </Column>
+        </DataTable>
+      </section>
 
       <!-- Assigned Users -->
-      <Card class="!shadow-sm">
-        <template #title>
-          <div class="flex items-center justify-between w-full">
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Assigned Users</span
-            >
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Assigned Users
+          </h3>
+          <Button
+            label="Assign User"
+            icon="pi pi-user-plus"
+            size="small"
+            @click="openAssignDialog"
+          />
+        </div>
+        <div v-if="users.length" class="divide-y divide-surface-100">
+          <div
+            v-for="u in users"
+            :key="u.id"
+            class="flex cursor-pointer items-center justify-between px-4 py-2.5 transition-colors hover:bg-surface-50"
+            @click="
+              router.push({
+                path: `/admin/users/${u.id}/edit`,
+                query: { back: 'branch', branchId: String(branchId) },
+              })
+            "
+          >
+            <div class="flex min-w-0 items-center gap-3">
+              <div
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50 text-xs font-semibold text-surface-700"
+              >
+                {{ (userName(u)[0] ?? "?").toUpperCase() }}
+              </div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2 text-sm font-semibold text-surface-900">
+                  <span class="truncate">{{ userName(u) }}</span>
+                  <Tag :value="u.role" size="small" :severity="roleTagSeverity(u.role)" />
+                  <Tag v-if="!u.is_active" value="Inactive" size="small" severity="danger" />
+                </div>
+                <div class="truncate text-xs text-surface-500">{{ u.email }}</div>
+              </div>
+            </div>
             <Button
-              label="Assign User"
-              icon="pi pi-user-plus"
+              icon="pi pi-user-minus"
+              text
               size="small"
-              @click="openAssignDialog"
+              severity="danger"
+              v-tooltip="'Remove from branch'"
+              @click.stop="removeUser(u)"
             />
           </div>
-        </template>
-        <template #content>
-          <div v-if="users.length" class="divide-y divide-surface-100">
-            <div
-              v-for="u in users"
-              :key="u.id"
-              class="flex items-center justify-between py-3 cursor-pointer hover:bg-surface-50 px-2 rounded-lg"
-              @click="
-                router.push({
-                  path: `/admin/users/${u.id}/edit`,
-                  query: { back: 'branch', branchId: String(branchId) },
-                })
-              "
-            >
-              <div class="flex items-center gap-3">
-                <div
-                  class="w-8 h-8 rounded-full bg-surface-200 flex items-center justify-center text-xs font-semibold text-surface-700"
-                >
-                  {{ (userName(u)[0] ?? "?").toUpperCase() }}
-                </div>
-                <div>
-                  <div class="text-sm font-semibold text-surface-900 flex items-center gap-2">
-                    {{ userName(u) }}
-                    <Tag :value="u.role" size="small" :severity="roleTagSeverity(u.role)" />
-                    <Tag v-if="!u.is_active" value="Inactive" size="small" severity="danger" />
-                  </div>
-                  <div class="text-xs text-surface-500">{{ u.email }}</div>
-                </div>
-              </div>
-              <Button
-                icon="pi pi-user-minus"
-                text
-                rounded
-                size="small"
-                severity="danger"
-                v-tooltip="'Remove from branch'"
-                @click.stop="removeUser(u)"
-              />
-            </div>
-          </div>
-          <div v-else class="py-8 text-center text-sm text-surface-500">
-            No users assigned to this branch.
-          </div>
-        </template>
-      </Card>
+        </div>
+        <div v-else class="px-4 py-8 text-center text-sm text-surface-500">
+          No users assigned to this branch.
+        </div>
+      </section>
     </template>
 
     <!-- Edit Branch Dialog -->
@@ -229,37 +252,37 @@
     >
       <div class="grid grid-cols-2 gap-4">
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Branch Name</label
           >
           <InputText v-model="editForm.name" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Office Code</label
           >
           <InputText v-model="editForm.office_code" />
         </div>
         <div class="col-span-2 flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Address Line 1</label
           >
           <InputText v-model="editForm.address1" />
         </div>
         <div class="col-span-2 flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Address Line 2</label
           >
           <InputText v-model="editForm.address2" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >City</label
           >
           <InputText v-model="editForm.city" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Province</label
           >
           <Select
@@ -272,19 +295,19 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Postal Code</label
           >
           <InputText v-model="editForm.postal_code" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Phone</label
           >
           <InputText v-model="editForm.phone" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Email</label
           >
           <InputText v-model="editForm.email" type="email" />
@@ -295,8 +318,8 @@
         </div>
       </div>
       <template #footer>
-        <Button label="Cancel" text @click="editDialog = false" :disabled="saving" />
-        <Button label="Save" :loading="saving" @click="saveBranch" />
+        <Button label="Cancel" text size="small" @click="editDialog = false" :disabled="saving" />
+        <Button label="Save" size="small" :loading="saving" @click="saveBranch" />
       </template>
     </Dialog>
 
@@ -310,7 +333,7 @@
     >
       <div class="space-y-4">
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Transaction Type</label
           >
           <Select
@@ -321,7 +344,7 @@
           <small class="text-surface-400">END/CHG/CAN inherit the NBS rate</small>
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Brokerage % (0–100)</label
           >
           <InputText
@@ -331,26 +354,26 @@
             max="100"
             step="0.01"
           />
-          <small class="text-surface-400">
+          <small class="tabular-nums text-surface-400">
             Branch retains
             {{ (100 - (Number(brokerageForm.brokerage_percentage) || 0)).toFixed(2) }}% before user
             agreements
           </small>
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Effective Date</label
           >
           <InputText v-model="brokerageForm.effective_date" type="date" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >End Date (optional)</label
           >
           <InputText v-model="brokerageForm.end_date" type="date" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Notes</label
           >
           <Textarea v-model="brokerageForm.notes" rows="2" auto-resize />
@@ -361,14 +384,25 @@
             binary
             input-id="brok-auto-close"
           />
-          <label for="brok-auto-close" class="text-xs text-surface-600 cursor-pointer">
+          <label for="brok-auto-close" class="cursor-pointer text-xs text-surface-600">
             Auto-close previous open-ended agreement on the day before this effective date
           </label>
         </div>
       </div>
       <template #footer>
-        <Button label="Cancel" text @click="brokerageDialog = false" :disabled="savingBrokerage" />
-        <Button label="Save" :loading="savingBrokerage" @click="saveBrokerageAgreement" />
+        <Button
+          label="Cancel"
+          text
+          size="small"
+          @click="brokerageDialog = false"
+          :disabled="savingBrokerage"
+        />
+        <Button
+          label="Save"
+          size="small"
+          :loading="savingBrokerage"
+          @click="saveBrokerageAgreement"
+        />
       </template>
     </Dialog>
 
@@ -381,7 +415,7 @@
       persistent
     >
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+        <label class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
           >Select User</label
         >
         <Select
@@ -397,9 +431,16 @@
         />
       </div>
       <template #footer>
-        <Button label="Cancel" text @click="assignDialog = false" :disabled="assigning" />
+        <Button
+          label="Cancel"
+          text
+          size="small"
+          @click="assignDialog = false"
+          :disabled="assigning"
+        />
         <Button
           label="Assign"
+          size="small"
           :loading="assigning"
           :disabled="!selectedUnassignedUserId"
           @click="assignUser"
@@ -414,17 +455,23 @@
       modal
       :style="{ width: '480px' }"
     >
-      <p class="text-sm text-surface-700 m-0 mb-2">
+      <p class="m-0 mb-2 text-sm text-surface-700">
         Are you sure you want to delete <strong>{{ branch?.name }}</strong
         >?
       </p>
-      <p class="text-sm text-surface-500 m-0">
+      <p class="m-0 text-sm text-surface-500">
         This cannot be undone. The branch must have no users, policies, or child branches to be
         deleted.
       </p>
       <template #footer>
-        <Button label="Cancel" text @click="deleteDialog = false" :disabled="deleting" />
-        <Button label="Delete" severity="danger" :loading="deleting" @click="deleteBranch" />
+        <Button label="Cancel" text size="small" @click="deleteDialog = false" :disabled="deleting" />
+        <Button
+          label="Delete"
+          severity="danger"
+          size="small"
+          :loading="deleting"
+          @click="deleteBranch"
+        />
       </template>
     </Dialog>
 
@@ -448,7 +495,6 @@ import {
 } from "@/services/organizationsApi";
 
 import Button from "primevue/button";
-import Card from "primevue/card";
 import Checkbox from "primevue/checkbox";
 import Column from "primevue/column";
 import DataTable from "primevue/datatable";

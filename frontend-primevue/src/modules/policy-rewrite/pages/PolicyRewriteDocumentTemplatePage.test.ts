@@ -373,7 +373,7 @@ describe("tabs", () => {
     await open();
 
     const labels = wrapper.findAllComponents(Tab).map((tab) => tab.text());
-    expect(labels).toEqual(["Data-driven fields", "User-input fields (1)", "Settings"]);
+    expect(labels).toEqual(["Field mappings", "Generation form (1)", "Settings"]);
   });
 });
 

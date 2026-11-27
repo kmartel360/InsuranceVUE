@@ -1,23 +1,27 @@
 <template>
-  <div class="p-6">
+  <div class="space-y-4">
     <!-- Loading skeleton ----------------------------------------------------->
     <div v-if="loading" class="flex items-center justify-center py-24">
-      <i class="pi pi-spin pi-spinner text-4xl text-surface-400" />
+      <i class="pi pi-spin pi-spinner text-3xl text-surface-400" />
     </div>
 
     <template v-else-if="company">
       <!-- Header ------------------------------------------------------------->
-      <div class="flex items-start justify-between mb-6">
-        <div class="flex items-center gap-3">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-2.5">
           <Button
             icon="pi pi-arrow-left"
-            text
-            rounded
+            severity="secondary"
+            outlined
+            size="small"
+            aria-label="Back to insurance companies"
             @click="router.push('/admin/insurance-companies')"
           />
-          <div>
-            <h2 class="text-2xl font-bold text-surface-900 m-0">{{ company.name }}</h2>
-            <p class="text-sm text-surface-500 m-0 mt-0.5">
+          <div class="min-w-0">
+            <h2 class="m-0 truncate text-xl font-semibold tracking-tight text-surface-900">
+              {{ company.name }}
+            </h2>
+            <p class="m-0 mt-0.5 text-sm text-surface-500">
               {{ [company.city, company.province].filter(Boolean).join(", ") || "No location set" }}
             </p>
           </div>
@@ -31,7 +35,7 @@
           size="small"
           @click="confirmDeleteCompany"
         />
-      </div>
+      </header>
 
       <!-- Tabs -------------------------------------------------------------->
       <Tabs v-model:value="activeTab">
@@ -41,7 +45,7 @@
             <i class="pi pi-file mr-2" />Commission Agreements
             <span
               v-if="activeAgreementsCount > 0"
-              class="ml-2 px-1.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700"
+              class="ml-2 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-700"
               >{{ activeAgreementsCount }}</span
             >
           </Tab>
@@ -56,23 +60,33 @@
         <TabPanels>
           <!-- ─── Contact Tab ─────────────────────────────────────────────── -->
           <TabPanel value="contact">
-            <div class="mt-4 max-w-2xl">
-              <div class="flex flex-col gap-4">
+            <section class="im-panel mt-2 max-w-3xl overflow-hidden">
+              <div class="im-panel-header">
+                <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                  Company Profile &amp; Contact Information
+                </h3>
+                <span class="text-xs tabular-nums text-surface-400">
+                  <i class="pi pi-calendar mr-1 text-[10px]" />Created: {{ company.created_at || "—" }}
+                </span>
+              </div>
+
+              <div class="flex flex-col gap-4 p-4">
                 <!-- Company name ------------------------------------------->
                 <div>
                   <label
-                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                   >
-                    Company Name <span class="text-red-500">*</span>
+                    Company Name <span class="text-red-600">*</span>
                   </label>
                   <InputText
                     v-model="editForm.name"
                     class="w-full"
+                    size="small"
                     :invalid="formErrors.name"
                     maxlength="200"
                     :disabled="!isAdmin"
                   />
-                  <small v-if="formErrors.name" class="text-red-500 text-xs"
+                  <small v-if="formErrors.name" class="text-xs text-red-600"
                     >Company name is required</small
                   >
                 </div>
@@ -81,17 +95,27 @@
                 <div class="flex flex-col gap-3">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                       >Address Line 1</label
                     >
-                    <InputText v-model="editForm.address1" class="w-full" :disabled="!isAdmin" />
+                    <InputText
+                      v-model="editForm.address1"
+                      class="w-full"
+                      size="small"
+                      :disabled="!isAdmin"
+                    />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                       >Address Line 2</label
                     >
-                    <InputText v-model="editForm.address2" class="w-full" :disabled="!isAdmin" />
+                    <InputText
+                      v-model="editForm.address2"
+                      class="w-full"
+                      size="small"
+                      :disabled="!isAdmin"
+                    />
                   </div>
                 </div>
 
@@ -99,34 +123,45 @@
                 <div class="grid grid-cols-3 gap-3">
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                       >City</label
                     >
-                    <InputText v-model="editForm.city" class="w-full" :disabled="!isAdmin" />
+                    <InputText
+                      v-model="editForm.city"
+                      class="w-full"
+                      size="small"
+                      :disabled="!isAdmin"
+                    />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                       >Province</label
                     >
                     <InputText
                       v-model="editForm.province"
                       class="w-full"
+                      size="small"
                       maxlength="2"
                       :disabled="!isAdmin"
                     />
                   </div>
                   <div>
                     <label
-                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                       >Postal Code</label
                     >
-                    <InputText v-model="editForm.postal_code" class="w-full" :disabled="!isAdmin" />
+                    <InputText
+                      v-model="editForm.postal_code"
+                      class="w-full tabular-nums"
+                      size="small"
+                      :disabled="!isAdmin"
+                    />
                   </div>
                 </div>
 
                 <!-- Phones & Emails ---------------------------------------->
-                <div class="border border-surface-200 rounded-lg p-4">
+                <div class="rounded-[2px] border border-surface-200 p-4">
                   <PhoneEmailEditor
                     v-model:phones="editForm.phones"
                     v-model:emails="editForm.emails"
@@ -134,15 +169,17 @@
                 </div>
 
                 <!-- Google Contact ------------------------------------------>
-                <div class="border border-surface-200 rounded-lg p-4">
-                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
+                <div class="rounded-[2px] border border-surface-200 p-4">
+                  <p
+                    class="m-0 mb-2 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                  >
                     Google Contact
                   </p>
                   <div v-if="loadingGoogle" class="flex justify-center py-4">
                     <ProgressSpinner style="width: 28px; height: 28px" />
                   </div>
                   <div v-else-if="!gcalConnected" class="text-sm">
-                    <p class="text-surface-500 m-0 mb-2">
+                    <p class="m-0 mb-2 text-surface-500">
                       Connect your Google account to sync contacts.
                     </p>
                     <Button
@@ -150,6 +187,7 @@
                       icon="pi pi-google"
                       size="small"
                       severity="secondary"
+                      outlined
                       @click="router.push('/account-settings?tab=integrations')"
                     />
                   </div>
@@ -160,16 +198,15 @@
                         :label="
                           linkedContact.photo_url ? undefined : gcAvatarInitials(linkedContact)
                         "
-                        shape="circle"
-                        class="bg-primary/10! text-primary! font-bold shrink-0"
+                        class="shrink-0 rounded-[2px]! border border-surface-200 bg-surface-50! font-bold text-surface-700!"
                       />
                       <div class="min-w-0">
-                        <div class="text-sm font-semibold text-surface-900 truncate">
+                        <div class="truncate text-sm font-semibold text-surface-900">
                           {{ linkedContact.display_name || "(no name)" }}
                         </div>
                         <div
                           v-if="linkedContact.organization"
-                          class="text-xs text-surface-500 truncate"
+                          class="truncate text-xs text-surface-500"
                         >
                           {{ linkedContact.organization }}
                         </div>
@@ -177,11 +214,14 @@
                     </div>
                     <div
                       v-if="linkedContact.emails.length"
-                      class="text-sm text-surface-700 truncate"
+                      class="truncate text-sm text-surface-700"
                     >
                       {{ linkedContact.emails[0]!.value }}
                     </div>
-                    <div v-if="linkedContact.phone_numbers.length" class="text-sm text-surface-700">
+                    <div
+                      v-if="linkedContact.phone_numbers.length"
+                      class="text-sm tabular-nums text-surface-700"
+                    >
                       {{ linkedContact.phone_numbers[0]!.value }}
                     </div>
                     <div>
@@ -196,8 +236,8 @@
                     </div>
                   </div>
                   <div v-else class="flex flex-col gap-2">
-                    <p class="text-sm text-surface-400 m-0">Not linked to a Google contact.</p>
-                    <div class="flex gap-2 flex-wrap">
+                    <p class="m-0 text-sm text-surface-400">Not linked to a Google contact.</p>
+                    <div class="flex flex-wrap gap-2">
                       <Button
                         label="Find & Link"
                         icon="pi pi-search"
@@ -215,31 +255,30 @@
                     </div>
                   </div>
                 </div>
-
-                <!-- Created date ------------------------------------------->
-                <p class="text-xs text-surface-400 m-0">
-                  <i class="pi pi-calendar mr-1" />Created: {{ company.created_at || "—" }}
-                </p>
-
-                <!-- Admin action row ---------------------------------------->
-                <div v-if="isAdmin" class="flex gap-2 justify-end pt-2 border-t border-surface-100">
-                  <Button label="Reset" text @click="resetForm" />
-                  <Button
-                    label="Save Changes"
-                    icon="pi pi-save"
-                    :loading="saving"
-                    @click="saveCompany"
-                  />
-                </div>
               </div>
-            </div>
+
+              <!-- Admin action row ---------------------------------------->
+              <div
+                v-if="isAdmin"
+                class="flex justify-end gap-2 border-t border-surface-200 bg-surface-50 px-4 py-3"
+              >
+                <Button label="Reset" text size="small" @click="resetForm" />
+                <Button
+                  label="Save Changes"
+                  icon="pi pi-save"
+                  size="small"
+                  :loading="saving"
+                  @click="saveCompany"
+                />
+              </div>
+            </section>
           </TabPanel>
 
           <!-- ─── Agreements Tab ──────────────────────────────────────────── -->
           <TabPanel v-if="isAdmin" value="agreements">
-            <div class="mt-4">
+            <section class="im-panel mt-2 overflow-hidden">
               <!-- Toolbar --------------------------------------------------->
-              <div class="flex items-center justify-between mb-4">
+              <div class="im-panel-header">
                 <Select
                   v-model="activeFilter"
                   :options="filterOptions"
@@ -269,7 +308,7 @@
                     <span class="text-sm font-semibold text-surface-900">
                       {{ getLobName(data.line_of_business_id) }}
                     </span>
-                    <span v-if="data.label" class="text-xs text-surface-500 ml-1"
+                    <span v-if="data.label" class="ml-1 text-xs text-surface-500"
                       >({{ data.label }})</span
                     >
                   </template>
@@ -277,7 +316,7 @@
 
                 <Column header="Rate" sortable sort-field="commission_rate">
                   <template #body="{ data }: { data: CompanyAgreement }">
-                    <span class="text-sm font-semibold text-emerald-700">{{
+                    <span class="text-sm font-semibold tabular-nums text-emerald-700">{{
                       formatRate(data.commission_rate)
                     }}</span>
                   </template>
@@ -285,7 +324,7 @@
 
                 <Column header="Effective Date" sortable sort-field="effective_date">
                   <template #body="{ data }: { data: CompanyAgreement }">
-                    <span class="text-sm text-surface-700">{{
+                    <span class="text-sm tabular-nums text-surface-700">{{
                       formatDate(data.effective_date)
                     }}</span>
                   </template>
@@ -293,7 +332,7 @@
 
                 <Column header="End Date">
                   <template #body="{ data }: { data: CompanyAgreement }">
-                    <span class="text-sm text-surface-700">{{
+                    <span class="text-sm tabular-nums text-surface-700">{{
                       data.end_date ? formatDate(data.end_date) : "—"
                     }}</span>
                   </template>
@@ -310,7 +349,7 @@
                 <Column header="Notes" style="max-width: 200px">
                   <template #body="{ data }: { data: CompanyAgreement }">
                     <span
-                      class="text-sm text-surface-500 block overflow-hidden text-ellipsis whitespace-nowrap max-w-[200px]"
+                      class="block max-w-[200px] overflow-hidden text-ellipsis whitespace-nowrap text-sm text-surface-500"
                       :title="data.notes ?? undefined"
                       >{{ data.notes || "—" }}</span
                     >
@@ -350,24 +389,24 @@
                 </Column>
 
                 <template #empty>
-                  <div class="text-center py-10 text-sm text-surface-400">
+                  <div class="py-10 text-center text-sm text-surface-400">
                     {{ loadingAgreements ? "Loading…" : "No agreements found" }}
                   </div>
                 </template>
               </DataTable>
-            </div>
+            </section>
           </TabPanel>
 
           <!-- ─── Short Rate Tables Tab ───────────────────────────────────── -->
           <TabPanel v-if="isAdmin" value="short-rate">
-            <div class="mt-4">
+            <div class="mt-2">
               <ShortRateTablesPanel :insuranceCompanyId="companyId" :lobOptions="lobOptions" />
             </div>
           </TabPanel>
 
           <!-- ─── Auto Offerings Prototype Tab ──────────────────────────── -->
           <TabPanel v-if="isAdmin" value="auto-offerings">
-            <div class="mt-4">
+            <div class="mt-2">
               <AutoCarrierOfferingMatrixPanel :company-id="companyId" />
             </div>
           </TabPanel>
@@ -376,7 +415,7 @@
     </template>
 
     <!-- ─── Not found ──────────────────────────────────────────────────────── -->
-    <div v-else class="text-center py-24 text-sm text-surface-400">Company not found.</div>
+    <div v-else class="im-panel py-24 text-center text-sm text-surface-400">Company not found.</div>
 
     <!-- ─── Company Delete Confirm ─────────────────────────────────────────── -->
     <ConfirmDialog group="company-delete" />
@@ -393,29 +432,35 @@
           <InputText
             v-model="gcFindQuery"
             placeholder="Search Google contacts…"
+            size="small"
             class="flex-1"
             @keyup.enter="searchGoogleContacts"
           />
-          <Button icon="pi pi-search" :loading="gcFindLoading" @click="searchGoogleContacts" />
+          <Button
+            icon="pi pi-search"
+            size="small"
+            :loading="gcFindLoading"
+            @click="searchGoogleContacts"
+          />
         </div>
         <div v-if="gcFindLoading" class="flex justify-center py-6">
           <ProgressSpinner style="width: 28px; height: 28px" />
         </div>
         <div
           v-else-if="gcFindSearched && !gcFindResults.length"
-          class="text-sm text-surface-400 text-center py-4"
+          class="py-4 text-center text-sm text-surface-400"
         >
           No matches found
         </div>
-        <div v-else class="flex flex-col gap-1 max-h-72 overflow-y-auto">
+        <div v-else class="flex max-h-72 flex-col gap-1 overflow-y-auto">
           <button
             v-for="c in gcFindResults"
             :key="c.id"
             type="button"
-            class="flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors"
+            class="flex cursor-pointer items-center gap-2.5 rounded-[2px] border bg-surface-0 p-2 text-left transition-colors"
             :class="
               gcFindSelected?.id === c.id
-                ? 'border-primary bg-primary/5'
+                ? 'border-primary bg-surface-50'
                 : 'border-surface-200 hover:border-surface-300'
             "
             @click="gcFindSelected = c"
@@ -423,14 +468,13 @@
             <Avatar
               :image="c.photo_url || undefined"
               :label="c.photo_url ? undefined : gcAvatarInitials(c)"
-              shape="circle"
-              class="bg-primary/10! text-primary! font-bold text-xs shrink-0"
+              class="shrink-0 rounded-[2px]! border border-surface-200 bg-surface-50! text-xs font-bold text-surface-700!"
             />
             <div class="min-w-0">
-              <div class="text-sm font-semibold text-surface-900 truncate">
+              <div class="truncate text-sm font-semibold text-surface-900">
                 {{ c.display_name || "(no name)" }}
               </div>
-              <div class="text-xs text-surface-500 truncate">
+              <div class="truncate text-xs text-surface-500">
                 {{ c.emails[0]?.value || c.phone_numbers[0]?.value || "" }}
               </div>
             </div>
@@ -438,9 +482,16 @@
         </div>
       </div>
       <template #footer>
-        <Button label="Cancel" severity="secondary" text @click="gcFindVisible = false" />
+        <Button
+          label="Cancel"
+          severity="secondary"
+          text
+          size="small"
+          @click="gcFindVisible = false"
+        />
         <Button
           label="Link"
+          size="small"
           :disabled="!gcFindSelected"
           :loading="gcLinkLoading"
           @click="confirmGoogleLink"
@@ -456,7 +507,7 @@
       :style="{ width: '38rem' }"
       :draggable="false"
     >
-      <div v-if="editingAgreement" class="flex flex-col gap-4 mt-1">
+      <div v-if="editingAgreement" class="mt-1 flex flex-col gap-4">
         <Message
           v-if="agreementError"
           severity="error"
@@ -468,8 +519,8 @@
 
         <!-- LOB -->
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-            Line of Business <span class="text-red-500">*</span>
+          <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Line of Business <span class="text-red-600">*</span>
           </label>
           <Select
             v-model="editingAgreement.line_of_business_id"
@@ -477,6 +528,7 @@
             option-label="name"
             option-value="id"
             placeholder="Select a line of business"
+            size="small"
             class="w-full"
             :invalid="!editingAgreement.line_of_business_id && agreementTouched"
           />
@@ -484,11 +536,12 @@
 
         <!-- Label -->
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+          <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Label</label
           >
           <InputText
             v-model="editingAgreement.label"
+            size="small"
             class="w-full"
             placeholder="e.g. Standard, Fleet-5+"
           />
@@ -499,8 +552,8 @@
 
         <!-- Commission Rate -->
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-            Commission Rate (%) <span class="text-red-500">*</span>
+          <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Commission Rate (%) <span class="text-red-600">*</span>
           </label>
           <div class="relative">
             <InputText
@@ -509,11 +562,12 @@
               step="0.01"
               min="0"
               max="100"
-              class="w-full pr-8"
+              size="small"
+              class="w-full pr-8 tabular-nums"
               :invalid="agreementTouched && !editingAgreement.commission_rate_display"
             />
             <span
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-surface-400 text-sm pointer-events-none"
+              class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-surface-400"
               >%</span
             >
           </div>
@@ -523,33 +577,35 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >
-              Effective Date <span class="text-red-500">*</span>
+              Effective Date <span class="text-red-600">*</span>
             </label>
             <InputText
               v-model="editingAgreement.effective_date"
               type="date"
+              size="small"
               class="w-full"
               :invalid="agreementTouched && !editingAgreement.effective_date"
             />
           </div>
           <div>
             <label
-              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
               >End Date</label
             >
-            <InputText v-model="editingAgreement.end_date" type="date" class="w-full" />
+            <InputText v-model="editingAgreement.end_date" type="date" size="small" class="w-full" />
           </div>
         </div>
 
         <!-- Transaction Types -->
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+          <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Transaction Types</label
           >
           <InputText
             v-model="editingAgreement.transaction_types"
+            size="small"
             class="w-full"
             placeholder="NBS, RWL, or NBS,RWL"
           />
@@ -558,7 +614,7 @@
 
         <!-- Notes -->
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+          <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
             >Notes</label
           >
           <Textarea v-model="editingAgreement.notes" class="w-full" rows="3" auto-resize />
@@ -566,9 +622,10 @@
       </div>
 
       <template #footer>
-        <Button label="Cancel" text @click="closeAgreementDialog" />
+        <Button label="Cancel" text size="small" @click="closeAgreementDialog" />
         <Button
           :label="editingAgreement?.id ? 'Save Changes' : 'Save Agreement'"
+          size="small"
           :loading="savingAgreement"
           @click="() => saveAgreement()"
         />
@@ -583,7 +640,7 @@
       :style="{ width: '44rem' }"
       :draggable="false"
     >
-      <div class="flex flex-col gap-3 mt-1">
+      <div class="mt-1 flex flex-col gap-3">
         <Message severity="info" :closable="false">
           The following agreements already cover the same date range and line of business. Multiple
           rates are intentional — each policy is assigned its own agreement at creation, so
@@ -593,19 +650,19 @@
         <div
           v-for="conflict in conflictResults"
           :key="conflict.id"
-          class="border border-surface-200 rounded-lg p-4 flex items-start justify-between"
+          class="flex items-start justify-between rounded-[2px] border border-surface-200 bg-surface-0 p-3.5"
         >
           <div>
-            <p class="text-sm font-semibold text-surface-900 m-0">
+            <p class="m-0 text-sm font-semibold text-surface-900">
               {{ getLobName(conflict.line_of_business_id) }}
               <span v-if="conflict.label" class="font-normal text-surface-500"
                 >({{ conflict.label }})</span
               >
             </p>
-            <p class="text-sm text-surface-700 m-0">
+            <p class="m-0 text-sm tabular-nums text-surface-700">
               Rate: {{ formatRate(conflict.commission_rate) }}
             </p>
-            <p class="text-xs text-surface-400 m-0">
+            <p class="m-0 text-xs tabular-nums text-surface-400">
               {{ formatDate(conflict.effective_date) }} →
               {{ conflict.end_date ? formatDate(conflict.end_date) : "Ongoing" }}
             </p>
@@ -615,8 +672,8 @@
       </div>
 
       <template #footer>
-        <Button label="Cancel" text @click="conflictDialogVisible = false" />
-        <Button label="Save Anyway" @click="saveAgreement(true)" />
+        <Button label="Cancel" text size="small" @click="conflictDialogVisible = false" />
+        <Button label="Save Anyway" size="small" @click="saveAgreement(true)" />
       </template>
     </Dialog>
 

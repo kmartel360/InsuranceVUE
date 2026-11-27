@@ -1579,7 +1579,7 @@ watch(
         </label>
       </template>
     </AutoQuoteImportPreview>
-    <div v-else-if="importPreview" class="border border-surface-200 rounded-lg p-4 mb-4 space-y-3">
+    <div v-else-if="importPreview" class="im-panel p-4 mb-4 space-y-3">
       <p class="text-sm font-semibold text-surface-900 m-0">PDF import preview</p>
       <p class="text-sm text-surface-700 m-0">
         {{ importPreview.insuredName || "Applicant not identified" }} ·
@@ -1654,13 +1654,15 @@ watch(
           <Tab value="policy-information">Policy Information</Tab>
           <Tab value="drivers"
             >Drivers
-            <span class="ml-1 text-xs text-surface-400"
+            <span class="ml-1 text-xs tabular-nums text-surface-400"
               >({{ form.drivers.length + pendingDrivers.length }})</span
             ></Tab
           >
           <Tab value="vehicles"
             >Vehicles &amp; Coverages
-            <span class="ml-1 text-xs text-surface-400">({{ form.vehicles.length }})</span></Tab
+            <span class="ml-1 text-xs tabular-nums text-surface-400"
+              >({{ form.vehicles.length }})</span
+            ></Tab
           >
           <slot name="extra-tabs" />
           <Tab value="application-remarks">Application Remarks</Tab>
@@ -1792,7 +1794,7 @@ watch(
               <div
                 v-for="pending in pendingDrivers"
                 :key="pending.key"
-                class="border border-surface-200 rounded-lg p-4 space-y-3"
+                class="im-panel p-4 space-y-3"
               >
                 <p class="text-sm font-semibold text-surface-900 m-0">
                   Imported driver: {{ pending.firstName }} {{ pending.lastName }}

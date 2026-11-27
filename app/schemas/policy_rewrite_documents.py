@@ -407,3 +407,65 @@ class RewriteQuoteDocumentsListEnvelope(LenientModel):
 class RewriteQuoteEmailDraftEnvelope(LenientModel):
     success: bool = True
     data: dict[str, Any]
+
+
+class RewriteTemplateTestSourcesQuery(_StrictQueryModel):
+    q: str | None = Field(default=None, max_length=120)
+    contract_type: RewriteDocumentContractTypeLiteral | None = None
+    line_of_business_id: int | None = Field(default=None, ge=1)
+    form_id: int | None = Field(default=None, ge=1)
+    form_version: int | None = Field(default=None, ge=1)
+    use_draft_scope: bool = False
+    limit: int = Field(default=25, ge=1, le=50)
+
+
+class RewriteTemplateTestSourceResponse(LenientModel):
+    quote_id: int
+    customer_code: str
+    account_name: str
+    policy_number: str | None
+    status: str
+    line_of_business_name: str
+    contract_type: str
+    start_date: str
+    expiry_date: str
+    latest_change_revision_id: int | None = None
+    active_cancellation_id: int | None = None
+
+
+class RewriteTemplateTestSourcesEnvelope(LenientModel):
+    success: bool = True
+    data: list[RewriteTemplateTestSourceResponse]
+
+
+class RewriteTemplateTestPreviewRequest(StrictModel):
+    customer_code: str = Field(min_length=1, max_length=32)
+    quote_id: PositiveStrictInt
+    revision_id: PositiveStrictInt | None = None
+    cancellation_id: PositiveStrictInt | None = None
+    saved_quote: bool = True
+    selection_key: str | None = Field(default=None, min_length=1, max_length=128)
+    inputs: dict[str, Any] = Field(default_factory=dict)
+    # Optional unsaved draft overrides so admins can test edits before saving.
+    purpose: RewriteDocumentPurposeLiteral | None = None
+    selection_type: RewriteDocumentSelectionTypeLiteral | None = None
+    contract_type: RewriteDocumentContractTypeLiteral | None = None
+    form_id: PositiveStrictInt | None = None
+    form_version: PositiveStrictInt | None = None
+    line_of_business_id: PositiveStrictInt | None = None
+    field_mappings: (
+        dict[Annotated[str, Field(min_length=1, max_length=256)], RewriteDocumentMappingValue]
+        | None
+    ) = None
+    input_fields: list[RewriteDocumentInputField] | None = Field(default=None, max_length=100)
+    blank_fields: list[Annotated[str, Field(min_length=1, max_length=256)]] | None = None
+
+    @model_validator(mode="after")
+    def _validate_source_and_keys(self) -> RewriteTemplateTestPreviewRequest:
+        if sum((self.revision_id is not None, self.cancellation_id is not None, self.saved_quote)) != 1:
+            raise ValueError("Select exactly one saved quote, revision or cancellation.")
+        if self.input_fields is not None:
+            keys = [item.key for item in self.input_fields]
+            if len(keys) != len(set(keys)):
+                raise ValueError("Input field keys must be unique.")
+        return self

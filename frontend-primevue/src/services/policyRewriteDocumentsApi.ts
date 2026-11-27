@@ -220,6 +220,49 @@ export interface RewriteGenerateDocumentResult {
   download_url: string;
 }
 
+export interface RewriteTemplateTestSource {
+  quote_id: number;
+  customer_code: string;
+  account_name: string;
+  policy_number: string | null;
+  status: string;
+  line_of_business_name: string;
+  contract_type: string;
+  start_date: string;
+  expiry_date: string;
+  latest_change_revision_id: number | null;
+  active_cancellation_id: number | null;
+}
+
+export interface RewriteTemplateTestSourcesQuery {
+  q?: string;
+  contract_type?: RewriteDocumentContractType | null;
+  line_of_business_id?: number | null;
+  form_id?: number | null;
+  form_version?: number | null;
+  use_draft_scope?: boolean;
+  limit?: number;
+}
+
+export interface RewriteTemplateTestPreviewPayload {
+  customer_code: string;
+  quote_id: number;
+  revision_id?: number | null;
+  cancellation_id?: number | null;
+  saved_quote?: boolean;
+  selection_key?: string | null;
+  inputs?: RewriteDocumentInputValues;
+  purpose?: RewriteDocumentPurpose;
+  selection_type?: RewriteDocumentSelectionType;
+  contract_type?: RewriteDocumentContractType | null;
+  form_id?: number | null;
+  form_version?: number | null;
+  line_of_business_id?: number | null;
+  field_mappings?: Record<string, RewriteDocumentMapping>;
+  input_fields?: RewriteDocumentInputField[];
+  blank_fields?: string[];
+}
+
 type ApiEnvelope<T> = { success: boolean; data: T };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -307,6 +350,32 @@ export const policyRewriteDocumentsApi = {
     const response = await api.get<Blob>(`/policy-rewrite/document-templates/${templateId}/file`, {
       responseType: "blob",
     });
+    return response.data;
+  },
+
+  async listTemplateTestSources(
+    templateId: number,
+    params: RewriteTemplateTestSourcesQuery = {},
+  ): Promise<RewriteTemplateTestSource[]> {
+    const cleaned = Object.fromEntries(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ""),
+    );
+    const response = await api.get<ApiEnvelope<RewriteTemplateTestSource[]>>(
+      `/policy-rewrite/document-templates/${templateId}/test-sources`,
+      { params: cleaned },
+    );
+    return response.data.data;
+  },
+
+  async renderTemplateTestPreview(
+    templateId: number,
+    payload: RewriteTemplateTestPreviewPayload,
+  ): Promise<Blob> {
+    const response = await api.post<Blob>(
+      `/policy-rewrite/document-templates/${templateId}/test-preview`,
+      payload,
+      { responseType: "blob" },
+    );
     return response.data;
   },
 

@@ -71,11 +71,11 @@ function noteLines(code: string, notes: string): string[] {
 
 <template>
   <section
-    class="border border-surface-200 rounded-lg p-4 mb-4 space-y-3"
+    class="im-panel p-4 mb-4 space-y-3"
     aria-label="PDF import preview"
   >
     <h3 class="text-sm font-semibold text-surface-900 m-0">PDF import preview</h3>
-    <p class="text-sm text-surface-700 m-0">
+    <p class="text-sm tabular-nums text-surface-700 m-0">
       {{ preview.insured_name || "Applicant not identified" }} ·
       {{ preview.carrier || "Carrier not identified" }} ·
       {{ preview.effective_date || "Effective date not recorded" }} · {{ money(preview.premium) }}

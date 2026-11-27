@@ -5,12 +5,14 @@ import json
 import logging
 import re
 import shutil
+import tempfile
 import unicodedata
 import uuid
 import zipfile
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from types import SimpleNamespace
 
 import sqlalchemy as sa
 from docxtpl import DocxTemplate
@@ -939,3 +941,218 @@ def list_generated_documents(quote):
         )
         .order_by(models.Document.uploaded_at.desc(), models.Document.id.desc())
     ).scalars().all()
+
+
+def list_test_sources(
+    template,
+    *,
+    user,
+    q=None,
+    contract_type=None,
+    line_of_business_id=None,
+    form_id=None,
+    form_version=None,
+    use_draft_scope=False,
+    limit=25,
+):
+    """Return recent saved quotes/policies compatible with a template for read-only test previews."""
+    from app.services.auth.rbac import account_in_scope
+    from app.services.policy import rewrite_lines
+
+    target_contract_type = contract_type if use_draft_scope else template.contract_type
+    target_line_id = line_of_business_id if use_draft_scope else template.line_of_business_id
+    target_form_id = form_id if use_draft_scope else template.form_id
+    target_form_version = form_version if use_draft_scope else template.form_version
+
+    stmt = (
+        sa.select(models.PolicyRewriteQuote, models.Account, models.LineOfBusiness)
+        .join(
+            models.Account,
+            models.Account.customer_code == models.PolicyRewriteQuote.client_customer_code,
+        )
+        .join(
+            models.LineOfBusiness,
+            models.LineOfBusiness.id == models.PolicyRewriteQuote.line_of_business_id,
+        )
+        .where(
+            models.PolicyRewriteQuote.status != "withdrawn",
+            models.PolicyRewriteQuote.is_historical_stub.is_(False),
+        )
+        .order_by(models.PolicyRewriteQuote.updated_at.desc(), models.PolicyRewriteQuote.id.desc())
+    )
+    if target_line_id is not None:
+        stmt = stmt.where(models.PolicyRewriteQuote.line_of_business_id == target_line_id)
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        stmt = stmt.where(
+            sa.or_(
+                models.Account.name.ilike(pattern),
+                models.Account.customer_code.ilike(pattern),
+                models.PolicyRewriteQuote.policy_number.ilike(pattern),
+                models.LineOfBusiness.name.ilike(pattern),
+            )
+        )
+
+    candidates = db.session.execute(stmt.limit(max(limit * 6, 120))).all()
+    matched = []
+    for quote, account, line in candidates:
+        if not account_in_scope(user, account):
+            continue
+        contract = quote.contract_data if isinstance(quote.contract_data, dict) else {}
+        try:
+            adapter = rewrite_lines.adapter_for(line, require_active=False, contract=contract)
+        except Exception:
+            continue
+        if target_contract_type is not None and adapter.key != target_contract_type:
+            continue
+        if target_contract_type == "form" and (
+            contract.get("form_id") != target_form_id
+            or contract.get("form_version") != target_form_version
+        ):
+            continue
+        matched.append((quote, account, line, adapter.key))
+        if len(matched) >= limit:
+            break
+
+    if not matched:
+        return []
+
+    quote_ids = [quote.id for quote, _account, _line, _ct in matched]
+    latest_changes = {}
+    for rev_quote_id, rev_id in db.session.execute(
+        sa.select(
+            models.PolicyRewriteRevision.quote_id,
+            sa.func.max(models.PolicyRewriteRevision.id),
+        )
+        .where(
+            models.PolicyRewriteRevision.quote_id.in_(quote_ids),
+            models.PolicyRewriteRevision.revision_type == "change_issue",
+        )
+        .group_by(models.PolicyRewriteRevision.quote_id)
+    ).all():
+        latest_changes[rev_quote_id] = rev_id
+
+    active_cancellations = {}
+    for cancel_quote_id, cancel_id in db.session.execute(
+        sa.select(
+            models.PolicyRewriteCancellation.quote_id,
+            models.PolicyRewriteCancellation.id,
+        ).where(
+            models.PolicyRewriteCancellation.quote_id.in_(quote_ids),
+            models.PolicyRewriteCancellation.restored_at.is_(None),
+        )
+    ).all():
+        active_cancellations[cancel_quote_id] = cancel_id
+
+    return [
+        {
+            "quote_id": quote.id,
+            "customer_code": quote.client_customer_code,
+            "account_name": account.name or quote.client_customer_code,
+            "policy_number": quote.policy_number,
+            "status": quote.status,
+            "line_of_business_name": line.name,
+            "contract_type": resolved_contract_type,
+            "start_date": quote.start_date.isoformat(),
+            "expiry_date": quote.expiry_date.isoformat(),
+            "latest_change_revision_id": latest_changes.get(quote.id),
+            "active_cancellation_id": active_cancellations.get(quote.id),
+        }
+        for quote, account, line, resolved_contract_type in matched
+    ]
+
+
+def render_test_preview(
+    template,
+    quote,
+    *,
+    revision=None,
+    cancellation=None,
+    saved_quote=True,
+    inputs=None,
+    selection_key=None,
+    draft_overrides=None,
+):
+    """Render a read-only test PDF in a temporary directory without saving documents or audit rows."""
+    if cancellation is not None and cancellation.restored_at is not None:
+        raise PolicyRewriteQuoteError(
+            "This cancellation has been reversed, so a cancellation letter cannot be previewed from it.",
+            409,
+        )
+
+    overrides = draft_overrides or {}
+    preview_template = SimpleNamespace(
+        id=template.id,
+        name=template.name,
+        file_type=template.file_type,
+        file_path=template.file_path,
+        purpose=overrides.get("purpose", template.purpose),
+        selection_type=overrides.get("selection_type", template.selection_type),
+        contract_type=overrides.get("contract_type", template.contract_type),
+        line_of_business_id=overrides.get("line_of_business_id", template.line_of_business_id),
+        form_id=overrides.get("form_id", template.form_id),
+        form_version=overrides.get("form_version", template.form_version),
+        field_mappings=overrides.get("field_mappings", template.field_mappings or {}),
+        input_fields=overrides.get("input_fields", template.input_fields or []),
+        blank_fields=overrides.get("blank_fields", template.blank_fields or []),
+    )
+
+    path = _template_path(preview_template)
+    if not path.is_file():
+        raise PolicyRewriteQuoteError("The template file is missing.", 404)
+
+    _validate_mappings(
+        preview_template.field_mappings,
+        preview_template.file_type,
+        preview_template.purpose,
+        preview_template.input_fields,
+    )
+    _validate_mapping_sources(
+        {
+            "contract_type": preview_template.contract_type,
+            "line_of_business_id": preview_template.line_of_business_id,
+            "form_id": preview_template.form_id,
+            "form_version": preview_template.form_version,
+            "selection_type": preview_template.selection_type,
+        },
+        preview_template.field_mappings,
+        preview_template.input_fields,
+    )
+    if preview_template.file_type == "pdf_form":
+        _validate_pdf_targets(path, preview_template.field_mappings)
+        _validate_blank_fields(
+            preview_template.blank_fields,
+            preview_template.field_mappings,
+            preview_template.file_type,
+            path,
+        )
+        _validate_input_choices(path, preview_template.field_mappings, preview_template.input_fields)
+
+    context = build_document_context(
+        quote,
+        revision,
+        cancellation=cancellation,
+        saved_quote=saved_quote,
+        selection_type=preview_template.selection_type,
+        selection_key=selection_key,
+    )
+    _check_template_for_policy(preview_template, context, quote, cancellation=cancellation is not None)
+    runtime_inputs = _validate_inputs(preview_template, {} if inputs is None else inputs)
+    context["data"]["input"] = runtime_inputs
+    valid_paths = _valid_paths(context, preview_template)
+    if preview_template.file_type == "pdf_form":
+        for mapping in preview_template.field_mappings.values():
+            if any(_normalize_indexed_path(part) not in valid_paths for part in mapping_paths(mapping)):
+                raise PolicyRewriteQuoteError("The template has an invalid field mapping.", 409)
+
+    policy_number = context["data"]["policy"].get("policy_number") or f"quote-{quote.id}"
+    base_name = (
+        secure_filename(f"TEST_{preview_template.name}_{policy_number}")[:_MAX_FILENAME_BASE].strip("._-")
+        or f"test-preview-{template.id}"
+    )
+    filename = f"{base_name}.pdf"
+
+    with tempfile.TemporaryDirectory(prefix="rewrite_doc_preview_") as temp_dir:
+        output_path = Path(temp_dir) / "preview.pdf"
+        _render_pdf(preview_template, context, output_path)
+        return output_path.read_bytes(), filename

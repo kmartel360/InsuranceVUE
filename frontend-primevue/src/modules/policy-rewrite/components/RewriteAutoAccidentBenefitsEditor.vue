@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-4" :class="{ 'benefits-editor-compact': compact }">
     <!-- Medical, Rehab & Attendant Care -->
-    <div class="rounded-lg border border-surface-200 bg-surface-50 p-3">
+    <div class="rounded-[2px] border border-surface-200 bg-surface-50 p-3">
       <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-0.5">
         Medical, Rehab &amp; Attendant Care
       </p>
@@ -394,7 +394,7 @@ const dependantCareOpts = [
 <style scoped>
 .benefits-editor-compact {
   border: 1px solid var(--p-surface-200);
-  border-radius: 6px;
+  border-radius: 2px;
   padding: 0.65rem;
   background: var(--p-content-background);
 }

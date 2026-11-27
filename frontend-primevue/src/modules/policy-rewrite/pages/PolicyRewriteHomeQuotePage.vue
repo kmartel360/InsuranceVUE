@@ -95,8 +95,8 @@ onActivated(() => {
 <template>
   <div>
     <div v-if="loading" class="space-y-4" role="status" aria-label="Loading Home quote workspace">
-      <Skeleton height="3rem" />
-      <Skeleton height="22rem" />
+      <Skeleton height="3rem" border-radius="2px" />
+      <Skeleton height="22rem" border-radius="2px" />
     </div>
     <div v-else-if="loadError" class="space-y-4">
       <Message severity="error" :closable="false">{{ loadError }}</Message>
@@ -123,17 +123,17 @@ onActivated(() => {
             icon="pi pi-arrow-left"
             aria-label="Back to account quotes"
             text
-            rounded
             severity="secondary"
             size="small"
+            class="h-8! w-8!"
             :disabled="saving"
             @click="returnToAccount"
           />
           <div>
-            <h2 class="m-0 text-2xl font-bold text-surface-900">
+            <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
               {{ quote ? "Edit Home Quote" : "New Home Quote" }}
             </h2>
-            <p class="m-0 mt-0.5 text-sm text-surface-500">
+            <p class="m-0 mt-0.5 text-xs text-surface-500">
               Homeowner · Condo · Tenant <span v-if="account"> · {{ account.name }}</span>
             </p>
           </div>

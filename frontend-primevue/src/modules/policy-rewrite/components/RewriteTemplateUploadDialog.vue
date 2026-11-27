@@ -50,6 +50,7 @@ const loadError = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
 const file = ref<File | null>(null);
 const fileProblem = ref("");
+const dragging = ref(false);
 const name = ref("");
 // The last name taken from a file name, so a later file can replace it but never a typed name.
 const suggestedName = ref("");
@@ -116,6 +117,7 @@ function builtinScope(builtin: RewriteDocumentTemplate): TemplateScope {
 function resetForm() {
   file.value = null;
   fileProblem.value = "";
+  dragging.value = false;
   name.value = "";
   suggestedName.value = "";
   description.value = "";
@@ -169,11 +171,7 @@ function browse() {
   fileInput.value?.click();
 }
 
-function pickFile(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const picked = input.files?.[0] ?? null;
-  input.value = "";
-  // Cancelling the picker leaves the current choice alone.
+function acceptPickedFile(picked: File | null) {
   if (picked === null) return;
   if (!TEMPLATE_FILE.test(picked.name)) {
     file.value = null;
@@ -185,6 +183,19 @@ function pickFile(event: Event) {
   const suggestion = picked.name.replace(TEMPLATE_FILE, "").slice(0, NAME_MAX_LENGTH);
   if (name.value.trim() === "" || name.value === suggestedName.value) name.value = suggestion;
   suggestedName.value = suggestion;
+}
+
+function pickFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const picked = input.files?.[0] ?? null;
+  input.value = "";
+  acceptPickedFile(picked);
+}
+
+function handleDrop(event: DragEvent) {
+  dragging.value = false;
+  if (submitting.value) return;
+  acceptPickedFile(event.dataTransfer?.files?.[0] ?? null);
 }
 
 function chooseReplacement(id: number | null) {
@@ -236,7 +247,7 @@ async function submit() {
 <template>
   <Dialog
     :visible="modelValue"
-    header="Upload template"
+    header="Upload document template"
     modal
     :style="{ width: '640px', maxWidth: 'calc(100vw - 2rem)' }"
     :closable="!submitting"
@@ -256,7 +267,9 @@ async function submit() {
     </Message>
     <div v-else class="space-y-4">
       <div>
-        <span class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">
+        <span
+          class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+        >
           Template file
         </span>
         <input
@@ -268,44 +281,63 @@ async function submit() {
           :disabled="submitting"
           @change="pickFile"
         />
-        <div class="flex flex-wrap items-center gap-3">
-          <Button
-            label="Choose file"
-            icon="pi pi-upload"
-            severity="secondary"
-            outlined
-            size="small"
-            :disabled="submitting"
-            @click="browse"
-          />
-          <span v-if="file" class="flex items-center gap-2 text-sm text-surface-700">
-            <i
-              :class="documentFileIcon(file.name)"
-              class="text-base text-surface-400"
-              aria-hidden="true"
+        <div
+          class="rounded-[2px] border border-dashed p-4 transition-colors"
+          :class="
+            dragging
+              ? 'border-primary bg-surface-100'
+              : 'border-surface-300 bg-surface-50 hover:border-surface-400'
+          "
+          @dragover.prevent="dragging = true"
+          @dragleave="dragging = false"
+          @drop.prevent="handleDrop"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <i
+                :class="file ? documentFileIcon(file.name) : 'pi pi-upload'"
+                class="text-lg text-surface-500"
+                aria-hidden="true"
+              />
+              <div class="min-w-0">
+                <p v-if="file" class="m-0 truncate text-sm font-semibold text-surface-900">
+                  {{ file.name }}
+                </p>
+                <p v-else class="m-0 text-sm text-surface-700">
+                  No file chosen — drop a Word (.docx) or fillable PDF (.pdf) here
+                </p>
+                <p class="m-0 text-xs text-surface-500">
+                  You will map its fields interactively on the next screen.
+                </p>
+              </div>
+            </div>
+            <Button
+              :label="file ? 'Change file' : 'Choose file'"
+              icon="pi pi-upload"
+              severity="secondary"
+              outlined
+              size="small"
+              :disabled="submitting"
+              @click="browse"
             />
-            {{ file.name }}
-          </span>
-          <span v-else class="text-sm text-surface-500">No file chosen</span>
+          </div>
         </div>
         <p v-if="fileProblem" role="alert" class="m-0 mt-1 text-xs text-red-600">
           {{ fileProblem }}
-        </p>
-        <p v-else class="m-0 mt-1 text-sm text-surface-500">
-          A Word template or a fillable PDF form. You map its fields on the next screen.
         </p>
       </div>
 
       <div>
         <label
           for="rewrite-template-name"
-          class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+          class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >
           Name
         </label>
         <InputText
           id="rewrite-template-name"
           v-model="name"
+          size="small"
           class="w-full"
           :maxlength="NAME_MAX_LENGTH"
           :disabled="submitting"
@@ -315,7 +347,7 @@ async function submit() {
       <div>
         <label
           for="rewrite-template-description"
-          class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+          class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >
           Description
           <span class="font-normal normal-case tracking-normal text-surface-400">(optional)</span>
@@ -334,7 +366,7 @@ async function submit() {
         <div>
           <label
             for="rewrite-template-purpose"
-            class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+            class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
           >
             Purpose
           </label>
@@ -345,6 +377,7 @@ async function submit() {
             option-label="label"
             option-value="value"
             placeholder="Select a purpose"
+            size="small"
             class="w-full"
             :disabled="submitting || replacing !== null"
           />
@@ -352,7 +385,7 @@ async function submit() {
         <div>
           <label
             for="rewrite-template-category"
-            class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+            class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
           >
             Category
           </label>
@@ -363,6 +396,7 @@ async function submit() {
             option-label="label"
             option-value="value"
             placeholder="Select a category"
+            size="small"
             class="w-full"
             :disabled="submitting"
           />
@@ -372,7 +406,7 @@ async function submit() {
       <div>
         <label
           for="rewrite-template-scope"
-          class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+          class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >
           Source
         </label>
@@ -387,18 +421,20 @@ async function submit() {
           option-group-children="items"
           option-label="label"
           option-value="value"
+          size="small"
           class="w-full"
           :disabled="submitting || replacing !== null"
         />
-        <p class="m-0 mt-1 text-sm text-surface-500">{{ scopeHelpText }}</p>
+        <p class="m-0 mt-1 text-xs text-surface-500">{{ scopeHelpText }}</p>
       </div>
 
-      <div>
+      <div v-if="printOptions.length > 1 || selectionType !== 'policy'">
         <label
           for="rewrite-upload-print-for"
-          class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
-          >Print for</label
+          class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >
+          Print for
+        </label>
         <Select
           v-model="selectionType"
           input-id="rewrite-upload-print-for"
@@ -406,10 +442,11 @@ async function submit() {
           :options="printOptions"
           option-label="label"
           option-value="value"
+          size="small"
           class="w-full"
           :disabled="submitting || replacing !== null"
         />
-        <p class="m-0 mt-1 text-sm text-surface-500">
+        <p class="m-0 mt-1 text-xs text-surface-500">
           Select a vehicle or location at generation time, not in the field mappings.
         </p>
       </div>
@@ -417,7 +454,7 @@ async function submit() {
       <div v-if="replaceOptions.length > 0">
         <label
           for="rewrite-template-replaces"
-          class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+          class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >
           Replaces built-in template
           <span class="font-normal normal-case tracking-normal text-surface-400">(optional)</span>
@@ -430,11 +467,12 @@ async function submit() {
           option-value="value"
           placeholder="None"
           show-clear
+          size="small"
           class="w-full"
           :disabled="submitting"
           @update:model-value="chooseReplacement"
         />
-        <p class="m-0 mt-1 text-sm text-surface-500">
+        <p class="m-0 mt-1 text-xs text-surface-500">
           {{
             replacing
               ? "The purpose and scope follow the built-in template and cannot be changed."
@@ -447,10 +485,11 @@ async function submit() {
     </div>
 
     <template #footer>
-      <Button label="Cancel" severity="secondary" :disabled="submitting" @click="close(false)" />
+      <Button label="Cancel" severity="secondary" size="small" :disabled="submitting" @click="close(false)" />
       <Button
         label="Upload"
         icon="pi pi-upload"
+        size="small"
         :loading="submitting"
         :disabled="!ready"
         @click="submit"

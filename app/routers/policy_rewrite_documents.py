@@ -37,6 +37,9 @@ from app.schemas.policy_rewrite_documents import (
     RewriteQuoteDocumentsListEnvelope,
     RewriteQuoteEmailDraftEnvelope,
     RewriteQuoteProposalQuery,
+    RewriteTemplateTestPreviewRequest,
+    RewriteTemplateTestSourcesEnvelope,
+    RewriteTemplateTestSourcesQuery,
 )
 from app.services.auth.rbac import account_in_scope, user_is_admin
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
@@ -552,6 +555,129 @@ def document_field_catalogue_route(
     except PolicyRewriteQuoteError as error:
         return _error_response(str(error), error.status_code)
     return {"success": True, "data": catalogue}
+
+
+@router.get(
+    "/policy-rewrite/document-templates/{template_id}/test-sources",
+    response_model=RewriteTemplateTestSourcesEnvelope,
+)
+def list_template_test_sources_route(
+    template_id: int,
+    query: Annotated[RewriteTemplateTestSourcesQuery, Query()],
+    actor: models.User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Any:
+    template = session.get(models.PolicyRewriteDocumentTemplate, template_id)
+    if template is None:
+        return _error_response("Document template not found.", 404)
+    try:
+        rows = service.list_test_sources(
+            template,
+            user=actor,
+            q=query.q,
+            contract_type=query.contract_type,
+            line_of_business_id=query.line_of_business_id,
+            form_id=query.form_id,
+            form_version=query.form_version,
+            use_draft_scope=query.use_draft_scope,
+            limit=query.limit,
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    return {"success": True, "data": rows}
+
+
+@router.post(
+    "/policy-rewrite/document-templates/{template_id}/test-preview",
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def test_preview_document_template_route(
+    template_id: int,
+    payload: RewriteTemplateTestPreviewRequest,
+    actor: models.User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Response:
+    template = session.get(models.PolicyRewriteDocumentTemplate, template_id)
+    if template is None:
+        return _error_response("Document template not found.", 404)
+
+    account, quote = _scoped_account_quote(
+        session,
+        user=actor,
+        customer_code=payload.customer_code,
+        quote_id=payload.quote_id,
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+
+    revision, cancellation, err = (
+        (None, None, None)
+        if payload.saved_quote
+        else _resolve_revision_or_cancellation(
+            session,
+            quote=quote,
+            revision_id=payload.revision_id,
+            cancellation_id=payload.cancellation_id,
+        )
+    )
+    if err is not None:
+        return err
+
+    draft_overrides: dict[str, Any] = {}
+    dumped = payload.model_dump(exclude_unset=True)
+    for key in (
+        "purpose",
+        "selection_type",
+        "contract_type",
+        "form_id",
+        "form_version",
+        "line_of_business_id",
+        "blank_fields",
+    ):
+        if key in dumped:
+            draft_overrides[key] = dumped[key]
+    if payload.input_fields is not None:
+        draft_overrides["input_fields"] = [
+            item.model_dump(exclude_unset=True) for item in payload.input_fields
+        ]
+    if payload.field_mappings is not None:
+        draft_overrides["field_mappings"] = {
+            k: (v.model_dump(exclude_unset=True) if not isinstance(v, str) else v)
+            for k, v in payload.field_mappings.items()
+        }
+
+    try:
+        pdf_bytes, filename = service.render_test_preview(
+            template,
+            quote,
+            revision=revision,
+            cancellation=cancellation,
+            saved_quote=payload.saved_quote,
+            inputs=payload.inputs,
+            selection_key=payload.selection_key,
+            draft_overrides=draft_overrides,
+        )
+    except PolicyRewriteQuoteError as error:
+        return _error_response(str(error), error.status_code)
+    except Exception as error:
+        logger.error(
+            "rewrite.document_template.test_preview_failed",
+            template_id=template_id,
+            quote_id=quote.id,
+            error_type=type(error).__name__,
+        )
+        return _error_response("The test preview could not be generated.", 500)
+
+    safe_name = filename.replace('"', "")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_name}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 # ---------------------------------------------------------------------------

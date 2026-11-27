@@ -87,3 +87,36 @@ it("disposes the previous PDF and ignores its late result after the source chang
   await flushPromises();
   expect(wrapper.text()).toContain("Page 1 of 2");
 });
+
+it("renders interactive clickable field overlays from PDF annotations", async () => {
+  mocks.getPage.mockResolvedValue({
+    getViewport: ({ scale }: { scale: number }) => ({
+      width: 612 * scale,
+      height: 792 * scale,
+      convertToViewportRectangle: (rect: number[]) => [
+        rect[0]! * scale,
+        (792 - rect[3]!) * scale,
+        rect[2]! * scale,
+        (792 - rect[1]!) * scale,
+      ],
+    }),
+    render: mocks.render,
+    getAnnotations: vi.fn().mockResolvedValue([
+      { subtype: "Widget", fieldName: "PolicyNo", rect: [100, 600, 300, 624] },
+      { subtype: "Link", rect: [10, 10, 50, 20] },
+    ]),
+  });
+  wrapper = mount(Preview, {
+    props: {
+      src: "blob:interactive",
+      fields: [{ name: "PolicyNo", status: "data", summary: "Policy › Policy Number" }],
+    },
+    global: { plugins: [PrimeVue] },
+  });
+  await flushPromises();
+
+  const overlay = wrapper.find('button[aria-label="Select PDF field PolicyNo"]');
+  expect(overlay.exists()).toBe(true);
+  await overlay.trigger("click");
+  expect(wrapper.emitted("select-field")).toEqual([["PolicyNo"]]);
+});

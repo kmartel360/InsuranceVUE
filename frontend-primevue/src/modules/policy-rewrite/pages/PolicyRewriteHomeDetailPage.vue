@@ -193,10 +193,10 @@ onActivated(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <div v-if="loading" class="space-y-4" role="status" aria-label="Loading Home contract">
-      <Skeleton height="3rem" />
-      <Skeleton height="18rem" />
+      <Skeleton height="3rem" border-radius="2px" />
+      <Skeleton height="18rem" border-radius="2px" />
     </div>
     <div v-else-if="error" class="space-y-4">
       <Message severity="error" :closable="false">{{ error }}</Message>
@@ -207,17 +207,16 @@ onActivated(() => {
     </div>
     <template v-else-if="quote">
       <!-- Clean Policy Header Card -->
-      <header class="rounded-[2px] border border-surface-200 bg-surface-0 overflow-hidden">
+      <header class="im-panel overflow-hidden">
         <div class="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5">
           <div class="flex min-w-0 items-start gap-2.5">
             <Button
               icon="pi pi-arrow-left"
               aria-label="Back to account policies"
               text
-              rounded
               severity="secondary"
               size="small"
-              class="mt-0.5 shrink-0"
+              class="mt-0.5 h-8! w-8! shrink-0"
               @click="backToPolicies"
             />
             <div class="min-w-0">
@@ -324,7 +323,7 @@ onActivated(() => {
             <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
               Insured Locations
             </div>
-            <div class="mt-0.5 text-xs font-semibold text-surface-900">
+            <div class="mt-0.5 text-xs font-semibold tabular-nums text-surface-900">
               {{
                 contract
                   ? `${contract.locations.length} location${contract.locations.length === 1 ? "" : "s"}`

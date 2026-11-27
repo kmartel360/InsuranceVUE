@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
-import Select from "primevue/select";
 import Button from "primevue/button";
 import RadioButton from "primevue/radiobutton";
+import Select from "primevue/select";
 import type {
+  RewriteDocumentCatalogueField,
   RewriteDocumentInputField,
   RewritePdfField,
 } from "@/services/policyRewriteDocumentsApi";
@@ -30,6 +31,9 @@ const product: RewritePdfField = {
   pages: [1],
   warnings: [],
 };
+const catalogue: RewriteDocumentCatalogueField[] = [
+  { path: "policy.policy_number", label: "Policy Number", type: "string", scope: "policy" },
+];
 let wrapper: VueWrapper;
 beforeEach(() => {
   let time = Date.now();
@@ -53,7 +57,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-function open() {
+
+function open(overrides: Record<string, unknown> = {}) {
   wrapper = mount(RewriteDocumentFieldsEditor, {
     props: {
       mode: "data",
@@ -62,12 +67,14 @@ function open() {
       blankFields: [],
       fileType: "pdf_form",
       purpose: "insurer_form",
-      catalogue: [],
+      catalogue,
       pdfFields: [product],
+      ...overrides,
     },
     global: { plugins: [PrimeVue], directives: { tooltip: {} } },
   });
 }
+
 async function applyChange() {
   const [change] = wrapper.emitted("change")!.at(-1) as [Assignment];
   await wrapper.setProps({
@@ -78,17 +85,45 @@ async function applyChange() {
   await flushPromises();
   return change;
 }
+
+async function expandRow(target: string) {
+  const existingGroup = wrapper.find(`[role="group"][aria-label="How to fill ${target}"]`);
+  if (existingGroup.exists()) return existingGroup;
+  const row = wrapper.findAll("li").find((item) => item.text().includes(target))!;
+  await row.find("div").trigger("click");
+  await flushPromises();
+  return wrapper.find(`[role="group"][aria-label="How to fill ${target}"]`);
+}
+
+const MODE_LABELS: Record<string, string> = {
+  data: "Saved data",
+  input: "Ask user",
+  blank: "Leave blank",
+  unassigned: "Not assigned",
+};
+
 async function assign(target: string, value: string) {
-  const select = wrapper
-    .findAllComponents(Select)
-    .find(
-      (item) => item.find('[role="combobox"]').attributes("aria-label") === `How to fill ${target}`,
-    )!;
-  select.vm.$emit("update:modelValue", value);
+  const group = await expandRow(target);
+  const btn = group.findAll("button").find((b) => b.text().trim() === MODE_LABELS[value])!;
+  await btn.trigger("click");
+  await flushPromises();
+  const emitted = wrapper.emitted("change");
+  if (!emitted?.length) {
+    const current = wrapper.props() as {
+      rows: MappingRow[];
+      inputFields: RewriteDocumentInputField[];
+      blankFields: string[];
+    };
+    return {
+      rows: current.rows,
+      inputs: current.inputFields,
+      blankFields: current.blankFields,
+    };
+  }
   return applyChange();
 }
 
-describe("document-first assignments", () => {
+describe("unified document-first field mapping workbench", () => {
   it("creates and connects one radio question using actual PDF export values, not Off", async () => {
     open();
     const change = await assign("Product", "input");
@@ -114,8 +149,8 @@ describe("document-first assignments", () => {
 
   it("keeps an incomplete saved-data assignment when moving between tabs", async () => {
     open();
-    await wrapper.setProps({ mode: "input" });
     const change = await assign("Policy Number", "data");
+    await wrapper.setProps({ mode: "input" });
     await wrapper.setProps({ mode: "data" });
     expect(documentFieldKind(change.rows[0]!, [])).toBe("data");
     expect(wrapper.text()).toContain("Choose the saved data field to use.");
@@ -130,6 +165,45 @@ describe("document-first assignments", () => {
     expect(change.rows.find((row) => row.target === "Bank Number")?.source).toBeNull();
     const data = await assign("Bank Number", "data");
     expect(data.blankFields).toEqual([]);
+  });
+
+  it("allows linking multiple PDF fields to one shared Contact question inline", async () => {
+    const holder: RewriteDocumentInputField = {
+      key: "holder",
+      label: "Certificate Holder",
+      type: "entity",
+      required: true,
+      sensitive: false,
+      entity_type: "additional_interest",
+      multiple: false,
+    };
+    open({
+      rows: mappingRows("pdf_form", ["HolderName", "HolderAddress"], {}),
+      inputFields: [holder],
+    });
+    await assign("HolderAddress", "input");
+    const bindSelect = wrapper
+      .findAllComponents(Select)
+      .find((s) => String(s.props("inputId")).endsWith("-input-bind"))!;
+    bindSelect.vm.$emit("update:modelValue", "input.holder.address1");
+    const change = await applyChange();
+    expect(change.rows.find((r) => r.target === "HolderAddress")?.source).toBe(
+      "input.holder.address1",
+    );
+    expect(change.inputs).toHaveLength(1);
+  });
+
+  it("surfaces 1-click suggestions on unassigned rows and applies them in bulk", async () => {
+    open();
+    const applyAll = wrapper
+      .findAllComponents(Button)
+      .find((b) => String(b.props("label")).startsWith("Apply "));
+    expect(applyAll).toBeDefined();
+    await applyAll!.trigger("click");
+    const change = await applyChange();
+    expect(change.rows.find((r) => r.target === "Policy Number")?.source).toBe(
+      "policy.policy_number",
+    );
   });
 
   it("previews the same grouped questions with readable labels while keeping export values separate", async () => {

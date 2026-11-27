@@ -687,20 +687,21 @@ onActivated(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <header class="flex flex-wrap items-start justify-between gap-3">
-      <div class="flex items-start gap-3">
+      <div class="flex items-start gap-2.5">
         <Button
           icon="pi pi-arrow-left"
           aria-label="Back to account policies"
           text
-          rounded
           severity="secondary"
+          size="small"
+          class="h-8! w-8!"
           :disabled="disabled"
           @click="back"
         />
         <div>
-          <h2 class="text-2xl font-bold text-surface-900 m-0">
+          <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">
             {{
               quote?.policy_number ||
               `${isForm || isCommercial ? "Commercial" : isHome ? "Home" : "Auto"} policy`
@@ -708,7 +709,7 @@ onActivated(() => {
             ·
             {{ newChange ? "Policy Change" : "Policy changes" }}
           </h2>
-          <p class="text-sm text-surface-500 m-0 mt-0.5">
+          <p class="text-xs text-surface-500 m-0 mt-0.5">
             Draft → issue · All effective and binding times are America/Toronto.
           </p>
         </div>
@@ -744,7 +745,7 @@ onActivated(() => {
       </p>
     </Message>
     <div v-if="loading" role="status" aria-label="Loading policy changes">
-      <Skeleton height="20rem" />
+      <Skeleton height="20rem" border-radius="2px" />
     </div>
     <template v-else-if="detail && quote">
       <div
@@ -752,7 +753,7 @@ onActivated(() => {
       >
         <p v-if="!newChange" class="text-sm text-surface-700 m-0">
           Net term premium:
-          <strong class="font-semibold text-primary">{{
+          <strong class="font-semibold tabular-nums text-primary">{{
             detail.premium_complete
               ? formatCurrency(detail.net_term_premium)
               : "Incomplete — premium pending"

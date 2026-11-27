@@ -4,7 +4,6 @@ import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 
 import Button from "primevue/button";
-import Card from "primevue/card";
 import Checkbox from "primevue/checkbox";
 import Column from "primevue/column";
 import DataTable from "primevue/datatable";
@@ -663,27 +662,30 @@ onMounted(async () => {
 
 <template>
   <Toast />
-  <div class="space-y-5">
+  <div class="space-y-4">
     <!-- ── Header ──────────────────────────────────────────────────────────── -->
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-2">
-          <Button
-            icon="pi pi-arrow-left"
-            severity="secondary"
-            text
-            rounded
-            size="small"
-            @click="router.push('/admin')"
-          />
-          <h2 class="text-2xl font-bold text-surface-900 m-0">Users &amp; Access Control</h2>
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <Button
+          icon="pi pi-arrow-left"
+          severity="secondary"
+          outlined
+          size="small"
+          aria-label="Back to admin"
+          @click="router.push('/admin')"
+        />
+        <div class="min-w-0">
+          <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
+            Users &amp; Access Control
+          </h2>
+          <p class="m-0 mt-0.5 text-sm text-surface-500">
+            Manage system users, visibility scopes, role permissions, active sessions, and security
+            audit trail
+          </p>
         </div>
-        <p class="text-sm text-surface-500 m-0 mt-1 ml-10">
-          Manage system users, visibility scopes, role permissions, active sessions, and security audit trail
-        </p>
       </div>
-      <div class="flex items-center gap-2 flex-wrap">
-        <div v-if="overview?.auth_providers?.length" class="flex items-center gap-1.5 mr-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <div v-if="overview?.auth_providers?.length" class="mr-1 flex items-center gap-1.5">
           <Tag
             v-for="provider in overview.auth_providers"
             :key="provider.id"
@@ -707,88 +709,100 @@ onMounted(async () => {
           @click="router.push('/admin/users/new')"
         />
       </div>
-    </div>
+    </header>
 
-    <!-- ── KPI Strip ───────────────────────────────────────────────────────── -->
-    <div v-if="overview" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-      <Card class="!shadow-sm">
-        <template #content>
-          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Active Users</p>
-          <p class="text-2xl font-bold text-surface-900 m-0 mt-1">
-            {{ overview.active_users }}
-            <span class="text-xs font-normal text-surface-400">/ {{ overview.total_users }}</span>
-          </p>
-        </template>
-      </Card>
+    <!-- ── Joined Hairline KPI Strip ───────────────────────────────────────── -->
+    <section
+      v-if="overview"
+      class="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 md:grid-cols-3 xl:grid-cols-6"
+    >
+      <div class="bg-surface-0 px-4 py-3">
+        <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          Active Users
+        </p>
+        <p class="m-0 mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
+          {{ overview.active_users }}
+          <span class="text-xs font-normal text-surface-400">/ {{ overview.total_users }}</span>
+        </p>
+      </div>
 
-      <Card class="!shadow-sm">
-        <template #content>
-          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Administrators</p>
-          <p class="text-2xl font-bold text-blue-600 m-0 mt-1">{{ overview.admin_users }}</p>
-        </template>
-      </Card>
+      <div class="bg-surface-0 px-4 py-3">
+        <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          Administrators
+        </p>
+        <p class="m-0 mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
+          {{ overview.admin_users }}
+        </p>
+      </div>
 
-      <Card
-        class="!shadow-sm"
-        :class="overview.unscoped_active_users > 0 ? 'border border-amber-300 bg-amber-50/40' : ''"
+      <div
+        class="px-4 py-3"
+        :class="overview.unscoped_active_users > 0 ? 'bg-amber-50' : 'bg-surface-0'"
       >
-        <template #content>
-          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Fail-Closed Users</p>
-          <p
-            class="text-2xl font-bold m-0 mt-1"
-            :class="overview.unscoped_active_users > 0 ? 'text-amber-600' : 'text-emerald-600'"
-          >
-            {{ overview.unscoped_active_users }}
-          </p>
-        </template>
-      </Card>
+        <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          Fail-Closed Users
+        </p>
+        <p
+          class="m-0 mt-1 text-2xl font-bold tabular-nums tracking-tight"
+          :class="overview.unscoped_active_users > 0 ? 'text-amber-700' : 'text-emerald-700'"
+        >
+          {{ overview.unscoped_active_users }}
+        </p>
+      </div>
 
-      <Card class="!shadow-sm">
-        <template #content>
-          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Active Sessions</p>
-          <p class="text-2xl font-bold text-surface-900 m-0 mt-1">{{ overview.active_sessions }}</p>
-        </template>
-      </Card>
+      <div class="bg-surface-0 px-4 py-3">
+        <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          Active Sessions
+        </p>
+        <p class="m-0 mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
+          {{ overview.active_sessions }}
+        </p>
+      </div>
 
-      <Card class="!shadow-sm">
-        <template #content>
-          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Roles Defined</p>
-          <p class="text-2xl font-bold text-surface-900 m-0 mt-1">{{ overview.total_roles }}</p>
-        </template>
-      </Card>
+      <div class="bg-surface-0 px-4 py-3">
+        <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          Roles Defined
+        </p>
+        <p class="m-0 mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
+          {{ overview.total_roles }}
+        </p>
+      </div>
 
-      <Card class="!shadow-sm">
-        <template #content>
-          <p class="text-xs font-semibold uppercase tracking-wider text-surface-500 m-0">Google SSO Linked</p>
-          <p class="text-2xl font-bold text-surface-900 m-0 mt-1">{{ overview.google_linked_users }}</p>
-        </template>
-      </Card>
-    </div>
+      <div class="bg-surface-0 px-4 py-3">
+        <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          Google SSO Linked
+        </p>
+        <p class="m-0 mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
+          {{ overview.google_linked_users }}
+        </p>
+      </div>
+    </section>
 
     <!-- ── Fail-Closed Alert Banner ────────────────────────────────────────── -->
-    <Message
+    <div
       v-if="overview && overview.unscoped_active_users > 0"
-      severity="warn"
-      :closable="false"
+      class="flex flex-col gap-2 rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
     >
-      <div class="flex flex-col gap-2 w-full">
-        <div class="font-semibold text-sm">
-          {{ overview.unscoped_active_users }} active user(s) have no branch or brokerage scope (fail-closed — they see zero accounts):
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <Button
-            v-for="u in overview.unscoped_user_list"
-            :key="u.id"
-            :label="`Configure ${u.email}`"
-            icon="pi pi-sliders-h"
-            severity="warn"
-            outlined
-            size="small"
-            @click="openAccessForAlertUser(u.id)"
-          />
-        </div>
+      <div class="flex items-center gap-2 font-semibold">
+        <span class="h-1.5 w-1.5 shrink-0 bg-amber-500" />
+        <span>
+          {{ overview.unscoped_active_users }} active user(s) have no branch or brokerage scope
+          (fail-closed — they see zero accounts):
+        </span>
       </div>
-    </Message>
+      <div class="flex flex-wrap gap-2">
+        <Button
+          v-for="u in overview.unscoped_user_list"
+          :key="u.id"
+          :label="`Configure ${u.email}`"
+          icon="pi pi-sliders-h"
+          severity="warn"
+          outlined
+          size="small"
+          @click="openAccessForAlertUser(u.id)"
+        />
+      </div>
+    </div>
 
     <!-- ── Main Tabs ───────────────────────────────────────────────────────── -->
     <Tabs v-model:value="activeTab">
@@ -801,14 +815,15 @@ onMounted(async () => {
       <TabPanels>
         <!-- ── TAB 1: Users & Access Matrix ────────────────────────────────── -->
         <TabPanel value="users">
-          <Card class="mb-4">
-            <template #content>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <div class="space-y-4 pt-2">
+            <section class="im-panel px-4 py-3">
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
                 <IconField class="lg:col-span-2">
                   <InputIcon class="pi pi-search" />
                   <InputText
                     v-model="userSearch"
                     placeholder="Search email or username..."
+                    size="small"
                     class="w-full"
                     @input="
                       userPage = 1;
@@ -823,6 +838,7 @@ onMounted(async () => {
                   option-label="label"
                   option-value="value"
                   placeholder="Visibility Scope"
+                  size="small"
                   class="w-full"
                   @change="
                     userPage = 1;
@@ -840,6 +856,7 @@ onMounted(async () => {
                   option-label="label"
                   option-value="value"
                   placeholder="Status"
+                  size="small"
                   class="w-full"
                   @change="
                     userPage = 1;
@@ -856,6 +873,7 @@ onMounted(async () => {
                   option-label="label"
                   option-value="value"
                   placeholder="Role"
+                  size="small"
                   class="w-full"
                   @change="
                     userPage = 1;
@@ -869,6 +887,7 @@ onMounted(async () => {
                   option-label="name"
                   option-value="id"
                   placeholder="Brokerage"
+                  size="small"
                   show-clear
                   class="w-full"
                   @change="
@@ -877,24 +896,22 @@ onMounted(async () => {
                   "
                 />
               </div>
-            </template>
-          </Card>
+            </section>
 
-          <Card>
-            <template #content>
+            <section class="im-panel overflow-hidden">
               <DataTable :value="users" :loading="loadingUsers" size="small" striped-rows class="w-full">
                 <template #empty>
-                  <div class="text-center py-8 text-surface-400 text-sm">No matching users found.</div>
+                  <div class="py-8 text-center text-sm text-surface-400">No matching users found.</div>
                 </template>
 
                 <Column header="User" class="min-w-48">
                   <template #body="{ data }">
                     <div class="flex items-center gap-2">
                       <div>
-                        <p class="text-sm font-semibold text-surface-900 m-0">
+                        <p class="m-0 text-sm font-semibold text-surface-900">
                           {{ getUserDisplayName(data) }}
                         </p>
-                        <p class="text-xs text-surface-500 m-0">{{ data.email }}</p>
+                        <p class="m-0 text-xs text-surface-500">{{ data.email }}</p>
                       </div>
                     </div>
                   </template>
@@ -903,14 +920,14 @@ onMounted(async () => {
                 <Column header="Effective Scope" class="min-w-48">
                   <template #body="{ data }">
                     <div class="flex flex-col gap-1">
-                      <div class="flex items-center gap-1.5 flex-wrap">
+                      <div class="flex flex-wrap items-center gap-1.5">
                         <Tag
                           :value="data.effective_access.scope_label"
                           :severity="scopeSeverity(data.effective_access.scope)"
                         />
                         <Tag v-if="data.can_manage_branches" value="Branch Mgr" severity="warn" />
                       </div>
-                      <p v-if="data.branch_id || data.brokerage_id" class="text-xs text-surface-500 m-0">
+                      <p v-if="data.branch_id || data.brokerage_id" class="m-0 text-xs text-surface-500">
                         {{ getBranchName(data.branch_id) }}
                         <span v-if="getBrokerageName(data.brokerage_id)">
                           · {{ getBrokerageName(data.brokerage_id) }}
@@ -919,7 +936,7 @@ onMounted(async () => {
                       <p
                         v-for="w in data.effective_access.warnings"
                         :key="w"
-                        class="text-xs text-amber-700 m-0"
+                        class="m-0 text-xs text-amber-700"
                       >
                         <i class="pi pi-exclamation-triangle mr-1" />{{ w }}
                       </p>
@@ -929,14 +946,14 @@ onMounted(async () => {
 
                 <Column header="Roles &amp; Permissions" class="min-w-44">
                   <template #body="{ data }">
-                    <div class="flex flex-wrap gap-1 mb-1">
+                    <div class="mb-1 flex flex-wrap gap-1">
                       <Tag v-if="data.is_admin" value="admin flag" severity="danger" />
                       <Tag v-for="r in data.roles" :key="r.id" :value="r.name" severity="info" />
                       <span v-if="!data.is_admin && !data.roles?.length" class="text-xs text-surface-400">
                         Default Agent
                       </span>
                     </div>
-                    <p class="text-xs text-surface-500 m-0">
+                    <p class="m-0 text-xs tabular-nums text-surface-500">
                       {{ data.effective_access.permissions.length }} effective permission(s)
                     </p>
                   </template>
@@ -944,7 +961,7 @@ onMounted(async () => {
 
                 <Column header="Sessions &amp; Identity" class="w-40">
                   <template #body="{ data }">
-                    <div class="flex items-center gap-1.5 flex-wrap">
+                    <div class="flex flex-wrap items-center gap-1.5">
                       <Tag
                         :value="`${data.active_sessions} session${data.active_sessions === 1 ? '' : 's'}`"
                         :severity="data.active_sessions > 0 ? 'success' : 'secondary'"
@@ -965,12 +982,11 @@ onMounted(async () => {
 
                 <Column header="Actions" class="w-48">
                   <template #body="{ data }">
-                    <div class="flex items-center gap-1 justify-end">
+                    <div class="flex items-center justify-end gap-1">
                       <Button
                         icon="pi pi-sliders-h"
                         severity="primary"
                         text
-                        rounded
                         size="small"
                         v-tooltip.top="'Configure Access'"
                         @click="openAccessDialog(data)"
@@ -979,7 +995,6 @@ onMounted(async () => {
                         icon="pi pi-desktop"
                         severity="secondary"
                         text
-                        rounded
                         size="small"
                         v-tooltip.top="'Sessions / Force Sign-Out'"
                         @click="openSessionsDialog(data)"
@@ -988,7 +1003,6 @@ onMounted(async () => {
                         icon="pi pi-key"
                         severity="secondary"
                         text
-                        rounded
                         size="small"
                         v-tooltip.top="'Reset Password'"
                         @click="openPasswordDialog(data)"
@@ -997,7 +1011,6 @@ onMounted(async () => {
                         icon="pi pi-user-edit"
                         severity="secondary"
                         text
-                        rounded
                         size="small"
                         v-tooltip.top="'Full User Profile'"
                         @click="router.push(`/admin/users/${data.id}/edit`)"
@@ -1006,7 +1019,6 @@ onMounted(async () => {
                         :icon="data.active ? 'pi pi-ban' : 'pi pi-check-circle'"
                         :severity="data.active ? 'danger' : 'success'"
                         text
-                        rounded
                         size="small"
                         v-tooltip.top="data.active ? 'Deactivate User' : 'Reactivate User'"
                         @click="toggleUserActive(data)"
@@ -1016,8 +1028,10 @@ onMounted(async () => {
                 </Column>
               </DataTable>
 
-              <div class="flex items-center justify-between mt-4 pt-3 border-t border-surface-100">
-                <span class="text-sm text-surface-500">
+              <div
+                class="flex items-center justify-between border-t border-surface-200 bg-surface-50 px-4 py-2.5"
+              >
+                <span class="text-xs tabular-nums text-surface-500">
                   Showing {{ users.length }} of {{ totalUsers }} user(s)
                 </span>
                 <Paginator
@@ -1034,22 +1048,24 @@ onMounted(async () => {
                   :rows-per-page-options="[]"
                 />
               </div>
-            </template>
-          </Card>
+            </section>
+          </div>
         </TabPanel>
 
         <!-- ── TAB 2: Roles & Permissions ──────────────────────────────────── -->
         <TabPanel value="roles">
-          <div class="flex items-center justify-between mb-4">
-            <p class="text-sm text-surface-600 m-0">
-              Define reusable permission bundles and assign them to users. Administrators always hold all
-              {{ permissions.length }} permissions.
-            </p>
-            <Button label="Create Role" icon="pi pi-plus" size="small" @click="openCreateRole" />
-          </div>
+          <div class="space-y-4 pt-2">
+            <section class="im-panel overflow-hidden">
+              <div class="im-panel-header">
+                <p class="m-0 text-xs text-surface-500">
+                  Define reusable permission bundles and assign them to users. Administrators always
+                  hold all
+                  <strong class="tabular-nums text-surface-900">{{ permissions.length }}</strong>
+                  permissions.
+                </p>
+                <Button label="Create Role" icon="pi pi-plus" size="small" @click="openCreateRole" />
+              </div>
 
-          <Card>
-            <template #content>
               <DataTable :value="roles" :loading="loadingRoles" size="small" striped-rows class="w-full">
                 <Column header="Role" class="min-w-44">
                   <template #body="{ data }">
@@ -1057,7 +1073,7 @@ onMounted(async () => {
                       <span class="font-semibold text-surface-900">{{ data.name }}</span>
                       <Tag v-if="data.is_system" value="System" severity="danger" />
                     </div>
-                    <p v-if="data.description" class="text-xs text-surface-500 m-0 mt-0.5">
+                    <p v-if="data.description" class="m-0 mt-0.5 text-xs text-surface-500">
                       {{ data.description }}
                     </p>
                   </template>
@@ -1065,7 +1081,7 @@ onMounted(async () => {
 
                 <Column header="Users" class="w-24">
                   <template #body="{ data }">
-                    <Tag :value="String(data.user_count)" severity="secondary" />
+                    <Tag :value="String(data.user_count)" severity="secondary" class="tabular-nums" />
                   </template>
                 </Column>
 
@@ -1092,12 +1108,11 @@ onMounted(async () => {
 
                 <Column header="" class="w-28">
                   <template #body="{ data }">
-                    <div class="flex items-center gap-1 justify-end">
+                    <div class="flex items-center justify-end gap-1">
                       <Button
                         icon="pi pi-pencil"
                         severity="secondary"
                         text
-                        rounded
                         size="small"
                         v-tooltip.top="'Edit Role'"
                         @click="openEditRole(data)"
@@ -1106,7 +1121,6 @@ onMounted(async () => {
                         icon="pi pi-trash"
                         severity="danger"
                         text
-                        rounded
                         size="small"
                         :disabled="data.is_system || data.user_count > 0"
                         v-tooltip.top="
@@ -1122,21 +1136,22 @@ onMounted(async () => {
                   </template>
                 </Column>
               </DataTable>
-            </template>
-          </Card>
+            </section>
+          </div>
         </TabPanel>
 
         <!-- ── TAB 3: IAM Audit Trail ──────────────────────────────────────── -->
         <TabPanel value="audit">
-          <Card class="mb-4">
-            <template #content>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="space-y-4 pt-2">
+            <section class="im-panel px-4 py-3">
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <Select
                   v-model="auditOperationFilter"
                   :options="auditOperationOptions"
                   option-label="label"
                   option-value="value"
                   placeholder="Event Type"
+                  size="small"
                   class="w-full"
                   @change="
                     auditPage = 1;
@@ -1148,6 +1163,7 @@ onMounted(async () => {
                   <InputText
                     v-model="auditOperatorFilter"
                     placeholder="Filter by operator email..."
+                    size="small"
                     class="w-full"
                     @input="
                       auditPage = 1;
@@ -1161,23 +1177,24 @@ onMounted(async () => {
                     icon="pi pi-refresh"
                     severity="secondary"
                     outlined
+                    size="small"
                     @click="loadAuditLogs"
                   />
                 </div>
               </div>
-            </template>
-          </Card>
+            </section>
 
-          <Card>
-            <template #content>
+            <section class="im-panel overflow-hidden">
               <DataTable :value="auditLogs" :loading="loadingAudit" size="small" striped-rows class="w-full">
                 <template #empty>
-                  <div class="text-center py-8 text-surface-400 text-sm">No IAM audit events recorded yet.</div>
+                  <div class="py-8 text-center text-sm text-surface-400">
+                    No IAM audit events recorded yet.
+                  </div>
                 </template>
 
                 <Column header="Timestamp" class="w-44">
                   <template #body="{ data }">
-                    <span class="text-xs text-surface-600">{{
+                    <span class="text-xs tabular-nums text-surface-600">{{
                       data.timestamp ? fmtDateTime(data.timestamp) : "—"
                     }}</span>
                   </template>
@@ -1197,7 +1214,7 @@ onMounted(async () => {
 
                 <Column header="Target" class="w-32">
                   <template #body="{ data }">
-                    <span class="text-xs font-mono text-surface-600">
+                    <span class="text-xs tabular-nums text-surface-600">
                       {{ data.entity_type }}#{{ data.entity_id ?? "—" }}
                     </span>
                   </template>
@@ -1205,16 +1222,18 @@ onMounted(async () => {
 
                 <Column header="Details" class="min-w-64">
                   <template #body="{ data }">
-                    <p v-if="data.note" class="text-xs text-surface-700 m-0">{{ data.note }}</p>
-                    <p class="text-xs font-mono text-surface-500 m-0 mt-0.5 break-all">
+                    <p v-if="data.note" class="m-0 text-xs text-surface-700">{{ data.note }}</p>
+                    <p class="m-0 mt-0.5 break-all text-xs tabular-nums text-surface-500">
                       {{ formatChangesPreview(data.changes) }}
                     </p>
                   </template>
                 </Column>
               </DataTable>
 
-              <div class="flex items-center justify-between mt-4 pt-3 border-t border-surface-100">
-                <span class="text-sm text-surface-500">
+              <div
+                class="flex items-center justify-between border-t border-surface-200 bg-surface-50 px-4 py-2.5"
+              >
+                <span class="text-xs tabular-nums text-surface-500">
                   Showing {{ auditLogs.length }} of {{ totalAuditLogs }} event(s)
                 </span>
                 <Paginator
@@ -1231,8 +1250,8 @@ onMounted(async () => {
                   :rows-per-page-options="[]"
                 />
               </div>
-            </template>
-          </Card>
+            </section>
+          </div>
         </TabPanel>
       </TabPanels>
     </Tabs>
@@ -1249,13 +1268,13 @@ onMounted(async () => {
       <Message :severity="liveEffectivePreview.severity" :closable="false">
         <div>
           <strong class="text-sm">Effective Scope: {{ liveEffectivePreview.label }}</strong>
-          <p class="text-xs m-0 mt-0.5">{{ liveEffectivePreview.detail }}</p>
+          <p class="m-0 mt-0.5 text-xs">{{ liveEffectivePreview.detail }}</p>
         </div>
       </Message>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             User Level
           </label>
           <Select
@@ -1268,7 +1287,7 @@ onMounted(async () => {
         </div>
 
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Roles
           </label>
           <MultiSelect
@@ -1283,7 +1302,7 @@ onMounted(async () => {
         </div>
 
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Brokerage
           </label>
           <Select
@@ -1298,7 +1317,7 @@ onMounted(async () => {
         </div>
 
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Primary Branch
           </label>
           <Select
@@ -1314,7 +1333,7 @@ onMounted(async () => {
       </div>
 
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+        <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Additional Accessible Branches
         </label>
         <MultiSelect
@@ -1332,28 +1351,28 @@ onMounted(async () => {
         </small>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-surface-100">
+      <div class="grid grid-cols-1 gap-3 border-t border-surface-100 pt-2 sm:grid-cols-2">
         <div class="flex items-center gap-2">
           <Checkbox v-model="accessForm.can_view_all_clients" binary input-id="iam-view-all" />
-          <label for="iam-view-all" class="text-sm text-surface-700 cursor-pointer">
+          <label for="iam-view-all" class="cursor-pointer text-sm text-surface-700">
             Can View All Clients (Unrestricted)
           </label>
         </div>
         <div class="flex items-center gap-2">
           <Checkbox v-model="accessForm.can_manage_branches" binary input-id="iam-manage-branches" />
-          <label for="iam-manage-branches" class="text-sm text-surface-700 cursor-pointer">
+          <label for="iam-manage-branches" class="cursor-pointer text-sm text-surface-700">
             Can Manage Branches
           </label>
         </div>
         <div class="flex items-center gap-2">
           <Checkbox v-model="accessForm.is_admin" binary input-id="iam-is-admin" />
-          <label for="iam-is-admin" class="text-sm font-semibold text-surface-800 cursor-pointer">
+          <label for="iam-is-admin" class="cursor-pointer text-sm font-semibold text-surface-800">
             Administrator Privileges
           </label>
         </div>
         <div class="flex items-center gap-2">
           <Checkbox v-model="accessForm.active" binary input-id="iam-active" />
-          <label for="iam-active" class="text-sm text-surface-700 cursor-pointer">
+          <label for="iam-active" class="cursor-pointer text-sm text-surface-700">
             Account Active
           </label>
         </div>
@@ -1361,10 +1380,17 @@ onMounted(async () => {
     </div>
 
     <template #footer>
-      <Button label="Cancel" severity="secondary" outlined @click="accessDialog = false" />
+      <Button
+        label="Cancel"
+        severity="secondary"
+        outlined
+        size="small"
+        @click="accessDialog = false"
+      />
       <Button
         label="Save Access Controls"
         icon="pi pi-check"
+        size="small"
         :loading="savingAccess"
         @click="saveAccessChanges"
       />
@@ -1378,35 +1404,46 @@ onMounted(async () => {
     :header="`Active Sessions — ${sessionsTarget?.email ?? ''}`"
     :style="{ width: '540px' }"
   >
-    <DataTable :value="sessionsList" :loading="loadingSessions" size="small" class="w-full mb-4">
+    <DataTable :value="sessionsList" :loading="loadingSessions" size="small" class="mb-4 w-full">
       <template #empty>
-        <div class="text-center py-6 text-surface-400 text-sm">
+        <div class="py-6 text-center text-sm text-surface-400">
           No active refresh sessions for this user.
         </div>
       </template>
       <Column header="Token ID">
         <template #body="{ data }">
-          <span class="font-mono text-xs">{{ data.jti_prefix }}…</span>
+          <span class="text-xs font-medium tabular-nums text-surface-700">{{ data.jti_prefix }}…</span>
         </template>
       </Column>
       <Column header="Issued">
         <template #body="{ data }">
-          <span class="text-xs">{{ data.issued_at ? fmtDateTime(data.issued_at) : "—" }}</span>
+          <span class="text-xs tabular-nums">{{
+            data.issued_at ? fmtDateTime(data.issued_at) : "—"
+          }}</span>
         </template>
       </Column>
       <Column header="Expires">
         <template #body="{ data }">
-          <span class="text-xs">{{ data.expires_at ? fmtDateTime(data.expires_at) : "—" }}</span>
+          <span class="text-xs tabular-nums">{{
+            data.expires_at ? fmtDateTime(data.expires_at) : "—"
+          }}</span>
         </template>
       </Column>
     </DataTable>
 
     <template #footer>
-      <Button label="Close" severity="secondary" outlined @click="sessionsDialog = false" />
+      <Button
+        label="Close"
+        severity="secondary"
+        outlined
+        size="small"
+        @click="sessionsDialog = false"
+      />
       <Button
         label="Revoke All Sessions"
         icon="pi pi-sign-out"
         severity="danger"
+        size="small"
         :disabled="!sessionsList.length"
         :loading="revokingSessions"
         @click="revokeAllSessions"
@@ -1423,11 +1460,12 @@ onMounted(async () => {
   >
     <div class="flex flex-col gap-3">
       <Message severity="info" :closable="false" class="text-xs">
-        Resetting the password immediately hashes with Argon2 and revokes all active refresh sessions for this user.
+        Resetting the password immediately hashes with Argon2 and revokes all active refresh
+        sessions for this user.
       </Message>
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-          New Password <span class="text-red-500">*</span>
+        <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          New Password <span class="text-red-600">*</span>
         </label>
         <InputText
           v-model="passwordForm.newPassword"
@@ -1437,8 +1475,8 @@ onMounted(async () => {
         />
       </div>
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-          Confirm Password <span class="text-red-500">*</span>
+        <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+          Confirm Password <span class="text-red-600">*</span>
         </label>
         <InputText
           v-model="passwordForm.confirmPassword"
@@ -1447,27 +1485,43 @@ onMounted(async () => {
           class="w-full"
         />
       </div>
-      <ul class="list-none m-0 p-2 rounded bg-surface-50 text-xs space-y-1">
-        <li :class="passwordChecks.length ? 'text-emerald-600' : 'text-surface-500'">
-          <i :class="passwordChecks.length ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'" />At least 12 characters
+      <ul
+        class="m-0 list-none space-y-1 rounded-[2px] border border-surface-200 bg-surface-50 p-2.5 text-xs"
+      >
+        <li :class="passwordChecks.length ? 'text-emerald-700' : 'text-surface-500'">
+          <i :class="passwordChecks.length ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'" />At least 12
+          characters
         </li>
-        <li :class="passwordChecks.upper && passwordChecks.lower ? 'text-emerald-600' : 'text-surface-500'">
-          <i :class="passwordChecks.upper && passwordChecks.lower ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'" />Uppercase and lowercase letters
+        <li
+          :class="passwordChecks.upper && passwordChecks.lower ? 'text-emerald-700' : 'text-surface-500'"
+        >
+          <i
+            :class="passwordChecks.upper && passwordChecks.lower ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'"
+          />Uppercase and lowercase letters
         </li>
-        <li :class="passwordChecks.number ? 'text-emerald-600' : 'text-surface-500'">
-          <i :class="passwordChecks.number ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'" />At least one number
+        <li :class="passwordChecks.number ? 'text-emerald-700' : 'text-surface-500'">
+          <i :class="passwordChecks.number ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'" />At least
+          one number
         </li>
-        <li :class="passwordChecks.match ? 'text-emerald-600' : 'text-surface-500'">
-          <i :class="passwordChecks.match ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'" />Passwords match
+        <li :class="passwordChecks.match ? 'text-emerald-700' : 'text-surface-500'">
+          <i :class="passwordChecks.match ? 'pi pi-check mr-1' : 'pi pi-circle mr-1'" />Passwords
+          match
         </li>
       </ul>
     </div>
 
     <template #footer>
-      <Button label="Cancel" severity="secondary" outlined @click="passwordDialog = false" />
+      <Button
+        label="Cancel"
+        severity="secondary"
+        outlined
+        size="small"
+        @click="passwordDialog = false"
+      />
       <Button
         label="Reset Password"
         icon="pi pi-check"
+        size="small"
         :disabled="!passwordValid"
         :loading="savingPassword"
         @click="submitPasswordReset"
@@ -1484,13 +1538,14 @@ onMounted(async () => {
   >
     <div class="flex flex-col gap-4">
       <Message v-if="editingRole?.is_system" severity="info" :closable="false">
-        The built-in <strong>admin</strong> role cannot be renamed and always holds all permissions. You may update its description.
+        The built-in <strong>admin</strong> role cannot be renamed and always holds all permissions.
+        You may update its description.
       </Message>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-            Role Name <span class="text-red-500">*</span>
+          <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Role Name <span class="text-red-600">*</span>
           </label>
           <InputText
             v-model="roleForm.name"
@@ -1500,7 +1555,7 @@ onMounted(async () => {
           />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+          <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
             Description
           </label>
           <InputText
@@ -1511,14 +1566,16 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="space-y-4 max-h-96 overflow-y-auto pr-1">
+      <div class="max-h-96 space-y-3 overflow-y-auto pr-1">
         <div
           v-for="group in groupedPermissions"
           :key="group.group"
-          class="border border-surface-200 rounded-lg p-3"
+          class="overflow-hidden rounded-[2px] border border-surface-200 bg-surface-0"
         >
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-surface-700">
+          <div
+            class="flex items-center justify-between border-b border-surface-200 bg-surface-50 px-3 py-2"
+          >
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-600">
               {{ group.group }}
             </span>
             <div v-if="!editingRole?.is_system" class="flex items-center gap-2">
@@ -1537,11 +1594,11 @@ onMounted(async () => {
               />
             </div>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 gap-2 p-2.5 md:grid-cols-2">
             <div
               v-for="perm in group.items"
               :key="perm.key"
-              class="flex items-start gap-2 p-1.5 rounded hover:bg-surface-50"
+              class="flex items-start gap-2 rounded p-1.5 hover:bg-surface-50"
             >
               <Checkbox
                 v-model="roleForm.permissions"
@@ -1560,10 +1617,17 @@ onMounted(async () => {
     </div>
 
     <template #footer>
-      <Button label="Cancel" severity="secondary" outlined @click="roleDialog = false" />
+      <Button
+        label="Cancel"
+        severity="secondary"
+        outlined
+        size="small"
+        @click="roleDialog = false"
+      />
       <Button
         :label="editingRole ? 'Save Role' : 'Create Role'"
         icon="pi pi-check"
+        size="small"
         :disabled="!roleForm.name.trim()"
         :loading="savingRole"
         @click="saveRole"

@@ -12,11 +12,11 @@
             <div
               v-for="m in eligibleMembers"
               :key="m.id"
-              class="flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors"
+              class="flex items-center gap-3 px-3 py-2 rounded-[2px] border transition-colors"
               :class="
                 selectedMemberIds.includes(m.id)
                   ? 'border-primary bg-primary/5'
-                  : 'border-surface-200 bg-surface-50 hover:border-surface-300'
+                  : 'border-surface-200 bg-surface-0 hover:border-surface-300'
               "
             >
               <i
@@ -38,8 +38,8 @@
                 v-if="!readonly && !selectedMemberIds.includes(m.id)"
                 icon="pi pi-plus"
                 text
-                rounded
                 size="small"
+                class="h-7! w-7!"
                 v-tooltip.top="'Add as named insured'"
                 @click="toggleMember(m.id)"
               />
@@ -47,8 +47,8 @@
                 v-else-if="!readonly"
                 icon="pi pi-check"
                 text
-                rounded
                 size="small"
+                class="h-7! w-7!"
                 severity="secondary"
                 v-tooltip.top="'Remove'"
                 @click="toggleMember(m.id)"
@@ -396,7 +396,7 @@ defineExpose({ save, draftStartDate });
   min-width: 0;
   gap: 0;
   border: 1px solid var(--p-content-border-color);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--p-content-background);
 }
 .policy-insured-fields,

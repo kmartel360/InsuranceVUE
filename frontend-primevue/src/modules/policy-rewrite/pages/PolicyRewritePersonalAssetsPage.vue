@@ -134,10 +134,10 @@ onActivated(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <header>
-      <h2 class="text-2xl font-bold text-surface-900 m-0">Edit assets</h2>
-      <p class="text-sm text-surface-500 m-0 mt-0.5">
+      <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">Edit assets</h2>
+      <p class="text-xs tabular-nums text-surface-500 m-0 mt-0.5">
         {{
           homeQuote?.policy_number ||
           autoQuote?.policy_number ||
@@ -147,8 +147,8 @@ onActivated(() => {
       </p>
     </header>
     <div v-if="loading" role="status" aria-label="Loading policy assets" class="space-y-4">
-      <Skeleton height="3rem" />
-      <Skeleton height="18rem" />
+      <Skeleton height="3rem" border-radius="2px" />
+      <Skeleton height="18rem" border-radius="2px" />
     </div>
     <div v-else-if="error" class="space-y-3">
       <Message severity="error" :closable="false">{{ error }}</Message>

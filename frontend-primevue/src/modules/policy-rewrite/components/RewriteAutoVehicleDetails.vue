@@ -145,11 +145,11 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
     <div class="grid gap-6 xl:grid-cols-2">
       <div class="flex flex-col gap-5 min-w-0">
         <section v-for="group in vehicleGroups" :key="group.title" :aria-label="group.title">
-          <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
+          <p class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-2">
             {{ group.title }}
           </p>
           <div
-            class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden"
+            class="divide-y divide-surface-100 rounded-[2px] border border-surface-200 overflow-hidden"
           >
             <div
               v-for="row in group.rows"
@@ -158,7 +158,7 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
             >
               <span class="text-surface-700">{{ row.label }}</span>
               <span
-                class="min-w-0 break-words text-right"
+                class="min-w-0 break-words text-right tabular-nums"
                 :class="row.primary ? 'font-semibold text-surface-900' : 'text-surface-700'"
                 >{{ row.value }}</span
               >
@@ -169,11 +169,11 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
           v-if="vehicle.is_commercial && commercialRows.length"
           aria-label="Commercial Details"
         >
-          <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
+          <p class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-2">
             Commercial Details
           </p>
           <div
-            class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden"
+            class="divide-y divide-surface-100 rounded-[2px] border border-surface-200 overflow-hidden"
           >
             <div
               v-for="row in commercialRows"
@@ -181,16 +181,16 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
               class="flex items-center justify-between gap-4 px-4 py-2 bg-surface-0"
             >
               <span class="text-surface-700">{{ row.label }}</span>
-              <span class="text-surface-700">{{ row.value }}</span>
+              <span class="tabular-nums text-surface-700">{{ row.value }}</span>
             </div>
           </div>
         </section>
         <section v-if="hasLienholder" aria-label="Saved lienholder">
-          <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
+          <p class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-2">
             {{ vehicle.ownership === "leased" ? "Lessor" : "Additional Interest / Lienholder" }}
           </p>
           <div
-            class="rounded-lg border border-surface-200 bg-surface-0 px-4 py-3 flex flex-col gap-0.5 break-words"
+            class="rounded-[2px] border border-surface-200 bg-surface-0 px-4 py-3 flex flex-col gap-0.5 break-words"
           >
             <p v-if="vehicle.lienholder_name" class="font-semibold text-surface-900 m-0">
               {{ vehicle.lienholder_name }}
@@ -213,9 +213,11 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
           </div>
         </section>
         <section v-if="vehicle.quoted_premium != null" aria-label="Quoted Premium">
-          <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">Quoted Premium</p>
+          <p class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-2">
+            Quoted Premium
+          </p>
           <div
-            class="rounded-lg border border-surface-200 bg-surface-0 px-4 py-3 font-semibold text-surface-900"
+            class="rounded-[2px] border border-surface-200 bg-surface-0 px-4 py-3 font-semibold tabular-nums text-surface-900"
           >
             {{ formatCurrency(vehicle.quoted_premium) }}
           </div>
@@ -230,11 +232,11 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
           :key="group.title"
         >
           <template v-if="group.rows.length">
-            <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
+            <p class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-2">
               {{ group.title }}
             </p>
             <div
-              class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden"
+              class="divide-y divide-surface-100 rounded-[2px] border border-surface-200 overflow-hidden"
             >
               <div
                 v-for="coverage in group.rows"
@@ -247,7 +249,7 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
                   }}</span>
                   <span
                     v-if="coverage.state === 'included'"
-                    class="font-semibold text-emerald-600 text-right"
+                    class="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 text-right"
                   >
                     Included
                     <template
@@ -294,11 +296,11 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
           </template>
         </section>
         <section v-if="endorsementPackages.length" aria-label="Endorsement Packages">
-          <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
+          <p class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-2">
             Endorsement Packages
           </p>
           <div
-            class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden"
+            class="divide-y divide-surface-100 rounded-[2px] border border-surface-200 overflow-hidden"
           >
             <div
               v-for="pack in endorsementPackages"
@@ -311,7 +313,9 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
                   {{ formatPakItems(pack.items) }}
                 </div>
               </div>
-              <span class="font-semibold text-emerald-600 text-right shrink-0">
+              <span
+                class="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 text-right shrink-0"
+              >
                 Included
                 <template v-if="pack.quoted_premium != null">
                   · {{ formatCurrency(pack.quoted_premium) }}</template
@@ -321,11 +325,13 @@ function structuredNotes(value: string | null | undefined): Record<string, unkno
           </div>
         </section>
         <section v-if="benefits" aria-label="Accident Benefits">
-          <p class="font-semibold text-surface-500 uppercase tracking-wider mb-2">
+          <p class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-2">
             Accident Benefits
           </p>
-          <div class="rounded-lg border border-surface-200 bg-surface-0 px-4 py-3 text-surface-700">
-            <p class="m-0 mb-2">
+          <div
+            class="rounded-[2px] border border-surface-200 bg-surface-0 px-4 py-3 text-surface-700"
+          >
+            <p class="m-0 mb-2 tabular-nums">
               {{
                 benefits.state === "included"
                   ? "Included"

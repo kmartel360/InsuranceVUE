@@ -410,8 +410,8 @@ async function print() {
             :aria-label="`Remove ${section.label} operator ${index + 1}`"
             severity="danger"
             text
-            rounded
             size="small"
+            class="h-7! w-7!"
             @click="removeOperator(section.key, index)"
           />
         </div>
@@ -591,7 +591,9 @@ async function print() {
   padding: 0.75rem;
   min-width: 0;
   border: 1px solid var(--p-surface-200);
-  border-radius: 0.5rem;
+  border-radius: 2px;
+  background: var(--p-content-background);
+  box-shadow: var(--im-panel-shadow);
 }
 .remarks-group legend {
   padding: 0 0.5rem;

@@ -1,9 +1,5 @@
 <template>
-  <div
-    :class="
-      embedded ? 'coverage-grid-embedded' : 'border border-surface-200 rounded-lg overflow-hidden'
-    "
-  >
+  <div :class="embedded ? 'coverage-grid-embedded' : 'im-panel overflow-hidden'">
     <div
       v-if="!embedded || importFile"
       class="flex flex-wrap gap-2 items-center justify-between px-3 py-2.5 bg-surface-50"
@@ -90,7 +86,7 @@
       <!-- Applied quote bar -->
       <div
         v-if="vehicle.class_rating || vehicle.liability_star || vehicle.quoted_premium != null"
-        class="flex flex-wrap items-center gap-4 mb-3 px-3 py-1.5 bg-surface-50 rounded-lg border border-surface-200 text-xs text-surface-700"
+        class="flex flex-wrap items-center gap-4 mb-3 px-3 py-1.5 bg-surface-50 rounded-[2px] border border-surface-200 text-xs tabular-nums text-surface-700"
       >
         <template v-if="vehicle.class_rating || vehicle.liability_star">
           <i class="pi pi-star-fill text-amber-500 text-xs" />
@@ -129,7 +125,7 @@
 
       <!-- Main coverages -->
       <div
-        class="coverage-main-table border border-surface-200 rounded-lg overflow-hidden mb-4 min-w-[620px]"
+        class="coverage-main-table border border-surface-200 rounded-[2px] overflow-hidden mb-4 min-w-[620px]"
       >
         <div
           class="grid grid-cols-[200px_1fr_1fr_80px] gap-0 bg-surface-50 border-b border-surface-200 px-3 py-2"
@@ -294,7 +290,7 @@
 
       <!-- Endorsements -->
       <div
-        class="coverage-endorsements-table border border-surface-200 rounded-lg overflow-hidden min-w-[620px]"
+        class="coverage-endorsements-table border border-surface-200 rounded-[2px] overflow-hidden min-w-[620px]"
       >
         <div class="bg-surface-50 border-b border-surface-200 px-3 py-2">
           <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
@@ -330,7 +326,7 @@
                 !row.is_waived &&
                 packageForCoverage(vehicle.endorsement_packages, row.coverage_code)
               "
-              class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-surface-100 text-surface-600 border border-surface-200"
+              class="inline-flex items-center px-1.5 py-0.5 rounded-[2px] text-[11px] font-semibold bg-surface-100 text-surface-600 border border-surface-200"
             >
               Bundled in
               {{ packageForCoverage(vehicle.endorsement_packages, row.coverage_code)!.code }}
@@ -364,7 +360,7 @@
 
       <!-- Endorsement Packages (PAK) -->
       <div
-        class="coverage-packages-table border border-surface-200 rounded-lg overflow-hidden mt-4 min-w-[620px]"
+        class="coverage-packages-table border border-surface-200 rounded-[2px] overflow-hidden mt-4 min-w-[620px]"
         aria-label="Endorsement packages"
       >
         <div
@@ -418,8 +414,8 @@
               icon="pi pi-times"
               severity="secondary"
               text
-              rounded
               size="small"
+              class="h-7! w-7!"
               :aria-label="`Remove ${pack.code}`"
               @click="removePackage(pack.code)"
             />

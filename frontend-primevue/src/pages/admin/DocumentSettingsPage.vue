@@ -4,7 +4,6 @@ import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 
 import Button from "primevue/button";
-import Card from "primevue/card";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
@@ -184,26 +183,28 @@ onMounted(load);
 
 <template>
   <Toast />
-  <div class="space-y-5">
+  <div class="space-y-4">
     <!-- Header -->
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-2">
-          <Button
-            icon="pi pi-arrow-left"
-            severity="secondary"
-            text
-            rounded
-            size="small"
-            @click="router.push('/admin')"
-          />
-          <h2 class="text-2xl font-bold text-surface-900 m-0">Document Settings</h2>
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <Button
+          icon="pi pi-arrow-left"
+          severity="secondary"
+          outlined
+          size="small"
+          aria-label="Back to admin"
+          @click="router.push('/admin')"
+        />
+        <div class="min-w-0">
+          <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
+            Document Settings
+          </h2>
+          <p class="m-0 mt-0.5 text-sm text-surface-500">
+            Upload limits, auto-generated document category mapping, and file storage directories
+          </p>
         </div>
-        <p class="text-sm text-surface-500 m-0 mt-1 ml-10">
-          Upload limits, auto-generated document category mapping, and file storage directories
-        </p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <Button
           label="Document Categories"
           icon="pi pi-folder"
@@ -221,39 +222,38 @@ onMounted(load);
           @click="router.push('/admin/policy-rewrite/document-templates')"
         />
       </div>
-    </div>
+    </header>
 
     <div v-if="loading" class="space-y-4">
-      <Skeleton height="180px" />
-      <Skeleton height="220px" />
+      <Skeleton height="180px" border-radius="2px" />
+      <Skeleton height="220px" border-radius="2px" />
     </div>
 
     <template v-else>
       <!-- Upload Limits & Category Defaults -->
-      <Card class="!shadow-sm">
-        <template #content>
-          <div class="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 class="text-sm font-semibold text-surface-900 m-0">
-                Upload Limits &amp; Category Mapping
-              </h3>
-              <p class="text-xs text-surface-500 m-0 mt-0.5">
-                Runtime rules applied to uploaded documents, templates, and generated liability slips
-              </p>
-            </div>
-            <Button
-              label="Save Changes"
-              icon="pi pi-check"
-              size="small"
-              :loading="savingGeneral"
-              @click="saveGeneralSettings"
-            />
-          </div>
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Upload Limits &amp; Category Mapping
+          </h3>
+          <Button
+            label="Save Changes"
+            icon="pi pi-check"
+            size="small"
+            :loading="savingGeneral"
+            @click="saveGeneralSettings"
+          />
+        </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="space-y-4 p-4">
+          <p class="m-0 text-xs text-surface-500">
+            Runtime rules applied to uploaded documents, templates, and generated liability slips
+          </p>
+
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <label
-                class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
               >
                 Max Upload Size (MB)
               </label>
@@ -263,16 +263,17 @@ onMounted(load);
                 :max="100"
                 suffix=" MB"
                 show-buttons
+                size="small"
                 class="w-full"
               />
-              <p class="text-xs text-surface-500 m-0 mt-1.5">
+              <p class="m-0 mt-1.5 text-xs text-surface-500">
                 Applies to client document uploads and .docx template uploads (1–100 MB).
               </p>
             </div>
 
             <div>
               <label
-                class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
               >
                 Auto Liability Slip Category
               </label>
@@ -280,116 +281,120 @@ onMounted(load);
                 v-model="liabilitySlipCategory"
                 :options="categoryOptions"
                 editable
+                size="small"
                 placeholder="Select or enter category name"
                 class="w-full"
               />
-              <p class="text-xs text-surface-500 m-0 mt-1.5">
+              <p class="m-0 mt-1.5 text-xs text-surface-500">
                 Document category assigned automatically when generating Auto liability slips.
               </p>
             </div>
           </div>
-        </template>
-      </Card>
+        </div>
+      </section>
 
       <!-- Storage Paths (Locked by Default) -->
-      <Card class="!shadow-sm">
-        <template #content>
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div class="flex items-center gap-2">
-              <i class="pi pi-folder-open text-surface-500 text-sm" />
-              <span class="text-sm font-semibold text-surface-900">File Storage Paths</span>
-              <Tag
-                :value="pathsUnlocked ? 'Unlocked' : 'Locked'"
-                :severity="pathsUnlocked ? 'warn' : 'secondary'"
-                :icon="pathsUnlocked ? 'pi pi-lock-open' : 'pi pi-lock'"
-              />
-            </div>
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <div class="flex items-center gap-2">
+            <i class="pi pi-folder-open text-xs text-surface-500" />
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              File Storage Paths
+            </h3>
+            <Tag
+              :value="pathsUnlocked ? 'Unlocked' : 'Locked'"
+              :severity="pathsUnlocked ? 'warn' : 'secondary'"
+              :icon="pathsUnlocked ? 'pi pi-lock-open' : 'pi pi-lock'"
+            />
+          </div>
 
+          <Button
+            v-if="!pathsUnlocked"
+            label="Unlock Storage Paths"
+            icon="pi pi-lock-open"
+            severity="secondary"
+            outlined
+            size="small"
+            @click="pathsUnlocked = true"
+          />
+          <div v-else class="flex items-center gap-2">
             <Button
-              v-if="!pathsUnlocked"
-              label="Unlock Storage Paths"
-              icon="pi pi-lock-open"
+              label="Cancel"
               severity="secondary"
               outlined
               size="small"
-              @click="pathsUnlocked = true"
+              :disabled="savingPaths"
+              @click="cancelPathEdit"
             />
-            <div v-else class="flex items-center gap-2">
-              <Button
-                label="Cancel"
-                severity="secondary"
-                outlined
-                size="small"
-                :disabled="savingPaths"
-                @click="cancelPathEdit"
-              />
-              <Button
-                label="Save Paths"
-                icon="pi pi-check"
-                severity="warn"
-                size="small"
-                :loading="savingPaths"
-                @click="saveStoragePaths"
-              />
-            </div>
+            <Button
+              label="Save Paths"
+              icon="pi pi-check"
+              severity="warn"
+              size="small"
+              :loading="savingPaths"
+              @click="saveStoragePaths"
+            />
           </div>
+        </div>
 
-          <Message v-if="pathsUnlocked" severity="warn" :closable="false" class="mb-4 text-xs">
+        <div class="space-y-4 p-4">
+          <Message v-if="pathsUnlocked" severity="warn" :closable="false" class="text-xs">
             Changing storage paths in production without matching container volume mounts or moving
             existing files can break document downloads. Verify paths before saving.
           </Message>
 
-          <div class="space-y-4">
-            <div>
-              <label
-                class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >
-                Client Document Storage Path
-              </label>
-              <InputText
-                v-model="pathDraft.client_storage_path"
-                :disabled="!pathsUnlocked"
-                class="w-full font-mono text-sm"
-              />
-              <p class="text-xs text-surface-500 m-0 mt-1">
-                Root directory where client uploads and generated policy PDFs are stored.
-              </p>
-            </div>
-
-            <div>
-              <label
-                class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >
-                Template Storage Path
-              </label>
-              <InputText
-                v-model="pathDraft.template_storage_path"
-                :disabled="!pathsUnlocked"
-                class="w-full font-mono text-sm"
-              />
-              <p class="text-xs text-surface-500 m-0 mt-1">
-                Root directory where uploaded .docx general and policy templates are stored.
-              </p>
-            </div>
-
-            <div>
-              <label
-                class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-              >
-                Generated Output Fallback Path
-              </label>
-              <InputText
-                v-model="pathDraft.generated_output_path"
-                :disabled="!pathsUnlocked"
-                class="w-full font-mono text-sm"
-              />
-              <p class="text-xs text-surface-500 m-0 mt-1">
-                Output folder for template-generated documents that have no associated client.
-              </p>
-            </div>
+          <div>
+            <label
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >
+              Client Document Storage Path
+            </label>
+            <InputText
+              v-model="pathDraft.client_storage_path"
+              :disabled="!pathsUnlocked"
+              size="small"
+              class="w-full tabular-nums text-sm"
+            />
+            <p class="m-0 mt-1 text-xs text-surface-500">
+              Root directory where client uploads and generated policy PDFs are stored.
+            </p>
           </div>
-        </template>
-      </Card>
+
+          <div>
+            <label
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >
+              Template Storage Path
+            </label>
+            <InputText
+              v-model="pathDraft.template_storage_path"
+              :disabled="!pathsUnlocked"
+              size="small"
+              class="w-full tabular-nums text-sm"
+            />
+            <p class="m-0 mt-1 text-xs text-surface-500">
+              Root directory where uploaded .docx general and policy templates are stored.
+            </p>
+          </div>
+
+          <div>
+            <label
+              class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >
+              Generated Output Fallback Path
+            </label>
+            <InputText
+              v-model="pathDraft.generated_output_path"
+              :disabled="!pathsUnlocked"
+              size="small"
+              class="w-full tabular-nums text-sm"
+            />
+            <p class="m-0 mt-1 text-xs text-surface-500">
+              Output folder for template-generated documents that have no associated client.
+            </p>
+          </div>
+        </div>
+      </section>
     </template>
   </div>
 </template>

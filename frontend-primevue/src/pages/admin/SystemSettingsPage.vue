@@ -4,7 +4,6 @@ import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 
 import Button from "primevue/button";
-import Card from "primevue/card";
 import Message from "primevue/message";
 import Select from "primevue/select";
 import Skeleton from "primevue/skeleton";
@@ -154,24 +153,24 @@ onMounted(load);
 
 <template>
   <Toast />
-  <div class="space-y-5">
+  <div class="space-y-4">
     <!-- Header -->
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-2">
-          <Button
-            icon="pi pi-arrow-left"
-            severity="secondary"
-            text
-            rounded
-            size="small"
-            @click="router.push('/admin')"
-          />
-          <h2 class="text-2xl font-bold text-surface-900 m-0">System Settings</h2>
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <Button
+          icon="pi pi-arrow-left"
+          severity="secondary"
+          outlined
+          size="small"
+          aria-label="Back to admin"
+          @click="router.push('/admin')"
+        />
+        <div class="min-w-0">
+          <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">System Settings</h2>
+          <p class="m-0 mt-0.5 text-sm text-surface-500">
+            Application-wide defaults, safety controls, and runtime environment status
+          </p>
         </div>
-        <p class="text-sm text-surface-500 m-0 mt-1 ml-10">
-          Application-wide defaults, safety controls, and runtime environment status
-        </p>
       </div>
       <Button
         label="Document Settings"
@@ -181,39 +180,42 @@ onMounted(load);
         size="small"
         @click="router.push('/admin/document-settings')"
       />
-    </div>
+    </header>
 
     <div v-if="loading" class="space-y-4">
-      <Skeleton height="150px" />
-      <Skeleton height="150px" />
-      <Skeleton height="200px" />
+      <Skeleton height="150px" border-radius="2px" />
+      <Skeleton height="150px" border-radius="2px" />
+      <Skeleton height="200px" border-radius="2px" />
     </div>
 
     <template v-else>
       <!-- General Settings -->
-      <Card class="!shadow-sm">
-        <template #content>
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div>
-              <h3 class="text-sm font-semibold text-surface-900 m-0">General</h3>
-              <p class="text-xs text-surface-500 m-0 mt-0.5">
-                Brokerage-wide display timezone used across all users and generated documents
-              </p>
-            </div>
-            <Button
-              label="Save Timezone"
-              icon="pi pi-check"
-              size="small"
-              :disabled="!timezoneDirty"
-              :loading="savingTimezone"
-              @click="saveTimezone"
-            />
+      <section class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <div class="min-w-0">
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              General
+            </h3>
           </div>
+          <Button
+            label="Save Timezone"
+            icon="pi pi-check"
+            size="small"
+            :disabled="!timezoneDirty"
+            :loading="savingTimezone"
+            @click="saveTimezone"
+          />
+        </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+        <div class="space-y-4 p-4">
+          <p class="m-0 text-xs text-surface-500">
+            Brokerage-wide display timezone used across all users and generated documents
+          </p>
+
+          <div class="grid grid-cols-1 items-end gap-4 md:grid-cols-2">
             <div>
               <label
-                class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
               >
                 Display Timezone
               </label>
@@ -223,40 +225,47 @@ onMounted(load);
                 option-label="label"
                 option-value="value"
                 filter
+                size="small"
                 class="w-full"
               />
             </div>
-            <div class="p-3 rounded-lg border border-surface-200 bg-surface-50/70">
-              <span class="text-xs text-surface-500 uppercase tracking-wider block">
+            <div class="rounded-[2px] border border-surface-200 bg-surface-50 px-3.5 py-2.5">
+              <span
+                class="block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >
                 Current Time Preview
               </span>
-              <span class="text-sm font-semibold text-surface-900">{{ timezonePreview }}</span>
+              <span class="text-sm font-semibold tabular-nums text-surface-900">{{
+                timezonePreview
+              }}</span>
             </div>
           </div>
-        </template>
-      </Card>
+        </div>
+      </section>
 
       <!-- Testing & Safety -->
-      <Card v-if="testResetSetting" class="!shadow-sm">
-        <template #content>
+      <section v-if="testResetSetting" class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <div class="flex items-center gap-2">
+            <i class="pi pi-exclamation-triangle text-xs text-amber-600" />
+            <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+              Testing &amp; Safety
+            </h3>
+          </div>
+          <Tag
+            :value="testResetEnabled ? 'Enabled' : 'Disabled'"
+            :severity="testResetEnabled ? 'danger' : 'secondary'"
+          />
+        </div>
+
+        <div class="p-4">
           <div class="flex flex-wrap items-start justify-between gap-4">
-            <div class="flex-1 min-w-[240px]">
-              <div class="flex items-center gap-2 mb-1">
-                <i class="pi pi-exclamation-triangle text-amber-600 text-sm" />
-                <h3 class="text-sm font-semibold text-surface-900 m-0">
-                  Allow Test Account Reset
-                </h3>
-                <Tag
-                  :value="testResetEnabled ? 'Enabled' : 'Disabled'"
-                  :severity="testResetEnabled ? 'danger' : 'secondary'"
-                />
-              </div>
-              <p class="text-xs text-surface-600 m-0">
+            <div class="min-w-[240px] flex-1">
+              <p class="m-0 text-sm font-semibold text-surface-900">Allow Test Account Reset</p>
+              <p class="m-0 mt-1 text-xs text-surface-600">
                 Allows administrators to mark fake test accounts and permanently wipe them via the
-                <strong>Reset test account</strong> action inside an Account's header menu (<code
-                  class="text-[11px]"
-                  >...</code
-                >). Keep disabled outside testing.
+                <strong>Reset test account</strong> action inside an Account's header menu (⋯). Keep
+                disabled outside testing.
               </p>
             </div>
             <ToggleSwitch
@@ -270,27 +279,26 @@ onMounted(load);
             Test account deletion is currently enabled. Remember to switch this back off after
             finishing QA cleanup.
           </Message>
-        </template>
-      </Card>
+        </div>
+      </section>
 
       <!-- System & Integration Status (Read-Only) -->
-      <Card v-if="status" class="!shadow-sm">
-        <template #content>
-          <div class="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 class="text-sm font-semibold text-surface-900 m-0">
-                System &amp; Integration Status
-              </h3>
-              <p class="text-xs text-surface-500 m-0 mt-0.5">
-                Read-only operational overview of hardcoded security limits and connected services
-              </p>
-            </div>
-            <Tag :value="status.environment" severity="secondary" />
-          </div>
+      <section v-if="status" class="im-panel overflow-hidden">
+        <div class="im-panel-header">
+          <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            System &amp; Integration Status
+          </h3>
+          <Tag :value="status.environment" severity="secondary" />
+        </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-            <div class="p-3.5 rounded-lg border border-surface-200 bg-surface-50/50 space-y-2">
-              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+        <div class="space-y-4 p-4">
+          <p class="m-0 text-xs text-surface-500">
+            Read-only operational overview of hardcoded security limits and connected services
+          </p>
+
+          <div class="grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
+            <div class="space-y-2 rounded-[2px] border border-surface-200 bg-surface-50 p-3.5">
+              <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                 Authentication &amp; Token Policy
               </p>
               <div class="flex flex-wrap gap-1.5">
@@ -301,15 +309,15 @@ onMounted(load);
                   :severity="provider.enabled ? 'success' : 'secondary'"
                 />
               </div>
-              <p class="text-xs text-surface-600 m-0 pt-1">
+              <p class="m-0 pt-1 text-xs tabular-nums text-surface-600">
                 Access token: <strong>{{ status.token_policy.access_token_hours }}h</strong> ·
                 Refresh rotation: <strong>{{ status.token_policy.refresh_token_days }}d</strong> ·
                 Password reset: <strong>{{ status.token_policy.password_reset_hours }}h</strong>
               </p>
             </div>
 
-            <div class="p-3.5 rounded-lg border border-surface-200 bg-surface-50/50 space-y-2">
-              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+            <div class="space-y-2 rounded-[2px] border border-surface-200 bg-surface-50 p-3.5">
+              <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
                 External Integrations
               </p>
               <div class="flex flex-wrap gap-1.5">
@@ -348,21 +356,21 @@ onMounted(load);
               </div>
               <p
                 v-if="status.redis.configured && status.redis.connected && status.redis.server_version"
-                class="text-xs text-surface-600 m-0"
+                class="m-0 text-xs tabular-nums text-surface-600"
               >
                 Redis server v{{ status.redis.server_version }}
               </p>
               <p
                 v-else-if="status.redis.configured && !status.redis.connected && status.redis.error"
-                class="text-xs text-red-600 m-0"
+                class="m-0 text-xs text-red-600"
               >
                 Redis error: {{ status.redis.error }}
               </p>
-              <p class="text-xs text-surface-500 m-0 pt-1">
+              <p class="m-0 pt-1 text-xs text-surface-500">
                 Document upload limits and storage paths are managed under
                 <button
                   type="button"
-                  class="text-primary underline bg-transparent border-none p-0 cursor-pointer text-xs"
+                  class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
                   @click="router.push('/admin/document-settings')"
                 >
                   Templates &amp; Documents → Document Settings</button
@@ -370,8 +378,8 @@ onMounted(load);
               </p>
             </div>
           </div>
-        </template>
-      </Card>
+        </div>
+      </section>
     </template>
   </div>
 </template>
