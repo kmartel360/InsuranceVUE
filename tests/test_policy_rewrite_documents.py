@@ -1534,7 +1534,6 @@ def test_long_template_names_and_policy_numbers_keep_stored_filenames_valid(
 
 
 @pytest.mark.parametrize("count", [1, 4, 5, 12])
-@pytest.mark.skipif(shutil.which("pdftk") is None, reason="Requires production pdftk renderer")
 def test_liability_slips_flatten_and_paginate_every_selected_vehicle(tmp_path, count):
     values = [{
         "insurance_company": "EXAMPLE NORTHERN GENERAL INSURANCE COMPANY OF CANADA",
