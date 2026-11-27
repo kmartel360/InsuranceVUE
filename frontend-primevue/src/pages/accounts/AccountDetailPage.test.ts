@@ -5,6 +5,8 @@ import AccountDetailPage from "./AccountDetailPage.vue";
 import TestAccountResetDialog from "@/components/accounts/TestAccountResetDialog.vue";
 import AccountDetailRedesigned from "@/components/accounts/AccountDetailRedesigned.vue";
 import AccountDetailDossierSquare from "@/components/accounts/AccountDetailDossierSquare.vue";
+import AccountDetailWorkbench from "@/components/accounts/AccountDetailWorkbench.vue";
+import AccountDetailClassicV2 from "@/components/accounts/AccountDetailClassicV2.vue";
 import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
 
 const mocks = vi.hoisted(() => ({
@@ -163,7 +165,7 @@ it("renders the redesigned account layout directly without the deprecated Classi
   expect(component.findComponent({ name: "ClientPoliciesTab" }).exists()).toBe(false);
 });
 
-it("toggles between Layout A (Current) and Layout B (Square Dossier) and persists selection", async () => {
+it("toggles across Layout A, B, C (3-Zone Workbench), and D (Classic v2.0) and persists selection", async () => {
   const records = [rewriteRecord(2, "issued", "confirmed")];
   const component = await open(true, records);
 
@@ -171,17 +173,46 @@ it("toggles between Layout A (Current) and Layout B (Square Dossier) and persist
   expect(switcher.exists()).toBe(true);
   expect(component.findComponent(AccountDetailRedesigned).exists()).toBe(true);
   expect(component.findComponent(AccountDetailDossierSquare).exists()).toBe(false);
+  expect(component.findComponent(AccountDetailWorkbench).exists()).toBe(false);
+  expect(component.findComponent(AccountDetailClassicV2).exists()).toBe(false);
 
   const btnB = switcher.findAll("button").find((b) => b.text().includes("Square Dossier"))!;
   await btnB.trigger("click");
   await flushPromises();
 
   expect(localStorage.getItem("account_detail_ab_layout")).toBe("b");
-  expect(component.findComponent(AccountDetailRedesigned).exists()).toBe(false);
-  const square = component.findComponent(AccountDetailDossierSquare);
-  expect(square.exists()).toBe(true);
-  expect(square.props()).toMatchObject({
+  expect(component.findComponent(AccountDetailDossierSquare).exists()).toBe(true);
+  expect(component.findComponent(AccountDetailDossierSquare).props()).toMatchObject({
     customerCode: "123456",
+    issuedRewritePolicies: records,
+  });
+
+  const btnC = switcher.findAll("button").find((b) => b.text().includes("3-Zone Workbench"))!;
+  await btnC.trigger("click");
+  await flushPromises();
+
+  expect(localStorage.getItem("account_detail_ab_layout")).toBe("c");
+  const workbench = component.findComponent(AccountDetailWorkbench);
+  expect(workbench.exists()).toBe(true);
+  expect(workbench.props()).toMatchObject({
+    customerCode: "123456",
+    issuedRewritePolicies: records,
+  });
+
+  // Switching away from Workbench while on "household" normalizes activeTab back to "policies"
+  workbench.vm.$emit("update:activeTab", "household");
+  await flushPromises();
+
+  const btnD = switcher.findAll("button").find((b) => b.text().includes("Classic v2.0"))!;
+  await btnD.trigger("click");
+  await flushPromises();
+
+  expect(localStorage.getItem("account_detail_ab_layout")).toBe("d");
+  const classicV2 = component.findComponent(AccountDetailClassicV2);
+  expect(classicV2.exists()).toBe(true);
+  expect(classicV2.props()).toMatchObject({
+    customerCode: "123456",
+    activeTab: "policies",
     issuedRewritePolicies: records,
   });
 });

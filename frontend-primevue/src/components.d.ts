@@ -12,8 +12,10 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     Accordion: typeof import('primevue/accordion')['default']
+    AccountDetailClassicV2: typeof import('./components/accounts/AccountDetailClassicV2.vue')['default']
     AccountDetailDossierSquare: typeof import('./components/accounts/AccountDetailDossierSquare.vue')['default']
     AccountDetailRedesigned: typeof import('./components/accounts/AccountDetailRedesigned.vue')['default']
+    AccountDetailWorkbench: typeof import('./components/accounts/AccountDetailWorkbench.vue')['default']
     AccountMembersRail: typeof import('./components/accounts/AccountMembersRail.vue')['default']
     ActivityDialog: typeof import('./components/ActivityDialog.vue')['default']
     AddressAutocomplete: typeof import('./components/ui/AddressAutocomplete.vue')['default']
