@@ -10,6 +10,7 @@ import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 import models
 from app.config import get_config
@@ -137,7 +138,15 @@ async def get_optional_current_user(
     request: Request,
     session: Session = Depends(get_db),
 ) -> models.User | None:
-    return resolve_user_from_request(request, session)
+    user = await run_in_threadpool(resolve_user_from_request, request, session)
+    if user is not None:
+        bind_actor(
+            user.id,
+            user.email,
+            brokerage_id=user.brokerage_id,
+            branch_id=user.branch_id,
+        )
+    return user
 
 
 async def get_current_user(
@@ -149,9 +158,11 @@ async def get_current_user(
     Defined as ``async def`` so ``bind_actor()`` writes to the request's asyncio
     task ``contextvars.Context``—ensuring downstream sync route handlers (run in
     Starlette's threadpool), ``AuditLog.operator``, and the outer ``http.request``
-    access log all inherit ``user_id`` and ``user_email``.
+    access log all inherit ``user_id`` and ``user_email``. Synchronous DB lookups
+    run in Starlette's threadpool so waiting on the SQLAlchemy ``QueuePool`` can
+    never block the event loop and deadlock in-flight ``get_db()`` teardowns.
     """
-    user = resolve_user_from_request(request, session)
+    user = await run_in_threadpool(resolve_user_from_request, request, session)
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -161,6 +172,12 @@ async def get_current_user(
                 "message": "Authentication required.",
             },
         )
+    bind_actor(
+        user.id,
+        user.email,
+        brokerage_id=user.brokerage_id,
+        branch_id=user.branch_id,
+    )
     return user
 
 

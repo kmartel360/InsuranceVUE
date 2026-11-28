@@ -193,3 +193,57 @@ def test_api_route_with_bearer_token_succeeds(asgi_client, auth_headers):
 def test_api_route_with_garbage_token_is_rejected(asgi_client):
     resp = asgi_client.get("/api/document-templates", headers={"Authorization": "Bearer not-a-real-token"})
     assert resp.status_code == 401
+
+
+def test_get_current_user_offloads_db_lookup_off_event_loop(monkeypatch, db, test_user):
+    """Regression: get_current_user must run sync DB queries off the asyncio event loop.
+
+    Running resolve_user_from_request synchronously on the event loop deadlocks
+    the SQLAlchemy QueuePool when > (pool_size + max_overflow) concurrent
+    requests arrive because waiting requests block get_db() teardowns.
+    """
+    import asyncio
+    import threading
+    from starlette.requests import Request
+    from app.extensions import db
+    from app.fastapi_deps import get_current_user
+    from app.observability import get_actor_email, get_actor_id
+    from app.services.auth.auth_service import generate_access_token
+
+    token = generate_access_token(test_user)
+    event_loop_thread_id = threading.get_ident()
+    resolver_thread_ids: list[int] = []
+
+    import app.fastapi_deps as deps_mod
+
+    original_resolve = deps_mod.resolve_user_from_request
+
+    def _spied_resolve(request, session):
+        resolver_thread_ids.append(threading.get_ident())
+        return original_resolve(request, session)
+
+    monkeypatch.setattr(deps_mod, "resolve_user_from_request", _spied_resolve)
+
+    async def _run():
+        nonlocal event_loop_thread_id
+        event_loop_thread_id = threading.get_ident()
+        scope = {
+            "type": "http",
+            "method": "GET",
+            "path": "/api/auth/verify",
+            "headers": [(b"authorization", f"Bearer {token}".encode())],
+            "query_string": b"",
+        }
+        request = Request(scope)
+        with db.session_scope() as session:
+            user = await get_current_user(request, session)
+            return user.id, get_actor_id(), get_actor_email()
+
+    resolved_user_id, actor_id, actor_email = asyncio.run(_run())
+    assert resolved_user_id == test_user.id
+    assert resolver_thread_ids, "resolve_user_from_request was not invoked"
+    assert resolver_thread_ids[0] != event_loop_thread_id, (
+        "resolve_user_from_request ran directly on the asyncio event loop thread!"
+    )
+    assert actor_id == test_user.id
+    assert actor_email == test_user.email

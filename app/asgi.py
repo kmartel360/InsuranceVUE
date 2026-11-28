@@ -23,6 +23,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy.orm.exc import StaleDataError
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -215,9 +216,12 @@ def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
             if request.method == "OPTIONS" and request.url.path.startswith("/api/"):
                 response = _preflight_response(request, fastapi_app.state.cors_origins)
             elif request.url.path in _DOCS_PATHS:
-                with db.session_scope() as session:
-                    user = resolve_user_from_request(request, session)
-                    allowed = is_admin_user(user)
+                def _check_docs_admin() -> bool:
+                    with db.session_scope() as session:
+                        user = resolve_user_from_request(request, session)
+                        return is_admin_user(user)
+
+                allowed = await run_in_threadpool(_check_docs_admin)
                 if not allowed:
                     response = JSONResponse(
                         {"error": "Admin authentication required to view API docs"},

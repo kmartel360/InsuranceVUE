@@ -9,6 +9,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request, Response
 from fastapi.routing import APIRoute
+from starlette.concurrency import run_in_threadpool
 
 from app.config import is_development_env, is_testing_env
 from app.extensions import db
@@ -88,7 +89,8 @@ class AuditedAPIRoute(APIRoute):
             response = await original(request)
             apply_security_headers(request, response)
             apply_cors_headers(request, response, request.app.state.cors_origins)
-            _log_fastapi_mutation(request, response.status_code)
+            if request.method not in _SAFE_METHODS and request.url.path.startswith("/api/"):
+                await run_in_threadpool(_log_fastapi_mutation, request, response.status_code)
             return response
 
         return custom_route_handler

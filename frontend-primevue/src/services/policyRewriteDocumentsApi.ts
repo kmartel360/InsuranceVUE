@@ -201,7 +201,6 @@ export type RewriteCommercialLiabilityCertPayload = {
   certificate_holder_id: number;
   additional_insured_id?: number | null;
   additional_insured_same_as_holder?: boolean;
-  description_of_operations?: string | null;
   description_line1?: string | null;
   description_line2?: string | null;
   cancellation_notice_days?: string | number | null;

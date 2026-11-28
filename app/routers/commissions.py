@@ -88,7 +88,7 @@ def _can_manage_adjustments(user: models.User) -> bool:
     )
 
 
-async def _require_adjustment_manager(
+def _require_adjustment_manager(
     user: models.User = Depends(get_current_user),
 ) -> models.User:
     if _can_manage_adjustments(user):

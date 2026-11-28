@@ -110,7 +110,6 @@ describe("commercial-liability-certificate generation", () => {
       certificate_holder_id: 42,
       additional_insured_same_as_holder: true,
       additional_insured_id: null,
-      description_of_operations: null,
       description_line1: null,
       description_line2: null,
       cancellation_notice_days: null,

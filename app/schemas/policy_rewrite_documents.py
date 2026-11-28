@@ -281,7 +281,6 @@ class RewriteCommercialLiabilityCertGenerateRequest(StrictModel):
     certificate_holder_id: PositiveStrictInt
     additional_insured_id: PositiveStrictInt | None = None
     additional_insured_same_as_holder: bool = False
-    description_of_operations: str | None = Field(default=None, max_length=500)
     description_line1: str | None = Field(default=None, max_length=500)
     description_line2: str | None = Field(default=None, max_length=500)
     cancellation_notice_days: str | int | None = None

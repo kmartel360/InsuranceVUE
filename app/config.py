@@ -29,7 +29,9 @@ def is_development_env() -> bool:
 
 
 def is_testing_env() -> bool:
-    """Return True when running under automated tests."""
+    """Return True when running under automated tests unless APP_ENV explicitly forces production."""
+    if (os.getenv("APP_ENV") or "").strip().lower() == "production":
+        return False
     return (
         get_app_env() == "testing"
         or bool(os.getenv("PYTEST_CURRENT_TEST"))

@@ -49,7 +49,6 @@ const saved = ref<RewriteGeneratedDocument | null>(null);
 const certificateHolder = ref<AdditionalInterest | null>(null);
 const additionalInsuredSame = ref(false);
 const additionalInsured = ref<AdditionalInterest | null>(null);
-const descriptionOfOperations = ref("");
 const descriptionLine1 = ref("");
 const descriptionLine2 = ref("");
 const cancellationNoticeDays = ref("");
@@ -81,7 +80,6 @@ function resetForm() {
   certificateHolder.value = null;
   additionalInsuredSame.value = false;
   additionalInsured.value = null;
-  descriptionOfOperations.value = "";
   descriptionLine1.value = "";
   descriptionLine2.value = "";
   cancellationNoticeDays.value = "";
@@ -186,7 +184,6 @@ async function generate() {
       additional_insured_id: additionalInsuredSame.value
         ? null
         : (additionalInsured.value?.id ?? null),
-      description_of_operations: descriptionOfOperations.value.trim() || null,
       description_line1: descriptionLine1.value.trim() || null,
       description_line2: descriptionLine2.value.trim() || null,
       cancellation_notice_days: cancellationNoticeDays.value.trim() || null,
@@ -315,26 +312,10 @@ async function generate() {
         <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
           <div class="md:col-span-6">
             <label
-              :for="`${id}-desc-ops`"
-              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
-            >
-              3. Description of Operations (Optional Override)
-            </label>
-            <InputText
-              :id="`${id}-desc-ops`"
-              v-model="descriptionOfOperations"
-              placeholder="Leave blank to use saved policy Description of Operations"
-              class="w-full"
-              size="small"
-              :disabled="submitting"
-            />
-          </div>
-          <div class="md:col-span-6">
-            <label
               :for="`${id}-desc-1`"
               class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
             >
-              Certificate Description — Line 1 (Optional)
+              3. Certificate Description — Line 2 (Optional)
             </label>
             <InputText
               :id="`${id}-desc-1`"
@@ -344,13 +325,16 @@ async function generate() {
               size="small"
               :disabled="submitting"
             />
+            <p class="m-0 mt-1 text-xs text-surface-500">
+              Line 1 is always populated directly from the saved policy Description of Operations.
+            </p>
           </div>
           <div class="md:col-span-4">
             <label
               :for="`${id}-desc-2`"
               class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
             >
-              Certificate Description — Line 2 (Optional)
+              Certificate Description — Line 3 (Optional)
             </label>
             <InputText
               :id="`${id}-desc-2`"

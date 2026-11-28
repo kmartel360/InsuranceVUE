@@ -133,7 +133,6 @@ def build_commercial_liability_cert_payload(
     *,
     certificate_holder: dict[str, Any] | None = None,
     additional_insured: dict[str, Any] | None = None,
-    description_of_operations: str | None = None,
     description_line1: str | None = None,
     description_line2: str | None = None,
     cancellation_notice_days: str | int | None = None,
@@ -149,7 +148,6 @@ def build_commercial_liability_cert_payload(
     branch = addresses.get("branch") or {}
     contract = data.get("contract") or {}
     liability = contract.get("liability") or {}
-    operations = contract.get("operations") or {}
     liab_options = liability.get("options") or {}
     liab_covs = liability.get("coverages") or {}
     auto_ins = liability.get("auto_insurance") or {}
@@ -169,11 +167,8 @@ def build_commercial_liability_cert_payload(
         p for p in (_clean(branch.get("city")), _clean(branch.get("province")).upper()) if p
     )
 
-    desc_ops = (
-        _clean(description_of_operations)
-        if description_of_operations is not None and _clean(description_of_operations)
-        else _clean(liability.get("description_of_operations")) or _clean(operations.get("description"))
-    )
+    # Line 1 of Box 3 always reflects the saved policy's liability Description of Operations (even if blank).
+    desc_ops = _clean(liability.get("description_of_operations"))
 
     liab_types = set(liability.get("commercial_liability_type") or [])
     broker_name = _clean(policy.get("broker_name"))
@@ -552,7 +547,6 @@ def generate_commercial_liability_cert(
     certificate_holder_id: int,
     additional_insured_id: int | None = None,
     additional_insured_same_as_holder: bool = False,
-    description_of_operations: str | None = None,
     description_line1: str | None = None,
     description_line2: str | None = None,
     cancellation_notice_days: str | int | None = None,
@@ -584,7 +578,6 @@ def generate_commercial_liability_cert(
         context,
         certificate_holder=holder,
         additional_insured=add_insured,
-        description_of_operations=description_of_operations,
         description_line1=description_line1,
         description_line2=description_line2,
         cancellation_notice_days=cancellation_notice_days,

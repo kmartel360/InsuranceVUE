@@ -219,3 +219,25 @@ def test_commercial_liability_cert_schema_validation():
                 {"description": "C"},
             ],
         )
+
+    # Policy Description of Operations cannot be overridden
+    with pytest.raises(ValidationError):
+        RewriteCommercialLiabilityCertGenerateRequest(
+            certificate_holder_id=42,
+            revision_id=19,
+            description_of_operations="Attempted override",
+        )
+
+
+def test_blank_policy_description_of_operations_stays_blank():
+    ctx = _sample_context()
+    ctx["data"]["contract"]["liability"]["description_of_operations"] = None
+    fields = build_commercial_liability_cert_payload(
+        ctx,
+        certificate_holder=_holder(),
+        description_line1="Line 2 note",
+        description_line2="Line 3 note",
+    )
+    assert fields["liability_description_of_operations"] == ""
+    assert fields["certificate_description_line1"] == "Line 2 note"
+    assert fields["certificate_description_line2"] == "Line 3 note"

@@ -960,7 +960,6 @@ def generate_quote_commercial_liability_cert_route(
             certificate_holder_id=payload.certificate_holder_id,
             additional_insured_id=payload.additional_insured_id,
             additional_insured_same_as_holder=payload.additional_insured_same_as_holder,
-            description_of_operations=payload.description_of_operations,
             description_line1=payload.description_line1,
             description_line2=payload.description_line2,
             cancellation_notice_days=payload.cancellation_notice_days,
