@@ -333,3 +333,11 @@ Apply `class="text-xs"` on the DataTable. Cell content uses color classes only (
 - **NEVER** use `font-medium` for currency — always `font-semibold`
 - **NEVER** use `text-surface-600` for body text — use `text-surface-700`
 - **NEVER** mix `text-xs` and `text-sm` sizing within the same main-table row
+
+## Pre-Push CI Sync Checklist (Always Enforce)
+
+- **After any edit to `app/routers/**` or `app/schemas/**`:** Run `pnpm --dir frontend-primevue run api:types` and `pnpm --dir frontend-primevue run api:types:check` so `frontend-primevue/openapi.json` and `frontend-primevue/src/api/generated/schema.d.ts` stay in sync (`tests/test_asgi_strangler.py` fails CI on any drift).
+- **After any edit to `app/models/**` or `migrations/versions/**`:** Run `.venv/bin/python -m tests.check_migrations` against the local test DB and verify `ORM/schema drift operations: 0`.
+- **After backend edits:** Run `.venv/bin/ruff check --select E9,F63,F7,F82 app/ tests/ scripts/run_migrations.py` plus affected pytest suites (and `tests/test_asgi_strangler.py` / `tests/test_auth.py` when touching routes, schemas, or auth).
+- **After frontend or OpenAPI edits:** Run `pnpm --dir frontend-primevue run type-check` and affected Vitest suites before finishing.
+

@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { defineComponent } from "vue";
 import PrimeVue from "primevue/config";
+import type { MenuItem } from "primevue/menuitem";
 import RewriteAccountPoliciesCards from "./RewriteAccountPoliciesCards.vue";
 import type { PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 
@@ -140,6 +142,7 @@ it("hides warning badges and disallowed actions on historical stub cards while k
         },
         RewritePolicyActionDialog: true,
         RewritePolicyServicing: true,
+        ShortRateCalculatorDialog: true,
       },
     },
   });
@@ -167,4 +170,73 @@ it("hides warning badges and disallowed actions on historical stub cards while k
   expect(buttons.filter((t) => t === "Transactions")).toHaveLength(1);
   expect(wrapper.findAll('[data-testid="doc-actions"]')).toHaveLength(1);
   expect(wrapper.findAll('button[aria-label="More actions"]')).toHaveLength(1);
+});
+
+it("opens ShortRateCalculatorDialog pre-filled with the selected policy from the 3-dot menu", async () => {
+  const activePolicy = makePolicy(303, {
+    policy_number: "AVV-303",
+    insurance_company_id: 12,
+    line_of_business_id: 4,
+    start_date: "2026-03-01",
+    expiry_date: "2027-03-01",
+    premium: 1850,
+  });
+
+  const MenuStub = defineComponent({
+    name: "Menu",
+    props: ["model"],
+    setup(_props, { expose }) {
+      expose({ show: vi.fn(), hide: vi.fn() });
+      return {};
+    },
+    template: "<div />",
+  });
+
+  const ShortRateStub = defineComponent({
+    name: "ShortRateCalculatorDialog",
+    props: ["modelValue", "initialPolicy"],
+    emits: ["update:modelValue", "hide"],
+    template: "<div data-testid='short-rate-stub' />",
+  });
+
+  wrapper = mount(RewriteAccountPoliciesCards, {
+    props: {
+      policies: [activePolicy],
+      customerCode: "482910",
+      accountOwnerId: 8,
+      loading: false,
+      error: "",
+    },
+    global: {
+      plugins: [PrimeVue],
+      stubs: {
+        Menu: MenuStub,
+        RewriteDocumentActions: true,
+        RewritePolicyActionDialog: true,
+        RewritePolicyServicing: true,
+        ShortRateCalculatorDialog: ShortRateStub,
+      },
+    },
+  });
+
+  await wrapper.find('button[aria-label="More actions"]').trigger("click");
+  await flushPromises();
+
+  const items = wrapper.findComponent(MenuStub).props("model") as MenuItem[];
+  const shortRateItem = items.find((item) => item.label === "Calculate Short Rate");
+  expect(shortRateItem).toBeDefined();
+
+  shortRateItem?.command?.({ originalEvent: new Event("click"), item: shortRateItem });
+  await flushPromises();
+
+  const dialog = wrapper.findComponent(ShortRateStub);
+  expect(dialog.props("modelValue")).toBe(true);
+  expect(dialog.props("initialPolicy")).toMatchObject({
+    id: 303,
+    policy_number: "AVV-303",
+    insurance_company_id: 12,
+    line_of_business_id: 4,
+    start_date: "2026-03-01",
+    expiry_date: "2027-03-01",
+  });
 });

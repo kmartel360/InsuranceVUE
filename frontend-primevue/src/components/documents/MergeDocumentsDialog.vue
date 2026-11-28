@@ -43,14 +43,16 @@
               <template #body="{ data: d }">
                 <div class="flex items-center gap-2">
                   <i :class="fileIcon(d.filename)" class="text-surface-400 shrink-0" />
-                  <span class="font-semibold text-surface-900 leading-tight">{{ d.filename }}</span>
+                  <span class="font-semibold text-surface-900 leading-tight">{{
+                    displayFilename(d.filename)
+                  }}</span>
                 </div>
                 <div class="text-surface-400 mt-0.5 pl-5">
-                  {{ d.category?.name ?? d.document_category?.name ?? "—" }}
+                  {{ d.category_name ?? d.category?.name ?? d.document_category?.name ?? "—" }}
                 </div>
               </template>
             </Column>
-            <Column header="Policy" style="width: 110px">
+            <Column v-if="!isPolicyScope" header="Policy" style="width: 110px">
               <template #body="{ data: d }">
                 <span class="text-surface-500">{{
                   d.policy?.policy_number ?? (d.policy_id ? "#" + d.policy_id : "General")
@@ -93,9 +95,9 @@
               <i :class="fileIcon(doc.filename)" class="text-surface-400 shrink-0 text-xs" />
               <span
                 class="text-xs font-semibold text-surface-900 flex-1 truncate"
-                :title="doc.filename"
+                :title="displayFilename(doc.filename)"
               >
-                {{ doc.filename }}
+                {{ displayFilename(doc.filename) }}
               </span>
               <div class="flex flex-col gap-0.5 shrink-0">
                 <Button
@@ -159,7 +161,7 @@
             :loading="loadingCategories"
           />
         </div>
-        <div v-if="policies.length">
+        <div v-if="!isPolicyScope && policies.length">
           <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
             Policy
             <span class="text-surface-400 font-normal normal-case tracking-normal ml-1"
@@ -222,16 +224,27 @@ import Column from "primevue/column";
 import { useToast } from "primevue/usetoast";
 import { templateApi } from "@/services/templateApi";
 import { documentsApi, type ClientDocument } from "@/services/documentsApi";
+import {
+  policyRewriteDocumentsApi,
+  rewriteDocumentDisplayName,
+} from "@/services/policyRewriteDocumentsApi";
 import type { Policy } from "@/services/accountsApi";
 
-type DocumentItem = ClientDocument;
+type DocumentItem = Pick<
+  ClientDocument,
+  "id" | "filename" | "mime_type" | "policy_id" | "category" | "document_category" | "policy"
+> & {
+  category_name?: string | null;
+};
 
 interface Props {
   clientCode: string;
+  /** When provided, lists and merges documents belonging to this policy. */
+  quoteId?: number | null;
   policies?: Policy[];
 }
 
-const props = withDefaults(defineProps<Props>(), { policies: () => [] });
+const props = withDefaults(defineProps<Props>(), { quoteId: null, policies: () => [] });
 
 const emit = defineEmits<{
   (e: "merged"): void;
@@ -239,6 +252,7 @@ const emit = defineEmits<{
 
 const visible = defineModel<boolean>({ default: false });
 const toast = useToast();
+const isPolicyScope = computed(() => props.quoteId != null);
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
@@ -260,8 +274,7 @@ const loadingCategories = ref(false);
 // ─── Supported MIME types for merging ─────────────────────────────────────────
 
 function isSupported(doc: DocumentItem): boolean {
-  if (!doc.mime_type) return false;
-  const m = doc.mime_type.toLowerCase();
+  const m = (doc.mime_type ?? "").toLowerCase();
   const ext = doc.filename.toLowerCase().split(".").pop() ?? "";
   return (
     m.includes("pdf") ||
@@ -269,6 +282,10 @@ function isSupported(doc: DocumentItem): boolean {
     m.includes("wordprocessingml") ||
     ["jpg", "jpeg", "png", "pdf", "doc", "docx"].includes(ext)
   );
+}
+
+function displayFilename(filename: string): string {
+  return isPolicyScope.value ? rewriteDocumentDisplayName(filename) : filename;
 }
 
 const supportedDocs = computed(() => allDocs.value.filter(isSupported));
@@ -310,7 +327,21 @@ async function onOpen() {
 async function loadDocs() {
   loadingDocs.value = true;
   try {
-    allDocs.value = await documentsApi.list(props.clientCode);
+    if (props.quoteId != null) {
+      const policyDocs = await policyRewriteDocumentsApi.listPolicyDocuments(
+        props.clientCode,
+        props.quoteId,
+      );
+      allDocs.value = policyDocs.map((d) => ({
+        id: d.id,
+        filename: d.filename,
+        mime_type: d.mime_type,
+        policy_id: d.policy_rewrite_quote_id,
+        category_name: d.category_name,
+      }));
+    } else {
+      allDocs.value = await documentsApi.list(props.clientCode);
+    }
   } catch {
     allDocs.value = [];
   } finally {
@@ -362,27 +393,40 @@ async function doMerge() {
 
   merging.value = true;
   try {
-    const { message } = await documentsApi.merge({
-      document_ids: orderedDocs.value.map((d) => d.id),
-      output_filename: filename,
-      client_customer_code: props.clientCode,
-      policy_id: policyId.value ?? null,
-      category_id: categoryId.value,
-      ...(notes.value.trim() ? { notes: notes.value.trim() } : {}),
-    });
-    const data = { message };
+    let successDetail = `Documents merged into ${filename}`;
+    if (props.quoteId != null) {
+      await policyRewriteDocumentsApi.mergePolicyDocuments(props.clientCode, props.quoteId, {
+        document_ids: orderedDocs.value.map((d) => d.id),
+        output_filename: filename,
+        category_id: categoryId.value,
+        ...(notes.value.trim() ? { notes: notes.value.trim() } : {}),
+      });
+    } else {
+      const { message } = await documentsApi.merge({
+        document_ids: orderedDocs.value.map((d) => d.id),
+        output_filename: filename,
+        client_customer_code: props.clientCode,
+        policy_id: policyId.value ?? null,
+        category_id: categoryId.value,
+        ...(notes.value.trim() ? { notes: notes.value.trim() } : {}),
+      });
+      if (message) successDetail = message;
+    }
 
     toast.add({
       severity: "success",
       summary: "Merge Complete",
-      detail: data.message ?? `Documents merged into ${filename}`,
+      detail: successDetail,
       life: 5000,
     });
     visible.value = false;
     emit("merged");
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-    errorMessage.value = msg ?? "Merge failed. Please try again.";
+    const resp = err as { response?: { data?: { message?: string; error?: string } } };
+    errorMessage.value =
+      resp?.response?.data?.message ??
+      resp?.response?.data?.error ??
+      "Merge failed. Please try again.";
   } finally {
     merging.value = false;
   }

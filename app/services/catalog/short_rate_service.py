@@ -286,14 +286,27 @@ def calculate_short_rate(
     annual_premium: Decimal,
     start_date: date,
     cancellation_date: date,
+    expiry_date: date | None = None,
+    amount_paid: Decimal | None = None,
 ) -> dict[str, Any]:
-    """Compute short-rate retention and refund (strictly requires days_in_force >= 1 and premium > 0)."""
+    """Compute short-rate retention, refund, and optional paid-amount settlement."""
     table = session.get(models.ShortRateCancellationTable, table_id)
     if table is None or not table.is_active:
         raise CatalogError("Short rate table not found or inactive", 404)
 
     if annual_premium <= Decimal("0"):
         raise CatalogError("annual_premium must be greater than zero", 400)
+
+    if amount_paid is not None and amount_paid < Decimal("0"):
+        raise CatalogError("amount_paid cannot be negative", 400)
+
+    term_days = 365
+    if expiry_date is not None:
+        term_days = (expiry_date - start_date).days
+        if term_days <= 0:
+            raise CatalogError("expiry_date must be after start_date", 400)
+        if cancellation_date > expiry_date:
+            raise CatalogError("cancellation_date cannot be after expiry_date", 400)
 
     days_in_force = (cancellation_date - start_date).days
     if days_in_force <= 0:
@@ -325,7 +338,7 @@ def calculate_short_rate(
         penalty_pct: Decimal | None = None
         penalty_amount: Decimal | None = None
     else:
-        pro_rata_earned = (annual_premium * Decimal(days_in_force) / Decimal("365")).quantize(two, ROUND_HALF_UP)
+        pro_rata_earned = (annual_premium * Decimal(days_in_force) / Decimal(term_days)).quantize(two, ROUND_HALF_UP)
         if matching_tier["formula"] == "pro_rata":
             retained_amount = pro_rata_earned
             retained_pct = (pro_rata_earned / annual_premium * Decimal("100")).quantize(two, ROUND_HALF_UP)
@@ -343,11 +356,26 @@ def calculate_short_rate(
         retained_amount = annual_premium.quantize(two, ROUND_HALF_UP)
         retained_pct = Decimal("100.00")
 
+    amount_paid_str: str | None = None
+    balance_due_str: str | None = None
+    net_refund_str: str | None = None
+    if amount_paid is not None:
+        paid = amount_paid.quantize(two, ROUND_HALF_UP)
+        amount_paid_str = str(paid)
+        net_diff = (paid - retained_amount).quantize(two, ROUND_HALF_UP)
+        if net_diff >= Decimal("0"):
+            balance_due_str = "0.00"
+            net_refund_str = str(net_diff)
+        else:
+            balance_due_str = str((-net_diff).quantize(two, ROUND_HALF_UP))
+            net_refund_str = "0.00"
+
     return {
         "table_id": table.id,
         "table_name": table.name,
         "table_type": table.table_type,
         "days_in_force": days_in_force,
+        "term_days": term_days,
         "annual_premium": str(annual_premium),
         "tier": matching_tier,
         "retained_pct": str(retained_pct),
@@ -356,4 +384,7 @@ def calculate_short_rate(
         "pro_rata_earned": str(pro_rata_earned) if pro_rata_earned is not None else None,
         "penalty_pct": str(penalty_pct) if penalty_pct is not None else None,
         "penalty_amount": str(penalty_amount) if penalty_amount is not None else None,
+        "amount_paid": amount_paid_str,
+        "balance_due": balance_due_str,
+        "net_refund_amount": net_refund_str,
     }

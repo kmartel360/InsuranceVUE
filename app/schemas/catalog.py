@@ -286,7 +286,9 @@ class ShortRateCalculateRequest(LenientModel):
     table_id: int
     annual_premium: Decimal
     start_date: date
+    expiry_date: date | None = None
     cancellation_date: date
+    amount_paid: Decimal | None = None
 
 
 class ShortRateCalculateResultResponse(LenientModel):
@@ -294,6 +296,7 @@ class ShortRateCalculateResultResponse(LenientModel):
     table_name: str
     table_type: ShortRateTableTypeLiteral
     days_in_force: int
+    term_days: int = 365
     annual_premium: str
     tier: ShortRateTier
     retained_pct: str
@@ -302,6 +305,9 @@ class ShortRateCalculateResultResponse(LenientModel):
     pro_rata_earned: str | None = None
     penalty_pct: str | None = None
     penalty_amount: str | None = None
+    amount_paid: str | None = None
+    balance_due: str | None = None
+    net_refund_amount: str | None = None
 
 
 class ShortRateCalculateEnvelope(LenientModel):

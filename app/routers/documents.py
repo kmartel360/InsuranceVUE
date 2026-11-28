@@ -203,12 +203,59 @@ def _authorize_document_access(
 
 
 def _allowed_storage_bases(document: Any) -> list[Path]:
-    if document.policy_rewrite_quote_id:
-        return [DocumentService._get_upload_dir().resolve()]
-    return [
-        (_PROJECT_ROOT / "docs").resolve(),
-        (_PROJECT_ROOT / "instance").resolve(),
-    ]
+    upload_base = DocumentService._get_upload_dir().resolve()
+    bases: list[Path] = [upload_base]
+    for candidate in ((_PROJECT_ROOT / "docs").resolve(),):
+        if candidate not in bases:
+            bases.append(candidate)
+    if not document.policy_rewrite_quote_id:
+        instance_dir = (_PROJECT_ROOT / "instance").resolve()
+        if instance_dir not in bases:
+            bases.append(instance_dir)
+    return bases
+
+
+def _client_storage_base_dirs() -> list[Path]:
+    bases: list[Path] = []
+    for candidate in (
+        DocumentService._get_upload_dir().resolve(),
+        (_PROJECT_ROOT / "docs" / "clientdocuments").resolve(),
+    ):
+        if candidate not in bases:
+            bases.append(candidate)
+    return bases
+
+
+def _candidate_client_dirs(customer_code: str, client_name: str | None) -> list[Path]:
+    safe_code = secure_filename(customer_code) or customer_code
+    name_part = DocumentService.sanitize_client_name(client_name or customer_code)
+    dir_names: list[str] = []
+    for name in (f"{name_part}_{safe_code}", f"{safe_code}_{name_part}", safe_code):
+        if name and name not in dir_names:
+            dir_names.append(name)
+    dirs: list[Path] = []
+    for base in _client_storage_base_dirs():
+        for dir_name in dir_names:
+            candidate = (base / dir_name).resolve()
+            if _path_is_under(candidate, base) and candidate not in dirs:
+                dirs.append(candidate)
+    return dirs
+
+
+def _resolve_stored_path(stored_path: str) -> Path:
+    raw = Path(stored_path)
+    return raw.resolve() if raw.is_absolute() else (_PROJECT_ROOT / raw).resolve()
+
+
+def _stored_relative_path(full_path: Path) -> str:
+    resolved = full_path.resolve()
+    try:
+        return str(resolved.relative_to(_PROJECT_ROOT.resolve())).replace("\\", "/")
+    except ValueError:
+        return str(resolved)
+
+
+_IGNORED_SCAN_FILENAMES: frozenset[str] = frozenset({"thumbs.db", "desktop.ini"})
 
 
 def _serialize_categories(session: Session, categories: list[Any]) -> list[dict[str, Any]]:
@@ -767,9 +814,26 @@ def scan_client_documents(
         )
 
     client_name = client.name or client.customer_code
-    client_name_part = DocumentService.sanitize_client_name(client_name)
-    dir_names = [f"{customer_code}_{client_name_part}", customer_code]
-    base_dir = _PROJECT_ROOT / "docs" / "clientdocuments"
+    candidate_dirs = _candidate_client_dirs(customer_code, client_name)
+
+    policy_quotes = (
+        session.execute(
+            sa.select(models.PolicyRewriteQuote).where(
+                models.PolicyRewriteQuote.client_customer_code == customer_code,
+            )
+        )
+        .scalars()
+        .all()
+    )
+    policy_folder_names: set[str] = set()
+    for pq in policy_quotes:
+        if pq.policy_number:
+            safe_num = secure_filename(pq.policy_number)
+            if safe_num:
+                policy_folder_names.add(safe_num)
+            policy_folder_names.add(pq.policy_number)
+        policy_folder_names.add(f"rewrite-{pq.id}")
+        policy_folder_names.add(str(pq.id))
 
     tracked_docs = (
         session.execute(
@@ -781,67 +845,60 @@ def scan_client_documents(
         .scalars()
         .all()
     )
-    tracked_paths: set[str] = set()
+    tracked_resolved: set[Path] = set()
     for doc in tracked_docs:
-        tracked_paths.add(str(doc.file_path).replace("\\", "/"))
-        abs_path = (_PROJECT_ROOT / doc.file_path).resolve()
-        with contextlib.suppress(ValueError):
-            tracked_paths.add(str(abs_path.relative_to(_PROJECT_ROOT)).replace("\\", "/"))
+        if doc.file_path:
+            tracked_resolved.add(_resolve_stored_path(str(doc.file_path)))
+        if doc.pdf_version_path:
+            tracked_resolved.add(_resolve_stored_path(str(doc.pdf_version_path)))
 
     mime_map = {
         "pdf": "application/pdf",
         "doc": "application/msword",
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xls": "application/vnd.ms-excel",
+        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "jpg": "image/jpeg",
         "jpeg": "image/jpeg",
         "png": "image/png",
         "gif": "image/gif",
+        "txt": "text/plain",
+        "csv": "text/csv",
     }
 
     untracked_files: list[dict[str, Any]] = []
-    for dir_name in dir_names:
-        client_dir = base_dir / dir_name
+    seen_resolved: set[Path] = set()
+    for client_dir in candidate_dirs:
         if not client_dir.exists():
             continue
 
-        for root, _dirs, files in os.walk(client_dir):
+        for root, dirs, files in os.walk(client_dir):
             root_path = Path(root)
-            policy_id: int | None = None
-            parts = root_path.relative_to(client_dir).parts
-            if parts and parts[0] != "general":
-                policy_folder = parts[0]
-                policy = session.execute(
-                    sa.select(models.PolicyRewriteQuote).where(
-                        models.PolicyRewriteQuote.client_customer_code == customer_code,
-                        models.PolicyRewriteQuote.policy_number == policy_folder,
-                    )
-                ).scalars().first()
-                if policy is None and policy_folder.isdigit():
-                    candidate = session.get(models.PolicyRewriteQuote, int(policy_folder))
-                    if candidate is not None and candidate.client_customer_code == customer_code:
-                        policy = candidate
-                if policy is not None:
-                    policy_id = policy.id
+            rel_parts = root_path.relative_to(client_dir).parts
+            if not rel_parts:
+                # Skip policy-specific subdirectories (those are scanned inside each policy)
+                dirs[:] = [d for d in dirs if d not in policy_folder_names and not d.startswith(".")]
 
-            for filename in files:
-                file_path = root_path / filename
-                try:
-                    relative_path_str = str(file_path.relative_to(_PROJECT_ROOT)).replace("\\", "/")
-                except ValueError:
-                    relative_path_str = str(file_path).replace("\\", "/")
+            for filename in sorted(files):
+                if filename.startswith(".") or filename.lower() in _IGNORED_SCAN_FILENAMES:
+                    continue
+                file_path = (root_path / filename).resolve()
+                if file_path in tracked_resolved or file_path in seen_resolved:
+                    continue
+                seen_resolved.add(file_path)
 
-                if relative_path_str not in tracked_paths:
-                    ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
-                    untracked_files.append(
-                        {
-                            "filename": filename,
-                            "file_path": relative_path_str,
-                            "file_size": os.path.getsize(file_path),
-                            "mime_type": mime_map.get(ext, "application/octet-stream"),
-                            "policy_id": policy_id,
-                            "suggested_category": None,
-                        }
-                    )
+                relative_path_str = _stored_relative_path(file_path)
+                ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
+                untracked_files.append(
+                    {
+                        "filename": filename,
+                        "file_path": relative_path_str,
+                        "file_size": os.path.getsize(file_path),
+                        "mime_type": mime_map.get(ext, "application/octet-stream"),
+                        "policy_id": None,
+                        "suggested_category": None,
+                    }
+                )
 
     return {"success": True, "count": len(untracked_files), "files": untracked_files}
 
@@ -861,19 +918,14 @@ def import_client_documents(
         )
 
     client_name = client.name or client.customer_code
-    client_name_part = DocumentService.sanitize_client_name(client_name)
-    base_dir = (_PROJECT_ROOT / "docs" / "clientdocuments").resolve()
-    allowed_client_dirs = [
-        (base_dir / f"{customer_code}_{client_name_part}").resolve(),
-        (base_dir / customer_code).resolve(),
-    ]
+    allowed_client_dirs = _candidate_client_dirs(customer_code, client_name)
 
     imported_count = 0
     errors: list[str] = []
 
     for item in payload.files:
         try:
-            full_path = (_PROJECT_ROOT / item.file_path).resolve()
+            full_path = _resolve_stored_path(item.file_path)
             if not any(_path_is_under(full_path, d) for d in allowed_client_dirs):
                 errors.append(f"Path outside client directory: {item.filename}")
                 continue
@@ -884,7 +936,7 @@ def import_client_documents(
                 errors.append(f"File not found: {item.filename}")
                 continue
 
-            normalized_rel = str(full_path.relative_to(_PROJECT_ROOT)).replace("\\", "/")
+            normalized_rel = _stored_relative_path(full_path)
             existing = session.execute(
                 sa.select(models.Document).where(
                     sa.or_(

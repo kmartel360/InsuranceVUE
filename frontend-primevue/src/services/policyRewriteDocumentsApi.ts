@@ -240,6 +240,41 @@ export interface RewriteGenerateDocumentResult {
   download_url: string;
 }
 
+export interface RewritePolicyUntrackedFile {
+  filename: string;
+  file_path: string;
+  file_size: number;
+  mime_type: string;
+}
+
+export interface RewritePolicyScanResult {
+  directory: string;
+  count: number;
+  files: RewritePolicyUntrackedFile[];
+}
+
+export interface RewritePolicyImportFileItem {
+  file_path: string;
+  filename: string;
+  document_category_id: number;
+  mime_type?: string;
+  notes?: string;
+}
+
+export interface RewritePolicyImportResult {
+  imported: number;
+  imported_count: number;
+  documents: RewriteGeneratedDocument[];
+  errors: string[];
+}
+
+export interface RewritePolicyMergePayload {
+  document_ids: number[];
+  output_filename: string;
+  category_id?: number | null;
+  notes?: string;
+}
+
 export interface RewriteTemplateTestSource {
   quote_id: number;
   customer_code: string;
@@ -497,6 +532,40 @@ export const policyRewriteDocumentsApi = {
     return response.data.data;
   },
 
+  async scanPolicyDocuments(
+    customerCode: string,
+    quoteId: number,
+  ): Promise<RewritePolicyScanResult> {
+    const response = await api.get<ApiEnvelope<RewritePolicyScanResult>>(
+      `${quoteBase(customerCode, quoteId)}/documents/scan`,
+    );
+    return response.data.data;
+  },
+
+  async importPolicyDocuments(
+    customerCode: string,
+    quoteId: number,
+    files: RewritePolicyImportFileItem[],
+  ): Promise<RewritePolicyImportResult> {
+    const response = await api.post<ApiEnvelope<RewritePolicyImportResult>>(
+      `${quoteBase(customerCode, quoteId)}/documents/import`,
+      { files },
+    );
+    return response.data.data;
+  },
+
+  async mergePolicyDocuments(
+    customerCode: string,
+    quoteId: number,
+    payload: RewritePolicyMergePayload,
+  ): Promise<RewriteGenerateDocumentResult> {
+    const response = await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
+      `${quoteBase(customerCode, quoteId)}/documents/merge`,
+      payload,
+    );
+    return response.data.data;
+  },
+
   /** Typed `inputs` are sent once and never stored by the server or the client. */
   async generateFromRevision(
     customerCode: string,
@@ -530,5 +599,9 @@ export const policyRewriteDocumentsApi = {
 
   downloadDocument(documentId: number): Promise<Blob> {
     return documentsApi.download(documentId);
+  },
+
+  deleteDocument(documentId: number): Promise<void> {
+    return documentsApi.delete(documentId);
   },
 };

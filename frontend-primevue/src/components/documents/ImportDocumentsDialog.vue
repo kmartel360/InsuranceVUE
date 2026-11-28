@@ -24,17 +24,29 @@
       <i class="pi pi-check-circle text-4xl text-emerald-400 block mb-3" />
       <p class="text-sm font-semibold text-surface-700 m-0">No untracked files found</p>
       <p class="text-xs text-surface-400 m-0 mt-1">
-        All documents in this client's folder are already registered.
+        {{
+          isPolicyScope
+            ? "All documents in this policy's folder are already registered."
+            : "All documents in this client's folder are already registered."
+        }}
+      </p>
+      <p v-if="scanDirectory" class="text-xs text-surface-400 font-mono m-0 mt-2">
+        Folder: {{ scanDirectory }}
       </p>
     </div>
 
     <!-- File list -->
     <div v-else class="space-y-3">
-      <p class="text-sm text-surface-500 m-0">
-        Found <strong>{{ files.length }}</strong> unregistered file{{
-          files.length !== 1 ? "s" : ""
-        }}. Select files to import and assign a category to each.
-      </p>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-sm text-surface-500 m-0">
+          Found <strong>{{ files.length }}</strong> unregistered file{{
+            files.length !== 1 ? "s" : ""
+          }}. Select files to import and assign a category to each.
+        </p>
+        <span v-if="scanDirectory" class="text-xs text-surface-400 font-mono">
+          {{ scanDirectory }}
+        </span>
+      </div>
 
       <DataTable
         v-model:selection="selected"
@@ -55,7 +67,7 @@
           </template>
         </Column>
 
-        <Column v-if="policies.length" header="Suggested Policy" style="width: 160px">
+        <Column v-if="!isPolicyScope && policies.length" header="Suggested Policy" style="width: 160px">
           <template #body="{ data: f }">
             <span class="text-surface-500">
               {{ policyLabel(f.policy_id) }}
@@ -78,7 +90,7 @@
           </template>
         </Column>
 
-        <Column v-if="policies.length" header="Policy" style="width: 180px">
+        <Column v-if="!isPolicyScope && policies.length" header="Policy" style="width: 180px">
           <template #body="{ data: f }">
             <Select
               v-model="assignments[f.file_path].policy_id"
@@ -109,7 +121,7 @@
           show-clear
         />
         <Select
-          v-if="policies.length"
+          v-if="!isPolicyScope && policies.length"
           v-model="bulkPolicy"
           :options="policyOptions"
           option-label="label"
@@ -147,6 +159,7 @@ import Column from "primevue/column";
 import { useToast } from "primevue/usetoast";
 import { templateApi } from "@/services/templateApi";
 import { documentsApi, type UntrackedFile } from "@/services/documentsApi";
+import { policyRewriteDocumentsApi } from "@/services/policyRewriteDocumentsApi";
 import type { Policy } from "@/services/accountsApi";
 
 interface Assignment {
@@ -156,10 +169,12 @@ interface Assignment {
 
 interface Props {
   clientCode: string;
+  /** When provided, scans and imports strictly within this policy's folder. */
+  quoteId?: number | null;
   policies?: Policy[];
 }
 
-const props = withDefaults(defineProps<Props>(), { policies: () => [] });
+const props = withDefaults(defineProps<Props>(), { quoteId: null, policies: () => [] });
 
 const emit = defineEmits<{
   (e: "imported"): void;
@@ -168,8 +183,10 @@ const emit = defineEmits<{
 const visible = defineModel<boolean>({ default: false });
 const toast = useToast();
 
+const isPolicyScope = computed(() => props.quoteId != null);
 const scanning = ref(false);
 const scanError = ref("");
+const scanDirectory = ref("");
 const files = ref<UntrackedFile[]>([]);
 const assignments = ref<Record<string, Assignment>>({});
 const selected = ref<UntrackedFile[]>([]);
@@ -217,26 +234,48 @@ async function loadCategories() {
 async function scan() {
   scanning.value = true;
   scanError.value = "";
+  scanDirectory.value = "";
   files.value = [];
   selected.value = [];
   assignments.value = {};
   try {
-    const { files: found } = await documentsApi.scan(props.clientCode);
+    let found: UntrackedFile[];
+    if (props.quoteId != null) {
+      const result = await policyRewriteDocumentsApi.scanPolicyDocuments(
+        props.clientCode,
+        props.quoteId,
+      );
+      scanDirectory.value = result.directory;
+      found = result.files.map((f) => ({
+        ...f,
+        policy_id: props.quoteId ?? null,
+        suggested_category: null,
+      }));
+    } else {
+      const res = await documentsApi.scan(props.clientCode);
+      found = res.files;
+    }
     files.value = found;
     // Pre-populate assignments from scan suggestions
     for (const f of found) {
       assignments.value[f.file_path] = {
         category_id: null,
-        policy_id: props.policies.some((policy) => policy.id === f.policy_id)
-          ? (f.policy_id ?? null)
-          : null,
+        policy_id:
+          props.quoteId != null
+            ? props.quoteId
+            : props.policies.some((policy) => policy.id === f.policy_id)
+              ? (f.policy_id ?? null)
+              : null,
       };
     }
     // Auto-select all
     selected.value = [...found];
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-    scanError.value = msg ?? "Failed to scan documents folder.";
+    const resp = err as { response?: { data?: { message?: string; error?: string } } };
+    scanError.value =
+      resp?.response?.data?.message ??
+      resp?.response?.data?.error ??
+      "Failed to scan documents folder.";
   } finally {
     scanning.value = false;
   }
@@ -249,7 +288,7 @@ function applyBulk() {
     if (bulkCategory.value != null) {
       assignments.value[f.file_path].category_id = bulkCategory.value;
     }
-    if (bulkPolicy.value !== undefined) {
+    if (!isPolicyScope.value && bulkPolicy.value !== undefined) {
       assignments.value[f.file_path].policy_id = bulkPolicy.value;
     }
   }
@@ -258,19 +297,35 @@ function applyBulk() {
 async function doImport() {
   if (selected.value.length === 0) return;
 
-  const filesToImport = selected.value.map((f) => ({
-    file_path: f.file_path,
-    filename: f.filename,
-    mime_type: f.mime_type,
-    document_category_id: assignments.value[f.file_path]?.category_id,
-    policy_id: assignments.value[f.file_path]?.policy_id ?? null,
-    notes: "Imported from filesystem",
-  }));
-
   importing.value = true;
   try {
-    const { imported_count } = await documentsApi.import(props.clientCode, filesToImport);
-    const count = imported_count ?? filesToImport.length;
+    let count: number;
+    if (props.quoteId != null) {
+      const policyFiles = selected.value.map((f) => ({
+        file_path: f.file_path,
+        filename: f.filename,
+        mime_type: f.mime_type,
+        document_category_id: assignments.value[f.file_path]!.category_id!,
+        notes: "Imported from policy folder",
+      }));
+      const res = await policyRewriteDocumentsApi.importPolicyDocuments(
+        props.clientCode,
+        props.quoteId,
+        policyFiles,
+      );
+      count = res.imported_count ?? policyFiles.length;
+    } else {
+      const filesToImport = selected.value.map((f) => ({
+        file_path: f.file_path,
+        filename: f.filename,
+        mime_type: f.mime_type,
+        document_category_id: assignments.value[f.file_path]?.category_id,
+        policy_id: assignments.value[f.file_path]?.policy_id ?? null,
+        notes: "Imported from filesystem",
+      }));
+      const { imported_count } = await documentsApi.import(props.clientCode, filesToImport);
+      count = imported_count ?? filesToImport.length;
+    }
     toast.add({
       severity: "success",
       summary: "Import Complete",
@@ -280,11 +335,11 @@ async function doImport() {
     visible.value = false;
     emit("imported");
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+    const resp = err as { response?: { data?: { message?: string; error?: string } } };
     toast.add({
       severity: "error",
       summary: "Import Failed",
-      detail: msg ?? "Import failed.",
+      detail: resp?.response?.data?.message ?? resp?.response?.data?.error ?? "Import failed.",
       life: 4000,
     });
   } finally {
@@ -297,6 +352,7 @@ function reset() {
   selected.value = [];
   assignments.value = {};
   scanError.value = "";
+  scanDirectory.value = "";
   bulkCategory.value = null;
   bulkPolicy.value = null;
 }

@@ -311,7 +311,9 @@ def calculate_short_rate_endpoint(
             table_id=payload.table_id,
             annual_premium=payload.annual_premium,
             start_date=payload.start_date,
+            expiry_date=payload.expiry_date,
             cancellation_date=payload.cancellation_date,
+            amount_paid=payload.amount_paid,
         )
     except CatalogError as exc:
         return _handle_catalog_error(exc)

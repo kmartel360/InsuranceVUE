@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { getActivePinia } from "pinia";
 import Button from "primevue/button";
 import Column from "primevue/column";
 import DataTable from "primevue/datatable";
 import Message from "primevue/message";
 import Skeleton from "primevue/skeleton";
+import { useConfirm } from "primevue/useconfirm";
 import { useToast } from "primevue/usetoast";
 import {
   policyRewriteDocumentsApi,
@@ -12,8 +14,11 @@ import {
   type RewriteDocumentContractType,
   type RewriteGeneratedDocument,
 } from "@/services/policyRewriteDocumentsApi";
+import { useAuthStore } from "@/stores/auth";
 import { downloadNative, viewNative } from "@/utils/native";
 import { formatDate } from "@/utils/formatters";
+import ImportDocumentsDialog from "@/components/documents/ImportDocumentsDialog.vue";
+import MergeDocumentsDialog from "@/components/documents/MergeDocumentsDialog.vue";
 import { documentErrorMessage, documentFileIcon } from "../services/documentGeneration";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 
@@ -25,9 +30,31 @@ const props = defineProps<{
   formId?: number | null;
   formVersion?: number | null;
   refreshKey?: number;
+  accountOwnerId?: number | null;
 }>();
 
 const toast = useToast();
+let confirm: ReturnType<typeof useConfirm> | null = null;
+try {
+  confirm = useConfirm();
+} catch {
+  confirm = null;
+}
+
+const authStore = getActivePinia() ? useAuthStore() : null;
+function canDoc(permissionKey: string): boolean {
+  if (!authStore) return true;
+  if (typeof authStore.canManageOwned === "function") {
+    return authStore.canManageOwned(permissionKey, props.accountOwnerId);
+  }
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission(permissionKey)
+    : true;
+}
+
+const canUploadDocuments = computed(() => canDoc("documents.upload"));
+const canDeleteDocuments = computed(() => canDoc("documents.delete"));
+
 const generationContext = computed(() =>
   props.contractType &&
   props.lineOfBusinessId &&
@@ -47,6 +74,8 @@ const documents = ref<RewriteGeneratedDocument[] | null>(null);
 const loading = ref(false);
 const loadError = ref("");
 const showDialog = ref(false);
+const showImportDialog = ref(false);
+const showMergeDialog = ref(false);
 
 let latestRequest = 0;
 async function load() {
@@ -106,6 +135,42 @@ async function download(document: RewriteGeneratedDocument) {
   }
 }
 
+async function performDelete(document: RewriteGeneratedDocument) {
+  try {
+    await policyRewriteDocumentsApi.deleteDocument(document.id);
+    toast.add({
+      severity: "success",
+      summary: "Deleted",
+      detail: `${displayName(document)} deleted`,
+      life: 3000,
+    });
+    await load();
+  } catch {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Could not delete file",
+      life: 3000,
+    });
+  }
+}
+
+function remove(document: RewriteGeneratedDocument) {
+  const name = displayName(document);
+  if (!confirm) {
+    void performDelete(document);
+    return;
+  }
+  confirm.require({
+    message: `Permanently delete "${name}"? This cannot be undone.`,
+    header: "Delete Document",
+    icon: "pi pi-trash",
+    rejectProps: { label: "Cancel", severity: "secondary", outlined: true },
+    acceptProps: { label: "Delete", severity: "danger" },
+    accept: () => performDelete(document),
+  });
+}
+
 function generated(document: RewriteGeneratedDocument) {
   toast.add({
     severity: "success",
@@ -119,17 +184,37 @@ function generated(document: RewriteGeneratedDocument) {
 
 <template>
   <section aria-labelledby="rewrite-documents-heading" class="im-panel overflow-hidden">
-    <div class="im-panel-header">
+    <div class="im-panel-header flex-wrap gap-2">
       <h3 id="rewrite-documents-heading" class="m-0 text-sm font-semibold text-surface-900">
         Documents
       </h3>
-      <Button
-        v-if="canGenerate"
-        label="Generate document"
-        icon="pi pi-file-plus"
-        size="small"
-        @click="showDialog = true"
-      />
+      <div class="flex flex-wrap items-center gap-2">
+        <Button
+          v-if="canUploadDocuments"
+          label="Import"
+          icon="pi pi-folder-open"
+          size="small"
+          severity="secondary"
+          outlined
+          @click="showImportDialog = true"
+        />
+        <Button
+          v-if="canUploadDocuments"
+          label="Merge"
+          icon="pi pi-clone"
+          size="small"
+          severity="secondary"
+          outlined
+          @click="showMergeDialog = true"
+        />
+        <Button
+          v-if="canGenerate"
+          label="Generate document"
+          icon="pi pi-file-plus"
+          size="small"
+          @click="showDialog = true"
+        />
+      </div>
     </div>
     <div v-if="!canGenerate" class="px-4 pt-3">
       <Message severity="info" :closable="false">
@@ -177,7 +262,8 @@ function generated(document: RewriteGeneratedDocument) {
           <i class="pi pi-file mb-3 block text-4xl opacity-30" aria-hidden="true" />
           <p class="m-0 font-semibold">No documents have been generated for this policy yet.</p>
           <p class="m-0 mt-1 text-xs text-surface-400">
-            Use Generate document to create one from a template.
+            Use Import to add files from this policy's folder, or Generate document to create one
+            from a template.
           </p>
         </div>
       </template>
@@ -217,7 +303,7 @@ function generated(document: RewriteGeneratedDocument) {
           <span v-else class="text-surface-300">—</span>
         </template>
       </Column>
-      <Column header="" style="width: 90px" body-class="text-right">
+      <Column header="" style="width: 115px" body-class="text-right">
         <template #body="{ data }">
           <div class="flex items-center justify-end gap-0.5">
             <Button
@@ -240,6 +326,17 @@ function generated(document: RewriteGeneratedDocument) {
               :aria-label="`Download ${displayName(data)}`"
               @click="download(data)"
             />
+            <Button
+              v-if="canDeleteDocuments"
+              icon="pi pi-trash"
+              text
+              size="small"
+              class="h-7! w-7!"
+              severity="danger"
+              v-tooltip.left="'Delete'"
+              :aria-label="`Delete ${displayName(data)}`"
+              @click="remove(data)"
+            />
           </div>
         </template>
       </Column>
@@ -255,6 +352,18 @@ function generated(document: RewriteGeneratedDocument) {
       :form-id="generationContext.formId ?? null"
       :form-version="generationContext.formVersion ?? null"
       @generated="generated"
+    />
+    <ImportDocumentsDialog
+      v-model="showImportDialog"
+      :client-code="customerCode"
+      :quote-id="quoteId"
+      @imported="load"
+    />
+    <MergeDocumentsDialog
+      v-model="showMergeDialog"
+      :client-code="customerCode"
+      :quote-id="quoteId"
+      @merged="load"
     />
   </section>
 </template>

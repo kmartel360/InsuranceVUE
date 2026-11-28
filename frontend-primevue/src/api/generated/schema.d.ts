@@ -676,6 +676,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/documents/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Policy Documents Route
+         * @description Register untracked files strictly inside this policy's own storage directory.
+         */
+        post: operations["import_policy_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/documents/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Policy Documents Route
+         * @description Merge multiple documents belonging to this policy into a single PDF stored on the policy.
+         */
+        post: operations["merge_policy_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/documents/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scan Policy Documents Route
+         * @description Scan this policy's own storage directory for untracked files placed directly in the folder.
+         */
+        get: operations["scan_policy_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_scan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/finalize-financials": {
         parameters: {
             query?: never;
@@ -10711,6 +10771,70 @@ export interface components {
              */
             success: true;
         };
+        /** RewritePolicyDocumentImportData */
+        RewritePolicyDocumentImportData: {
+            /** Documents */
+            documents: {
+                [key: string]: unknown;
+            }[];
+            /** Errors */
+            errors: string[];
+            /** Imported */
+            imported: number;
+            /** Imported Count */
+            imported_count: number;
+        };
+        /** RewritePolicyDocumentImportEnvelope */
+        RewritePolicyDocumentImportEnvelope: {
+            data: components["schemas"]["RewritePolicyDocumentImportData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewritePolicyDocumentImportRequest */
+        RewritePolicyDocumentImportRequest: {
+            /** Files */
+            files: components["schemas"]["RewritePolicyImportFileItemRequest"][];
+        };
+        /** RewritePolicyDocumentScanData */
+        RewritePolicyDocumentScanData: {
+            /** Count */
+            count: number;
+            /** Directory */
+            directory: string;
+            /** Files */
+            files: components["schemas"]["RewritePolicyUntrackedFileResponse"][];
+        };
+        /** RewritePolicyDocumentScanEnvelope */
+        RewritePolicyDocumentScanEnvelope: {
+            data: components["schemas"]["RewritePolicyDocumentScanData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewritePolicyImportFileItemRequest */
+        RewritePolicyImportFileItemRequest: {
+            /** Document Category Id */
+            document_category_id: number;
+            /** File Path */
+            file_path: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Mime Type
+             * @default application/octet-stream
+             */
+            mime_type: string;
+            /**
+             * Notes
+             * @default Imported from policy folder
+             */
+            notes: string;
+        };
         /** RewritePolicyInformationInput */
         RewritePolicyInformationInput: {
             /** Mailing Address1 */
@@ -10743,6 +10867,34 @@ export interface components {
              * @default true
              */
             risk_same_as_mailing: boolean;
+        };
+        /** RewritePolicyMergeDocumentsRequest */
+        RewritePolicyMergeDocumentsRequest: {
+            /** Category Id */
+            category_id?: number | null;
+            /** Document Ids */
+            document_ids: number[];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Output Filename
+             * @default Merged_Document.pdf
+             */
+            output_filename: string;
+        };
+        /** RewritePolicyUntrackedFileResponse */
+        RewritePolicyUntrackedFileResponse: {
+            /** File Path */
+            file_path: string;
+            /** File Size */
+            file_size: number;
+            /** Filename */
+            filename: string;
+            /** Mime Type */
+            mime_type: string;
         };
         /** RewriteQuoteDocumentFieldsData */
         RewriteQuoteDocumentFieldsData: {
@@ -11110,6 +11262,8 @@ export interface components {
         };
         /** ShortRateCalculateRequest */
         ShortRateCalculateRequest: {
+            /** Amount Paid */
+            amount_paid?: number | string | null;
             /** Annual Premium */
             annual_premium: number | string;
             /**
@@ -11117,6 +11271,8 @@ export interface components {
              * Format: date
              */
             cancellation_date: string;
+            /** Expiry Date */
+            expiry_date?: string | null;
             /**
              * Start Date
              * Format: date
@@ -11127,10 +11283,16 @@ export interface components {
         };
         /** ShortRateCalculateResultResponse */
         ShortRateCalculateResultResponse: {
+            /** Amount Paid */
+            amount_paid?: string | null;
             /** Annual Premium */
             annual_premium: string;
+            /** Balance Due */
+            balance_due?: string | null;
             /** Days In Force */
             days_in_force: number;
+            /** Net Refund Amount */
+            net_refund_amount?: string | null;
             /** Penalty Amount */
             penalty_amount?: string | null;
             /** Penalty Pct */
@@ -11152,6 +11314,11 @@ export interface components {
              * @enum {string}
              */
             table_type: "lookup" | "formula";
+            /**
+             * Term Days
+             * @default 365
+             */
+            term_days: number;
             /** Tier */
             tier: components["schemas"]["ShortRateLookupTier"] | components["schemas"]["ShortRateFormulaTier"];
         };
@@ -14273,6 +14440,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_policy_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewritePolicyDocumentImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewritePolicyDocumentImportEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_policy_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewritePolicyMergeDocumentsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_policy_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_scan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewritePolicyDocumentScanEnvelope"];
                 };
             };
             /** @description Validation Error */

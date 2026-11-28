@@ -11,9 +11,11 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   view: vi.fn(),
   download: vi.fn(),
+  deleteDocument: vi.fn(),
   viewNative: vi.fn(),
   downloadNative: vi.fn(),
   toastAdd: vi.fn(),
+  confirmRequire: vi.fn(),
 }));
 
 vi.mock("@/services/policyRewriteDocumentsApi", async (importOriginal) => ({
@@ -22,6 +24,7 @@ vi.mock("@/services/policyRewriteDocumentsApi", async (importOriginal) => ({
     listPolicyDocuments: mocks.list,
     viewDocument: mocks.view,
     downloadDocument: mocks.download,
+    deleteDocument: mocks.deleteDocument,
   },
 }));
 vi.mock("@/utils/native", () => ({
@@ -29,6 +32,7 @@ vi.mock("@/utils/native", () => ({
   downloadNative: mocks.downloadNative,
 }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toastAdd }) }));
+vi.mock("primevue/useconfirm", () => ({ useConfirm: () => ({ require: mocks.confirmRequire }) }));
 
 const generated = (overrides: Partial<RewriteGeneratedDocument>): RewriteGeneratedDocument => ({
   id: 1,
@@ -73,12 +77,35 @@ const DialogStub = defineComponent({
   setup: () => () => h("div", { class: "dialog-stub" }),
 });
 
+const ImportDialogStub = defineComponent({
+  name: "ImportDocumentsDialog",
+  props: {
+    modelValue: { type: Boolean, default: false },
+    clientCode: { type: String, default: "" },
+    quoteId: Number,
+  },
+  emits: ["update:modelValue", "imported"],
+  setup: () => () => h("div", { class: "import-dialog-stub" }),
+});
+
+const MergeDialogStub = defineComponent({
+  name: "MergeDocumentsDialog",
+  props: {
+    modelValue: { type: Boolean, default: false },
+    clientCode: { type: String, default: "" },
+    quoteId: Number,
+  },
+  emits: ["update:modelValue", "merged"],
+  setup: () => () => h("div", { class: "merge-dialog-stub" }),
+});
+
 let wrapper: VueWrapper;
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.list.mockResolvedValue([declarations, changeLetter]);
   mocks.view.mockResolvedValue(new Blob(["view"]));
   mocks.download.mockResolvedValue(new Blob(["download"]));
+  mocks.deleteDocument.mockResolvedValue(undefined);
   mocks.viewNative.mockResolvedValue(undefined);
   mocks.downloadNative.mockResolvedValue(null);
 });
@@ -97,15 +124,21 @@ async function open(props: Partial<{ quoteId: number }> = {}, allowGeneration = 
     global: {
       plugins: [PrimeVue],
       directives: { tooltip: {} },
-      stubs: { RewriteGenerateDocumentDialog: DialogStub },
+      stubs: {
+        RewriteGenerateDocumentDialog: DialogStub,
+        ImportDocumentsDialog: ImportDialogStub,
+        MergeDocumentsDialog: MergeDialogStub,
+      },
     },
   });
   await flushPromises();
 }
 const dialog = () => wrapper.findComponent(DialogStub);
+const importDialog = () => wrapper.findComponent(ImportDialogStub);
+const mergeDialog = () => wrapper.findComponent(MergeDialogStub);
 const buttonLabelled = (label: string) =>
   wrapper.findAllComponents(Button).find((button) => button.props("label") === label)!;
-const rowButton = (action: "View" | "Download", name: string) =>
+const rowButton = (action: "View" | "Download" | "Delete", name: string) =>
   wrapper.find(`button[aria-label="${action} ${name}"]`);
 const rows = () => wrapper.findAll("tbody tr");
 
@@ -353,6 +386,83 @@ describe("policy documents panel", () => {
       await flushPromises();
       expect(rows()).toHaveLength(1);
       expect(rows()[0]!.text()).toContain("Pink_card_POL-9.pdf");
+    });
+  });
+
+  describe("importing, merging, and deleting policy documents", () => {
+    it("opens the policy-scoped Import dialog and reloads when files are imported", async () => {
+      await open();
+      expect(importDialog().props()).toMatchObject({
+        modelValue: false,
+        clientCode: "123456",
+        quoteId: 9,
+      });
+
+      await buttonLabelled("Import").trigger("click");
+      expect(importDialog().props("modelValue")).toBe(true);
+
+      mocks.list.mockResolvedValue([pinkCard, declarations, changeLetter]);
+      importDialog().vm.$emit("imported");
+      await flushPromises();
+
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+      expect(rows()).toHaveLength(3);
+    });
+
+    it("opens the policy-scoped Merge dialog and reloads when documents are merged", async () => {
+      await open();
+      expect(mergeDialog().props()).toMatchObject({
+        modelValue: false,
+        clientCode: "123456",
+        quoteId: 9,
+      });
+
+      await buttonLabelled("Merge").trigger("click");
+      expect(mergeDialog().props("modelValue")).toBe(true);
+
+      mocks.list.mockResolvedValue([pinkCard, declarations, changeLetter]);
+      mergeDialog().vm.$emit("merged");
+      await flushPromises();
+
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+      expect(rows()).toHaveLength(3);
+    });
+
+    it("confirms before deleting a document and reloads on success", async () => {
+      mocks.confirmRequire.mockImplementation((opts: { accept?: () => Promise<void> }) => {
+        void opts.accept?.();
+      });
+      await open();
+      mocks.list.mockResolvedValue([changeLetter]);
+
+      await rowButton("Delete", "Declarations_POL-9.pdf").trigger("click");
+      await flushPromises();
+
+      expect(mocks.confirmRequire).toHaveBeenCalledOnce();
+      expect(mocks.deleteDocument).toHaveBeenCalledExactlyOnceWith(1);
+      expect(mocks.toastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({
+          severity: "success",
+          summary: "Deleted",
+          detail: "Declarations_POL-9.pdf deleted",
+        }),
+      );
+      expect(rows()).toHaveLength(1);
+    });
+
+    it("shows an error toast when deleting fails", async () => {
+      mocks.confirmRequire.mockImplementation((opts: { accept?: () => Promise<void> }) => {
+        void opts.accept?.();
+      });
+      mocks.deleteDocument.mockRejectedValue(new Error("forbidden"));
+      await open();
+
+      await rowButton("Delete", "Declarations_POL-9.pdf").trigger("click");
+      await flushPromises();
+
+      expect(mocks.toastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: "error", detail: "Could not delete file" }),
+      );
     });
   });
 });

@@ -540,3 +540,52 @@ class RewriteTemplateTestPreviewRequest(StrictModel):
             if len(keys) != len(set(keys)):
                 raise ValueError("Input field keys must be unique.")
         return self
+
+
+class RewritePolicyUntrackedFileResponse(LenientModel):
+    filename: str
+    file_path: str
+    file_size: int
+    mime_type: str
+
+
+class RewritePolicyDocumentScanData(LenientModel):
+    directory: str
+    count: int
+    files: list[RewritePolicyUntrackedFileResponse]
+
+
+class RewritePolicyDocumentScanEnvelope(LenientModel):
+    success: bool = True
+    data: RewritePolicyDocumentScanData
+
+
+class RewritePolicyImportFileItemRequest(LenientModel):
+    file_path: str = Field(min_length=1)
+    filename: str = Field(min_length=1)
+    document_category_id: PositiveStrictInt
+    mime_type: str = "application/octet-stream"
+    notes: str = "Imported from policy folder"
+
+
+class RewritePolicyDocumentImportRequest(LenientModel):
+    files: list[RewritePolicyImportFileItemRequest] = Field(min_length=1)
+
+
+class RewritePolicyDocumentImportData(LenientModel):
+    imported: int
+    imported_count: int
+    documents: list[dict[str, Any]]
+    errors: list[str]
+
+
+class RewritePolicyDocumentImportEnvelope(LenientModel):
+    success: bool = True
+    data: RewritePolicyDocumentImportData
+
+
+class RewritePolicyMergeDocumentsRequest(LenientModel):
+    document_ids: list[PositiveStrictInt] = Field(min_length=2)
+    output_filename: str = Field(default="Merged_Document.pdf", min_length=1, max_length=255)
+    category_id: PositiveStrictInt | None = None
+    notes: str = ""

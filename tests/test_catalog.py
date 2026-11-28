@@ -326,10 +326,119 @@ def test_short_rate_tier_validation_zero_day_rejection_and_calculations(
     assert calc_ok.status_code == 200, calc_ok.text
     res = calc_ok.json()["data"]
     assert res["days_in_force"] == 100
+    assert res["term_days"] == 365
     assert res["pro_rata_earned"] == "273.97"
     assert res["penalty_amount"] == "100.00"
     assert res["retained_amount"] == "373.97"
     assert res["refund_amount"] == "626.03"
+    assert res["amount_paid"] is None
+    assert res["balance_due"] is None
+    assert res["net_refund_amount"] is None
+
+    # Optional amount_paid < retained_amount => insured still owes balance_due
+    calc_owes = asgi_client.post(
+        "/api/short-rate/calculate",
+        headers=auth_headers,
+        json={
+            "table_id": table_id,
+            "annual_premium": "1000.00",
+            "start_date": "2026-01-01",
+            "expiry_date": "2027-01-01",
+            "cancellation_date": "2026-04-11",
+            "amount_paid": "200.00",
+        },
+    )
+    assert calc_owes.status_code == 200, calc_owes.text
+    owes = calc_owes.json()["data"]
+    assert owes["term_days"] == 365
+    assert owes["amount_paid"] == "200.00"
+    assert owes["balance_due"] == "173.97"
+    assert owes["net_refund_amount"] == "0.00"
+
+    # Optional amount_paid > retained_amount => net refund due to insured
+    calc_refund = asgi_client.post(
+        "/api/short-rate/calculate",
+        headers=auth_headers,
+        json={
+            "table_id": table_id,
+            "annual_premium": "1000.00",
+            "start_date": "2026-01-01",
+            "expiry_date": "2027-01-01",
+            "cancellation_date": "2026-04-11",
+            "amount_paid": "500.00",
+        },
+    )
+    assert calc_refund.status_code == 200, calc_refund.text
+    refund = calc_refund.json()["data"]
+    assert refund["amount_paid"] == "500.00"
+    assert refund["balance_due"] == "0.00"
+    assert refund["net_refund_amount"] == "126.03"
+
+    # Optional amount_paid == 0.00 => full short-rate owed is balance_due
+    calc_zero_paid = asgi_client.post(
+        "/api/short-rate/calculate",
+        headers=auth_headers,
+        json={
+            "table_id": table_id,
+            "annual_premium": "1000.00",
+            "start_date": "2026-01-01",
+            "expiry_date": "2027-01-01",
+            "cancellation_date": "2026-04-11",
+            "amount_paid": "0.00",
+        },
+    )
+    assert calc_zero_paid.status_code == 200
+    assert calc_zero_paid.json()["data"]["balance_due"] == "373.97"
+    assert calc_zero_paid.json()["data"]["net_refund_amount"] == "0.00"
+
+    # Non-annual term (expiry_date 200 days after start_date) uses actual term_days for pro rata
+    calc_short_term = asgi_client.post(
+        "/api/short-rate/calculate",
+        headers=auth_headers,
+        json={
+            "table_id": table_id,
+            "annual_premium": "1000.00",
+            "start_date": "2026-01-01",
+            "expiry_date": "2026-07-20",  # 200-day term
+            "cancellation_date": "2026-04-11",  # 100 days in force => 50% pro rata + 10% penalty = 60%
+        },
+    )
+    assert calc_short_term.status_code == 200
+    short_term = calc_short_term.json()["data"]
+    assert short_term["term_days"] == 200
+    assert short_term["pro_rata_earned"] == "500.00"
+    assert short_term["retained_amount"] == "600.00"
+    assert short_term["refund_amount"] == "400.00"
+
+    # Cancellation after expiry_date or negative amount_paid is rejected (400)
+    assert (
+        asgi_client.post(
+            "/api/short-rate/calculate",
+            headers=auth_headers,
+            json={
+                "table_id": table_id,
+                "annual_premium": "1000.00",
+                "start_date": "2026-01-01",
+                "expiry_date": "2026-07-01",
+                "cancellation_date": "2026-07-02",
+            },
+        ).status_code
+        == 400
+    )
+    assert (
+        asgi_client.post(
+            "/api/short-rate/calculate",
+            headers=auth_headers,
+            json={
+                "table_id": table_id,
+                "annual_premium": "1000.00",
+                "start_date": "2026-01-01",
+                "cancellation_date": "2026-02-01",
+                "amount_paid": "-10.00",
+            },
+        ).status_code
+        == 400
+    )
 
     # 0 days in force (same-day cancel) is strictly rejected (400)
     calc_zero_days = asgi_client.post(

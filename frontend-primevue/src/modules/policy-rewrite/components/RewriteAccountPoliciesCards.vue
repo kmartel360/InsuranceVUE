@@ -28,6 +28,7 @@ import {
 import RewritePolicyActionDialog from "./RewritePolicyActionDialog.vue";
 import RewriteDocumentActions from "./RewriteDocumentActions.vue";
 import RewritePolicyServicing from "./RewritePolicyServicing.vue";
+import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculatorDialog.vue";
 import { documentContextForQuote } from "../services/documentGeneration";
 
 const props = defineProps<{
@@ -94,6 +95,14 @@ const actionPolicy = ref<PolicyRewriteLineQuote | null>(null);
 const target = ref<TransactionRow>();
 const servicingPolicy = ref<PolicyRewriteLineQuote | null>(null);
 const servicingRef = ref<InstanceType<typeof RewritePolicyServicing>>();
+const showShortRateDialog = ref(false);
+const shortRatePolicy = ref<PolicyRewriteLineQuote | null>(null);
+
+function openShortRate(policy: PolicyRewriteLineQuote) {
+  menu.value?.hide();
+  shortRatePolicy.value = policy;
+  showShortRateDialog.value = true;
+}
 
 async function openServicing(policy: PolicyRewriteLineQuote, mode: "number" | "transaction") {
   menu.value?.hide();
@@ -282,6 +291,11 @@ function moreActions(policy: PolicyRewriteLineQuote, event: MouseEvent) {
         void loadHistory(policy);
       },
     },
+    {
+      label: "Calculate Short Rate",
+      icon: "pi pi-calculator",
+      command: () => openShortRate(policy),
+    },
     ...(allowWrite && canRenew(policy) && !isRenewalDue(policy)
       ? [
           {
@@ -378,6 +392,8 @@ watch(
     action.value = null;
     actionPolicy.value = null;
     servicingPolicy.value = null;
+    showShortRateDialog.value = false;
+    shortRatePolicy.value = null;
     expanded.value = {};
     historical.value = false;
   },
@@ -838,6 +854,11 @@ watch(
       :version="servicingPolicy.version"
       hide-triggers
       @saved="emit('reload')"
+    />
+    <ShortRateCalculatorDialog
+      v-model="showShortRateDialog"
+      :initial-policy="shortRatePolicy"
+      @hide="shortRatePolicy = null"
     />
   </section>
 </template>

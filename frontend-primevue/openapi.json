@@ -20834,6 +20834,154 @@
         "title": "RewritePolicyCountsEnvelope",
         "type": "object"
       },
+      "RewritePolicyDocumentImportData": {
+        "properties": {
+          "documents": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "imported": {
+            "title": "Imported",
+            "type": "integer"
+          },
+          "imported_count": {
+            "title": "Imported Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imported",
+          "imported_count",
+          "documents",
+          "errors"
+        ],
+        "title": "RewritePolicyDocumentImportData",
+        "type": "object"
+      },
+      "RewritePolicyDocumentImportEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewritePolicyDocumentImportData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewritePolicyDocumentImportEnvelope",
+        "type": "object"
+      },
+      "RewritePolicyDocumentImportRequest": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/RewritePolicyImportFileItemRequest"
+            },
+            "minItems": 1,
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "RewritePolicyDocumentImportRequest",
+        "type": "object"
+      },
+      "RewritePolicyDocumentScanData": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "directory": {
+            "title": "Directory",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/RewritePolicyUntrackedFileResponse"
+            },
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "directory",
+          "count",
+          "files"
+        ],
+        "title": "RewritePolicyDocumentScanData",
+        "type": "object"
+      },
+      "RewritePolicyDocumentScanEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewritePolicyDocumentScanData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewritePolicyDocumentScanEnvelope",
+        "type": "object"
+      },
+      "RewritePolicyImportFileItemRequest": {
+        "properties": {
+          "document_category_id": {
+            "minimum": 1.0,
+            "title": "Document Category Id",
+            "type": "integer"
+          },
+          "file_path": {
+            "minLength": 1,
+            "title": "File Path",
+            "type": "string"
+          },
+          "filename": {
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "mime_type": {
+            "default": "application/octet-stream",
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "notes": {
+            "default": "Imported from policy folder",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_path",
+          "filename",
+          "document_category_id"
+        ],
+        "title": "RewritePolicyImportFileItemRequest",
+        "type": "object"
+      },
       "RewritePolicyInformationInput": {
         "additionalProperties": false,
         "properties": {
@@ -20969,6 +21117,76 @@
           }
         },
         "title": "RewritePolicyInformationInput",
+        "type": "object"
+      },
+      "RewritePolicyMergeDocumentsRequest": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "document_ids": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "minItems": 2,
+            "title": "Document Ids",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "output_filename": {
+            "default": "Merged_Document.pdf",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Output Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_ids"
+        ],
+        "title": "RewritePolicyMergeDocumentsRequest",
+        "type": "object"
+      },
+      "RewritePolicyUntrackedFileResponse": {
+        "properties": {
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          },
+          "file_size": {
+            "title": "File Size",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "mime_type": {
+            "title": "Mime Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "file_path",
+          "file_size",
+          "mime_type"
+        ],
+        "title": "RewritePolicyUntrackedFileResponse",
         "type": "object"
       },
       "RewriteQuoteDocumentFieldsData": {
@@ -22131,6 +22349,20 @@
       },
       "ShortRateCalculateRequest": {
         "properties": {
+          "amount_paid": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Paid"
+          },
           "annual_premium": {
             "anyOf": [
               {
@@ -22146,6 +22378,18 @@
             "format": "date",
             "title": "Cancellation Date",
             "type": "string"
+          },
+          "expiry_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Date"
           },
           "start_date": {
             "format": "date",
@@ -22168,13 +22412,46 @@
       },
       "ShortRateCalculateResultResponse": {
         "properties": {
+          "amount_paid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Paid"
+          },
           "annual_premium": {
             "title": "Annual Premium",
             "type": "string"
           },
+          "balance_due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance Due"
+          },
           "days_in_force": {
             "title": "Days In Force",
             "type": "integer"
+          },
+          "net_refund_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Refund Amount"
           },
           "penalty_amount": {
             "anyOf": [
@@ -22236,6 +22513,11 @@
             ],
             "title": "Table Type",
             "type": "string"
+          },
+          "term_days": {
+            "default": 365,
+            "title": "Term Days",
+            "type": "integer"
           },
           "tier": {
             "anyOf": [
@@ -29728,6 +30010,182 @@
           }
         },
         "summary": "Generate Quote Document Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/documents/import": {
+      "post": {
+        "description": "Register untracked files strictly inside this policy's own storage directory.",
+        "operationId": "import_policy_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewritePolicyDocumentImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewritePolicyDocumentImportEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Policy Documents Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/documents/merge": {
+      "post": {
+        "description": "Merge multiple documents belonging to this policy into a single PDF stored on the policy.",
+        "operationId": "merge_policy_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_merge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewritePolicyMergeDocumentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteGeneratedDocumentEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Policy Documents Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/documents/scan": {
+      "get": {
+        "description": "Scan this policy's own storage directory for untracked files placed directly in the folder.",
+        "operationId": "scan_policy_documents_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__documents_scan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewritePolicyDocumentScanEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scan Policy Documents Route",
         "tags": [
           "Policy Rewrite Documents"
         ]

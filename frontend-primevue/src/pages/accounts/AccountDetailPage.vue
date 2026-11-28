@@ -63,7 +63,10 @@
           @saved="onClientSaved"
         />
 
-        <ShortRateCalculatorDialog v-model="showShortRateCalculator" />
+        <ShortRateCalculatorDialog
+          v-model="showShortRateCalculator"
+          :policies="issuedRewritePolicies"
+        />
 
         <MemberEditDrawer
           v-model="showMemberDrawer"
