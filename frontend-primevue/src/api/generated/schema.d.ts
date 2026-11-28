@@ -10972,6 +10972,8 @@ export interface components {
             line_of_business_id: number;
             /** Line Of Business Name */
             line_of_business_name: string | null;
+            /** Line Of Business Segment */
+            line_of_business_segment?: string | null;
         };
         /** RewriteQuoteOptionLineResponse */
         RewriteQuoteOptionLineResponse: {
@@ -21452,6 +21454,7 @@ export interface operations {
             query: {
                 effective_date: string;
                 ownership?: "owned" | "leased" | "financed";
+                commercial?: boolean;
             };
             header?: never;
             path?: never;

@@ -255,6 +255,7 @@ def build_quote_options(
                     "insurance_company_name": company.name if company else None,
                     "line_of_business_id": row.line_of_business_id,
                     "line_of_business_name": line.name if line else None,
+                    "line_of_business_segment": line.business_segment if line else None,
                     "label": row.label,
                     "commission_rate": float(row.commission_rate),
                     "eligible": eligible,

@@ -304,21 +304,22 @@ function updateLaptop(key: "laptop_count" | "laptop_value", value: number | null
   min-width: 0;
 }
 .coverage-group {
-  --group-line: color-mix(in srgb, var(--p-blue-500) 30%, var(--p-content-background));
-  --group-head-text: color-mix(in srgb, var(--p-blue-500) 50%, var(--p-text-hover-color));
+  --group-line: var(--p-content-border-color);
+  --group-head-text: var(--p-text-color);
   min-width: 0;
   border: 1px solid var(--group-line);
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--p-blue-500) 6%, var(--p-content-background));
+  border-radius: 2px;
+  background: var(--p-content-background);
+  box-shadow: var(--im-panel-shadow);
   overflow-wrap: anywhere;
 }
 .coverage-group-title {
   padding: var(--band-pad-y) var(--row-pad-x);
   line-height: 1.25rem;
   color: var(--group-head-text);
-  background: color-mix(in srgb, var(--p-blue-500) 13%, var(--p-content-background));
+  background: color-mix(in srgb, var(--p-primary-color) 5%, var(--p-content-background));
   border-bottom: 1px solid var(--group-line);
-  border-radius: 0.5rem 0.5rem 0 0;
+  border-radius: 2px 2px 0 0;
 }
 .coverage-table {
   container: commercial-coverage-table / inline-size;

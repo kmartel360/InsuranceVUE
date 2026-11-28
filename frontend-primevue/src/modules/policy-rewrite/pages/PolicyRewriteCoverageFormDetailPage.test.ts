@@ -32,6 +32,8 @@ const mocks = vi.hoisted(() => ({
   changes: vi.fn(),
 }));
 
+const authState = vi.hoisted(() => ({ isAdmin: false }));
+
 vi.mock("@/services/policyRewriteApi", async (original) => ({
   ...(await original<typeof import("@/services/policyRewriteApi")>()),
   policyRewriteApi: {
@@ -41,7 +43,7 @@ vi.mock("@/services/policyRewriteApi", async (original) => ({
     listChanges: mocks.changes,
   },
 }));
-vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isAdmin: false }) }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => authState }));
 vi.mock("@/stores/tabs", () => ({
   useTabStore: () => ({ setTitle: mocks.setTitle, pendingNewTab: false }),
 }));
@@ -201,6 +203,7 @@ let wrapper: VueWrapper;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  authState.isAdmin = false;
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener() {},
@@ -375,4 +378,116 @@ it("shows issued policy information, coverage and existing documents in separate
   expect(documents.props("lineOfBusinessId")).toBe(quote.line_of_business_id);
   expect(documents.props("formId")).toBe(bundle.contract_data?.form_id);
   expect(documents.props("formVersion")).toBe(bundle.contract_data?.form_version);
+});
+
+it("consolidates commercial header actions into Policy Change, Documents menu, More menu, and metadata strip", async () => {
+  authState.isAdmin = true;
+  const commercialData = defaultCommercialContract();
+  commercialData.locations = [defaultCommercialLocation()];
+  mocks.quote.mockResolvedValue({
+    ...quote,
+    contract_type: "commercial",
+    contract_data: commercialData,
+  });
+  mocks.changes.mockResolvedValue({
+    latest_contract: { ...snapshot, contract_data: commercialData },
+  });
+
+  wrapper = mount(PolicyRewriteCoverageFormDetailPage, {
+    props: { customerCode: "123456", quoteId: "19", commercial: true },
+    global: {
+      plugins: [PrimeVue, ConfirmationService],
+      stubs: {
+        RewritePolicyDocumentsPanel: DocumentsStub,
+        teleport: true,
+      },
+    },
+  });
+  await flushPromises();
+
+  const header = wrapper.find("header");
+  expect(header.classes()).toContain("im-panel");
+  expect(header.text()).toContain("Policy Change");
+  expect(header.text()).toContain("Policy Term");
+  expect(header.text()).toContain("Term Premium");
+  expect(header.text()).toContain("Insurer");
+  expect(header.text()).toContain("Insured Locations");
+  expect(header.text()).toContain("1 location");
+
+  // Servicing and renewal buttons are no longer loose in the header
+  expect(header.text()).not.toContain("Edit policy number");
+  expect(header.text()).not.toContain("Edit transactions");
+  expect(header.text()).not.toContain("Edit assets");
+
+  const docActions = wrapper.findComponent({ name: "RewriteDocumentActions" });
+  expect(docActions.props("menuMode")).toBe(true);
+  expect(docActions.props("commercialLiabilityCert")).toBe(true);
+  expect(docActions.props("initialSourceKey")).toBe("quote");
+
+  const moreButton = wrapper.find("button[aria-label='More policy actions']");
+  expect(moreButton.exists()).toBe(true);
+
+  const menus = wrapper.findAllComponents({ name: "Menu" });
+  const docLabels = (
+    menus[0]!.props("model") as Array<{ label?: string; items?: Array<{ label?: string }> }>
+  )
+    .flatMap((group) => group.items ?? [])
+    .map((item) => item.label);
+  expect(docLabels).toEqual(["Certificate of Liability", "Generate Document"]);
+
+  const moreLabels = (
+    menus[menus.length - 1]!.props("model") as Array<{
+      label?: string;
+      items?: Array<{ label?: string }>;
+    }>
+  )
+    .flatMap((group) => group.items ?? [])
+    .map((item) => item.label);
+  expect(moreLabels).toEqual([
+    "Renew Policy",
+    "Edit Policy Number",
+    "Edit Transactions",
+    "Edit Assets",
+  ]);
+});
+
+it("suppresses commercial changes, documents, and admin actions for historical stubs", async () => {
+  authState.isAdmin = true;
+  const commercialData = defaultCommercialContract();
+  mocks.quote.mockResolvedValue({
+    ...quote,
+    contract_type: "commercial",
+    contract_data: commercialData,
+    is_historical_stub: true,
+  });
+  mocks.changes.mockResolvedValue({
+    latest_contract: { ...snapshot, contract_data: commercialData },
+  });
+
+  wrapper = mount(PolicyRewriteCoverageFormDetailPage, {
+    props: { customerCode: "123456", quoteId: "19", commercial: true },
+    global: {
+      plugins: [PrimeVue, ConfirmationService],
+      stubs: {
+        RewritePolicyDocumentsPanel: DocumentsStub,
+        teleport: true,
+      },
+    },
+  });
+  await flushPromises();
+
+  expect(wrapper.text()).toContain("Historical stub");
+  expect(wrapper.find("header").text()).not.toContain("Policy Change");
+  expect(wrapper.findComponent({ name: "RewriteDocumentActions" }).exists()).toBe(false);
+  expect(wrapper.findAllComponents(Tab).map((tab) => tab.props("value"))).toEqual([
+    "policy-information",
+  ]);
+
+  const menu = wrapper.findComponent({ name: "Menu" });
+  const labels = (
+    menu.props("model") as Array<{ label?: string; items?: Array<{ label?: string }> }>
+  )
+    .flatMap((group) => group.items ?? [])
+    .map((item) => item.label);
+  expect(labels).toEqual(["Edit Transactions"]);
 });

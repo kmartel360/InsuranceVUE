@@ -957,8 +957,100 @@ export interface RewriteAutoQuoteEmailDraft {
   quote_ref: string;
 }
 
+export type RewriteAutoCvsOperationType =
+  | "private_carrier"
+  | "contract_carrier"
+  | "common_carrier"
+  | "artisan"
+  | "general_contractor"
+  | "road_construction"
+  | "courier"
+  | "wholesale_delivery"
+  | "retail_delivery"
+  | "towing"
+  | "landscaping_snow"
+  | "farm"
+  | "leased_to_others"
+  | "pickup_customer_goods"
+  | "other";
+
+export type RewriteAutoCvsSafetyRating =
+  | "satisfactory"
+  | "satisfactory_unaudited"
+  | "conditional"
+  | "unsatisfactory"
+  | "not_applicable";
+
+export type RewriteAutoCvsTrailerOwnership = "owned" | "non_owned" | "both";
+export type RewriteAutoCvsPermittedDrivers = "employees_only" | "employees_and_family" | "other";
+
+export interface RewriteAutoCvsMountedEquipment {
+  description?: string | null;
+  ownership?: "owned" | "leased" | null;
+  value?: number | string | null;
+  opcf_30_excluded?: boolean | null;
+}
+
+export interface RewriteAutoCommercialVehicleSupplement {
+  nature_of_business?: string | null;
+  years_in_business?: number | null;
+  operation_types?: RewriteAutoCvsOperationType[];
+  other_operation_details?: string | null;
+  cvor_number?: string | null;
+  nsc_number?: string | null;
+  cvor_safety_rating?: RewriteAutoCvsSafetyRating | null;
+  cvor_violation_rate_pct?: number | string | null;
+  commodities_hauled?: string | null;
+  max_cargo_value?: number | string | null;
+  hauling_for_others?: boolean | null;
+  hauling_for_others_details?: string | null;
+  dangerous_goods?: boolean | null;
+  dangerous_goods_details?: string | null;
+  explosives_or_radioactive?: boolean | null;
+  artisan_sites_per_day?: number | null;
+  artisan_pleasure_use?: boolean | null;
+  snow_removal?: boolean | null;
+  snow_removal_details?: string | null;
+  leased_or_rented_to_others?: boolean | null;
+  leased_or_rented_details?: string | null;
+  garaging_locations?: string | null;
+  normal_radius_km?: number | null;
+  max_radius_km?: number | null;
+  pct_trips_within_40km?: number | string | null;
+  pct_trips_41_to_80km?: number | string | null;
+  pct_trips_81_to_160km?: number | string | null;
+  pct_trips_over_160km?: number | string | null;
+  us_travel?: boolean | null;
+  us_destinations?: string | null;
+  us_trips_per_year?: number | null;
+  us_max_distance_from_border_km?: number | null;
+  us_filing_required?: boolean | null;
+  us_dot_or_mc_number?: string | null;
+  pulls_trailers?: boolean | null;
+  trailer_ownership?: RewriteAutoCvsTrailerOwnership | null;
+  trailer_max_tonnage?: number | null;
+  trailer_beyond_80km?: boolean | null;
+  trailer_train?: boolean | null;
+  trailer_details?: string | null;
+  mounted_equipment?: RewriteAutoCvsMountedEquipment[];
+  permitted_drivers?: RewriteAutoCvsPermittedDrivers | null;
+  mvr_checks_performed?: boolean | null;
+  driver_control_notes?: string | null;
+  non_owned_auto_exposure?: boolean | null;
+  non_owned_auto_details?: string | null;
+  prior_insurer?: string | null;
+  years_continuously_insured?: number | null;
+  five_year_loss_summary?: string | null;
+  carries_passengers_for_hire?: boolean | null;
+  emergency_or_municipal_use?: boolean | null;
+  driving_school_use?: boolean | null;
+  specialty_use_details?: string | null;
+  additional_notes?: string | null;
+}
+
 export interface RewriteAutoContract {
   application_remarks?: RewriteAutoApplicationRemarks;
+  commercial_vehicle_supplement?: RewriteAutoCommercialVehicleSupplement;
   vehicles: RewriteAutoVehicle[];
   drivers: RewriteAutoDriver[];
 }
@@ -1002,6 +1094,13 @@ export const REWRITE_AUTO_COVERAGES = [
   ["conviction_protection", "Conviction Protection"],
   ["accident_forgiveness", "Accident Forgiveness"],
   ["opcf48", "OPCF 48 - Offset Tort Deductibles"],
+  ["opcf_19", "OPCF 19 – Limiting the Amount Paid for Loss or Damage"],
+  ["opcf_19a", "OPCF 19A – Valued Automobile(s)"],
+  ["opcf_23b", "OPCF 23B – Standard Mortgage Endorsement (Commercial)"],
+  ["opcf_25a", "OPCF 25A – Alteration"],
+  ["opcf_27b", "OPCF 27B – Business Operations (Non-Owned Auto)"],
+  ["opcf_30", "OPCF 30 – Removing Coverage for Attached Machinery"],
+  ["opcf_40", "OPCF 40 – Fire & Theft Deductible"],
 ] as const;
 export const REWRITE_LICENCE_CLASSES = ["G", "G1", "G2", "M1", "M2", "M"] as const;
 export function isRewriteLicenceClass(

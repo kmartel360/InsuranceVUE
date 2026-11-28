@@ -347,7 +347,7 @@
               updateRow(row.coverage_code, 'notes', $event ? String($event) : null)
             "
           />
-          <!-- OPCF 20 limit -->
+          <!-- OPCF 20 / 27 / 27B limit presets -->
           <Select
             v-else-if="!row.is_waived && row.meta.limitOptions"
             :model-value="row.limit_amount"
@@ -356,6 +356,34 @@
             option-value="value"
             class="w-36"
             @update:model-value="updateRow(row.coverage_code, 'limit_amount', $event)"
+          />
+          <!-- OPCF 19 / 19A stated / agreed limit amount -->
+          <InputNumber
+            v-else-if="!row.is_waived && row.meta.hasLimit"
+            :model-value="row.limit_amount"
+            mode="currency"
+            currency="CAD"
+            locale="en-CA"
+            :min="0"
+            placeholder="Stated amount"
+            input-class="text-right w-36 text-sm"
+            @update:model-value="updateRow(row.coverage_code, 'limit_amount', $event)"
+          />
+          <!-- OPCF 40 fire & theft deductible -->
+          <Select
+            v-else-if="!row.is_waived && row.meta.deductibleOptions"
+            :model-value="row.deductible"
+            :options="
+              amounts(row.meta.deductibleOptions, row.deductible).map((v) => ({
+                label: v === 0 ? '$0' : '$' + v.toLocaleString(),
+                value: v,
+              }))
+            "
+            option-label="label"
+            option-value="value"
+            placeholder="Deductible"
+            class="w-36"
+            @update:model-value="updateRow(row.coverage_code, 'deductible', $event)"
           />
         </div>
       </div>

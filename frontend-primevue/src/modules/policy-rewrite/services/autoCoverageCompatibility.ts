@@ -58,7 +58,8 @@ export function catalogueMetadata(catalogue: AutoCoverageCatalogue): CoverageMet
     return {
       code: definition.code,
       label: definition.label,
-      hasLimit: definition.limit_presets.length > 0,
+      hasLimit:
+        definition.limit_presets.length > 0 || definition.new_draft_selection.limit_basis === "fixed",
       hasDeductible: definition.deductible_presets.length > 0,
       mandatory: definition.required,
       ...(definition.limit_presets.length ? { limitOptions: [...definition.limit_presets] } : {}),

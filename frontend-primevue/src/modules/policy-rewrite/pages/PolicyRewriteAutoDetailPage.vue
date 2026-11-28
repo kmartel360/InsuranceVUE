@@ -29,6 +29,7 @@ import { formatCurrency, formatDate } from "@/utils/formatters";
 import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
 import ApplicationRemarks from "../components/RewriteAutoApplicationRemarks.vue";
+import CommercialSupplement from "../components/RewriteAutoCommercialSupplement.vue";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
@@ -104,6 +105,15 @@ function canPolicy(permissionKey: string): boolean {
 }
 
 const isHistoricalStub = computed(() => Boolean(detail.value?.is_historical_stub));
+const showCommercialSupplement = computed(
+  () =>
+    !isHistoricalStub.value &&
+    (Boolean(snapshot.value?.contract_data.commercial_vehicle_supplement) ||
+      Boolean(snapshot.value?.contract_data.vehicles.some((v) => v.is_commercial)) ||
+      (snapshot.value?.commission_basis?.line_of_business?.name ?? "")
+        .toLowerCase()
+        .includes("commercial")),
+);
 
 const moreMenuItems = computed<MenuItem[]>(() => {
   if (!detail.value || detail.value.status !== "issued") return [];
@@ -731,6 +741,9 @@ onActivated(() => {
                 />
               </span>
             </Tab>
+            <Tab v-if="showCommercialSupplement" value="commercial-supplement"
+              >Commercial Supplement (CVS)</Tab
+            >
             <Tab v-if="!isHistoricalStub" value="application-remarks">Application Remarks</Tab>
             <Tab v-if="detail.status === 'issued' && !isHistoricalStub" value="documents"
               >Documents</Tab
@@ -912,6 +925,14 @@ onActivated(() => {
               </section>
             </TabPanel>
 
+            <TabPanel v-if="showCommercialSupplement" value="commercial-supplement" class="pt-4">
+              <CommercialSupplement
+                v-if="activeTab === 'commercial-supplement'"
+                :model-value="snapshot.contract_data.commercial_vehicle_supplement ?? {}"
+                :vehicles="snapshot.contract_data.vehicles"
+                readonly
+              />
+            </TabPanel>
             <TabPanel value="application-remarks" class="pt-4">
               <ApplicationRemarks
                 v-if="activeTab === 'application-remarks'"

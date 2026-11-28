@@ -232,7 +232,11 @@ def auto_coverage_catalogue_route(
 
     return {
         "success": True,
-        "data": get_coverage_catalogue(date.fromisoformat(query.effective_date), query.ownership),
+        "data": get_coverage_catalogue(
+            date.fromisoformat(query.effective_date),
+            query.ownership,
+            commercial=query.commercial,
+        ),
     }
 
 

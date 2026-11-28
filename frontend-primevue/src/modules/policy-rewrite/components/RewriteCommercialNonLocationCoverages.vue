@@ -182,7 +182,8 @@ function update<K extends keyof RewriteCommercialNonLocationCoverages>(
   gap: 0.75rem;
   min-height: 2.75rem;
   padding: 0.5rem 0.85rem;
-  border-radius: 0.5rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 2px;
   color: var(--p-text-color);
   background: var(--p-content-hover-background);
   cursor: pointer;

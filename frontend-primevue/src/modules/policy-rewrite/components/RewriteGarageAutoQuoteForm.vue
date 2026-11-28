@@ -1029,9 +1029,9 @@ onMounted(() => {
                         v-if="form.contract.locations.length > 1"
                         icon="pi pi-trash"
                         text
-                        rounded
                         size="small"
                         severity="danger"
+                        class="h-7! w-7!"
                         :aria-label="`Remove Location ${garageLocationLetter(idx)}`"
                         @click="removeLocation(loc.location_id)"
                       />
@@ -2199,9 +2199,9 @@ onMounted(() => {
                           <Button
                             icon="pi pi-trash"
                             text
-                            rounded
                             size="small"
                             severity="danger"
+                            class="h-7! w-7!"
                             aria-label="Remove loss row"
                             @click="removeLossRow(loss.id)"
                           />
@@ -2301,9 +2301,9 @@ onMounted(() => {
                       <Button
                         icon="pi pi-trash"
                         text
-                        rounded
                         size="small"
                         severity="danger"
+                        class="h-7! w-7!"
                         aria-label="Remove remark"
                         @click="removeRemarkRow(remark.id)"
                       />

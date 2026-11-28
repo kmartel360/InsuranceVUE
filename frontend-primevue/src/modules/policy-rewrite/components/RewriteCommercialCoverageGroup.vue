@@ -32,13 +32,14 @@ const id = useId();
   --row-pad-x: 0.85rem;
   --row-pad-y: 0.5rem;
   --band-pad-y: calc(var(--row-pad-y) + (var(--control-height) - 1.25rem) / 2);
-  --group-line: color-mix(in srgb, var(--p-blue-500) 30%, var(--p-content-background));
-  --group-head-text: color-mix(in srgb, var(--p-blue-500) 50%, var(--p-text-hover-color));
-  --group-heading: color-mix(in srgb, var(--p-blue-500) 13%, var(--p-content-background));
+  --group-line: var(--p-content-border-color);
+  --group-head-text: var(--p-text-color);
+  --group-heading: color-mix(in srgb, var(--p-primary-color) 5%, var(--p-content-background));
   min-width: 0;
   border: 1px solid var(--group-line);
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--p-blue-500) 6%, var(--p-content-background));
+  border-radius: 2px;
+  background: var(--p-content-background);
+  box-shadow: var(--im-panel-shadow);
   overflow-wrap: anywhere;
 }
 .tone-neutral {
@@ -53,7 +54,7 @@ const id = useId();
   color: var(--group-head-text);
   background: var(--group-heading);
   border-bottom: 1px solid var(--group-line);
-  border-radius: 0.5rem 0.5rem 0 0;
+  border-radius: 2px 2px 0 0;
 }
 .group-toggle {
   display: flex;
@@ -72,7 +73,7 @@ const id = useId();
 }
 details:not([open]) > .group-toggle {
   border-bottom: 0;
-  border-radius: 0.5rem;
+  border-radius: 2px;
 }
 details:not([open]) > .group-toggle .toggle-icon {
   transform: rotate(-90deg);

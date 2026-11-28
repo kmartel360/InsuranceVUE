@@ -61,7 +61,12 @@ def _benefit(code, label, options, *, included, option, required=False):
     }
 
 
-def get_coverage_catalogue(effective_date: date, ownership: str = "owned") -> dict:
+def get_coverage_catalogue(
+    effective_date: date,
+    ownership: str = "owned",
+    *,
+    commercial: bool = False,
+) -> dict:
     """Return fresh definitions/defaults; never accept or normalize saved assets."""
     if type(effective_date) is not date:
         raise ValueError("Coverage effective date must be a date without a time.")
@@ -109,12 +114,30 @@ def get_coverage_catalogue(effective_date: date, ownership: str = "owned") -> di
                   duration_months=(24, 36, 48, 60)),
         _coverage("opcf_28a", "OPCF 28A - Excluded Driver", "endorsement"),
         _coverage("accident_forgiveness", "Accident Forgiveness", "protection",
-                  included=True, aliases=("Accident Waiver", "Forgive & Forget")),
+                  included=not commercial, aliases=("Accident Waiver", "Forgive & Forget")),
         _coverage("conviction_protection", "Conviction Protection", "protection",
-                  included=True, aliases=("Minor Conviction Protection", "Conviction Free")),
+                  included=not commercial, aliases=("Minor Conviction Protection", "Conviction Free")),
         _coverage("opcf48", "OPCF 48 - Offset Tort Deductibles", "endorsement",
                   aliases=("OPCF 48",)),
     ]
+    if commercial:
+        coverages.extend([
+            _coverage("opcf_19", "OPCF 19 - Limiting the Amount Paid for Loss or Damage", "endorsement",
+                      limit_basis="fixed", aliases=("OPCF 19",)),
+            _coverage("opcf_19a", "OPCF 19A - Valued Automobile(s)", "endorsement",
+                      limit_basis="fixed", aliases=("OPCF 19A",)),
+            _coverage("opcf_23b", "OPCF 23B - Standard Mortgage Endorsement (Commercial)", "endorsement",
+                      aliases=("OPCF 23B",)),
+            _coverage("opcf_25a", "OPCF 25A - Alteration", "endorsement",
+                      aliases=("OPCF 25A",)),
+            _coverage("opcf_27b", "OPCF 27B - Business Operations (Non-Owned Auto)", "endorsement",
+                      limit=50000, limit_basis="fixed", limits=(50000, 75000, 100000, 250000),
+                      aliases=("OPCF 27B",)),
+            _coverage("opcf_30", "OPCF 30 - Removing Coverage for Attached Machinery", "endorsement",
+                      aliases=("OPCF 30",)),
+            _coverage("opcf_40", "OPCF 40 - Fire & Theft Deductible", "endorsement",
+                      deductible=1000, deductibles=DEDUCTIBLES, aliases=("OPCF 40",)),
+        ])
     benefits = [
         _benefit("medical_rehab", "Medical, rehabilitation and attendant care", [
             _option("base", "Base coverage", amounts={
@@ -186,9 +209,13 @@ def get_coverage_catalogue(effective_date: date, ownership: str = "owned") -> di
     ]
     return {
         "schema_version": SCHEMA_VERSION,
-        "catalogue_version": f"on-private-passenger-{period}-v1",
+        "catalogue_version": (
+            f"on-commercial-auto-irca-{period}-v1"
+            if commercial
+            else f"on-private-passenger-{period}-v1"
+        ),
         "jurisdiction": "ON",
-        "product": "private_passenger_auto",
+        "product": "commercial_auto_irca" if commercial else "private_passenger_auto",
         "coverage_effective_date": effective_date.isoformat(),
         "ownership": ownership,
         "rule_period": {

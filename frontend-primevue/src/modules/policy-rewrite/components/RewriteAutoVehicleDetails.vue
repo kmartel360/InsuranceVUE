@@ -22,6 +22,13 @@ const endorsementCodes = new Set([
   "conviction_protection",
   "accident_forgiveness",
   "opcf48",
+  "opcf_19",
+  "opcf_19a",
+  "opcf_23b",
+  "opcf_25a",
+  "opcf_27b",
+  "opcf_30",
+  "opcf_40",
 ]);
 const vehicleGroups = computed<
   {

@@ -271,7 +271,7 @@ async function generate() {
           </div>
         </div>
 
-        <div class="space-y-2 rounded-lg border border-surface-200 p-3">
+        <div class="space-y-2 rounded-[2px] border border-surface-200 p-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label
               :id="`${id}-add-insured-label`"
@@ -375,7 +375,7 @@ async function generate() {
           />
           <div
             v-if="showCustomCoverages"
-            class="mt-2 space-y-2 rounded-lg border border-surface-200 p-3"
+            class="mt-2 space-y-2 rounded-[2px] border border-surface-200 p-3"
           >
             <div class="grid grid-cols-1 gap-2 md:grid-cols-12">
               <div class="md:col-span-6">

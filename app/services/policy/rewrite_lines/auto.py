@@ -30,6 +30,13 @@ _DOCUMENT_ENDORSEMENTS = (
     ("opcf_23a", "OPCF 23A - Lienholder Protection"),
     ("opcf_43", "Waiver of Depreciation"),
     ("loss_of_use", "OPCF 20"),
+    ("opcf_19", "OPCF 19 - Limiting the Amount Paid for Loss or Damage"),
+    ("opcf_19a", "OPCF 19A - Valued Automobile(s)"),
+    ("opcf_23b", "OPCF 23B - Standard Mortgage Endorsement (Commercial)"),
+    ("opcf_25a", "OPCF 25A - Alteration"),
+    ("opcf_27b", "OPCF 27B - Business Operations (Non-Owned Auto)"),
+    ("opcf_30", "OPCF 30 - Removing Coverage for Attached Machinery"),
+    ("opcf_40", "OPCF 40 - Fire & Theft Deductible"),
 )
 
 
@@ -45,8 +52,10 @@ def _document_endorsements(coverages):
         value = None
         if code == "opcf_43":
             value = coverage.get("notes")
-        elif code == "loss_of_use":
+        elif code in {"loss_of_use", "opcf_19", "opcf_19a", "opcf_27b"}:
             value = coverage.get("limit_amount")
+        elif code == "opcf_40":
+            value = coverage.get("deductible")
         if value is not None and value != "":
             try:
                 amount = Decimal(str(value))
@@ -54,7 +63,12 @@ def _document_endorsements(coverages):
                 raise PolicyRewriteQuoteError(f"The saved Auto endorsement {code} limit is invalid.", 409) from error
             if not amount.is_finite() or amount < 0 or code == "opcf_43" and amount != amount.to_integral_value():
                 raise PolicyRewriteQuoteError(f"The saved Auto endorsement {code} limit is invalid.", 409)
-            label += f" - {int(amount)} months" if code == "opcf_43" else f" - ${amount:,.2f}"
+            if code == "opcf_43":
+                label += f" - {int(amount)} months"
+            elif code == "opcf_40":
+                label += f" - ${amount:,.2f} deductible"
+            else:
+                label += f" - ${amount:,.2f}"
         lines.append(label)
     return "\n".join(lines)
 
@@ -79,10 +93,10 @@ def _parse_quote(path):
     return parse_auto_quote_preview(path)
 
 
-def _coverage_catalogue(effective_date, ownership="owned"):
+def _coverage_catalogue(effective_date, ownership="owned", *, commercial=False):
     from app.services.policy.rewrite_auto.coverage_catalogue import get_coverage_catalogue
 
-    return get_coverage_catalogue(effective_date, ownership)
+    return get_coverage_catalogue(effective_date, ownership, commercial=commercial)
 
 
 def _document_context(contract):
@@ -112,6 +126,10 @@ def _document_context(contract):
     }
     if "application_remarks" in contract:
         result["application_remarks"] = deepcopy(contract["application_remarks"])
+    if "commercial_vehicle_supplement" in contract:
+        result["commercial_vehicle_supplement"] = deepcopy(
+            contract["commercial_vehicle_supplement"]
+        )
     return result
 
 

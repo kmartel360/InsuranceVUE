@@ -134,9 +134,9 @@ onActivated(() => {
             icon="pi pi-arrow-left"
             aria-label="Back to account quotes"
             text
-            rounded
             severity="secondary"
             size="small"
+            class="h-8! w-8! shrink-0"
             :disabled="saving"
             @click="returnToAccount"
           />
@@ -157,6 +157,7 @@ onActivated(() => {
               lineOfBusinessId: quote.line_of_business_id,
             }"
             initial-source-key="quote"
+            menu-mode
             class="ml-auto"
             :disabled="saving"
           />

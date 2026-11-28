@@ -541,6 +541,7 @@ onActivated(() => {
             text
             severity="secondary"
             size="small"
+            class="h-8! w-8! shrink-0"
             :disabled="saving"
             @click="returnToAccount"
           />
@@ -559,6 +560,7 @@ onActivated(() => {
           :quote-id="quote.id"
           :context="documentContext"
           initial-source-key="quote"
+          menu-mode
           commercial-liability-cert
           :disabled="saving"
         />

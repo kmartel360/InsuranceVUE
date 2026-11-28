@@ -18,7 +18,14 @@ export type AutoCoverageCode =
   | "opcf_28a"
   | "accident_forgiveness"
   | "conviction_protection"
-  | "opcf48";
+  | "opcf48"
+  | "opcf_19"
+  | "opcf_19a"
+  | "opcf_23b"
+  | "opcf_25a"
+  | "opcf_27b"
+  | "opcf_30"
+  | "opcf_40";
 
 export type AutoBenefitCode =
   | "medical_rehab"
@@ -77,7 +84,7 @@ export interface AutoCoverageCatalogue {
   schema_version: 1;
   catalogue_version: string;
   jurisdiction: "ON";
-  product: "private_passenger_auto";
+  product: "private_passenger_auto" | "commercial_auto_irca";
   coverage_effective_date: string;
   ownership: AutoOwnership;
   rule_period: {
@@ -131,10 +138,17 @@ export const autoCoverageCatalogueApi = {
   async get(
     effectiveDate: string,
     ownership: AutoOwnership = "owned",
+    commercial = false,
   ): Promise<AutoCoverageCatalogue> {
     const response = await api.get<{ success: boolean; data: AutoCoverageCatalogue }>(
       "/policy-rewrite/auto/coverage-catalogue",
-      { params: { effective_date: effectiveDate, ownership } },
+      {
+        params: {
+          effective_date: effectiveDate,
+          ownership,
+          ...(commercial ? { commercial: true } : {}),
+        },
+      },
     );
     return response.data.data;
   },

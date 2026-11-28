@@ -14,6 +14,7 @@ import Tabs from "primevue/tabs";
 import Textarea from "primevue/textarea";
 import VehicleCard from "@/modules/policy-rewrite/components/RewriteAutoVehicleCard.vue";
 import ApplicationRemarks from "@/modules/policy-rewrite/components/RewriteAutoApplicationRemarks.vue";
+import CommercialSupplement from "@/modules/policy-rewrite/components/RewriteAutoCommercialSupplement.vue";
 import DriverCard from "@/modules/policy-rewrite/components/RewriteAutoDriverCard.vue";
 import VehicleCoverageGrid from "@/modules/policy-rewrite/components/RewriteAutoVehicleCoverageGrid.vue";
 import AutoQuoteImportPreview from "@/modules/policy-rewrite/components/RewriteAutoQuoteImportPreview.vue";
@@ -49,6 +50,7 @@ import {
   type RewriteAutoDriver,
   type RewriteAutoVehicle,
   type RewriteAutoApplicationRemarks,
+  type RewriteAutoCommercialVehicleSupplement,
   mapRewriteAutoPdf,
   type RewriteAutoPdfImport,
   rewriteCoveragesForEditor,
@@ -163,6 +165,7 @@ type QuoteVehicleForm = Omit<
 };
 interface AutoQuoteForm {
   applicationRemarks: RewriteAutoApplicationRemarks;
+  commercialVehicleSupplement: RewriteAutoCommercialVehicleSupplement;
   startDate: Date;
   expiryDate: Date;
   namedInsuredIds: number[];
@@ -223,7 +226,7 @@ function normalizePackages(
   }));
 }
 
-function emptyVehicle(): QuoteVehicleForm {
+function emptyVehicle(commercial = false): QuoteVehicleForm {
   const { id: _id, added_date: _addedDate, vehicle_uuid, coverages, ...fields } = newVehicle();
   return {
     ...fields,
@@ -241,7 +244,7 @@ function emptyVehicle(): QuoteVehicleForm {
     lienholder_city: null,
     lienholder_province: null,
     lienholder_postal: null,
-    is_commercial: false,
+    is_commercial: commercial,
     use_class: null,
     pleasure_pct: null,
     business_pct: null,
@@ -274,6 +277,7 @@ function buildInitialForm(): AutoQuoteForm {
   const firstMember = localMembers.value.find((member) => member.member_type !== "entity");
   return {
     applicationRemarks: {},
+    commercialVehicleSupplement: {},
     startDate: start,
     expiryDate: expiry,
     namedInsuredIds: firstInsured ? [firstInsured.id] : [],
@@ -380,6 +384,13 @@ const memberOptions = computed(() =>
 const eligibleAgreements = computed(() => agreements.value.filter((item) => item.eligible));
 const selectedAgreement = computed(
   () => agreements.value.find((item) => item.id === agreementId.value) ?? null,
+);
+const isCommercialAuto = computed(
+  () =>
+    selectedAgreement.value?.line_of_business_segment === "commercial" ||
+    props.quote?.line_of_business_segment === "commercial" ||
+    form.vehicles.some((v) => v.is_commercial) ||
+    Object.keys(form.commercialVehicleSupplement).length > 0,
 );
 const agreementOptions = computed(() =>
   agreements.value
@@ -710,6 +721,9 @@ function resetForm() {
     form.applicationRemarks = structuredClone(
       toRaw(props.quote.contract_data.application_remarks ?? {}),
     );
+    form.commercialVehicleSupplement = structuredClone(
+      toRaw(props.quote.contract_data.commercial_vehicle_supplement ?? {}),
+    );
     form.startDate = isoToDate(props.quote.start_date);
     form.expiryDate = isoToDate(props.quote.expiry_date);
     form.namedInsuredIds = props.quote.named_insureds.map((member) => member.member_id);
@@ -772,7 +786,15 @@ async function loadOptions() {
             broker_information: savedQuote.broker_information,
           })
         : policyRewriteApi.quoteOptions(props.customerCode, dateToIso(form.startDate), "auto"),
-      autoCoverageCatalogueApi.get(props.changeDraft?.effectiveDate ?? dateToIso(form.startDate)),
+      isCommercialAuto.value
+        ? autoCoverageCatalogueApi.get(
+            props.changeDraft?.effectiveDate ?? dateToIso(form.startDate),
+            "owned",
+            true,
+          )
+        : autoCoverageCatalogueApi.get(
+            props.changeDraft?.effectiveDate ?? dateToIso(form.startDate),
+          ),
     ]);
     if (currentRequest !== optionsRequest) return;
     catalogue.value = definitions;
@@ -996,8 +1018,48 @@ function addVehicle() {
     formError.value = "Load the coverage catalogue before adding a vehicle.";
     return;
   }
-  form.vehicles.push(emptyVehicle());
+  form.vehicles.push(emptyVehicle(isCommercialAuto.value));
 }
+
+watch(
+  () => selectedAgreement.value?.line_of_business_segment,
+  (segment) => {
+    if (segment === "commercial" && !props.quote) {
+      for (const vehicle of form.vehicles) {
+        if (!vehicle.is_commercial && !vehicle.make.trim() && !vehicle.model.trim()) {
+          vehicle.is_commercial = true;
+        }
+      }
+    }
+  },
+);
+
+watch(isCommercialAuto, async (commercial) => {
+  const effectiveDate = props.changeDraft?.effectiveDate ?? dateToIso(form.startDate);
+  if (!effectiveDate || !catalogue.value) return;
+  const expectedProduct = commercial ? "commercial_auto_irca" : "private_passenger_auto";
+  if (catalogue.value.product === expectedProduct) return;
+  try {
+    const updated = await autoCoverageCatalogueApi.get(effectiveDate, "owned", commercial);
+    catalogue.value = updated;
+    if (!props.quote && commercial) {
+      for (const vehicle of form.vehicles) {
+        if (!vehicle.make.trim() && !vehicle.model.trim()) {
+          vehicle.coverages = rewriteCoveragesFromEditor(
+            newCatalogueCoverages(updated, vehicle.ownership),
+          ).map((coverage) => ({
+            ...coverage,
+            limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
+            deductible: coverage.deductible == null ? null : Number(coverage.deductible),
+            quoted_premium: coverage.quoted_premium == null ? null : Number(coverage.quoted_premium),
+          }));
+        }
+      }
+    }
+  } catch {
+    // Keep existing catalogue if refresh fails
+  }
+});
 
 function removeVehicle(index: number) {
   const [removed] = form.vehicles.splice(index, 1);
@@ -1274,6 +1336,9 @@ function quotePayload(): PolicyRewriteQuoteInput {
     contract_data: {
       ...(Object.keys(form.applicationRemarks).length
         ? { application_remarks: form.applicationRemarks }
+        : {}),
+      ...(Object.keys(form.commercialVehicleSupplement).length
+        ? { commercial_vehicle_supplement: form.commercialVehicleSupplement }
         : {}),
       vehicles: form.vehicles.map((vehicle) => {
         if (vehicle.year == null) throw new Error("Enter a year for every vehicle.");
@@ -1665,9 +1730,20 @@ watch(
             ></Tab
           >
           <slot name="extra-tabs" />
+          <Tab v-if="isCommercialAuto" value="commercial-supplement"
+            >Commercial Supplement (CVS)</Tab
+          >
           <Tab value="application-remarks">Application Remarks</Tab>
         </TabList>
         <TabPanels>
+          <TabPanel v-if="isCommercialAuto" value="commercial-supplement" class="pt-4">
+            <CommercialSupplement
+              v-if="activeTab === 'commercial-supplement'"
+              v-model="form.commercialVehicleSupplement"
+              :vehicles="form.vehicles"
+              :readonly="busy"
+            />
+          </TabPanel>
           <TabPanel value="application-remarks" class="pt-4">
             <ApplicationRemarks
               v-if="activeTab === 'application-remarks'"

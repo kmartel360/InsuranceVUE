@@ -345,6 +345,12 @@
                   fluid
                   @update:model-value="update('gvw', $event)"
                 />
+                <small
+                  v-if="props.modelValue.gvw != null && props.modelValue.gvw > 4500"
+                  class="text-amber-700 dark:text-amber-300 text-xs font-medium"
+                >
+                  Over 4,500 kg — Ontario CVOR required (complete Commercial Supplement tab).
+                </small>
               </div>
             </div>
           </div>

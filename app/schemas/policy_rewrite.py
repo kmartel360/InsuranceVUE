@@ -27,6 +27,7 @@ ProspectCoverageTypeLiteral = Literal["auto", "home"]
 class RewriteAutoCoverageCatalogueQuery(StrictModel):
     effective_date: str
     ownership: AutoOwnershipLiteral = "owned"
+    commercial: bool = False
 
     @field_validator("effective_date")
     @classmethod
@@ -247,6 +248,7 @@ class RewriteQuoteOptionAgreementResponse(LenientModel):
     insurance_company_name: str | None
     line_of_business_id: int
     line_of_business_name: str | None
+    line_of_business_segment: str | None = None
     label: str | None
     commission_rate: float
     eligible: bool

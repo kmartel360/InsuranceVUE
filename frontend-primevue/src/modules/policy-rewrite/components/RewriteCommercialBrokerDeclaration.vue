@@ -33,7 +33,7 @@ function update(value: Partial<RewriteCommercialContract["broker_declaration"]>)
       >
         <label
           :for="`commercial-broker-${field.key}`"
-          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider"
           >{{ field.label }}</label
         >
         <InputText
@@ -41,17 +41,20 @@ function update(value: Partial<RewriteCommercialContract["broker_declaration"]>)
           :model-value="field.value ?? ''"
           placeholder="Not recorded"
           readonly
+          size="small"
           class="w-full"
         />
       </div>
     </section>
-    <fieldset class="m-0 rounded-md border border-surface-200 p-3">
-      <legend class="px-1 text-sm font-semibold text-surface-900">Broker Declaration</legend>
+    <fieldset class="im-panel m-0 p-4">
+      <legend class="px-1.5 text-xs font-semibold uppercase tracking-wider text-surface-700">
+        Broker Declaration
+      </legend>
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div class="flex flex-col gap-1">
           <label
             for="commercial-applicant-since"
-            class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider"
             >I have known this applicant since</label
           >
           <InputText
@@ -59,15 +62,16 @@ function update(value: Partial<RewriteCommercialContract["broker_declaration"]>)
             type="month"
             :model-value="modelValue.applicant_since"
             :readonly="readonly"
-            class="w-full"
+            size="small"
+            class="w-full tabular-nums"
             @update:model-value="update({ applicant_since: $event || null })"
           />
-          <span class="text-sm text-surface-500">Month and year (MM YYYY)</span>
+          <span class="text-xs text-surface-500">Month and year (MM YYYY)</span>
         </div>
         <div class="flex flex-col gap-1">
           <label
             for="commercial-new-business"
-            class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider"
             >This is new business to my office</label
           >
           <Select
@@ -82,6 +86,7 @@ function update(value: Partial<RewriteCommercialContract["broker_declaration"]>)
             placeholder="Not answered"
             show-clear
             :disabled="readonly"
+            size="small"
             class="w-full"
             @update:model-value="update({ new_business_to_office: $event ?? null })"
           />

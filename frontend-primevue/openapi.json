@@ -21393,6 +21393,17 @@
               }
             ],
             "title": "Line Of Business Name"
+          },
+          "line_of_business_segment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Of Business Segment"
           }
         },
         "required": [
@@ -40684,6 +40695,16 @@
               ],
               "title": "Ownership",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commercial",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Commercial",
+              "type": "boolean"
             }
           }
         ],
