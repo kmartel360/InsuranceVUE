@@ -62,44 +62,6 @@ def make_member(db, account, **overrides):
     return member
 
 
-def make_policy(db, account=None, **overrides):
-    """Create a `Policy` identity + its initial `PolicyTerm`, returning the term
-    (routes under `/api/policies/<id>` resolve against `PolicyTerm.id`)."""
-    account = account or make_account(db)
-    n = next(_seq)
-    defaults = dict(
-        client_customer_code=account.customer_code,
-        policy_number=f"POL-{n:05d}",
-        start_date=date(2026, 1, 1),
-        expiry_date=date(2027, 1, 1),
-        policy_status="active",
-    )
-    defaults.update(overrides)
-    term = models.PolicyTerm(**defaults)
-    models.Policy.create_for_new_term(term)
-    db.session.commit()
-    return term
-
-
-def make_policy_event(db, policy, **overrides):
-    defaults = dict(
-        policy_id=policy.id,
-        client_customer_code=policy.client_customer_code,
-        policy_number=policy.policy_number,
-        transaction_type="NBS",
-        start_date=policy.start_date,
-        expiry_date=policy.expiry_date,
-        premium=1000,
-        actual_commission=100,
-        statement_month="2026-01",
-    )
-    defaults.update(overrides)
-    event = models.PolicyTransaction(**defaults)
-    db.session.add(event)
-    db.session.commit()
-    return event
-
-
 def make_brokerage(db, **overrides):
     n = next(_seq)
     defaults = dict(name=f"Test Brokerage {n}")

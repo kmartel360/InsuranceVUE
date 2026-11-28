@@ -162,15 +162,21 @@ def test_commercial_liability_cert_maps_and_flattens_pdf():
 
 
 def test_commercial_liability_cert_draws_other_broker_signature():
+    ctx = _sample_context(broker_name="Alex Rivera")
+    ctx["data"]["policy"]["broker_branch_name"] = "Milton"
+    ctx["data"]["policy"]["broker_phone"] = "2267892518"
     fields = build_commercial_liability_cert_payload(
-        _sample_context(broker_name="Alex Rivera"),
+        ctx,
         certificate_holder=_holder(),
     )
+    assert fields["authorization_issuer"] == "All-Risks Insurance Brokers Limited - Milton"
+    assert fields["broker_phone"] == "226-789-2518"
     stream = render_commercial_liability_cert(fields)
     pdf_bytes = stream.getvalue()
     assert b"/Times-BoldItalic" in pdf_bytes
     text = " ".join((PdfReader(stream).pages[0].extract_text() or "").split())
     assert "Alex Rivera" in text
+    assert "226-789-2518" in text
 
 
 def test_commercial_liability_cert_schema_validation():

@@ -257,8 +257,7 @@ class FieldResolver:
         return str(value)
 
     @staticmethod
-    def get_available_tables(coverage_template_id: int | None = None) -> list[dict[str, Any]]:
-        del coverage_template_id
+    def get_available_tables() -> list[dict[str, Any]]:
         return [
             {
                 "name": "client",
@@ -294,9 +293,7 @@ class FieldResolver:
     def get_table_fields(
         table_name: str,
         scope: str = "client",
-        coverage_template_id: int | None = None,
     ) -> list[dict[str, Any]]:
-        del coverage_template_id
         if table_name not in FieldResolver.TABLE_MODEL_MAP:
             raise ValueError(f"Unknown table: {table_name}")
 
@@ -345,7 +342,6 @@ class FieldResolver:
     def suggest_mappings(
         variable_name: str,
         top_n: int = 5,
-        coverage_template_id: int | None = None,
     ) -> list[dict[str, Any]]:
         from rapidfuzz import fuzz
 
@@ -353,7 +349,7 @@ class FieldResolver:
         var_tokens = _expand_synonyms(_tokenize_field_name(variable_name))
 
         candidates: list[dict[str, Any]] = []
-        for table in FieldResolver.get_available_tables(coverage_template_id=coverage_template_id):
+        for table in FieldResolver.get_available_tables():
             try:
                 fields = FieldResolver.get_table_fields(table["name"], scope="internal")
             except ValueError:
@@ -403,13 +399,11 @@ class FieldResolver:
     def suggest_mappings_bulk(
         variable_names: list[str],
         top_n: int = 5,
-        coverage_template_id: int | None = None,
     ) -> dict[str, list[dict[str, Any]]]:
         return {
             name: FieldResolver.suggest_mappings(
                 name,
                 top_n=top_n,
-                coverage_template_id=coverage_template_id,
             )
             for name in variable_names
         }

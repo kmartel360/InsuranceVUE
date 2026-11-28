@@ -115,7 +115,8 @@ describe("commercial-liability-certificate generation", () => {
       description_line2: null,
       cancellation_notice_days: null,
       custom_coverages: [],
-      revision_id: 55,
+      saved_quote: true,
+      version: 3,
     });
     expect(mocks.view).toHaveBeenCalledWith(105);
     expect(mocks.open).toHaveBeenCalledWith(

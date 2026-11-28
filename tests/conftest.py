@@ -292,37 +292,13 @@ def admin_headers(make_user):
 
 @pytest.fixture
 def commissioned(db, make_user):
-    """Seed a commissioned account, legacy PolicyTerm, writer, and operator headers."""
-    from datetime import date
-    from decimal import Decimal
-    from tests.factories import make_account, make_branch, make_policy
+    """Seed a commissioned account, PolicyRewriteQuote, writer, and operator headers."""
+    from tests.factories import make_account, make_branch, make_rewrite_quote
 
     branch = make_branch(db)
     writer = make_user(email="writer@example.test", branch_id=branch.id, brokerage_id=branch.brokerage_id)
     operator = make_user(email="operator@example.test", can_view_all_clients=True)
-    company = models.InsuranceCompany(name="History insurer")
-    lob = models.LineOfBusiness(name="History LOB")
-    db.session.add_all([company, lob])
-    db.session.flush()
-    agreement = models.CommissionCompanyAgreement(
-        insurance_company_id=company.id, line_of_business_id=lob.id,
-        commission_rate=Decimal("0.1"), effective_date=date(2020, 1, 1),
-    )
-    db.session.add(agreement)
-    for kind in ("NBS", "RWL"):
-        db.session.add(models.BrokerageBranchAgreement(
-            brokerage_id=branch.brokerage_id, branch_id=branch.id,
-            transaction_type=kind, brokerage_percentage=10,
-        ))
-        db.session.add(models.UserCommissionAgreement(
-            branch_id=branch.id, user_id=writer.id, transaction_type=kind, user_percentage=60,
-        ))
-    db.session.commit()
-    account = make_account(db, branch_id=branch.id, writing_user_id=writer.id)
-    term = make_policy(
-        db, account=account, writing_user_id=writer.id, branch_id=branch.id,
-        insurance_company_id=company.id, line_of_business_id=lob.id,
-        commission_agreement_id=agreement.id, premium=1000, latest_premium=1000,
-    )
+    account = make_account(db, branch_id=branch.id, brokerage_id=branch.brokerage_id, writing_user_id=writer.id)
+    quote = make_rewrite_quote(db, account, writer, policy_number="HIST-00001")
     headers = established_session_headers(operator)
-    return term, writer, operator, headers
+    return quote, writer, operator, headers

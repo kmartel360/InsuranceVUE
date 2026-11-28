@@ -19,7 +19,6 @@ logger = get_logger(__name__)
 
 
 def serialize_line_of_business(lob: models.LineOfBusiness) -> dict[str, Any]:
-    template = getattr(lob, "coverage_template", None)
     rewrite_form = getattr(lob, "coverage_builder_rewrite_form", None)
     return {
         "id": lob.id,
@@ -29,8 +28,6 @@ def serialize_line_of_business(lob: models.LineOfBusiness) -> dict[str, Any]:
         "is_active": bool(lob.is_active),
         "business_segment": lob.business_segment,
         "coverage_type": lob.coverage_type,
-        "coverage_template_id": lob.coverage_template_id,
-        "coverage_template_name": template.name if template else None,
         "coverage_builder_rewrite_form_id": lob.coverage_builder_rewrite_form_id,
         "coverage_builder_rewrite_form_name": rewrite_form.name if rewrite_form else None,
     }
@@ -45,18 +42,6 @@ def _validate_rewrite_form(session: Session, form_id: int | None) -> None:
             "Choose a form with a published version.",
             422,
             error="Invalid rewrite form",
-        )
-
-
-def _validate_coverage_template(session: Session, template_id: int | None) -> None:
-    if template_id is None:
-        return
-    template = session.get(models.CoverageTemplate, template_id)
-    if template is None:
-        raise CatalogError(
-            f"Coverage template {template_id} not found.",
-            422,
-            error="Invalid coverage template",
         )
 
 
@@ -102,7 +87,6 @@ def create_line_of_business(
     name = str(data["name"]).strip()
     _check_duplicate_name(session, name)
     _validate_rewrite_form(session, data.get("coverage_builder_rewrite_form_id"))
-    _validate_coverage_template(session, data.get("coverage_template_id"))
 
     lob = models.LineOfBusiness()
     lob.name = name
@@ -113,7 +97,6 @@ def create_line_of_business(
     lob.is_active = bool(data.get("is_active", True))
     lob.business_segment = data.get("business_segment")
     lob.coverage_type = data.get("coverage_type")
-    lob.coverage_template_id = data.get("coverage_template_id")
     lob.coverage_builder_rewrite_form_id = data.get("coverage_builder_rewrite_form_id")
 
     session.add(lob)
@@ -159,8 +142,6 @@ def update_line_of_business(
 
     if "coverage_builder_rewrite_form_id" in data:
         _validate_rewrite_form(session, data["coverage_builder_rewrite_form_id"])
-    if "coverage_template_id" in data:
-        _validate_coverage_template(session, data["coverage_template_id"])
 
     if "commission_rate" in data:
         old_rate = lob.commission_rate
@@ -177,7 +158,6 @@ def update_line_of_business(
         "is_active",
         "business_segment",
         "coverage_type",
-        "coverage_template_id",
         "coverage_builder_rewrite_form_id",
     ):
         if field in data:
@@ -297,17 +277,6 @@ def delete_line_of_business(
         raise CatalogError("Line of business not found", 404)
 
     dependency_checks: list[tuple[str, int]] = [
-        (
-            "policies",
-            int(
-                session.execute(
-                    sa.select(sa.func.count(models.PolicyTerm.id)).where(
-                        models.PolicyTerm.line_of_business_id == lob_id
-                    )
-                ).scalar_one()
-                or 0
-            ),
-        ),
         (
             "policy rewrite quotes/policies",
             int(

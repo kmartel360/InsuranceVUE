@@ -133,7 +133,6 @@ def test_cancellation_reverses_later_changes_and_restores_pending_financial_chai
     assert result["pending_transactions"] == 0
     assert result["net_term_premium"] == opening["premium"] + 100.01
     assert evidence() == frozen
-    assert models.PolicyTerm.query.count() == 0
 
 
 def test_unknown_refund_becomes_pending_zero_late_adjustments_are_separate(issued_policy, admin_headers, clock):

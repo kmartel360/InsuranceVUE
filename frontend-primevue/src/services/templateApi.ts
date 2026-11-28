@@ -66,8 +66,6 @@ export interface TemplateUploadMetadata {
   show_named_insured?: boolean;
   /** Explicit hook for code that looks up "the" template for a system purpose (e.g. 'policy_change_letter') */
   template_purpose?: string | null;
-  /** Scopes the field-mapping picker to this CoverageTemplate's assigned components */
-  coverage_template_id?: number | null;
 }
 
 export interface TemplateUpdatePayload {
@@ -81,7 +79,6 @@ export interface TemplateUpdatePayload {
   show_named_insured?: boolean;
   is_active?: boolean;
   template_purpose?: string | null;
-  coverage_template_id?: number | null;
 }
 
 export interface DocumentTemplate {
@@ -104,8 +101,6 @@ export interface DocumentTemplate {
   template_type: "docx" | "pdf_form";
   /** Explicit hook for code that looks up "the" template for a system purpose (e.g. 'policy_change_letter') */
   template_purpose?: string | null;
-  /** CoverageTemplate this document is scoped to, if any — narrows the field-mapping picker */
-  coverage_template_id?: number | null;
   field_count?: number;
   generation_count?: number;
   last_generated_at?: string | null;
@@ -142,7 +137,6 @@ export function isAccountDocumentTemplate(template: DocumentTemplate): boolean {
     !template.policy_type &&
     !template.show_coverages &&
     !template.template_purpose &&
-    !template.coverage_template_id &&
     (template.field_mappings?.database_fields ?? []).every(
       (field) => !field.source_table || isAccountDocumentTable(field.source_table),
     )
@@ -218,8 +212,6 @@ export const templateApi = {
     form.append("show_named_insured", String(metadata.show_named_insured ?? false));
     if (metadata.policy_type) form.append("policy_type", metadata.policy_type);
     if (metadata.template_purpose) form.append("template_purpose", metadata.template_purpose);
-    if (metadata.coverage_template_id)
-      form.append("coverage_template_id", String(metadata.coverage_template_id));
     const res = await api.post<DocumentTemplateUploadResponse>("/document-templates/upload", form, {
       headers: { "Content-Type": "multipart/form-data" },
     });

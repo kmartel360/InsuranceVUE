@@ -182,7 +182,6 @@ def test_page_draft_create_list_and_read_are_isolated(client, admin_headers, db)
     assert loaded["definition"] == page["definition"]
     assert db.session.query(models.CoverageBuilderRewritePageVersion).count() == 0
     assert db.session.query(models.CoverageBuilderRewriteVersion).count() == versions_before
-    assert db.session.query(models.FormComponent).count() == 0
 
 
 def test_page_draft_may_be_empty_but_cannot_be_published_empty(client, admin_headers, db):

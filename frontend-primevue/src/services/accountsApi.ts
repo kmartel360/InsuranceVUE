@@ -25,28 +25,6 @@ export interface AddressEntry {
   postal_code: string;
 }
 
-// ─── Policy Event ─────────────────────────────────────────────────────────────
-
-export interface PolicyEvent {
-  id: number;
-  policy_id: number;
-  policy_version: number | null;
-  policy_number: string | null;
-  transaction_type: string | null;
-  transaction_category: string | null;
-  status?: "pending" | "confirmed" | "paid";
-  start_date: string | null;
-  expiry_date: string | null;
-  transaction_date: string | null;
-  premium: string | null;
-  commission_rate: string | null;
-  actual_commission: string | null;
-  statement_month: string | null;
-  notes: string | null;
-  created_at: string | null;
-  updated_at: string | null;
-}
-
 // ─── Member types (defined here to avoid circular deps with membersApi) ───────
 
 export interface AccountMember {
@@ -203,14 +181,6 @@ export type AuditMembersPage = Omit<
 
 // ─── Policy ───────────────────────────────────────────────────────────────────
 
-export interface PolicyInsured {
-  id: number;
-  policy_id: number;
-  member_id: number;
-  role: "named_insured" | "secondary_insured";
-  member?: AccountMember;
-}
-
 export interface PolicyInformationDraft {
   policy_number: string;
   insurance_company_id: number | null;
@@ -240,9 +210,6 @@ export interface Policy {
   insurance_company: string | null;
   insurance_company_id: number | null;
   lob_coverage_type: string | null;
-  // Explicit CoverageTemplate assigned to this policy's LOB — if set, routing
-  // should go straight to the v2 commercial coverage page regardless of auto/home keyword matching.
-  coverage_template_id: number | null;
   start_date: string | null;
   expiry_date: string | null;
   is_renewal: boolean;
@@ -272,15 +239,10 @@ export interface Policy {
   risk_city?: string | null;
   risk_province?: string | null;
   risk_postal_code?: string | null;
-  events?: PolicyEvent[];
-  policy_insureds?: PolicyInsured[];
   named_insureds_display?: string;
   created_at: string | null;
   updated_at: string | null;
   version: number;
-  auto_policy_id?: number | null;
-  home_policy_id?: number | null;
-  has_commercial_coverage?: boolean;
 }
 
 // ─── Account (DB table: account; was Client) ─────────────────────────────────

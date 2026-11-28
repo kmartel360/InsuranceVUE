@@ -575,7 +575,6 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     }
     assert renewed_locations[1]["coverages"]["coverages"] == {}
     assert account.address1 == "99 Changed Account Road"
-    assert models.Policy.query.count() == 0
 
 
 def test_commercial_override_cannot_convert_existing_quotes_or_target_auto(

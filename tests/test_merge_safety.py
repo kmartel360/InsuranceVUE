@@ -12,8 +12,7 @@ import sqlalchemy as sa
 import models
 from tests.auth_support import established_session_headers
 from tests.factories import (
-    make_account, make_member, make_policy,
-    make_policy_event, make_rewrite_quote,
+    make_account, make_member, make_rewrite_quote,
 )
 
 
@@ -37,32 +36,8 @@ def member_preview(asgi_client, headers, survivor, duplicate):
     return response.json()["data"]
 
 
-def test_account_merge_moves_identity_term_transaction_and_shells(asgi_client, auth_headers, db):
+def test_account_merge_moves_policy_rewrite_quotes_and_audits_source_notes(asgi_client, auth_headers, db, test_user):
     target, source = make_account(db), make_account(db, notes="Source-only notes")
-    term = make_policy(db, account=source)
-    event = make_policy_event(db, term)
-    identity_id, source_code = term.policy_id, source.customer_code
-    term_id, event_id = term.id, event.id
-    target_code = target.customer_code
-    response = asgi_client.post(
-        account_url(target, source), headers=auth_headers,
-        json=account_merge_versions(target, source),
-    )
-    assert response.status_code == 200, response.json()
-    db.session.expire_all()
-    assert db.session.get(models.Account, source_code) is None
-    for row in (
-        db.session.get(models.Policy, identity_id),
-        db.session.get(models.PolicyTerm, term_id),
-        db.session.get(models.PolicyTransaction, event_id),
-    ):
-        assert row.client_customer_code == target_code
-    audit = models.AuditLog.query.filter_by(operation="merge", entity_type="client").one()
-    assert "Source-only notes" in audit.changes
-
-
-def test_account_merge_moves_policy_rewrite_quotes(asgi_client, auth_headers, db, test_user):
-    target, source = make_account(db), make_account(db)
     quote = make_rewrite_quote(db, source, test_user)
     quote_id, source_code, target_code = quote.id, source.customer_code, target.customer_code
     versions = account_merge_versions(target, source)
@@ -78,6 +53,7 @@ def test_account_merge_moves_policy_rewrite_quotes(asgi_client, auth_headers, db
     assert db.session.get(models.PolicyRewriteQuote, quote_id).client_customer_code == target_code
     audit = models.AuditLog.query.filter_by(operation="merge", entity_type="client").one()
     assert "rewrite_quotes" in audit.changes
+    assert "Source-only notes" in audit.changes
 
 
 def test_account_merge_plan_covers_every_declared_account_fk():
@@ -99,10 +75,7 @@ def test_account_merge_plan_covers_every_declared_account_fk():
 @pytest.fixture
 def account_graph(db, test_user, tmp_path):
     target, source = make_account(db), make_account(db)
-    term = make_policy(
-        db, account=source, branch_id=test_user.branch_id, writing_user_id=test_user.id,
-    )
-    make_policy_event(db, term)
+    quote = make_rewrite_quote(db, source, test_user)
     category = models.DocumentCategory(name="Merge safety documents")
     template = models.DocumentTemplate(name="Merge safety template", template_filename="test.docx", template_path="test.docx")
     contact = models.GoogleContact(
@@ -114,14 +87,13 @@ def account_graph(db, test_user, tmp_path):
     file = tmp_path / "source-document.pdf"
     file.write_bytes(b"Document content must survive")
     document = models.Document(
-        client_customer_code=source.customer_code, policy_id=term.id,
+        client_customer_code=source.customer_code, policy_rewrite_quote_id=quote.id,
         document_category_id=category.id, filename="Original.pdf", stored_filename="source-document.pdf",
         file_path=str(file), pdf_version_path=str(file),
     )
     rows = [
         document,
-        models.ClientDocument(client_customer_code=source.customer_code, filename="legacy.pdf", policy_id=term.id),
-        models.ClientActivity(client_customer_code=source.customer_code, activity_type="manual", title="Keep activity"),
+        models.ClientActivity(client_customer_code=source.customer_code, related_policy_id=quote.id, activity_type="manual", title="Keep activity"),
         models.Referral(referrer_customer_code=source.customer_code, converted_customer_code=source.customer_code, prospect_name="Keep referral"),
         models.DocumentGenerationLog(client_customer_code=source.customer_code, template_id=template.id, success=True),
         models.GoogleContactClient(google_contact_id=contact.id, customer_code=target.customer_code, label="Target label"),
@@ -129,16 +101,16 @@ def account_graph(db, test_user, tmp_path):
     ]
     db.session.add_all(rows)
     db.session.commit()
-    return target, source, term, document, file
+    return target, source, quote, document, file
 
 
 def test_account_merge_transfers_complete_graph_and_preserves_files(asgi_client, auth_headers, db, account_graph):
     from app.services.merge_service import ACCOUNT_REFERENCES
 
-    target, source, term, document, file = account_graph
+    target, source, quote, document, file = account_graph
     source_code, target_code = source.customer_code, target.customer_code
-    term_id, doc_id = term.id, document.id
-    term_assignment = (term.writing_user_id, term.branch_id)
+    quote_id, doc_id = quote.id, document.id
+    quote_assignment = (quote.writing_user_id, quote.branch_id)
     versions = account_merge_versions(target, source)
     response = asgi_client.post(account_url(target, source), headers=auth_headers, json={"dry_run": True})
     preview = response.json()["preview"]
@@ -153,9 +125,9 @@ def test_account_merge_transfers_complete_graph_and_preserves_files(asgi_client,
     for model, column, _ in ACCOUNT_REFERENCES:
         assert model.query.filter(getattr(model, column) == source_code).count() == 0
     reloaded_doc = db.session.get(models.Document, doc_id)
-    reloaded_term = db.session.get(models.PolicyTerm, term_id)
+    reloaded_quote = db.session.get(models.PolicyRewriteQuote, quote_id)
     assert reloaded_doc.client_customer_code == target_code
-    assert (reloaded_term.writing_user_id, reloaded_term.branch_id) == term_assignment
+    assert (reloaded_quote.writing_user_id, reloaded_quote.branch_id) == quote_assignment
     assert reloaded_doc.file_path == str(file) and reloaded_doc.pdf_version_path == str(file)
     assert file.read_bytes() == b"Document content must survive"
     assert models.GoogleContactClient.query.one().label == "Target label"
@@ -209,8 +181,8 @@ def test_account_merge_preserves_overlapping_link_history_and_primary_selection(
 def test_account_merge_audit_failure_rolls_back_everything(asgi_client, auth_headers, db, monkeypatch, account_graph):
     from app.services import merge_service
 
-    target, source, term, document, file = account_graph
-    source_code, term_id, identity_id, doc_id = source.customer_code, term.id, term.policy_id, document.id
+    target, source, quote, document, file = account_graph
+    source_code, quote_id, doc_id = source.customer_code, quote.id, document.id
 
     def fail(*args, **kwargs):
         raise RuntimeError("Injected merge audit failure")
@@ -224,8 +196,7 @@ def test_account_merge_audit_failure_rolls_back_everything(asgi_client, auth_hea
     db.session.expire_all()
     reloaded_doc = db.session.get(models.Document, doc_id)
     assert db.session.get(models.Account, source_code) is not None
-    assert db.session.get(models.PolicyTerm, term_id).client_customer_code == source_code
-    assert db.session.get(models.Policy, identity_id).client_customer_code == source_code
+    assert db.session.get(models.PolicyRewriteQuote, quote_id).client_customer_code == source_code
     assert reloaded_doc.client_customer_code == source_code
     assert reloaded_doc.file_path == str(file)
     assert file.read_bytes() == b"Document content must survive"
@@ -236,8 +207,8 @@ def test_account_merge_audit_failure_rolls_back_everything(asgi_client, auth_hea
 
 @pytest.mark.parametrize("stage", ["delete", "commit"])
 def test_account_merge_late_failure_preserves_graph_and_removes_merge_audit(asgi_client, auth_headers, db, account_graph, stage):
-    target, source, term, document, _ = account_graph
-    source_code, term_id, doc_id = source.customer_code, term.id, document.id
+    target, source, quote, document, _ = account_graph
+    source_code, quote_id, doc_id = source.customer_code, quote.id, document.id
     fired = False
 
     def fail(*args):
@@ -259,7 +230,7 @@ def test_account_merge_late_failure_preserves_graph_and_removes_merge_audit(asgi
     assert fired and response.status_code == 500
     db.session.expire_all()
     assert db.session.get(models.Account, source_code) is not None
-    assert db.session.get(models.PolicyTerm, term_id).client_customer_code == source_code
+    assert db.session.get(models.PolicyRewriteQuote, quote_id).client_customer_code == source_code
     assert db.session.get(models.Document, doc_id).client_customer_code == source_code
     assert models.AuditLog.query.filter_by(operation="merge").count() == 0
 
@@ -382,17 +353,14 @@ def test_member_merge_audit_failure_rolls_back_contacts_and_links(asgi_client, a
     assert models.AccountMemberLink.query.filter_by(member_id=duplicate_id, end_date=None).count() == 1
 
 
-def test_member_merge_preserves_driver_snapshots_google_matches_and_link_history(asgi_client, auth_headers, db, test_user):
+def test_member_merge_preserves_google_matches_and_link_history(asgi_client, auth_headers, db, test_user):
     account = make_account(db)
     survivor, duplicate = make_member(db, account), make_member(db, account)
-    term = make_policy(db, account=account)
-    insured = models.PolicyInsured(policy=term, member=duplicate, role="secondary_insured")
-    survivor_insured = models.PolicyInsured(policy=term, member=survivor, role="named_insured")
     google = models.GoogleContact(
         user_id=test_user.id, google_resource_name="people/duplicate", matched_member=duplicate,
     )
     preferred = models.GoogleContact(user_id=test_user.id, google_resource_name="people/survivor", matched_member=survivor)
-    db.session.add_all([insured, survivor_insured, google, preferred])
+    db.session.add_all([google, preferred])
     db.session.flush()
     survivor.google_contact_id, duplicate.google_contact_id = preferred.id, google.id
     link_id = models.AccountMemberLink.query.filter_by(member_id=duplicate.id).one().id
@@ -412,8 +380,6 @@ def test_member_merge_preserves_driver_snapshots_google_matches_and_link_history
     assert reloaded_google.matched_member_id == survivor_id
     link = db.session.get(models.AccountMemberLink, link_id)
     assert link.member_id == survivor_id and link.end_date == date.today()
-    assert models.PolicyInsured.query.one().role == "named_insured"
-    assert "secondary_insured" in models.AuditLog.query.filter_by(operation="merge", entity_type="member").one().changes
 
 
 @pytest.mark.parametrize("field,key", [("phones", "number"), ("emails", "email")])
@@ -521,12 +487,12 @@ def test_member_merge_moves_one_way_google_contact_link(asgi_client, auth_header
 
 
 @pytest.mark.parametrize("kind", ["account", "member"])
-def test_competing_merges_delete_source_once_and_preserve_ownership(asgi_app, auth_headers, db, kind):
+def test_competing_merges_delete_source_once_and_preserve_ownership(asgi_app, auth_headers, db, test_user, kind):
     from fastapi.testclient import TestClient
 
     if kind == "account":
         first, second, source = make_account(db), make_account(db), make_account(db)
-        term = make_policy(db, account=source)
+        quote = make_rewrite_quote(db, source, test_user)
         urls = [account_url(first, source), account_url(second, source)]
         versions = account_merge_versions(first, source)
         bodies = [
@@ -534,7 +500,7 @@ def test_competing_merges_delete_source_once_and_preserve_ownership(asgi_app, au
             {**versions, "target_version": second.version},
         ]
         target_ids = [first.customer_code, second.customer_code]
-        term_id = term.id
+        quote_id = quote.id
     else:
         account = make_account(db)
         first, second, source = [make_member(db, account, phones=[]) for _ in range(3)]
@@ -560,7 +526,7 @@ def test_competing_merges_delete_source_once_and_preserve_ownership(asgi_app, au
     assert sorted(statuses) == [200, 404]
     winner = target_ids[statuses.index(200)]
     if kind == "account":
-        assert db.session.get(models.PolicyTerm, term_id).client_customer_code == winner
+        assert db.session.get(models.PolicyRewriteQuote, quote_id).client_customer_code == winner
     else:
         assert db.session.get(models.AccountMember, winner).phones == [{"type": "mobile", "number": "555-0199"}]
 

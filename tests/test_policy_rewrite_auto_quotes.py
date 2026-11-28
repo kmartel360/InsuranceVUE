@@ -557,9 +557,7 @@ def test_rewrite_reference_endpoints_use_owned_services_and_do_not_create_record
         return parsed
 
     monkeypatch.setattr(quote_preview, "parse_auto_quote_preview", parse)
-    counts = tuple(model.query.count() for model in (
-        models.PolicyRewriteQuote, models.PolicyTerm,
-    ))
+    counts = (models.PolicyRewriteQuote.query.count(),)
     response = client.post(
         "/api/policy-rewrite/auto/parse-quote",
         data={"file": (io.BytesIO(b"test pdf"), "quote.pdf")},
@@ -568,9 +566,7 @@ def test_rewrite_reference_endpoints_use_owned_services_and_do_not_create_record
     assert response.status_code == 200
     assert response.json["data"] == parsed
     assert captured_paths and not Path(captured_paths[0]).exists()
-    assert counts == tuple(model.query.count() for model in (
-        models.PolicyRewriteQuote, models.PolicyTerm,
-    ))
+    assert counts == (models.PolicyRewriteQuote.query.count(),)
     response = client.get(
         "/api/policy-rewrite/auto/coverage-catalogue?effective_date=2026-07-01&ownership=leased",
         headers=admin_headers,
@@ -876,10 +872,6 @@ def test_prospect_pdf_intake_creates_only_rewrite_records(
         }
     else:
         quote_payload["contract_data"]["drivers"][0].pop("member_id")
-    before = {
-        model: model.query.count()
-        for model in (models.Policy, models.PolicyTerm)
-    }
     response = compat_asgi_client.post(
         "/api/policy-rewrite/prospects/import-quote",
         json={
@@ -904,7 +896,6 @@ def test_prospect_pdf_intake_creates_only_rewrite_records(
         assert quote["contract_data"]["drivers"][0]["member_id"] == insured_id
     else:
         assert quote["contract_data"]["locations"][0]["property"]["risk_address"] == "10 Example Street"
-    assert {model: model.query.count() for model in before} == before
     assert models.PolicyRewriteTransaction.query.count() == 0
 
 
@@ -1106,9 +1097,6 @@ def test_issue_explicit_financial_choice_preserves_review_and_overrides_only_tra
     agreement.commission_rate = Decimal("0.50")
     models.UserCommissionAgreement.query.one().user_percentage = Decimal("20")
     db.session.commit()
-    counts = tuple(model.query.count() for model in (
-        models.PolicyTerm, models.PolicyTransaction,
-    ))
     payload = {"version": quote["version"], "financials": financials}
     response = client.post(f"{path}/issue", json=payload, headers=admin_headers)
     assert response.status_code == 200, response.json
@@ -1126,9 +1114,6 @@ def test_issue_explicit_financial_choice_preserves_review_and_overrides_only_tra
     assert models.PolicyRewriteTransaction.query.count() == 1
     issue = models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one()
     assert issue.contract_snapshot == review.contract_snapshot == before
-    assert tuple(model.query.count() for model in (
-        models.PolicyTerm, models.PolicyTransaction,
-    )) == counts
     audit = models.AuditLog.query.filter_by(entity_type="policy_rewrite_transaction").one()
     changes = json.loads(audit.changes)
     assert changes["financial_choice"] == ("finalize" if month else "pending")
@@ -1342,7 +1327,6 @@ def test_finalize_rewrite_financials_uses_issued_inputs_and_preserves_contract(
     assert current["contract_data"] == quote["contract_data"]
     assert current["commission_basis"] == quote["commission_basis"]
     assert models.PolicyRewriteTransaction.query.count() == 1
-    assert models.PolicyTerm.query.count() == models.PolicyTransaction.query.count() == 0
     audit = models.AuditLog.query.filter_by(
         entity_type="policy_rewrite_transaction", operation="update",
     ).one()
@@ -1562,7 +1546,6 @@ def test_transplanted_auto_editor_fields_roundtrip_and_issue_the_reviewed_addres
             )
         ],
     ]
-    legacy_counts = (models.PolicyTerm.query.count(),)
     created = client.post(path, json=payload, headers=admin_headers)
     assert created.status_code == 201, created.get_json()
     quote = created.json["data"]
@@ -1608,7 +1591,6 @@ def test_transplanted_auto_editor_fields_roundtrip_and_issue_the_reviewed_addres
         quote_id=quote["id"], revision_type="issue",
     ).one()
     assert issue.contract_snapshot == review.contract_snapshot
-    assert (models.PolicyTerm.query.count(),) == legacy_counts
 
 
 def test_new_rewrite_quotes_ignore_enrollment_but_respect_global_pause(
@@ -1689,7 +1671,6 @@ def test_rewrite_quote_review_issue_view_uses_immutable_snapshots(
     assert transaction["premium"] == 0
     assert transaction["status"] == ("confirmed" if statement_month else "pending")
     assert transaction["gross_commission"] == (0 if statement_month else None)
-    assert models.PolicyTerm.query.count() == 0
     assert models.AuditLog.query.filter_by(entity_type="policy_rewrite_quote").count() == audits_before
 
 
@@ -1755,7 +1736,6 @@ def test_rewrite_auto_quote_review_and_issue_are_isolated_and_pending_without_st
 ):
     account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
     client = compat_asgi_client
-    legacy_counts = (models.PolicyTerm.query.count(),)
 
     created = client.post(
         f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
@@ -1768,7 +1748,6 @@ def test_rewrite_auto_quote_review_and_issue_are_isolated_and_pending_without_st
     assert "billing_type" not in quote
     assert quote["writing_user_id"] == account.writing_user_id
     assert quote["commission_basis"]["transaction_type"] == "NBS"
-    assert (models.PolicyTerm.query.count(),) == legacy_counts
 
     reviewed = client.post(
         f"/api/accounts/{account.customer_code}/policy-rewrite/quotes/{quote['id']}/review",
@@ -1794,7 +1773,6 @@ def test_rewrite_auto_quote_review_and_issue_are_isolated_and_pending_without_st
     assert models.PolicyRewriteRevision.query.filter_by(
         quote_id=quote["id"], revision_type="issue"
     ).count() == 1
-    assert (models.PolicyTerm.query.count(),) == legacy_counts
 
 
 def test_rewrite_auto_quote_requires_exact_nbs_agreement_chain(

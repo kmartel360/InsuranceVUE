@@ -89,6 +89,24 @@ def _clean(value: Any) -> str:
     return " ".join(str(value or "").split())
 
 
+def _fmt_phone(raw: Any) -> str:
+    text = _clean(raw)
+    digits = "".join(ch for ch in text if ch.isdigit())
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    if len(digits) == 10 and text.replace("+", "").replace("-", "").replace(" ", "").replace("(", "").replace(")", "") == digits:
+        return f"{digits[:3]}-{digits[3:6]}-{digits[6:]}"
+    return text
+
+
+def _format_issuer(brokerage_name: str, branch_name: str) -> str:
+    if not branch_name:
+        return brokerage_name
+    if brokerage_name.lower() in branch_name.lower():
+        return branch_name
+    return f"{brokerage_name} - {branch_name}"
+
+
 def _contact_dict(raw: dict[str, Any] | None) -> dict[str, str]:
     if not isinstance(raw, dict):
         return {"name": "", "address1": "", "address2": "", "city": "", "province": "", "postal_code": ""}
@@ -160,7 +178,8 @@ def build_commercial_liability_cert_payload(
     liab_types = set(liability.get("commercial_liability_type") or [])
     broker_name = _clean(policy.get("broker_name"))
     brokerage_name = _clean(policy.get("brokerage_name")) or DEFAULT_BROKERAGE_NAME
-    issuer_name = _clean(policy.get("broker_branch_name")) or brokerage_name
+    branch_name = _clean(policy.get("broker_branch_name"))
+    issuer_name = _format_issuer(brokerage_name, branch_name)
 
     # Cancellation days: explicit input overrides policy option (60 / 30 days)
     if cancellation_notice_days is not None and str(cancellation_notice_days).strip() != "":
@@ -241,8 +260,8 @@ def build_commercial_liability_cert_payload(
         "authorization_issuer": issuer_name,
         "authorization_representative": broker_name,
         "authorization_signature": broker_name,
-        "broker_phone": _clean(policy.get("broker_phone")),
-        "broker_fax": _clean(broker_fax),
+        "broker_phone": _fmt_phone(policy.get("broker_phone")),
+        "broker_fax": _fmt_phone(broker_fax),
         "generation_date": _fmt_slash_date(policy.get("generation_date") or date.today().isoformat()),
         "broker_email": _clean(policy.get("broker_email")),
     }
@@ -467,7 +486,7 @@ def _build_overlay(fields: dict[str, Any], geometry: dict[str, tuple[float, floa
     return buf.getvalue()
 
 
-def render_commercial_liability_cert(fields: dict[str, Any]) -> BytesIO:
+def render_commercial_liability_cert(fields: dict[str, Any]) -> io.BytesIO:
     """Render a flattened, pure-PDF Certificate of Liability Insurance stream."""
     geometry = _master_field_geometry()
     reader = PdfReader(str(MASTER_PATH))

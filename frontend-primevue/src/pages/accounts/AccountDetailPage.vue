@@ -713,7 +713,7 @@ async function load() {
   error.value = null;
   try {
     const [account] = await Promise.all([
-      accountsApi.get(code, ["policies", "events"]),
+      accountsApi.get(code),
       loadRewriteRecords(),
     ]);
     if (request !== accountRequest || code !== customerCode.value) return;

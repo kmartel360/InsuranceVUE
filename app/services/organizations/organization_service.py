@@ -572,14 +572,6 @@ def get_branch_detail(session: Session, branch_id: int) -> dict[str, Any]:
     total_users = len(branch_users)
     active_users = sum(1 for u in branch_users if u.active)
 
-    legacy_policy_count = int(
-        session.execute(
-            sa.select(sa.func.count(models.PolicyTerm.id)).where(
-                models.PolicyTerm.branch_id == branch_id
-            )
-        ).scalar_one()
-        or 0
-    )
     rewrite_policy_count = int(
         session.execute(
             sa.select(sa.func.count(models.PolicyRewriteQuote.id)).where(
@@ -591,15 +583,6 @@ def get_branch_detail(session: Session, branch_id: int) -> dict[str, Any]:
     )
 
     current_month = _naive_utc_now().strftime("%Y-%m")
-    legacy_monthly = session.execute(
-        sa.select(sa.func.coalesce(sa.func.sum(models.PolicyTransaction.premium), 0))
-        .select_from(models.PolicyTransaction)
-        .join(models.PolicyTerm, models.PolicyTerm.id == models.PolicyTransaction.policy_id)
-        .where(
-            models.PolicyTerm.branch_id == branch_id,
-            models.PolicyTransaction.statement_month == current_month,
-        )
-    ).scalar_one()
     rewrite_monthly = session.execute(
         sa.select(sa.func.coalesce(sa.func.sum(models.PolicyRewriteQuote.premium), 0)).where(
             models.PolicyRewriteQuote.branch_id == branch_id,
@@ -674,8 +657,8 @@ def get_branch_detail(session: Session, branch_id: int) -> dict[str, Any]:
         "stats": {
             "total_users": total_users,
             "active_users": active_users,
-            "total_policies": legacy_policy_count + rewrite_policy_count,
-            "monthly_premium": float(Decimal(str(legacy_monthly or 0)) + Decimal(str(rewrite_monthly or 0))),
+            "total_policies": rewrite_policy_count,
+            "monthly_premium": float(Decimal(str(rewrite_monthly or 0))),
         },
         "brokerage_agreements": [serialize_brokerage_agreement(a) for a in brok_agreements],
         "user_agreements": [
@@ -863,14 +846,6 @@ def delete_branch(session: Session, branch_id: int, *, actor: models.User) -> No
                 )
             ).scalar_one(),
             "client account(s)",
-        ),
-        (
-            session.execute(
-                sa.select(sa.func.count(models.PolicyTerm.id)).where(
-                    models.PolicyTerm.branch_id == branch_id
-                )
-            ).scalar_one(),
-            "legacy policy term(s)",
         ),
         (
             session.execute(

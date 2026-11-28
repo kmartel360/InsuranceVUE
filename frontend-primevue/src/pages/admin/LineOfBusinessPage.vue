@@ -180,9 +180,6 @@
           <small class="text-xs text-surface-500">
             Choose a coded form or a published Coverage Builder form.
           </small>
-          <small v-if="form.coverage_template_id" class="text-red-600" role="alert">
-            Select a current coverage form before saving this line of business.
-          </small>
           <small v-if="rewriteFormsError" class="text-red-600" role="alert">
             {{ rewriteFormsError }}
           </small>
@@ -273,7 +270,6 @@ const defaultForm = () => ({
   is_active: true,
   business_segment: null as "personal" | "commercial" | null,
   coverage_type: null as "auto" | "home" | "commercial" | "garage_auto" | null,
-  coverage_template_id: null as number | null,
   coverage_builder_rewrite_form_id: null as number | null,
 });
 
@@ -316,11 +312,9 @@ const coverageFormValue = computed<string | null>({
   set(val) {
     if (val && val.startsWith("rewrite-form:")) {
       form.value.coverage_type = null;
-      form.value.coverage_template_id = null;
       form.value.coverage_builder_rewrite_form_id = Number(val.slice("rewrite-form:".length));
     } else {
       form.value.coverage_type = val as "auto" | "home" | "commercial" | "garage_auto" | null;
-      form.value.coverage_template_id = null;
       form.value.coverage_builder_rewrite_form_id = null;
     }
   },
@@ -375,7 +369,6 @@ function openEdit(item: LineOfBusiness) {
     is_active: item.is_active,
     business_segment: item.business_segment,
     coverage_type: item.coverage_type,
-    coverage_template_id: item.coverage_template_id,
     coverage_builder_rewrite_form_id: item.coverage_builder_rewrite_form_id ?? null,
   };
   formError.value = "";
@@ -397,10 +390,6 @@ async function save() {
     nameError.value = "Name is required.";
     return;
   }
-  if (form.value.coverage_template_id) {
-    formError.value = "Select a current coverage form before saving this line of business.";
-    return;
-  }
 
   const payload: Omit<LineOfBusiness, "id"> = {
     name: form.value.name.trim(),
@@ -414,7 +403,6 @@ async function save() {
     ...(form.value.coverage_type
       ? { coverage_type: form.value.coverage_type }
       : { coverage_type: null }),
-    coverage_template_id: form.value.coverage_template_id,
     coverage_builder_rewrite_form_id: form.value.coverage_builder_rewrite_form_id,
   };
 

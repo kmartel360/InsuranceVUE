@@ -263,17 +263,6 @@ def delete_insurance_company(
 
     dependency_checks: list[tuple[str, int]] = [
         (
-            "policies",
-            int(
-                session.execute(
-                    sa.select(sa.func.count(models.PolicyTerm.id)).where(
-                        models.PolicyTerm.insurance_company_id == company_id
-                    )
-                ).scalar_one()
-                or 0
-            ),
-        ),
-        (
             "policy rewrite quotes/policies",
             int(
                 session.execute(
@@ -290,17 +279,6 @@ def delete_insurance_company(
                 session.execute(
                     sa.select(sa.func.count(models.CommissionCompanyAgreement.id)).where(
                         models.CommissionCompanyAgreement.insurance_company_id == company_id
-                    )
-                ).scalar_one()
-                or 0
-            ),
-        ),
-        (
-            "insurer statements",
-            int(
-                session.execute(
-                    sa.select(sa.func.count(models.InsurerStatement.id)).where(
-                        models.InsurerStatement.insurance_company_id == company_id
                     )
                 ).scalar_one()
                 or 0

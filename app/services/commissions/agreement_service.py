@@ -585,33 +585,11 @@ def delete_agreement(
             )
         ).scalar_one()
     )
-    term_count = int(
-        session.execute(
-            sa.select(sa.func.count(models.PolicyTerm.id)).where(
-                models.PolicyTerm.commission_agreement_id == agreement_id
-            )
-        ).scalar_one()
-    )
-    tx_count = int(
-        session.execute(
-            sa.select(sa.func.count(models.PolicyTransaction.id)).where(
-                models.PolicyTransaction.commission_agreement_id == agreement_id
-            )
-        ).scalar_one()
-    )
 
-    total_refs = rewrite_quote_count + term_count + tx_count
-    if total_refs > 0:
-        parts: list[str] = []
-        if rewrite_quote_count:
-            parts.append(f"{rewrite_quote_count} rewrite policy/quote(s)")
-        if term_count:
-            parts.append(f"{term_count} legacy policy term(s)")
-        if tx_count:
-            parts.append(f"{tx_count} legacy transaction(s)")
+    if rewrite_quote_count > 0:
         raise CommissionAgreementServiceError(
             f"Cannot delete commission agreement #{agreement_id} because it is referenced by "
-            f"{', '.join(parts)}. End-date the agreement instead to preserve commission history.",
+            f"{rewrite_quote_count} rewrite policy/quote(s). End-date the agreement instead to preserve commission history.",
             status_code=409,
         )
 

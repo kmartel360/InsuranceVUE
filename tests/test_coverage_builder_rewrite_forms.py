@@ -248,7 +248,6 @@ def test_form_draft_create_list_and_read_are_isolated(client, admin_headers, db)
     assert (
         db.session.query(models.CoverageBuilderRewritePageVersion).count() == page_versions_before
     )
-    assert db.session.query(models.FormComponent).count() == 0
 
 
 def test_form_may_be_empty_but_needs_a_regular_page_to_publish(client, admin_headers, db):

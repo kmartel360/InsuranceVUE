@@ -329,7 +329,6 @@ def test_pdf_issue_finalize_and_exact_reversal(issued_policy, admin_headers, clo
     assert evidence() == immutable
     assert all(evidence()[key] == value for key, value in opening_evidence.items())
     assert models.PolicyRewriteTransaction.query.count() == 3
-    assert models.PolicyTerm.query.count() == 0
     assert models.AuditLog.query.filter_by(entity_type="policy_rewrite_change").count() == 5
     assert models.AuditLog.query.filter_by(entity_type="policy_rewrite_transaction").count() == 3
     duplicate = client.post(f"{path}/changes/{issued['change']['id']}/reverse", headers=admin_headers, json={

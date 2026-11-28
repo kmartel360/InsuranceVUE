@@ -4126,17 +4126,6 @@
             ],
             "title": "Category"
           },
-          "coverage_template_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Coverage Template Id"
-          },
           "description": {
             "anyOf": [
               {
@@ -9705,17 +9694,6 @@
             ],
             "title": "Category"
           },
-          "coverage_template_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Coverage Template Id"
-          },
           "created_at": {
             "anyOf": [
               {
@@ -9967,17 +9945,6 @@
             ],
             "title": "Category"
           },
-          "coverage_template_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Coverage Template Id"
-          },
           "created_at": {
             "anyOf": [
               {
@@ -10168,17 +10135,6 @@
               }
             ],
             "title": "Category"
-          },
-          "coverage_template_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Coverage Template Id"
           },
           "default_filename_pattern": {
             "anyOf": [
@@ -13381,17 +13337,6 @@
             ],
             "title": "Coverage Builder Rewrite Form Id"
           },
-          "coverage_template_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Coverage Template Id"
-          },
           "coverage_type": {
             "anyOf": [
               {
@@ -13489,28 +13434,6 @@
             ],
             "title": "Coverage Builder Rewrite Form Name"
           },
-          "coverage_template_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Coverage Template Id"
-          },
-          "coverage_template_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Coverage Template Name"
-          },
           "coverage_type": {
             "anyOf": [
               {
@@ -13559,8 +13482,7 @@
           "raw_lobs",
           "is_active",
           "business_segment",
-          "coverage_type",
-          "coverage_template_id"
+          "coverage_type"
         ],
         "title": "LineOfBusinessResponse",
         "type": "object"
@@ -13606,17 +13528,6 @@
               }
             ],
             "title": "Coverage Builder Rewrite Form Id"
-          },
-          "coverage_template_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Coverage Template Id"
           },
           "coverage_type": {
             "anyOf": [
@@ -18605,6 +18516,190 @@
           "commercial"
         ],
         "title": "RewriteBookSummary",
+        "type": "object"
+      },
+      "RewriteCommercialLiabilityCertGenerateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "additional_insured_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Additional Insured Id"
+          },
+          "additional_insured_same_as_holder": {
+            "default": false,
+            "title": "Additional Insured Same As Holder",
+            "type": "boolean"
+          },
+          "broker_fax": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broker Fax"
+          },
+          "cancellation_notice_days": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellation Notice Days"
+          },
+          "certificate_holder_id": {
+            "minimum": 1.0,
+            "title": "Certificate Holder Id",
+            "type": "integer"
+          },
+          "custom_coverages": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteCommercialLiabilityCustomCoverage"
+            },
+            "maxItems": 2,
+            "title": "Custom Coverages",
+            "type": "array"
+          },
+          "description_line1": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description Line1"
+          },
+          "description_line2": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description Line2"
+          },
+          "description_of_operations": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description Of Operations"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "saved_quote": {
+            "default": false,
+            "title": "Saved Quote",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "certificate_holder_id"
+        ],
+        "title": "RewriteCommercialLiabilityCertGenerateRequest",
+        "type": "object"
+      },
+      "RewriteCommercialLiabilityCustomCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "deductible": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deductible"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          }
+        },
+        "title": "RewriteCommercialLiabilityCustomCoverage",
         "type": "object"
       },
       "RewriteCommissionTrendEnvelope": {
@@ -29264,6 +29359,67 @@
         "summary": "Withdraw Change Route",
         "tags": [
           "policy-rewrite-changes"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/commercial-liability-certificate": {
+      "post": {
+        "operationId": "generate_quote_commercial_liability_cert_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__commercial_liability_certificate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteCommercialLiabilityCertGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteGeneratedDocumentEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Quote Commercial Liability Cert Route",
+        "tags": [
+          "Policy Rewrite Documents"
         ]
       }
     },

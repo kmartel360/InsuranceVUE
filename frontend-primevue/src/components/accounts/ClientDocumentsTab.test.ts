@@ -85,12 +85,6 @@ it("offers account templates but not templates that require a legacy policy", ()
     { id: 1, name: "Account letter", requires_policy: false } as DocumentTemplate,
     { id: 2, name: "Policy letter", requires_policy: true } as DocumentTemplate,
     {
-      id: 3,
-      name: "Old coverage letter",
-      requires_policy: false,
-      coverage_template_id: 4,
-    } as DocumentTemplate,
-    {
       id: 4,
       name: "Unflagged policy letter",
       requires_policy: false,

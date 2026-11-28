@@ -661,21 +661,6 @@ def preview_member_merge(
         & {a["customer_code"] for a in duplicate_accounts}
     )
 
-    survivor_roles_by_policy = {pi.policy_id: pi.role for pi in survivor.policy_insureds}
-    role_collisions: list[dict[str, Any]] = []
-    for pi in duplicate.policy_insureds:
-        survivor_role = survivor_roles_by_policy.get(pi.policy_id)
-        if survivor_role is not None and survivor_role != pi.role:
-            policy = pi.policy
-            role_collisions.append(
-                {
-                    "policy_id": pi.policy_id,
-                    "policy_number": policy.policy_number if policy else None,
-                    "duplicate_role": pi.role,
-                    "survivor_role": survivor_role,
-                }
-            )
-
     return {
         **contact_preview,
         "survivor": _dump_member(survivor),
@@ -683,9 +668,9 @@ def preview_member_merge(
         "field_diffs": field_diffs,
         "duplicate_accounts": duplicate_accounts,
         "overlapping_account_codes": overlapping,
-        "duplicate_policy_insured_count": len(duplicate.policy_insureds),
+        "duplicate_policy_insured_count": 0,
         "duplicate_policy_driver_count": 0,
-        "role_collisions": role_collisions,
+        "role_collisions": [],
         "duplicate_has_google_contact": duplicate.google_contact_id is not None,
         "survivor_has_google_contact": survivor.google_contact_id is not None,
     }
@@ -802,7 +787,7 @@ def delete_member_global(
     check_version(member, expected_version)
 
     account_link_count = len(member.account_links)
-    policy_insured_count = len(member.policy_insureds)
+    policy_insured_count = 0
     driver_count = 0
     if account_link_count or policy_insured_count or driver_count:
         raise CrmServiceError(

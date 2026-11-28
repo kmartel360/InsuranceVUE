@@ -19,7 +19,6 @@ from tests.factories import (
     make_branch,
     make_brokerage,
     make_member,
-    make_policy,
 )
 
 
@@ -60,8 +59,6 @@ def test_member_search_and_detail_enforce_account_visibility_scope(asgi_client, 
             is_primary=False,
         )
     )
-    term_b = make_policy(db, account=acct_b, branch_id=branch_b.id)
-    db.session.add(models.PolicyInsured(policy_id=term_b.id, member_id=shared_member.id))
     db.session.commit()
 
     search_resp = asgi_client.get(

@@ -18,8 +18,6 @@ from tests.factories import (
     make_branch,
     make_brokerage,
     make_member,
-    make_policy,
-    make_policy_event,
     make_rewrite_quote,
 )
 

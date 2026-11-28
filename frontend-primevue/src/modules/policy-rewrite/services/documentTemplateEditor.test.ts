@@ -133,12 +133,11 @@ describe("safe fuzzy mapping suggestions", () => {
   });
 });
 
-const line = (
-  id: number,
-  name: string,
-  coverage_type: string | null,
-  coverage_template_id: number | null = null,
-) => ({ id, name, coverage_type, coverage_template_id });
+const line = (id: number, name: string, coverage_type: string | null) => ({
+  id,
+  name,
+  coverage_type,
+});
 
 describe("template scope", () => {
   it("keeps a published form distinct from prebuilt Commercial on the same line", () => {
@@ -191,7 +190,7 @@ describe("template scope", () => {
     const groups = scopeOptions([
       line(1, "Personal Auto", "auto"),
       line(2, "Commercial Package", "commercial"),
-      line(3, "Farm", null, 9),
+      line(3, "Farm", null),
     ]);
     expect(groups.map((group) => group.label)).toEqual([
       "Shared",
@@ -209,7 +208,6 @@ describe("template scope", () => {
     ]);
     expect(groups[4].items).toEqual([
       { label: "Auto (prebuilt) · Personal Auto", value: "type:auto:line:1" },
-      { label: "Legacy coverage-template lines · Farm", value: "type:template:line:3" },
     ]);
   });
 

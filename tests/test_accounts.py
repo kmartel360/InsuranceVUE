@@ -1,7 +1,7 @@
 from datetime import datetime
 
 import models
-from tests.factories import make_account, make_member, make_policy, make_policy_event
+from tests.factories import make_account, make_member, make_rewrite_quote
 
 
 def test_create_account(asgi_client, auth_headers):
@@ -75,12 +75,10 @@ def test_delete_account_soft_deletes(asgi_client, auth_headers, db):
     assert code in codes_inactive
 
 
-def test_delete_account_with_policy_succeeds(asgi_client, auth_headers, db):
-    """Hard-delete used to raise an IntegrityError (no ondelete rule on
-    Policy.client_customer_code) for any account with policies. Soft-delete
-    has no such constraint, so this must now succeed."""
+def test_delete_account_with_policy_succeeds(asgi_client, auth_headers, db, test_user):
+    """Soft-deleting an account with rewrite policies must succeed."""
     account = make_account(db, name="Has A Policy")
-    make_policy(db, account=account)
+    make_rewrite_quote(db, account, test_user)
 
     resp = asgi_client.request(
         "DELETE",

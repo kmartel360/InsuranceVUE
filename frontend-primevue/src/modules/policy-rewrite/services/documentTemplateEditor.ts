@@ -52,7 +52,6 @@ export interface ScopeLine {
   id: number;
   name: string;
   coverage_type: string | null;
-  coverage_template_id: number | null;
   coverage_builder_rewrite_form_id?: number | null;
   business_segment?: string | null;
 }
@@ -153,8 +152,7 @@ export function scopeOptions(
           line.business_segment === "commercial" &&
           !["auto", "home", "garage_auto"].includes(line.coverage_type ?? "")) ||
         (["auto", "home", "garage_auto"].includes(type.value) &&
-          type.value === line.coverage_type) ||
-        (type.value === "template" && line.coverage_template_id !== null),
+          type.value === line.coverage_type),
     );
     return sources.map((source) => ({
       label: `${source.label} · ${line.name}`,

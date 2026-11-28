@@ -54,14 +54,6 @@ class Account(VersionedMixin, db.Model):
     branch_rel       = db.relationship('Branch',    foreign_keys=[branch_id])
     writing_user_rel = db.relationship('User',      foreign_keys=[writing_user_id])
 
-    # Relationships
-    # One row per policy TERM (NBS/RWL) — was named `policies` prior to the
-    # Policy/PolicyTerm rename; kept as `policy_terms` to disambiguate from
-    # the identity-level `policies` relationship below.
-    policy_terms = db.relationship("PolicyTerm", backref="account_rel", foreign_keys="PolicyTerm.client_customer_code")
-    # One row per renewal chain (identity-level).
-    policies = db.relationship("Policy", backref="account", foreign_keys="Policy.client_customer_code")
-
     __table_args__ = (
         CheckConstraint("length(customer_code) = 6 AND customer_code >= '000000' AND customer_code <= '999999'", name="chk_customer_code_digits"),
         CheckConstraint(
@@ -73,11 +65,6 @@ class Account(VersionedMixin, db.Model):
             name="ck_account_emails_array",
         ),
     )
-
-    # Legacy alias property
-    @property
-    def terms(self):
-        return self.policy_terms
 
     # Helper properties for easy access to the preferred (primary) contact entry
     @property
@@ -192,7 +179,6 @@ class AccountMember(VersionedMixin, db.Model):
     updated_at    = db.Column(db.DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
     google_contact_rel = db.relationship('GoogleContact', foreign_keys=[google_contact_id])
-    policy_insureds    = db.relationship('PolicyInsured', back_populates='member', cascade='all, delete-orphan')
     account_links      = db.relationship('AccountMemberLink', back_populates='member', cascade='all, delete-orphan')
 
     @property
@@ -320,10 +306,10 @@ class ClientActivity(db.Model):
     google_event_id = db.Column(db.String(255), nullable=True)
     
     related_policy_id = db.Column(
-        db.Integer, 
-        db.ForeignKey("policy_term.id", ondelete="SET NULL"),
+        db.Integer,
+        db.ForeignKey("policy_rewrite_quotes.id", ondelete="SET NULL"),
         nullable=True,
-        index=True
+        index=True,
     )
     
     related_document_id = db.Column(
@@ -364,7 +350,7 @@ class ClientActivity(db.Model):
     
     # Relationships (backrefs)
     client = db.relationship('Account', backref='activities', foreign_keys=[client_customer_code])
-    policy = db.relationship('PolicyTerm', backref='activities', foreign_keys=[related_policy_id])
+    policy = db.relationship('PolicyRewriteQuote', backref='activities', foreign_keys=[related_policy_id])
     document = db.relationship('Document', backref='activities', foreign_keys=[related_document_id])
     created_by = db.relationship('User', foreign_keys=[created_by_user_id], backref='created_activities')
     assigned_to = db.relationship('User', foreign_keys=[assigned_to_user_id], backref='assigned_activities')

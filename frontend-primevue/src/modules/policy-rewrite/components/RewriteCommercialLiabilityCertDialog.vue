@@ -115,9 +115,7 @@ watch(
         ...documentSources(detail.revisions, []),
       ];
       sourceKey.value =
-        sources.value.find((entry) => entry.key === props.initialSourceKey)?.key ??
-        sources.value.find((entry) => entry.kind === "revision" && !entry.reversed)?.key ??
-        "quote";
+        sources.value.find((entry) => entry.key === props.initialSourceKey)?.key ?? "quote";
     } catch (cause) {
       if (active) {
         loadError.value = documentErrorMessage(

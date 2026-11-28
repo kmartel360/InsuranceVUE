@@ -587,6 +587,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/commercial-liability-certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Quote Commercial Liability Cert Route */
+        post: operations["generate_quote_commercial_liability_cert_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__commercial_liability_certificate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/convert-contract-type": {
         parameters: {
             query?: never;
@@ -5778,8 +5795,6 @@ export interface components {
         Body_upload_document_template_api_document_templates_upload_post: {
             /** Category */
             category?: string | null;
-            /** Coverage Template Id */
-            coverage_template_id?: string | null;
             /** Description */
             description?: string | null;
             /** File */
@@ -7369,8 +7384,6 @@ export interface components {
         DocumentTemplateDetailResponse: {
             /** Category */
             category?: string | null;
-            /** Coverage Template Id */
-            coverage_template_id?: number | null;
             /** Created At */
             created_at?: string | null;
             /** Default Filename Pattern */
@@ -7447,8 +7460,6 @@ export interface components {
         DocumentTemplateSummaryResponse: {
             /** Category */
             category?: string | null;
-            /** Coverage Template Id */
-            coverage_template_id?: number | null;
             /** Created At */
             created_at?: string | null;
             /** Description */
@@ -7507,8 +7518,6 @@ export interface components {
         DocumentTemplateUpdateRequest: {
             /** Category */
             category?: string | null;
-            /** Coverage Template Id */
-            coverage_template_id?: number | null;
             /** Default Filename Pattern */
             default_filename_pattern?: string | null;
             /** Description */
@@ -8477,8 +8486,6 @@ export interface components {
             commission_rate?: number | string | null;
             /** Coverage Builder Rewrite Form Id */
             coverage_builder_rewrite_form_id?: number | null;
-            /** Coverage Template Id */
-            coverage_template_id?: number | null;
             /** Coverage Type */
             coverage_type?: ("auto" | "home" | "commercial" | "garage_auto") | null;
             /**
@@ -8501,10 +8508,6 @@ export interface components {
             coverage_builder_rewrite_form_id?: number | null;
             /** Coverage Builder Rewrite Form Name */
             coverage_builder_rewrite_form_name?: string | null;
-            /** Coverage Template Id */
-            coverage_template_id: number | null;
-            /** Coverage Template Name */
-            coverage_template_name?: string | null;
             /** Coverage Type */
             coverage_type: ("auto" | "home" | "commercial" | "garage_auto") | null;
             /** Id */
@@ -8524,8 +8527,6 @@ export interface components {
             commission_rate?: number | string | null;
             /** Coverage Builder Rewrite Form Id */
             coverage_builder_rewrite_form_id?: number | null;
-            /** Coverage Template Id */
-            coverage_template_id?: number | null;
             /** Coverage Type */
             coverage_type?: ("auto" | "home" | "commercial" | "garage_auto") | null;
             /** Is Active */
@@ -10010,6 +10011,48 @@ export interface components {
              * @default 0
              */
             unique_accounts: number;
+        };
+        /** RewriteCommercialLiabilityCertGenerateRequest */
+        RewriteCommercialLiabilityCertGenerateRequest: {
+            /** Additional Insured Id */
+            additional_insured_id?: number | null;
+            /**
+             * Additional Insured Same As Holder
+             * @default false
+             */
+            additional_insured_same_as_holder: boolean;
+            /** Broker Fax */
+            broker_fax?: string | null;
+            /** Cancellation Notice Days */
+            cancellation_notice_days?: string | number | null;
+            /** Certificate Holder Id */
+            certificate_holder_id: number;
+            /** Custom Coverages */
+            custom_coverages?: components["schemas"]["RewriteCommercialLiabilityCustomCoverage"][];
+            /** Description Line1 */
+            description_line1?: string | null;
+            /** Description Line2 */
+            description_line2?: string | null;
+            /** Description Of Operations */
+            description_of_operations?: string | null;
+            /** Revision Id */
+            revision_id?: number | null;
+            /**
+             * Saved Quote
+             * @default false
+             */
+            saved_quote: boolean;
+            /** Version */
+            version?: number | null;
+        };
+        /** RewriteCommercialLiabilityCustomCoverage */
+        RewriteCommercialLiabilityCustomCoverage: {
+            /** Deductible */
+            deductible?: string | number | null;
+            /** Description */
+            description?: string | null;
+            /** Limit */
+            limit?: string | number | null;
         };
         /** RewriteCommissionTrendEnvelope */
         RewriteCommissionTrendEnvelope: {
@@ -14024,6 +14067,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_quote_commercial_liability_cert_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__commercial_liability_certificate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteCommercialLiabilityCertGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
                 };
             };
             /** @description Validation Error */

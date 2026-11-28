@@ -75,13 +75,6 @@ def _parse_optional_int(value: str | None) -> int | None:
         return None
 
 
-def _resolve_coverage_template_id(session: Session, document_template_id: int | None) -> int | None:
-    if not document_template_id:
-        return None
-    template = session.get(models.DocumentTemplate, document_template_id)
-    return int(template.coverage_template_id) if template and template.coverage_template_id else None
-
-
 def _serialize_template_detail(template: Any) -> DocumentTemplateDetailResponse:
     field_mappings = template.field_mappings or {
         "database_fields": [],
@@ -108,7 +101,6 @@ def _serialize_template_detail(template: Any) -> DocumentTemplateDetailResponse:
         show_named_insured=bool(template.show_named_insured),
         template_type=str(getattr(template, "template_type", "docx") or "docx"),
         template_purpose=template.template_purpose,
-        coverage_template_id=template.coverage_template_id,
         version=int(template.version or 1),
         created_at=template.created_at.isoformat() if template.created_at else None,
         updated_at=template.updated_at.isoformat() if template.updated_at else None,
@@ -195,7 +187,6 @@ def list_document_templates(
                 show_named_insured=bool(template.show_named_insured),
                 template_type=str(getattr(template, "template_type", "docx") or "docx"),
                 template_purpose=template.template_purpose,
-                coverage_template_id=template.coverage_template_id,
                 version=int(template.version or 1),
                 field_count=field_count,
                 extracted_variables=extracted_vars,
@@ -231,7 +222,6 @@ def upload_document_template(
     show_certificate_holder: Annotated[str | None, Form()] = None,
     show_named_insured: Annotated[str | None, Form()] = None,
     template_purpose: Annotated[str | None, Form()] = None,
-    coverage_template_id: Annotated[str | None, Form()] = None,
     actor: models.User = Depends(require_permission("templates.manage")),
     session: Session = Depends(get_db),
 ) -> DocumentTemplateUploadResponse | JSONResponse:
@@ -261,7 +251,6 @@ def upload_document_template(
         "show_certificate_holder": _parse_bool_flag(show_certificate_holder, default=False),
         "show_named_insured": _parse_bool_flag(show_named_insured, default=False),
         "template_purpose": template_purpose or None,
-        "coverage_template_id": _parse_optional_int(coverage_template_id),
         "uploaded_by": actor.email,
     }
 
@@ -359,8 +348,6 @@ def update_document_template(
         template.policy_type = data["policy_type"] or None
     if "template_purpose" in data:
         template.template_purpose = data["template_purpose"] or None
-    if "coverage_template_id" in data:
-        template.coverage_template_id = data["coverage_template_id"] or None
 
     template.version = int(template.version or 1) + 1
     create_audit_log(
@@ -382,7 +369,6 @@ def update_document_template(
             "is_active": bool(template.is_active),
             "requires_policy": bool(template.requires_policy),
             "template_purpose": template.template_purpose,
-            "coverage_template_id": template.coverage_template_id,
             "version": int(template.version),
         },
     )
@@ -469,10 +455,9 @@ def update_document_template_field_mappings(
 def get_available_template_tables(
     document_template_id: Annotated[int | None, Query(ge=1)] = None,
     _actor: models.User = Depends(require_permission("templates.manage")),
-    session: Session = Depends(get_db),
 ) -> TemplateAvailableTablesResponse:
-    coverage_template_id = _resolve_coverage_template_id(session, document_template_id)
-    tables = FieldResolver.get_available_tables(coverage_template_id=coverage_template_id)
+    del document_template_id
+    tables = FieldResolver.get_available_tables()
     return TemplateAvailableTablesResponse(tables=list(tables))
 
 
@@ -484,11 +469,10 @@ def get_template_table_fields(
     table_name: str,
     document_template_id: Annotated[int | None, Query(ge=1)] = None,
     _actor: models.User = Depends(require_permission("templates.manage")),
-    session: Session = Depends(get_db),
 ) -> TemplateTableFieldsResponse | JSONResponse:
-    coverage_template_id = _resolve_coverage_template_id(session, document_template_id)
+    del document_template_id
     try:
-        fields = FieldResolver.get_table_fields(table_name, coverage_template_id=coverage_template_id)
+        fields = FieldResolver.get_table_fields(table_name)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=404)
     return TemplateTableFieldsResponse(fields=list(fields))
@@ -498,20 +482,16 @@ def get_template_table_fields(
 def suggest_template_field_mappings(
     payload: SuggestFieldMappingsRequest,
     _actor: models.User = Depends(require_permission("templates.manage")),
-    session: Session = Depends(get_db),
 ) -> TemplateSuggestResponse:
-    coverage_template_id = _resolve_coverage_template_id(session, payload.document_template_id)
     if payload.variables:
         suggestions = FieldResolver.suggest_mappings_bulk(
             payload.variables,
             top_n=payload.top_n,
-            coverage_template_id=coverage_template_id,
         )
     else:
         suggestions = FieldResolver.suggest_mappings(
             payload.variable or "",
             top_n=payload.top_n,
-            coverage_template_id=coverage_template_id,
         )
     return TemplateSuggestResponse(suggestions=suggestions)
 
@@ -591,7 +571,7 @@ def generate_document_from_template(
             file_size=document.file_size,
             download_url=f"/api/documents/{document.id}/download",
             client_customer_code=document.client_customer_code,
-            policy_id=document.policy_id,
+            policy_id=document.policy_rewrite_quote_id,
             uploaded_at=document.uploaded_at.isoformat() if document.uploaded_at else None,
         ),
     )

@@ -51,9 +51,7 @@ def test_home_rewrite_parse_route_is_read_only_and_removes_temporary_pdf(
         return preview
 
     monkeypatch.setattr(quote_preview, "parse_home_quote_preview", parse)
-    before = tuple(model.query.count() for model in (
-        models.PolicyRewriteQuote, models.PolicyTerm,
-    ))
+    before = (models.PolicyRewriteQuote.query.count(),)
 
     response = compat_asgi_client.post(
         "/api/policy-rewrite/home/parse-quote",
@@ -64,9 +62,7 @@ def test_home_rewrite_parse_route_is_read_only_and_removes_temporary_pdf(
     assert response.status_code == 200
     assert response.json["data"] == preview
     assert captured and not Path(captured[0]).exists()
-    assert before == tuple(model.query.count() for model in (
-        models.PolicyRewriteQuote, models.PolicyTerm,
-    ))
+    assert before == (models.PolicyRewriteQuote.query.count(),)
 
 
 def test_home_rewrite_parse_route_rejects_non_pdf_and_returns_parser_errors(

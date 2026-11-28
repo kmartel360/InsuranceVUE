@@ -134,7 +134,6 @@ class LineOfBusinessCreateRequest(LenientModel):
     is_active: bool = True
     business_segment: BusinessSegmentLiteral | None = None
     coverage_type: CoverageTypeLiteral | None = None
-    coverage_template_id: int | None = None
     coverage_builder_rewrite_form_id: int | None = None
 
     @field_validator("name")
@@ -165,7 +164,6 @@ class LineOfBusinessUpdateRequest(LenientModel):
     is_active: bool | None = None
     business_segment: BusinessSegmentLiteral | None = None
     coverage_type: CoverageTypeLiteral | None = None
-    coverage_template_id: int | None = None
     coverage_builder_rewrite_form_id: int | None = None
 
     @field_validator("name")
@@ -199,8 +197,6 @@ class LineOfBusinessResponse(LenientModel):
     is_active: bool
     business_segment: BusinessSegmentLiteral | None
     coverage_type: CoverageTypeLiteral | None
-    coverage_template_id: int | None
-    coverage_template_name: str | None = None
     coverage_builder_rewrite_form_id: int | None = None
     coverage_builder_rewrite_form_name: str | None = None
 

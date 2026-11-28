@@ -197,7 +197,6 @@ def test_draft_create_list_and_read_are_isolated(client, admin_headers, db):
     loaded = _admin(client, admin_headers, "get", f"{BASE}/{draft['id']}")
     assert loaded.get_json()["data"]["definition"] == draft["definition"]
     assert db.session.query(models.CoverageBuilderRewriteVersion).count() == 0
-    assert db.session.query(models.FormComponent).count() == 0
 
 
 def test_draft_schema_rejects_unknown_bad_and_duplicate_data(client, admin_headers):

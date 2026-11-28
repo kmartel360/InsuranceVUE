@@ -184,7 +184,6 @@ def build_quote_options(
     else:
         stmt = stmt.where(
             models.LineOfBusiness.coverage_type == coverage_type,
-            models.LineOfBusiness.coverage_template_id.is_(None),
             models.LineOfBusiness.coverage_builder_rewrite_form_id.is_(None),
         )
 
@@ -327,7 +326,6 @@ def list_account_quotes(
                 models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
             ).where(
                 models.LineOfBusiness.coverage_type == coverage_type,
-                models.LineOfBusiness.coverage_template_id.is_(None),
                 models.LineOfBusiness.coverage_builder_rewrite_form_id.is_(None),
             )
 

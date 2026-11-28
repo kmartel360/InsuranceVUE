@@ -19,11 +19,7 @@ class MergePreviewChanged(ValueError):
 
 # Include denormalized references without FKs as well as every Account FK.
 ACCOUNT_REFERENCES = (
-    (models.Policy, "client_customer_code", "policy_identities"),
-    (models.PolicyTerm, "client_customer_code", "policies"),
-    (models.PolicyTransaction, "client_customer_code", "events"),
     (models.ClientActivity, "client_customer_code", "activities"),
-    (models.ClientDocument, "client_customer_code", "legacy_documents"),
     (models.Document, "client_customer_code", "documents"),
     (models.Referral, "referrer_customer_code", "referrals_given"),
     (models.Referral, "converted_customer_code", "referrals_converted"),
@@ -129,8 +125,9 @@ def account_merge_plan(target, source, lock=False):
     for label, singular, sample_limit in (
         ("policies", "policy", 20), ("events", "event", 50), ("activities", "activity", 20),
     ):
-        preview[f"{label}_count"] = len(moved[label])
-        preview[f"{singular}_ids_sample"] = moved[label][:sample_limit]
+        ids_list = moved.get(label, [])
+        preview[f"{label}_count"] = len(ids_list)
+        preview[f"{singular}_ids_sample"] = ids_list[:sample_limit]
     return preview, originals, references, links, google_links, moved
 
 
@@ -244,7 +241,6 @@ def member_merge_plan(survivor, duplicate, lock=False):
         google_stmt = google_stmt.with_for_update().execution_options(populate_existing=True)
     references = {
         "account_links": _rows(models.AccountMemberLink, "member_id", ids, lock),
-        "policy_insureds": _rows(models.PolicyInsured, "member_id", ids, lock),
         "google_contacts": db.session.execute(google_stmt).scalars().all(),
     }
     originals = {
@@ -303,15 +299,6 @@ def merge_members(survivor, duplicate, plan, overrides, primary_choices, preview
             affected_codes.add(row.customer_code)
     # Profile changes can also affect accounts linked only to the survivor.
     affected_codes.update(row.customer_code for row in links if row.end_date is None)
-    roles = references["policy_insureds"]
-    survivor_policy_ids = {row.policy_id for row in roles if row.member_id == survivor.id}
-    for row in roles:
-        if row.member_id != duplicate.id:
-            continue
-        if row.policy_id in survivor_policy_ids:
-            db.session.delete(row)
-        else:
-            row.member = survivor
     for row in references["google_contacts"]:
         if row.matched_member_id != survivor.id:
             row.matched_member = survivor

@@ -21,7 +21,6 @@ class DocumentTemplateUpdateRequest(LenientModel):
     show_named_insured: bool | None = None
     policy_type: str | None = None
     template_purpose: str | None = None
-    coverage_template_id: int | None = None
 
 
 class DocumentTemplateFieldMappingsRequest(LenientModel):
@@ -73,7 +72,6 @@ class DocumentTemplateSummaryResponse(StrictModel):
     show_named_insured: bool
     template_type: str = "docx"
     template_purpose: str | None = None
-    coverage_template_id: int | None = None
     version: int
     field_count: int = 0
     extracted_variables: list[str] = Field(default_factory=list)
@@ -111,7 +109,6 @@ class DocumentTemplateDetailResponse(StrictModel):
     show_named_insured: bool
     template_type: str = "docx"
     template_purpose: str | None = None
-    coverage_template_id: int | None = None
     version: int
     created_at: str | None = None
     updated_at: str | None = None

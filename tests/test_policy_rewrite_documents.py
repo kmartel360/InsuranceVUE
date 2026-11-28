@@ -1615,7 +1615,7 @@ def test_liability_slips_use_only_the_chosen_saved_source_and_store_one_document
         assert seen[0]["insured_address"] == "1 Saved Street, Unit 5"
         assert seen[0]["insured_city_province_postal"] == "Ottawa, ON A1A 1A1"
     document = db.session.get(models.Document, response.json["data"]["document"]["id"])
-    assert document.policy_id is None and document.template_id is None
+    assert document.template_id is None
     assert document.policy_rewrite_document_template_id is None
     assert document.policy_rewrite_quote_id == backend.quote.id
     assert document.policy_rewrite_revision_id == (None if saved_quote else backend.revision.id)

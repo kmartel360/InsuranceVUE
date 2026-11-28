@@ -53,32 +53,6 @@ def make_account(code='123456', name='Original'):
     return row
 
 
-def make_term(owner, start=date(2026, 1, 1), issued=True, number=None):
-    writer = models.User.query.order_by(models.User.id).first()
-    row = models.PolicyTerm(
-        client_customer_code=owner.customer_code,
-        policy_number=number or f'REVIEW-{owner.customer_code}',
-        start_date=start, expiry_date=date(start.year + 1, 1, 1),
-        premium=Decimal('1000'), latest_premium=Decimal('1000'),
-        policy_status='active' if issued else 'pending',
-        issued_at=datetime(2026, 1, 1) if issued else None,
-        writing_user_id=writer.id, branch_id=writer.branch_id,
-    )
-    models.Policy.create_for_new_term(row)
-    return row
-
-
-def add_transaction(term, kind, amount, effective):
-    row = models.PolicyTransaction(
-        policy_id=term.id, client_customer_code=term.client_customer_code,
-        policy_number=term.policy_number, transaction_type=kind,
-        premium=Decimal(str(amount)), start_date=effective,
-    )
-    db.session.add(row)
-    db.session.flush()
-    return row
-
-
 def link(member, owner):
     row = models.AccountMemberLink(
         customer_code=owner.customer_code, member=member,
@@ -89,18 +63,13 @@ def link(member, owner):
     return row
 
 
-def test_control_new_policy_has_its_own_current_term(application):
-    term = make_term(make_account())
-    assert term.identity.current_term_id == term.id
-    assert term.identity.client_customer_code == term.client_customer_code
+def test_account_merge_moves_rewrite_quote_and_is_atomic(application, caplog):
+    from tests.factories import make_rewrite_quote
 
-
-def test_account_merge_moves_identity_and_is_atomic(application, caplog):
     target = make_account()
     source = make_account('654321')
-    term = make_term(source)
-    db.session.commit()
-    term_id, identity_id = term.id, term.policy_id
+    quote = make_rewrite_quote(db, source, _actor(), policy_number='REVIEW-654321')
+    quote_id = quote.id
     status = 200
     try:
         account_crm_service.merge_or_preview_accounts(
@@ -115,23 +84,16 @@ def test_account_merge_moves_identity_and_is_atomic(application, caplog):
         )
     except CrmServiceError as err:
         status = err.status_code
-    if status >= 500:
-        errors = [record.exc_info[1] for record in caplog.records if record.exc_info]
-        if not any(
-            isinstance(error, IntegrityError) and 'policy.client_customer_code' in str(error)
-            for error in errors
-        ):
-            pytest.fail('Merge failed for an unexpected reason; inspect the captured error log.')
     db.session.expire_all()
     actual = {
         'status': status,
-        'term_owner': db.session.get(models.PolicyTerm, term_id).client_customer_code,
-        'identity_owner': db.session.get(models.Policy, identity_id).client_customer_code,
+        'quote_owner': db.session.get(models.PolicyRewriteQuote, quote_id).client_customer_code,
         'source_exists': db.session.get(models.Account, '654321') is not None,
     }
     assert actual == {
-        'status': 200, 'term_owner': '123456',
-        'identity_owner': '123456', 'source_exists': False,
+        'status': 200,
+        'quote_owner': '123456',
+        'source_exists': False,
     }
 
 
@@ -272,7 +234,7 @@ def test_control_metadata_lists_all_account_ownership_edges(application):
         for fk in column.foreign_keys
         if fk.target_fullname == 'account.customer_code'
     }
-    assert {'policy', 'policy_term', 'documents', 'client_document',
+    assert {'policy_rewrite_quotes', 'documents', 'client_activities',
             'account_member_links', 'google_contact_clients', 'referral'} <= references
 
 

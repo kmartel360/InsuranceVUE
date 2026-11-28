@@ -7,7 +7,7 @@ import sqlalchemy as sa
 import models
 from app.services import test_account_reset_service as service
 from app.utils.documents.file_storage import FileStorageService
-from tests.factories import make_account, make_member, make_policy, make_policy_event
+from tests.factories import make_account, make_member, make_rewrite_quote
 from tests.test_policy_rewrite_auto_quotes import _rewrite_auto_setup, _quote_payload
 
 
@@ -80,8 +80,8 @@ def test_account_create_cannot_silently_mark_itself_as_test_data(asgi_client, db
     assert db.session.get(models.Account, "888888").is_test_data is False
 
 
-def test_reset_deletes_legacy_issued_chain_assets_members_files_and_preserves_audit_and_config(
-    asgi_client, db, admin_headers, storage,
+def test_reset_deletes_account_members_files_and_preserves_audit_and_config(
+    asgi_client, db, admin_headers, storage, test_user,
 ):
     setting = enable(db)
     setting_id = setting.id
@@ -89,13 +89,7 @@ def test_reset_deletes_legacy_issued_chain_assets_members_files_and_preserves_au
     code = account.customer_code
     member = make_member(db, account)
     member_id = member.id
-    policy = make_policy(db, account)
-    event = make_policy_event(db, policy)
-    db.session.add(models.CommissionAllocation(
-        transaction_id=event.id, recipient_type="brokerage", percentage=100, amount=10,
-    ))
-    db.session.add(models.PolicyInsured(policy_id=policy.id, member_id=member.id, role="named_insured"))
-    db.session.commit()
+    make_rewrite_quote(db, account, test_user)
     directory = storage / f"Old_Name_{code}" / "policy"
     directory.mkdir(parents=True)
     (directory / "quote.pdf").write_bytes(b"synthetic quote")
@@ -105,7 +99,7 @@ def test_reset_deletes_legacy_issued_chain_assets_members_files_and_preserves_au
     other_dir.mkdir()
     (other_dir / "keep.pdf").write_bytes(b"keep")
     loaded = preview(asgi_client, code, admin_headers)
-    assert loaded["counts"]["policy_term"] == loaded["counts"]["policy_insureds"] == 1
+    assert loaded["counts"]["policy_rewrite_quotes"] == 1
     assert loaded["file_count"] == 2
     assert models.Account.query.count() == 2
     response = reset(asgi_client, code, admin_headers, loaded)
@@ -114,9 +108,7 @@ def test_reset_deletes_legacy_issued_chain_assets_members_files_and_preserves_au
     db.session.expire_all()
     assert db.session.get(models.Account, code) is None
     assert db.session.get(models.AccountMember, member_id) is None
-    for model in (models.Policy, models.PolicyTerm, models.PolicyTransaction, models.PolicyInsured):
-        assert model.query.count() == 0
-    assert models.CommissionAllocation.query.count() == 0
+    assert models.PolicyRewriteQuote.query.count() == 0
     assert not directory.parent.exists()
     assert (other_dir / "keep.pdf").read_bytes() == b"keep"
     assert db.session.get(models.SystemSettings, setting_id)
@@ -199,7 +191,7 @@ def test_shared_member_is_preserved_including_historical_links(asgi_client, db, 
 
 
 @pytest.mark.parametrize("change", ["account", "child", "file"])
-def test_changed_preview_or_version_never_deletes_records(asgi_client, db, admin_headers, storage, change):
+def test_changed_preview_or_version_never_deletes_records(asgi_client, db, admin_headers, storage, test_user, change):
     enable(db)
     account = make_account(db, is_test_data=True)
     code = account.customer_code
@@ -213,7 +205,7 @@ def test_changed_preview_or_version_never_deletes_records(asgi_client, db, admin
         reloaded.notes = "changed"
         db.session.commit()
     elif change == "child":
-        make_policy(db, db.session.get(models.Account, code))
+        make_rewrite_quote(db, db.session.get(models.Account, code), test_user)
     else:
         file.write_bytes(b"changed")
     response = reset(asgi_client, code, admin_headers, loaded)
@@ -316,13 +308,12 @@ def test_reset_deletes_document_metadata_and_both_file_versions(asgi_client, db,
         filename="source.docx", stored_filename="source.docx", file_path=str(original),
         pdf_version_path=str(pdf),
     ))
-    db.session.add(models.ClientDocument(client_customer_code=code, filename="general/source.pdf"))
     db.session.commit()
     loaded = preview(asgi_client, code, admin_headers)
-    assert loaded["counts"]["documents"] == loaded["counts"]["client_document"] == 1
+    assert loaded["counts"]["documents"] == 1
     assert loaded["file_count"] == 2
     assert reset(asgi_client, code, admin_headers, loaded).status_code == 200
-    assert models.Document.query.count() == models.ClientDocument.query.count() == 0
+    assert models.Document.query.count() == 0
     assert models.DocumentCategory.query.count() == 1
     assert not directory.exists()
 
@@ -370,29 +361,6 @@ def test_members_referenced_only_by_another_rewrite_snapshot_are_preserved(
     assert reset(asgi_client, code, admin_headers, loaded).status_code == 200
     assert models.PolicyRewriteQuote.query.count() == 1
     assert models.AccountMember.query.count() == 1
-
-
-def test_statement_references_block_reset_instead_of_mutating_shared_statement(asgi_client, db, admin_headers):
-    enable(db)
-    account = make_account(db, is_test_data=True)
-    code = account.customer_code
-    policy = make_policy(db, account)
-    event = make_policy_event(db, policy)
-    company = models.InsuranceCompany(name="Fake statement insurer")
-    db.session.add(company)
-    db.session.flush()
-    statement = models.InsurerStatement(insurance_company_id=company.id, statement_month="2026-12")
-    db.session.add(statement)
-    db.session.flush()
-    db.session.add(models.StatementItem(
-        statement_id=statement.id, raw_policy_number="FAKE", raw_commission=10,
-        policy_id=policy.id, policy_event_id=event.id,
-    ))
-    db.session.commit()
-    response = asgi_client.get(f"/api/accounts/{code}/test-reset", headers=admin_headers)
-    assert response.status_code == 409
-    assert "statement_items" in response.json()["message"]
-    assert models.StatementItem.query.count() == models.PolicyTransaction.query.count() == 1
 
 
 def test_disabling_switch_after_preview_blocks_reset(asgi_client, db, admin_headers):
@@ -455,8 +423,7 @@ def test_retry_cleanup_never_deletes_changed_or_new_files(asgi_client, db, admin
     assert models.TestAccountReset.query.one().completed_at is None
 
 
-@pytest.mark.parametrize("relative", [False, True])
-def test_storage_shared_by_another_document_blocks_reset(asgi_client, db, admin_headers, storage, relative):
+def test_storage_shared_by_another_document_blocks_reset(asgi_client, db, admin_headers, storage):
     enable(db)
     account = make_account(db, is_test_data=True)
     other = make_account(db)
@@ -465,8 +432,13 @@ def test_storage_shared_by_another_document_blocks_reset(asgi_client, db, admin_
     directory.mkdir()
     file = directory / "shared.pdf"
     file.write_bytes(b"shared")
-    filename = str(file.relative_to(storage)) if relative else str(file)
-    db.session.add(models.ClientDocument(client_customer_code=other.customer_code, filename=filename))
+    category = models.DocumentCategory(name="Shared storage doc cat")
+    db.session.add(category)
+    db.session.flush()
+    db.session.add(models.Document(
+        client_customer_code=other.customer_code, document_category_id=category.id,
+        filename="shared.pdf", stored_filename="shared.pdf", file_path=str(file),
+    ))
     db.session.commit()
     response = asgi_client.get(f"/api/accounts/{code}/test-reset", headers=admin_headers)
     assert response.status_code == 409

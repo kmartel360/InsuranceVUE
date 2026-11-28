@@ -14,7 +14,6 @@ from app.schemas.crm_internal import validate_prospect_auto_quote_intake
 from tests.auth_support import established_session_headers as headers_for
 from tests.factories import make_account, make_branch
 from tests.factories import make_member
-from tests.factories import make_policy
 
 
 @pytest.fixture(autouse=True)
@@ -215,9 +214,6 @@ def _copy_prospect_quote(db, quote, **overrides):
 
 def test_prospect_list_and_detail_use_only_open_rewrite_quotes(rewrite_prospect, db, admin_headers):
     ctx = rewrite_prospect
-    legacy = make_policy(
-        db, ctx.account, id=ctx.quote.id, issued_at=None, policy_status="quote", policy_number="LEGACY-ONLY",
-    )
     _copy_prospect_quote(db, ctx.quote, status="withdrawn")
     _copy_prospect_quote(db, ctx.quote, status="issued")
     listing = ctx.client.get("/api/prospects", headers=admin_headers, params={"page": 1})
@@ -230,7 +226,6 @@ def test_prospect_list_and_detail_use_only_open_rewrite_quotes(rewrite_prospect,
         summary = data["quotes"][0]
         assert summary["contract_type"] == "auto"
         assert summary["line_of_business_name"] == ctx.quote.commission_basis["line_of_business"]["name"]
-        assert summary["policy_number"] != legacy.policy_number
         assert data["lines_of_business_interest"] == [summary["line_of_business_name"]]
         assert "contract_data" not in summary
 
@@ -253,10 +248,6 @@ def test_rewrite_x_dates_apply_visibility_window_and_prospect_filters(rewrite_pr
         brokerage_id=foreign_branch.brokerage_id,
     )
     _copy_prospect_quote(db, ctx.quote, client_customer_code=foreign_account.customer_code)
-    make_policy(
-        db, ctx.account, issued_at=None, policy_status="quote",
-        start_date=date.today() + timedelta(days=2),
-    )
     response = ctx.client.get("/api/prospects/x-dates?days=90", headers=headers)
     assert response.status_code == 200, response.text
     assert [row["id"] for row in response.json()["data"]] == [overdue.id, ctx.quote.id]
@@ -287,8 +278,6 @@ def test_prospect_email_schedules_follow_up_without_changing_reviewed_quotes(
     db.session.commit()
     snapshot = deepcopy(revision.contract_snapshot)
     before = (ctx.quote.start_date, ctx.quote.expiry_date, ctx.quote.version, deepcopy(ctx.quote.commission_basis))
-    legacy = make_policy(db, ctx.account, issued_at=None, policy_status="quote")
-    legacy_dates = (legacy.start_date, legacy.expiry_date)
     response = ctx.client.post(
         f"/api/prospects/{ctx.account.customer_code}/log-email", headers=admin_headers, json={
             "version": ctx.account.version, "quote_id": ctx.quote.id, "quote_version": ctx.quote.version,
@@ -300,7 +289,6 @@ def test_prospect_email_schedules_follow_up_without_changing_reviewed_quotes(
     assert ctx.account.follow_up_date == (add_months(before[0], 12) if schedule else date.today())
     assert (ctx.quote.start_date, ctx.quote.expiry_date, ctx.quote.version, ctx.quote.commission_basis) == before
     assert revision.contract_snapshot == snapshot
-    assert (legacy.start_date, legacy.expiry_date) == legacy_dates
     assert "Existing notes\n" in ctx.account.notes
     assert "Mail app opened: Renewal follow-up" in ctx.account.notes
     assert "Email sent" not in ctx.account.notes

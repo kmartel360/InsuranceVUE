@@ -15,13 +15,13 @@ import models
 from app.schemas.crm_internal import dump_member, validate_member_profile
 from app.utils.core.optimistic_locking import check_version, increment_version
 from app.validation import DomainValidationError
-from tests.factories import make_account, make_member, make_policy
+from tests.factories import make_account, make_member, make_rewrite_quote
 from tests.db_support import temporary_database
 from tests.schema_baseline import restore_baseline
 
 
-@pytest.fixture(params=["account", "member", "term"])
-def versioned_row(request, db):
+@pytest.fixture(params=["account", "member", "quote"])
+def versioned_row(request, db, test_user):
     if request.param == "account":
         row = make_account(db)
         field = "notes"
@@ -29,7 +29,7 @@ def versioned_row(request, db):
         row = make_member(db, make_account(db))
         field = "notes"
     else:
-        row = make_policy(db)
+        row = make_rewrite_quote(db, make_account(db), test_user)
         field = "policy_number"
     return type(row), sa.inspect(row).identity[0], field
 
@@ -180,7 +180,7 @@ def test_http_mapper_conflicts_return_409_and_roll_back(client, asgi_client, db,
     db.session.expire_all()
     account = db.session.get(models.Account, account.customer_code)
     member = db.session.get(models.AccountMember, member.id)
-    term = db.session.get(models.PolicyTerm, term.id)
+    term = db.session.get(models.PolicyRewriteQuote, term.id)
     assert (account.notes, member.notes, term.policy_number, account.version, member.version, term.version) == before
 
 

@@ -17,7 +17,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it("offers only current forms and requires replacing an obsolete assignment before saving", async () => {
+it("offers coded forms and published Coverage Builder Rewrite forms", async () => {
   const lob: LineOfBusiness = {
     id: 2,
     name: "Commercial",
@@ -26,7 +26,6 @@ it("offers only current forms and requires replacing an obsolete assignment befo
     is_active: true,
     business_segment: "commercial",
     coverage_type: null,
-    coverage_template_id: 9,
   };
   mocks.list.mockResolvedValue([lob]);
   mocks.forms.mockResolvedValue([
@@ -35,7 +34,6 @@ it("offers only current forms and requires replacing an obsolete assignment befo
   ]);
   mocks.update.mockResolvedValue({
     ...lob,
-    coverage_template_id: null,
     coverage_type: "commercial",
   });
   wrapper = shallowMount(LineOfBusinessPage, { global: { directives: { tooltip: () => {} } } });
@@ -43,7 +41,6 @@ it("offers only current forms and requires replacing an obsolete assignment befo
   const vm = wrapper.vm as typeof wrapper.vm & {
     coverageOptions: { group: string; items: { value: string }[] }[];
     coverageFormValue: string | null;
-    formError: string;
     openEdit: (item: LineOfBusiness) => void;
     save: () => Promise<void>;
   };
@@ -56,13 +53,10 @@ it("offers only current forms and requires replacing an obsolete assignment befo
   ]);
   vm.openEdit(lob);
   expect(vm.coverageFormValue).toBeNull();
-  await vm.save();
-  expect(mocks.update).not.toHaveBeenCalled();
-  expect(vm.formError).toContain("Select a current coverage form");
   vm.coverageFormValue = "commercial";
   await vm.save();
   expect(mocks.update).toHaveBeenCalledExactlyOnceWith(
     2,
-    expect.objectContaining({ coverage_type: "commercial", coverage_template_id: null }),
+    expect.objectContaining({ coverage_type: "commercial" }),
   );
 });

@@ -140,7 +140,6 @@ def test_form_line_freezes_locked_account_and_member_values(monkeypatch):
         is_active=True,
         coverage_type="commercial",
         coverage_builder_rewrite_form_id=31,
-        coverage_template_id=None,
     )
     contract = {
         "schema_version": 1,

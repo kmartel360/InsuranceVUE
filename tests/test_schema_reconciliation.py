@@ -1,6 +1,5 @@
 """Verify metadata invariants and the data-preserving baseline-to-head upgrade."""
 
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -10,18 +9,13 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config as AlembicConfig
 from alembic.migration import MigrationContext
 
-import models
 from app.config import get_runtime_config
 from app.extensions import db, include_migration_object
 from tests.db_support import temporary_database
 from tests.schema_baseline import baseline_snapshot, fingerprint, restore_baseline
 
-
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 HEAD = "schema_index_names_001"
-TRANSACTION_REFERENCES = (
-    (models.StatementItem, "policy_event_id"),
-)
 
 
 def _alembic_cfg(engine):
@@ -54,84 +48,6 @@ def connection(reconciled_engine):
             yield connection
         finally:
             transaction.rollback()
-
-
-def insert_id(connection, model, **values):
-    return connection.execute(
-        model.__table__.insert().values(**values).returning(model.id),
-    ).scalar_one()
-
-
-@pytest.fixture
-def policy_context(connection):
-    connection.execute(models.Account.__table__.insert().values(
-        customer_code="112233", name="Synthetic reconciliation account",
-    ))
-    identity = insert_id(connection, models.Policy, client_customer_code="112233")
-    return identity
-
-
-def insert_term(connection, identity, number, active=True):
-    return insert_id(
-        connection, models.PolicyTerm, client_customer_code="112233",
-        policy_id=identity, policy_number=number, start_date=date(2026, 1, 1),
-        is_active=active,
-    )
-
-
-def test_one_active_term_per_identity_allows_inactive_history(connection, policy_context):
-    insert_term(connection, policy_context, "FIRST")
-    with pytest.raises(sa.exc.IntegrityError) as error:
-        with connection.begin_nested():
-            insert_term(connection, policy_context, "DIFFERENT")
-    assert error.value.orig.diag.constraint_name == "ix_policy_unique_active_identity"
-    insert_term(connection, policy_context, "FIRST", active=False)
-    insert_term(connection, policy_context, "FIRST", active=False)
-
-
-def test_active_policy_number_uniqueness_spans_identities(connection, policy_context):
-    insert_term(connection, policy_context, "SHARED")
-    other_identity = insert_id(connection, models.Policy, client_customer_code="112233")
-    with pytest.raises(sa.exc.IntegrityError) as error:
-        with connection.begin_nested():
-            insert_term(connection, other_identity, "SHARED")
-    assert error.value.orig.diag.constraint_name == "ix_policy_unique_active_policy_number"
-    insert_term(connection, other_identity, "SHARED", active=False)
-
-
-@pytest.mark.parametrize("model,column", TRANSACTION_REFERENCES)
-def test_transaction_deletion_requires_explicit_reference_cleanup(
-    connection, policy_context, model, column,
-):
-    term = insert_term(connection, policy_context, "REFERENCED")
-    event = insert_id(
-        connection, models.PolicyTransaction, policy_id=term, transaction_type="PCH",
-    )
-    insurer = insert_id(connection, models.InsuranceCompany, name="Synthetic insurer")
-    statement = insert_id(
-        connection, models.InsurerStatement,
-        insurance_company_id=insurer, statement_month="2026-01",
-    )
-    values = {
-        column: event,
-        "statement_id": statement,
-        "raw_policy_number": "REFERENCED",
-        "raw_commission": 125,
-    }
-    reference = insert_id(connection, model, **values)
-    with pytest.raises(sa.exc.IntegrityError) as error:
-        with connection.begin_nested():
-            connection.execute(models.PolicyTransaction.__table__.delete().where(
-                models.PolicyTransaction.id == event,
-            ))
-    assert error.value.orig.diag.constraint_name == f"{model.__tablename__}_{column}_fkey"
-    table = model.__table__
-    assert connection.execute(sa.select(table.c[column]).where(table.c.id == reference)).scalar_one() == event
-    connection.execute(table.update().where(table.c.id == reference).values({column: None}))
-    connection.execute(models.PolicyTransaction.__table__.delete().where(
-        models.PolicyTransaction.id == event,
-    ))
-    assert connection.execute(sa.select(table.c.id).where(table.c.id == reference)).scalar_one() == reference
 
 
 def test_comparison_does_not_hide_unexpected_application_tables(connection):

@@ -1486,7 +1486,7 @@ def reassign_document_to_policy(
                 with contextlib.suppress(OSError):
                     old_path.parent.rmdir()
             document.file_path = str(new_path.relative_to(_PROJECT_ROOT))
-        document.policy_id = None
+        document.policy_rewrite_quote_id = None
         updated = document
 
     create_audit_log(

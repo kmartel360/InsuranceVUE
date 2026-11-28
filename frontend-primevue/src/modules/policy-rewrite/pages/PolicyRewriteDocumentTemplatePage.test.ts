@@ -85,12 +85,7 @@ const categories = [
   category(4, "Client letters", "client_document"),
 ];
 
-const line = (
-  id: number,
-  name: string,
-  coverageType: string | null,
-  templateId: number | null = null,
-) =>
+const line = (id: number, name: string, coverageType: string | null) =>
   ({
     id,
     name,
@@ -99,12 +94,11 @@ const line = (
     is_active: true,
     business_segment: null,
     coverage_type: coverageType,
-    coverage_template_id: templateId,
   }) as LineOfBusiness;
 const lines = [
   line(3, "Personal Auto", "auto"),
   line(4, "Homeowners", "home"),
-  line(5, "Cargo", null, 9),
+  line(5, "Cargo", null),
   line(6, "Marine", null),
 ];
 
@@ -435,7 +429,6 @@ describe("settings", () => {
       "Saved source",
     ]);
     expect(groups[4]!.items).toEqual([
-      { label: "Legacy coverage-template lines · Cargo", value: "type:template:line:5" },
       { label: "Home (prebuilt) · Homeowners", value: "type:home:line:4" },
       { label: "Auto (prebuilt) · Personal Auto", value: "type:auto:line:3" },
     ]);

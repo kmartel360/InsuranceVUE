@@ -521,7 +521,6 @@ const editForm = ref({
   show_named_insured: false,
   is_active: true,
   template_purpose: null as string | null,
-  coverage_template_id: null as number | null,
 });
 
 const catForm = ref<DocumentCategoryForm>({
@@ -705,7 +704,6 @@ function openEditTemplate(tpl: DocumentTemplate) {
     show_named_insured: tpl.show_named_insured,
     is_active: tpl.is_active,
     template_purpose: tpl.template_purpose ?? null,
-    coverage_template_id: tpl.coverage_template_id ?? null,
   };
   showEditDialog.value = true;
 }

@@ -18,10 +18,6 @@ SETTING = "testing.account_reset_enabled"
 
 # Only these ownership edges may expand deletion scope. Other references block it.
 OWNERS = {
-    "policy_term": ("policy_id", "policy"),
-    "policy_transactions": ("policy_id", "policy_term"),
-    "policy_insureds": ("policy_id", "policy_term"),
-    "commission_allocations": ("transaction_id", "policy_transactions"),
     "policy_rewrite_revisions": ("quote_id", "policy_rewrite_quotes"),
     "policy_rewrite_transactions": ("quote_id", "policy_rewrite_quotes"),
     "policy_rewrite_changes": ("quote_id", "policy_rewrite_quotes"),
@@ -29,8 +25,7 @@ OWNERS = {
     "policy_rewrite_lifecycle_transactions": ("quote_id", "policy_rewrite_quotes"),
 }
 ACCOUNT_TABLES = (
-    "policy", "policy_term", "policy_transactions",
-    "policy_rewrite_quotes", "documents", "client_document", "client_activities",
+    "policy_rewrite_quotes", "documents", "client_activities",
     "document_generation_log",
 )
 # These links participate in checks/partial uniqueness and must survive until deletion.
@@ -78,8 +73,8 @@ def lock_reset_tables():
     # Non-FK account codes and JSON Member references require a write barrier too.
     names = set(ACCOUNT_TABLES) | set(OWNERS) | {
         "account", "account_member_links", "account_members", "google_contact",
-        "google_contact_clients", "referral", "statement_items", "test_account_resets",
-        models.DocumentTemplate.__tablename__, models.CommAppDocumentTemplate.__tablename__,
+        "google_contact_clients", "referral", "test_account_resets",
+        models.DocumentTemplate.__tablename__,
     }
     for table in _tables().values():
         if any(fk.column.table.name in names for fk in table.foreign_keys):
@@ -105,7 +100,7 @@ def _member_ids(value):
     return set()
 
 
-def _files(customer_code, documents, legacy_documents):
+def _files(customer_code, documents):
     # Destructive operations must not use a worker's stale cache or storage-error fallback.
     setting = SettingsService.get_setting_object("documents.client_storage_path")
     storage = FileStorageService.BASE_UPLOAD_DIR
@@ -157,26 +152,10 @@ def _files(customer_code, documents, legacy_documents):
             path = path if path.is_absolute() else FileStorageService.PROJECT_ROOT / path
             if path.is_symlink() or not any(path.resolve().is_relative_to(directory) for directory in directories):
                 raise TestResetError("A document points outside this Account's storage; reset refused.")
-    for document in legacy_documents:
-        filename = document["filename"]
-        if Path(filename).is_absolute():
-            path = Path(filename)
-            if path.is_symlink() or not any(path.resolve().is_relative_to(directory) for directory in directories):
-                raise TestResetError("A legacy document points outside owned storage; reset refused.")
-        elif not any(path.name == filename or str(path).endswith("/" + filename) for path in owned):
-            raise TestResetError("A legacy document file cannot be located safely; reset refused.")
-    for document in _rows("client_document", models.ClientDocument.__table__.c.client_customer_code != customer_code):
-        path = Path(document["filename"])
-        possible_paths = [path] if path.is_absolute() else [
-            FileStorageService.PROJECT_ROOT / path, root / path,
-        ]
-        if any(candidate.resolve().is_relative_to(directory) for candidate in possible_paths for directory in directories):
-            raise TestResetError("Another legacy document shares this Account's storage; reset refused.")
     # Another account or template must never share a file in the removed directory.
     for model, fields in (
         (models.Document, ("file_path", "pdf_version_path")),
         (models.DocumentTemplate, ("template_path",)),
-        (models.CommAppDocumentTemplate, ("file_path",)),
     ):
         for record in db.session.execute(sa.select(model.__table__)).mappings():
             if model is models.Document and record["client_customer_code"] == customer_code:
@@ -226,9 +205,7 @@ def preview(account):
     for name in ACCOUNT_TABLES:
         if any(row["client_customer_code"] != code for row in plan[name]):
             raise TestResetError(f"Cross-account ownership in {name}; reset refused.")
-    candidates = {row["member_id"] for row in plan["account_member_links"]} | {
-        row["member_id"] for row in plan["policy_insureds"]
-    }
+    candidates = {row["member_id"] for row in plan["account_member_links"]}
     candidates |= set().union(*(
         _member_ids(row["named_insureds"]) | _member_ids(row["contract_data"])
         for row in plan["policy_rewrite_quotes"]
@@ -259,7 +236,7 @@ def preview(account):
     for row in _rows("account_members", tables["account_members"].c.id.in_(candidates)):
         shared = row["id"] in external_members or row["google_contact_id"] is not None
         for name, column in (
-            ("account_member_links", "member_id"), ("policy_insureds", "member_id"),
+            ("account_member_links", "member_id"),
             ("google_contact", "matched_member_id"),
         ):
             planned_ids = {item["id"] for item in plan.get(name, [])}
@@ -289,7 +266,7 @@ def preview(account):
         blockers.append("Google contact account matching (unlink first)")
     if blockers:
         raise TestResetError("References outside reset scope: " + ", ".join(sorted(set(blockers))))
-    manifest = _files(code, plan["documents"], plan["client_document"])
+    manifest = _files(code, plan["documents"])
     payload = {
         "rows": {name: sorted([dict(row) for row in rows], key=lambda row: json.dumps(row, sort_keys=True, default=str))
                  for name, rows in sorted(plan.items())},

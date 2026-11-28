@@ -351,7 +351,6 @@ class TemplateService:
                 show_named_insured=metadata.get('show_named_insured', False),
                 template_type=template_type,
                 version=1,
-                coverage_template_id=metadata.get('coverage_template_id'),
             )
 
             db.session.add(template)

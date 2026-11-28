@@ -217,7 +217,8 @@ import {
   type ActivityStatus,
   type ActivityPriority,
 } from "@/services/activitiesApi";
-import { accountsApi, type Policy } from "@/services/accountsApi";
+import { accountsApi } from "@/services/accountsApi";
+import { policyRewriteApi } from "@/services/policyRewriteApi";
 import { api } from "@/services/api";
 
 // ─── Props / emits ───────────────────────────────────────────────────────────
@@ -493,15 +494,14 @@ async function loadPolicies(customerCode: string) {
   if (!customerCode) return;
   loadingPolicies.value = true;
   try {
-    const client = await accountsApi.get(customerCode, ["policies"]);
+    const quotes = await policyRewriteApi.listQuotes(customerCode);
+    const issued = quotes.filter((p) => p.status === "issued");
     policyOptions.value = [
       { label: "None", value: null },
-      ...(client.policies ?? [])
-        .filter((p: Policy) => p.is_active)
-        .map((p: Policy) => ({
-          label: `${p.policy_number}${p.line_of_business ? ` (${p.line_of_business})` : ""}`,
-          value: p.id,
-        })),
+      ...issued.map((p) => ({
+        label: `${p.policy_number ?? `Policy #${p.id}`}${p.line_of_business_name ? ` (${p.line_of_business_name})` : ""}`,
+        value: p.id,
+      })),
     ];
   } catch {
     policyOptions.value = [];

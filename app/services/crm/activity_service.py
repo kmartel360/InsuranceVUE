@@ -141,7 +141,7 @@ def _validate_client_and_links(
 
     if assigned_to_user_id is not None and session.get(models.User, assigned_to_user_id) is None:
         raise CrmServiceError(f"Assigned user {assigned_to_user_id} not found.", status_code=404)
-    if resolved_policy_id is not None and session.get(models.PolicyTerm, resolved_policy_id) is None:
+    if resolved_policy_id is not None and session.get(models.PolicyRewriteQuote, resolved_policy_id) is None:
         raise CrmServiceError(f"Related policy {resolved_policy_id} not found.", status_code=404)
     if related_document_id is not None and session.get(models.Document, related_document_id) is None:
         raise CrmServiceError(f"Related document {related_document_id} not found.", status_code=404)
