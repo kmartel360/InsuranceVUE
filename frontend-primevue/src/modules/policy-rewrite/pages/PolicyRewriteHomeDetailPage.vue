@@ -252,7 +252,11 @@ onActivated(() => {
               :quote-id="quote.id"
               :context="documentContextForQuote(quote)"
               :initial-source-key="
-                quote.status === 'issued' && issuedRevision ? `revision:${issuedRevision.id}` : 'quote'
+                quote.status === 'issued' &&
+                issuedRevision &&
+                ['issue', 'change_issue'].includes(issuedRevision.revision_type)
+                  ? `revision:${issuedRevision.id}`
+                  : 'quote'
               "
               menu-mode
               quote-proposal

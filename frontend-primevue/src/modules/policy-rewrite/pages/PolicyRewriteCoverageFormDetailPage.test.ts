@@ -332,6 +332,9 @@ it("shows the latest coded commercial snapshot without using builder definitions
     formId: null,
     formVersion: null,
   });
+  expect(wrapper.findComponent({ name: "RewriteDocumentActions" }).props("initialSourceKey")).toBe(
+    "quote",
+  );
 });
 
 it("shows issued policy information, coverage and existing documents in separate tabs", async () => {

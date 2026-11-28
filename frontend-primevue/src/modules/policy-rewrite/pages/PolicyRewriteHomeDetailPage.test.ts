@@ -346,6 +346,9 @@ it("shows the latest audited asset correction rather than the original issued as
   await openHome({}, revisions);
   expect(wrapper!.text()).toContain("Corrected home address");
   expect(wrapper!.text()).not.toContain("Issued snapshot address");
+  expect(wrapper!.findComponent({ name: "RewriteDocumentActions" }).props("initialSourceKey")).toBe(
+    "quote",
+  );
 });
 
 it("consolidates issued Home header actions into Documents and More menus", async () => {
