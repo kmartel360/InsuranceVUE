@@ -54,6 +54,7 @@ body {
   font-family: var(--font-sans);
   background-color: var(--p-surface-ground);
   color: var(--p-text-color);
+  overscroll-behavior-y: none;
 }
 
 /* ─── Scrollbar ─────────────────────────────────────────────────── */

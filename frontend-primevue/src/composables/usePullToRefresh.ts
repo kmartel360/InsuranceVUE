@@ -42,24 +42,47 @@ export function usePullToRefresh(mainElRef: Ref<HTMLElement | null>) {
     if (!el) return;
     const scrollEl: HTMLElement = el;
 
+    let startX = 0;
     let startY = 0;
     let startScrollTop = 0;
     let active = false;
 
+    function hasScrolledInnerContainer(target: EventTarget | null): boolean {
+      let node = target instanceof HTMLElement ? target : null;
+      while (node && node !== scrollEl) {
+        if (node.scrollTop > 0) return true;
+        node = node.parentElement;
+      }
+      return false;
+    }
+
     function onTouchStart(e: TouchEvent) {
-      if (isRefreshing.value) return;
+      if (isRefreshing.value || e.touches.length !== 1) return;
       startScrollTop = scrollEl.scrollTop;
-      // Only arm if at (or very near) the top
-      if (startScrollTop > 4) return;
+      // Only arm if at (or very near) the top of both <main>, the document,
+      // and any inner scrollable container under the finger.
+      if (startScrollTop > 4 || window.scrollY > 0 || hasScrolledInnerContainer(e.target)) return;
+      startX = e.touches[0]!.clientX;
       startY = e.touches[0]!.clientY;
       active = true;
     }
 
     function onTouchMove(e: TouchEvent) {
-      if (!active || isRefreshing.value) return;
+      if (!active || isRefreshing.value || e.touches.length !== 1) {
+        active = false;
+        isPulling.value = false;
+        pullPx.value = 0;
+        return;
+      }
+      const dx = e.touches[0]!.clientX - startX;
       const dy = e.touches[0]!.clientY - startY;
-      if (dy <= 0 || scrollEl.scrollTop > 2) {
-        // Scrolling up or content scrolled — cancel pull
+      if (
+        dy <= 0 ||
+        Math.abs(dx) > Math.abs(dy) ||
+        scrollEl.scrollTop > 2 ||
+        window.scrollY > 0
+      ) {
+        // Scrolling up, swiping horizontally, or content scrolled — cancel pull
         active = false;
         isPulling.value = false;
         pullPx.value = 0;

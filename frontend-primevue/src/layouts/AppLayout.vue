@@ -1,5 +1,7 @@
 <template>
-  <div class="flex h-screen overflow-hidden bg-surface-ground transition-colors duration-200">
+  <div
+    class="fixed inset-0 flex overflow-hidden bg-surface-ground transition-colors duration-200"
+  >
     <!-- Mobile backdrop -->
     <Transition name="backdrop-fade">
       <div
@@ -16,7 +18,7 @@
       @close="mobileDrawerOpen = false"
     />
 
-    <div class="flex flex-col flex-1 min-w-0 overflow-hidden">
+    <div class="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
       <!-- Top header -->
       <AppHeader @toggle-sidebar="handleToggleSidebar" />
 
@@ -24,7 +26,11 @@
       <AppTabBar />
 
       <!-- Page content -->
-      <main ref="mainEl" class="flex-1 overflow-y-auto p-3 sm:p-4 md:p-5" style="position: relative">
+      <main
+        ref="mainEl"
+        class="relative flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 md:p-5"
+        style="-webkit-overflow-scrolling: touch"
+      >
         <!-- Pull-to-refresh indicator -->
         <Transition
           enter-active-class="transition-all duration-200"
