@@ -638,7 +638,6 @@ const isTopSlotActive = (slotIndex: number) =>
                 <Button
                   icon="pi pi-arrow-up"
                   text
-                  rounded
                   size="small"
                   severity="secondary"
                   v-tooltip.top="'Move up'"
@@ -649,7 +648,6 @@ const isTopSlotActive = (slotIndex: number) =>
                 <Button
                   icon="pi pi-arrow-down"
                   text
-                  rounded
                   size="small"
                   severity="secondary"
                   v-tooltip.top="'Move down'"
@@ -660,7 +658,6 @@ const isTopSlotActive = (slotIndex: number) =>
                 <Button
                   icon="pi pi-trash"
                   text
-                  rounded
                   size="small"
                   severity="danger"
                   v-tooltip.top="'Remove'"
@@ -769,7 +766,6 @@ const isTopSlotActive = (slotIndex: number) =>
                 <Button
                   icon="pi pi-pencil"
                   text
-                  rounded
                   size="small"
                   severity="secondary"
                   v-tooltip.top="'Rename section (or clear to ungroup)'"
@@ -794,7 +790,6 @@ const isTopSlotActive = (slotIndex: number) =>
                 <Button
                   icon="pi pi-arrow-up"
                   text
-                  rounded
                   size="small"
                   severity="secondary"
                   v-tooltip.top="'Move section up'"
@@ -805,7 +800,6 @@ const isTopSlotActive = (slotIndex: number) =>
                 <Button
                   icon="pi pi-arrow-down"
                   text
-                  rounded
                   size="small"
                   severity="secondary"
                   v-tooltip.top="'Move section down'"
@@ -821,7 +815,6 @@ const isTopSlotActive = (slotIndex: number) =>
                 v-if="block.items.length === 0"
                 icon="pi pi-trash"
                 text
-                rounded
                 size="small"
                 severity="danger"
                 v-tooltip.top="'Remove empty section'"
@@ -952,7 +945,6 @@ const isTopSlotActive = (slotIndex: number) =>
                   <Button
                     icon="pi pi-arrow-up"
                     text
-                    rounded
                     size="small"
                     severity="secondary"
                     v-tooltip.top="
@@ -974,7 +966,6 @@ const isTopSlotActive = (slotIndex: number) =>
                   <Button
                     icon="pi pi-arrow-down"
                     text
-                    rounded
                     size="small"
                     severity="secondary"
                     v-tooltip.top="
@@ -998,7 +989,6 @@ const isTopSlotActive = (slotIndex: number) =>
                   <Button
                     icon="pi pi-trash"
                     text
-                    rounded
                     size="small"
                     severity="danger"
                     v-tooltip.top="'Remove'"

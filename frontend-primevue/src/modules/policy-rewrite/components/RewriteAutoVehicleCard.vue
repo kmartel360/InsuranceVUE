@@ -44,6 +44,7 @@
             severity="secondary"
             size="small"
             class="h-7! w-7!"
+            aria-label="Substitute vehicle"
             v-tooltip="'Substitute vehicle'"
             @click="emit('substitute')"
           />
@@ -54,6 +55,7 @@
             severity="danger"
             size="small"
             class="h-7! w-7!"
+            aria-label="Remove vehicle"
             v-tooltip="'Remove vehicle'"
             @click="emit('remove')"
           />

@@ -407,6 +407,7 @@
                   size="small"
                   severity="secondary"
                   class="h-7! w-7!"
+                  aria-label="Edit activity"
                   v-tooltip.top="'Edit'"
                   @click="openEdit(data)"
                 />

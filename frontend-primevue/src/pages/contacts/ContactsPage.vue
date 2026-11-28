@@ -133,6 +133,7 @@
                 size="small"
                 severity="secondary"
                 text
+                aria-label="Edit contact"
                 v-tooltip.top="'Edit'"
                 @click="openEdit(row)"
               />
@@ -141,6 +142,7 @@
                 size="small"
                 severity="danger"
                 text
+                aria-label="Delete contact"
                 v-tooltip.top="'Delete'"
                 @click="confirmDelete(row)"
               />

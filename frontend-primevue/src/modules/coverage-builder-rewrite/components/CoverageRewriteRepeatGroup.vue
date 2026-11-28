@@ -131,7 +131,6 @@ const lineTracks = computed(() =>
             <Button
               icon="pi pi-trash"
               text
-              rounded
               size="small"
               severity="secondary"
               :aria-label="`Remove ${itemName} ${index + 1}`"
@@ -161,7 +160,6 @@ const lineTracks = computed(() =>
             v-if="!state.readOnly"
             icon="pi pi-trash"
             text
-            rounded
             size="small"
             severity="secondary"
             :aria-label="`Remove ${title(itemId, index)}`"

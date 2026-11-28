@@ -4,33 +4,36 @@
     <p class="text-sm text-surface-500 m-0">Loading template...</p>
   </div>
 
-  <div v-else-if="!template" class="text-center py-20 text-surface-400">
-    <i class="pi pi-exclamation-circle text-4xl mb-3 block" />
-    <p class="text-sm m-0">Template not found.</p>
+  <section v-else-if="!template" class="im-panel py-16 text-center text-surface-400">
+    <i class="pi pi-exclamation-circle mb-3 block text-3xl opacity-50" />
+    <p class="m-0 text-sm">Template not found.</p>
     <Button
       label="Back to Templates"
       size="small"
       severity="secondary"
+      outlined
       class="mt-4"
       @click="goBack"
     />
-  </div>
+  </section>
 
-  <div v-else class="space-y-5">
+  <div v-else class="space-y-4">
     <!-- Page header -->
-    <div class="flex items-start justify-between gap-4 flex-wrap">
-      <div class="flex items-center gap-3 min-w-0">
+    <header class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex min-w-0 items-center gap-2.5">
         <Button
           icon="pi pi-arrow-left"
-          text
-          rounded
           severity="secondary"
+          outlined
           size="small"
+          aria-label="Back to templates"
           @click="goBack"
         />
         <div class="min-w-0">
-          <h2 class="text-2xl font-bold text-surface-900 m-0 truncate">{{ template.name }}</h2>
-          <p class="text-sm text-surface-500 m-0 mt-0.5">
+          <h2 class="m-0 truncate text-xl font-semibold tracking-tight text-surface-900">
+            {{ template.name }}
+          </h2>
+          <p class="m-0 mt-0.5 text-sm text-surface-500">
             Field Mappings · {{ template.category || "Uncategorized" }} ·
             <span class="tabular-nums">{{
               template.template_path?.split("/").pop() ?? template.template_filename
@@ -38,7 +41,7 @@
           </p>
         </div>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
         <Button
           label="Back to Templates"
           severity="secondary"
@@ -54,7 +57,7 @@
           @click="handleSave"
         />
       </div>
-    </div>
+    </header>
 
     <Message v-if="error" severity="error" :closable="true" @close="error = ''">{{
       error
@@ -63,11 +66,13 @@
     <!-- Unmapped variables — informational only, no longer blocks saving -->
     <div
       v-if="unmappedVariables.length > 0"
-      class="rounded-[2px] border border-amber-200 bg-amber-50 px-4 py-3"
+      class="rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-4 py-3 dark:border-amber-800/70 dark:border-l-amber-400 dark:bg-amber-950/30"
     >
-      <div class="flex items-center justify-between mb-2 gap-3">
-        <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider m-0 shrink-0">
-          {{ unmappedVariables.length }} unmapped variable{{
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p
+          class="m-0 text-xs font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-200"
+        >
+          <span class="tabular-nums">{{ unmappedVariables.length }}</span> unmapped variable{{
             unmappedVariables.length > 1 ? "s" : ""
           }}
           — you can save now and finish mapping later
@@ -82,8 +87,8 @@
           @click="suggestAllMappings"
         />
       </div>
-      <div class="flex items-center gap-2 mb-2">
-        <IconField class="flex-1">
+      <div class="mb-2 flex flex-wrap items-center gap-2">
+        <IconField class="min-w-[200px] flex-1">
           <InputIcon class="pi pi-filter" />
           <InputText
             v-model="unmappedFilter"
@@ -106,7 +111,7 @@
       </div>
       <p
         v-if="unmappedFilter && filteredUnmappedVariables.length === 0"
-        class="text-xs text-surface-400 mb-2"
+        class="mb-2 text-xs text-surface-500"
       >
         No unmapped variables match "{{ unmappedFilter }}".
       </p>
@@ -114,33 +119,41 @@
         <span
           v-for="v in filteredUnmappedVariables"
           :key="v"
-          class="inline-flex items-center gap-1 text-xs bg-surface-0 border border-amber-300 text-amber-800 rounded px-2 py-0.5"
+          class="inline-flex items-center gap-1 rounded-[2px] border border-amber-300 bg-surface-0 px-2 py-0.5 text-xs text-amber-800 dark:border-amber-700/70 dark:text-amber-200"
         >
           {{ v }}
           <button
+            type="button"
             class="text-primary hover:underline"
             title="Suggest a mapping"
+            :aria-label="`Suggest a mapping for ${v}`"
             @click="openSuggestPopover($event, v)"
           >
             <i class="pi pi-sparkles text-[10px]" />
           </button>
           <button
+            type="button"
             class="ml-1 text-surface-700 hover:text-surface-900"
             title="Map as database field"
+            :aria-label="`Map ${v} as database field`"
             @click="addDatabaseField(v)"
           >
             <i class="pi pi-database text-[10px]" />
           </button>
           <button
-            class="text-emerald-600 hover:text-emerald-900"
+            type="button"
+            class="text-emerald-600 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-200"
             title="Map as custom field"
+            :aria-label="`Map ${v} as custom field`"
             @click="addCustomField(v)"
           >
             <i class="pi pi-pencil text-[10px]" />
           </button>
           <button
+            type="button"
             class="text-surface-400 hover:text-surface-700"
             title="Ignore — not used in generation"
+            :aria-label="`Ignore ${v}`"
             @click="ignoreVariable(v)"
           >
             <i class="pi pi-eye-slash text-[10px]" />
@@ -150,103 +163,112 @@
     </div>
     <div
       v-else-if="ignoredVariables.size > 0"
-      class="text-xs text-surface-400 flex items-center gap-1.5"
+      class="flex items-center gap-1.5 text-xs text-surface-400"
     >
-      <i class="pi pi-check-circle text-emerald-500" />
+      <i class="pi pi-check-circle text-emerald-600 dark:text-emerald-400" />
       All variables mapped or ignored ({{ ignoredVariables.size }} ignored this session).
     </div>
 
     <Popover ref="suggestPopover">
       <div class="w-[28rem] max-w-[90vw]">
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mb-2">
+        <p class="m-0 mb-2 text-xs font-semibold uppercase tracking-wider text-surface-500">
           Suggestions for "{{ suggestPopoverVariable }}"
         </p>
-        <div v-if="suggestingPopover" class="text-xs text-surface-400 py-2 text-center">
+        <div v-if="suggestingPopover" class="py-2 text-center text-xs text-surface-400">
           <i class="pi pi-spin pi-spinner mr-1" />Searching fields...
         </div>
-        <div v-else-if="popoverCandidates.length === 0" class="text-xs text-surface-400 py-2">
+        <div v-else-if="popoverCandidates.length === 0" class="py-2 text-xs text-surface-400">
           No close matches found — map it manually instead.
         </div>
         <div v-else class="space-y-1">
           <button
             v-for="c in popoverCandidates"
             :key="`${c.table}.${c.field}`"
-            class="w-full text-left px-2 py-1.5 rounded hover:bg-surface-100 flex items-center justify-between gap-3"
+            type="button"
+            class="flex w-full items-center justify-between gap-3 rounded-[2px] px-2 py-1.5 text-left hover:bg-surface-100"
             @click="acceptSuggestion(c)"
           >
             <span class="text-sm text-surface-700">{{ c.tableLabel }} — {{ c.fieldLabel }}</span>
-            <span class="text-xs text-surface-400 shrink-0">{{ Math.round(c.score * 100) }}%</span>
+            <span class="shrink-0 text-xs tabular-nums text-surface-400"
+              >{{ Math.round(c.score * 100) }}%</span
+            >
           </button>
         </div>
       </div>
     </Popover>
 
     <!-- Tabs -->
-    <Tabs v-model:value="activeTab">
-      <TabList>
-        <Tab value="database">
-          <i class="pi pi-database mr-1.5" />
-          Database Fields ({{ databaseFields.length }})
-        </Tab>
-        <Tab value="custom">
-          <i class="pi pi-pencil mr-1.5" />
-          Custom Fields ({{ customFields.length }})
-        </Tab>
-      </TabList>
+    <section class="im-panel overflow-hidden">
+      <Tabs v-model:value="activeTab">
+        <TabList>
+          <Tab value="database">
+            <i class="pi pi-database mr-1.5" />
+            Database Fields ({{ databaseFields.length }})
+          </Tab>
+          <Tab value="custom">
+            <i class="pi pi-pencil mr-1.5" />
+            Custom Fields ({{ customFields.length }})
+          </Tab>
+        </TabList>
 
-      <TabPanels>
-        <!-- Database fields tab -->
-        <TabPanel value="database">
-          <div class="pt-3">
-            <div class="flex items-center justify-between mb-3">
-              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
-                Map template variables to database fields
-              </p>
-              <Button
-                label="Add Field"
-                icon="pi pi-plus"
-                size="small"
-                severity="secondary"
-                @click="addDatabaseField('')"
-              />
-            </div>
+        <TabPanels>
+          <!-- Database fields tab -->
+          <TabPanel value="database">
+            <div class="pt-3">
+              <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-500">
+                  Map template variables to database fields
+                </p>
+                <Button
+                  label="Add Field"
+                  icon="pi pi-plus"
+                  size="small"
+                  severity="secondary"
+                  outlined
+                  @click="addDatabaseField('')"
+                />
+              </div>
 
-            <div
-              v-if="databaseFields.length === 0"
-              class="text-center py-10 text-surface-400 text-sm"
-            >
-              <i class="pi pi-database text-3xl mb-3 block opacity-40" />
-              No database field mappings. Click "Add Field" to get started.
-            </div>
-
-            <div v-else class="space-y-2">
               <div
-                v-for="(field, idx) in databaseFields"
-                :key="idx"
-                class="border rounded-[2px] p-3"
-                :class="
-                  suggestedVariables[field.variable_name] !== undefined
-                    ? 'border-amber-300 bg-amber-50/60 ring-1 ring-amber-200'
-                    : 'border-surface-200 bg-surface-50'
-                "
+                v-if="databaseFields.length === 0"
+                class="py-10 text-center text-sm text-surface-400"
               >
+                <i class="pi pi-database mb-3 block text-3xl opacity-40" />
+                No database field mappings. Click "Add Field" to get started.
+              </div>
+
+              <div v-else class="space-y-2">
                 <div
-                  v-if="suggestedVariables[field.variable_name] !== undefined"
-                  class="flex items-center justify-between mb-2"
+                  v-for="(field, idx) in databaseFields"
+                  :key="idx"
+                  class="rounded-[2px] border p-3"
+                  :class="
+                    suggestedVariables[field.variable_name] !== undefined
+                      ? 'border-amber-300 bg-amber-50/60 ring-1 ring-amber-200 dark:border-amber-700/70 dark:bg-amber-950/30 dark:ring-amber-800/50'
+                      : 'border-surface-200 bg-surface-50'
+                  "
                 >
-                  <span class="text-[10px] font-semibold text-amber-700 uppercase tracking-wider">
-                    <i class="pi pi-sparkles mr-1" />Suggested match ·
-                    {{ Math.round(suggestedVariables[field.variable_name] * 100) }}% confidence —
-                    review before saving
-                  </span>
-                  <Button
-                    label="Confirm"
-                    icon="pi pi-check"
-                    size="small"
-                    text
-                    @click="confirmSuggestion(field.variable_name)"
-                  />
-                </div>
+                  <div
+                    v-if="suggestedVariables[field.variable_name] !== undefined"
+                    class="mb-2 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span
+                      class="text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-200"
+                    >
+                      <i class="pi pi-sparkles mr-1" />Suggested match ·
+                      <span class="tabular-nums"
+                        >{{ Math.round(suggestedVariables[field.variable_name] * 100) }}%</span
+                      >
+                      confidence — review before saving
+                    </span>
+                    <Button
+                      label="Confirm"
+                      icon="pi pi-check"
+                      size="small"
+                      text
+                      @click="confirmSuggestion(field.variable_name)"
+                    />
+                  </div>
                 <div class="grid grid-cols-12 gap-2 items-end">
                   <div class="col-span-12 sm:col-span-4">
                     <label
@@ -349,8 +371,8 @@
         <!-- Custom fields tab -->
         <TabPanel value="custom">
           <div class="pt-3">
-            <div class="flex items-center justify-between mb-3">
-              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-500">
                 Define custom fields with default values
               </p>
               <Button
@@ -358,6 +380,7 @@
                 icon="pi pi-plus"
                 size="small"
                 severity="secondary"
+                outlined
                 @click="addCustomField('')"
               />
             </div>
@@ -453,8 +476,9 @@
                       icon="pi pi-trash"
                       severity="danger"
                       text
-                      rounded
                       size="small"
+                      class="h-7! w-7!"
+                      aria-label="Remove custom field"
                       @click="removeCustomField(idx)"
                     />
                   </div>
@@ -462,11 +486,11 @@
 
                 <div
                   v-if="field.field_type === 'radio'"
-                  class="mt-2.5 pt-2.5 border-t border-surface-200"
+                  class="mt-2.5 border-t border-surface-200 pt-2.5"
                 >
-                  <div class="flex items-center justify-between mb-2">
+                  <div class="mb-2 flex items-center justify-between">
                     <span
-                      class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider"
+                      class="text-[10px] font-semibold uppercase tracking-wider text-surface-400"
                       >Radio Options</span
                     >
                     <Button
@@ -478,7 +502,7 @@
                       @click="addRadioOption(idx)"
                     />
                   </div>
-                  <div v-if="!field.options?.length" class="text-xs text-surface-400 italic">
+                  <div v-if="!field.options?.length" class="text-xs italic text-surface-400">
                     No options yet — click "Add Option"
                   </div>
                   <div class="flex flex-wrap gap-2">
@@ -497,8 +521,9 @@
                         icon="pi pi-times"
                         severity="danger"
                         text
-                        rounded
                         size="small"
+                        class="h-7! w-7!"
+                        aria-label="Remove radio option"
                         @click="removeRadioOption(idx, oi)"
                       />
                     </div>
@@ -510,15 +535,16 @@
         </TabPanel>
       </TabPanels>
     </Tabs>
+    </section>
 
     <!-- Test Generate -->
-    <div class="border border-surface-200 rounded-[2px] overflow-hidden">
+    <section class="im-panel overflow-hidden">
       <button
         type="button"
-        class="w-full flex items-center justify-between px-4 py-2.5 bg-surface-50 hover:bg-surface-100 transition-colors"
+        class="flex w-full items-center justify-between bg-surface-50 px-4 py-2.5 transition-colors hover:bg-surface-100"
         @click="showTestGenerate = !showTestGenerate"
       >
-        <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+        <span class="text-xs font-semibold uppercase tracking-wider text-surface-500"
           >Test Generate (validate mappings before saving)</span
         >
         <i
@@ -526,7 +552,7 @@
           class="text-surface-400"
         />
       </button>
-      <div v-if="showTestGenerate" class="p-4 space-y-3">
+      <div v-if="showTestGenerate" class="space-y-3 border-t border-surface-100 p-4">
         <Message v-if="testError" severity="error" :closable="true" @close="testError = ''">{{
           testError
         }}</Message>
@@ -540,7 +566,7 @@
         <div class="flex gap-3">
           <div class="flex-1">
             <label
-              class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
               >Test Client</label
             >
             <AutoComplete
@@ -558,14 +584,14 @@
         </div>
 
         <template v-if="customFields.some((f) => f.name)">
-          <p class="text-xs text-surface-400 m-0">Custom field values for this test:</p>
-          <div class="grid grid-cols-2 gap-3">
+          <p class="m-0 text-xs text-surface-400">Custom field values for this test:</p>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div v-for="f in customFields.filter((f) => f.name)" :key="f.name">
               <label
-                class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1"
+                class="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-surface-400"
                 >{{ f.label || f.name }}</label
               >
-              <div v-if="f.field_type === 'checkbox'" class="flex items-center h-8">
+              <div v-if="f.field_type === 'checkbox'" class="flex h-8 items-center">
                 <Checkbox v-model="testCustomValues[f.name]" :binary="true" />
               </div>
               <InputText
@@ -587,7 +613,7 @@
           @click="runTestGenerate"
         />
       </div>
-    </div>
+    </section>
   </div>
 </template>
 

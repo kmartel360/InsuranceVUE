@@ -144,9 +144,8 @@ function selectTemplate(key: string) {
       message: "You have unsaved changes. Discard and switch templates?",
       header: "Unsaved Changes",
       icon: "pi pi-exclamation-triangle",
-      acceptLabel: "Discard",
-      rejectLabel: "Keep Editing",
-      acceptClass: "p-button-danger",
+      rejectProps: { label: "Keep Editing", severity: "secondary", outlined: true, size: "small" },
+      acceptProps: { label: "Discard", severity: "danger", size: "small" },
       accept: doSelect,
     });
   } else {
@@ -189,9 +188,8 @@ function confirmDelete() {
     message: `Delete "${selectedTemplate.value.name}"? This cannot be undone.`,
     header: "Delete Template",
     icon: "pi pi-trash",
-    acceptLabel: "Delete",
-    rejectLabel: "Cancel",
-    acceptClass: "p-button-danger",
+    rejectProps: { label: "Cancel", severity: "secondary", outlined: true, size: "small" },
+    acceptProps: { label: "Delete", severity: "danger", size: "small" },
     accept: doDelete,
   });
 }
@@ -225,9 +223,8 @@ function confirmReset() {
     message: `Reset "${selectedTemplate.value.name}" to its default content? Your edits will be lost.`,
     header: "Reset to Default",
     icon: "pi pi-refresh",
-    acceptLabel: "Reset",
-    rejectLabel: "Cancel",
-    acceptClass: "p-button-warning",
+    rejectProps: { label: "Cancel", severity: "secondary", outlined: true, size: "small" },
+    acceptProps: { label: "Reset", severity: "warn", size: "small" },
     accept: doReset,
   });
 }
@@ -384,209 +381,209 @@ async function createTemplate() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 min-h-full">
+  <div class="flex min-h-full flex-col gap-4">
     <!-- Header -->
-    <div class="flex items-center justify-between flex-wrap gap-2">
+    <header class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">Email Templates</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">Email Templates</h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
           Manage and customise outbound email templates
         </p>
       </div>
-    </div>
+    </header>
 
     <!-- Body: responsive two-panel layout -->
-    <div class="flex flex-col lg:flex-row gap-4 flex-1 min-h-0 lg:h-[calc(100vh-160px)]">
+    <div class="flex min-h-0 flex-1 flex-col gap-4 lg:h-[calc(100vh-160px)] lg:flex-row">
       <!-- Left panel: template list -->
-      <div class="flex flex-col gap-3 w-full lg:w-[280px] lg:shrink-0">
-        <Card class="flex-1 overflow-hidden">
-          <template #title>
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Templates</span
-              >
-              <Button
-                icon="pi pi-plus"
-                text
-                size="small"
-                aria-label="New template"
-                v-tooltip.top="'New template'"
-                @click="openNewDialog"
-              />
+      <section
+        class="im-panel flex w-full flex-col overflow-hidden lg:w-[280px] lg:shrink-0"
+      >
+        <div class="im-panel-header">
+          <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+            Templates
+          </h3>
+          <Button
+            icon="pi pi-plus"
+            text
+            size="small"
+            aria-label="New template"
+            v-tooltip.top="'New template'"
+            @click="openNewDialog"
+          />
+        </div>
+        <div class="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
+          <InputText v-model="listSearch" placeholder="Search..." class="w-full" size="small" />
+          <div
+            class="flex max-h-60 flex-1 flex-col gap-1 overflow-y-auto lg:max-h-[calc(100vh-280px)]"
+          >
+            <div v-if="loading" class="flex justify-center py-4">
+              <ProgressSpinner style="width: 28px; height: 28px" />
             </div>
-          </template>
-          <template #content>
-            <div class="flex flex-col gap-2 h-full">
-              <InputText v-model="listSearch" placeholder="Search..." class="w-full" size="small" />
-              <div
-                class="flex flex-col gap-1 overflow-y-auto flex-1 max-h-60 lg:max-h-[calc(100vh-280px)]"
+            <template v-else>
+              <button
+                v-for="t in filteredTemplates"
+                :key="t.key"
+                type="button"
+                class="w-full cursor-pointer rounded-[2px] border px-3 py-2.5 text-left transition-colors"
+                :class="
+                  selectedKey === t.key
+                    ? 'border-navy-200 bg-navy-50 text-navy-900 dark:border-surface-600 dark:bg-surface-800 dark:text-surface-0'
+                    : 'border-transparent bg-transparent text-surface-700 hover:bg-surface-100 dark:hover:bg-surface-800'
+                "
+                @click="selectTemplate(t.key)"
               >
-                <div v-if="loading" class="flex justify-center py-4">
-                  <ProgressSpinner style="width: 28px; height: 28px" />
+                <div class="flex items-center justify-between gap-2">
+                  <span class="truncate text-sm font-semibold">{{ t.name }}</span>
+                  <Tag
+                    v-if="t.is_system"
+                    severity="secondary"
+                    value="System"
+                    class="shrink-0 text-xs"
+                  />
                 </div>
-                <template v-else>
-                  <button
-                    v-for="t in filteredTemplates"
-                    :key="t.key"
-                    type="button"
-                    class="w-full text-left px-3 py-2.5 rounded-[2px] border transition-colors cursor-pointer"
-                    :class="
-                      selectedKey === t.key
-                        ? 'bg-primary-50 border-primary-200 text-primary-800 dark:bg-surface-800 dark:border-surface-600 dark:text-surface-0'
-                        : 'bg-transparent border-transparent text-surface-700 hover:bg-surface-100 dark:hover:bg-surface-800'
-                    "
-                    @click="selectTemplate(t.key)"
-                  >
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-sm font-semibold truncate">{{ t.name }}</span>
-                      <Tag
-                        v-if="t.is_system"
-                        severity="secondary"
-                        value="System"
-                        class="text-xs shrink-0"
-                      />
-                    </div>
-                    <div class="text-xs text-surface-400 mt-0.5 truncate">{{ t.key }}</div>
-                  </button>
-                  <div
-                    v-if="!filteredTemplates.length"
-                    class="text-sm text-surface-400 text-center py-4"
-                  >
-                    No templates found
-                  </div>
-                </template>
+                <div class="mt-0.5 truncate text-xs text-surface-400">{{ t.key }}</div>
+              </button>
+              <div
+                v-if="!filteredTemplates.length"
+                class="py-4 text-center text-sm text-surface-400"
+              >
+                No templates found
               </div>
-            </div>
-          </template>
-        </Card>
-      </div>
+            </template>
+          </div>
+        </div>
+      </section>
 
       <!-- Right panel: editor -->
-      <div class="flex-1 min-w-0">
+      <div class="min-w-0 flex-1">
         <!-- Empty state -->
-        <div
+        <section
           v-if="!selectedTemplate"
-          class="h-full flex flex-col items-center justify-center gap-3 text-surface-400"
+          class="im-panel flex h-full min-h-[300px] flex-col items-center justify-center gap-3 p-8 text-surface-400"
         >
-          <i class="pi pi-envelope text-5xl" />
-          <p class="text-sm m-0">Select a template to edit</p>
-        </div>
+          <i class="pi pi-envelope text-4xl opacity-50" />
+          <p class="m-0 text-sm">Select a template to edit</p>
+        </section>
 
         <!-- Editor -->
-        <Card v-else class="h-full flex flex-col overflow-hidden">
-          <template #title>
-            <div class="flex items-center gap-3 min-w-0">
-              <!-- Inline name editing -->
-              <div class="flex items-center gap-2 min-w-0 flex-1">
-                <InputText
-                  v-if="editingName"
-                  ref="nameInput"
-                  v-model="form.name"
-                  class="text-base font-semibold"
-                  size="small"
-                  @blur="commitName"
-                  @keyup.enter="commitName"
-                  @keyup.escape="editingName = false"
-                />
-                <span v-else class="text-base font-semibold text-surface-900 truncate">{{
-                  form.name
-                }}</span>
-                <Button
-                  icon="pi pi-pencil"
-                  text
-                  rounded
-                  size="small"
-                  v-tooltip.top="'Edit name'"
-                  @click="startEditName"
-                />
-              </div>
-              <Tag v-if="selectedTemplate.is_system" severity="info" value="System" />
-              <Tag v-else severity="secondary" value="Custom" />
+        <section v-else class="im-panel flex h-full flex-col overflow-hidden">
+          <div class="im-panel-header gap-3">
+            <!-- Inline name editing -->
+            <div class="flex min-w-0 flex-1 items-center gap-2">
+              <InputText
+                v-if="editingName"
+                ref="nameInput"
+                v-model="form.name"
+                class="text-base font-semibold"
+                size="small"
+                @blur="commitName"
+                @keyup.enter="commitName"
+                @keyup.escape="editingName = false"
+              />
+              <span v-else class="truncate text-base font-semibold text-surface-900">{{
+                form.name
+              }}</span>
+              <Button
+                icon="pi pi-pencil"
+                severity="secondary"
+                text
+                size="small"
+                aria-label="Edit template name"
+                v-tooltip.top="'Edit name'"
+                @click="startEditName"
+              />
             </div>
-          </template>
+            <Tag v-if="selectedTemplate.is_system" severity="info" value="System" />
+            <Tag v-else severity="secondary" value="Custom" />
+          </div>
 
-          <template #content>
-            <div class="flex flex-col gap-4 h-full">
-              <!-- Toolbar -->
-              <div class="flex items-center gap-2 flex-wrap">
-                <Button
-                  label="Variables"
-                  icon="pi pi-code"
-                  severity="secondary"
-                  size="small"
-                  @click="showVariablesDrawer = true"
-                />
-                <Button
-                  label="Preview"
-                  icon="pi pi-eye"
-                  severity="secondary"
-                  size="small"
-                  :disabled="!selectedKey"
-                  @click="openPreview"
-                />
-                <Button
-                  v-if="selectedTemplate.is_system"
-                  label="Reset"
-                  icon="pi pi-refresh"
-                  severity="warn"
-                  size="small"
-                  :loading="resetting"
-                  @click="confirmReset"
-                />
-                <Button
-                  v-if="!selectedTemplate.is_system"
-                  label="Delete"
-                  icon="pi pi-trash"
-                  severity="danger"
-                  size="small"
-                  :loading="deleting"
-                  @click="confirmDelete"
-                />
-                <div class="flex-1" />
-                <Button
-                  label="Save"
-                  icon="pi pi-check"
-                  size="small"
-                  :loading="saving"
-                  :disabled="!dirty"
-                  @click="saveTemplate"
-                />
-              </div>
-
-              <!-- Subject -->
-              <div>
-                <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                >
-                  Subject
-                </label>
-                <InputText v-model="form.subject" class="w-full" placeholder="Email subject line" />
-              </div>
-
-              <!-- Body -->
-              <div class="flex flex-col flex-1 min-h-0">
-                <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                >
-                  Body
-                </label>
-                <Textarea
-                  ref="bodyRef"
-                  v-model="form.body"
-                  class="w-full flex-1 text-sm"
-                  style="resize: vertical; min-height: 240px"
-                  @keyup="trackCursor"
-                  @mouseup="trackCursor"
-                  @click="trackCursor"
-                />
-                <p class="text-xs text-surface-400 mt-1 m-0">
-                  Use <code class="font-sans bg-surface-100 px-1 rounded-[2px]">{variable_name}</code> for dynamic
-                  content. Click <strong>Variables</strong> to browse and insert.
-                </p>
-              </div>
+          <div class="flex min-h-0 flex-1 flex-col gap-4 p-4">
+            <!-- Toolbar -->
+            <div class="flex flex-wrap items-center gap-2">
+              <Button
+                label="Variables"
+                icon="pi pi-code"
+                severity="secondary"
+                outlined
+                size="small"
+                @click="showVariablesDrawer = true"
+              />
+              <Button
+                label="Preview"
+                icon="pi pi-eye"
+                severity="secondary"
+                outlined
+                size="small"
+                :disabled="!selectedKey"
+                @click="openPreview"
+              />
+              <Button
+                v-if="selectedTemplate.is_system"
+                label="Reset"
+                icon="pi pi-refresh"
+                severity="warn"
+                outlined
+                size="small"
+                :loading="resetting"
+                @click="confirmReset"
+              />
+              <Button
+                v-if="!selectedTemplate.is_system"
+                label="Delete"
+                icon="pi pi-trash"
+                severity="danger"
+                outlined
+                size="small"
+                :loading="deleting"
+                @click="confirmDelete"
+              />
+              <div class="flex-1" />
+              <Button
+                label="Save"
+                icon="pi pi-check"
+                size="small"
+                :loading="saving"
+                :disabled="!dirty"
+                @click="saveTemplate"
+              />
             </div>
-          </template>
-        </Card>
+
+            <!-- Subject -->
+            <div>
+              <label
+                class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >
+                Subject
+              </label>
+              <InputText v-model="form.subject" class="w-full" placeholder="Email subject line" />
+            </div>
+
+            <!-- Body -->
+            <div class="flex min-h-0 flex-1 flex-col">
+              <label
+                class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+              >
+                Body
+              </label>
+              <Textarea
+                ref="bodyRef"
+                v-model="form.body"
+                class="w-full flex-1 text-sm"
+                style="resize: vertical; min-height: 240px"
+                @keyup="trackCursor"
+                @mouseup="trackCursor"
+                @click="trackCursor"
+              />
+              <p class="m-0 mt-1 text-xs text-surface-400">
+                Use
+                <code class="rounded-[2px] bg-surface-100 px-1 font-sans dark:bg-surface-800"
+                  >{variable_name}</code
+                >
+                for dynamic content. Click <strong>Variables</strong> to browse and insert.
+              </p>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
 
@@ -738,17 +735,16 @@ async function createTemplate() {
       </div>
 
       <template #footer>
-        <Button label="Cancel" severity="secondary" @click="showNewDialog = false" />
+        <Button label="Cancel" severity="secondary" text size="small" @click="showNewDialog = false" />
         <Button
           label="Create"
           icon="pi pi-plus"
+          size="small"
           :loading="creating"
           :disabled="!newForm.key.trim() || !newForm.name.trim()"
           @click="createTemplate"
         />
       </template>
     </Dialog>
-
-    <ConfirmDialog />
   </div>
 </template>

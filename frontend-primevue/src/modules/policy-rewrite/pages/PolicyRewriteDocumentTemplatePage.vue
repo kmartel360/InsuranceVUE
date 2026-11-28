@@ -548,8 +548,7 @@ onMounted(() => void load());
             <Button
               icon="pi pi-arrow-left"
               aria-label="Back to document templates"
-              text
-              rounded
+              outlined
               severity="secondary"
               size="small"
               @click="backToTemplates"

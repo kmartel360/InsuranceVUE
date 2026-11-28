@@ -108,7 +108,6 @@ watch(picker, async (id) => {
             :id="`placement-${row.id}-up`"
             icon="pi pi-arrow-up"
             text
-            rounded
             size="small"
             severity="secondary"
             :aria-label="`Move ${row.name} up`"
@@ -119,7 +118,6 @@ watch(picker, async (id) => {
             :id="`placement-${row.id}-down`"
             icon="pi pi-arrow-down"
             text
-            rounded
             size="small"
             severity="secondary"
             :aria-label="`Move ${row.name} down`"
@@ -240,7 +238,6 @@ watch(picker, async (id) => {
           :id="`placement-${row.id}-remove`"
           icon="pi pi-trash"
           text
-          rounded
           size="small"
           severity="secondary"
           :aria-label="`Remove ${row.name}`"

@@ -372,7 +372,7 @@
         <!-- ── INCOME GROUP ──────────────────────────────────────────────── -->
         <section v-if="showIncomeSection">
           <div
-            class="grid grid-cols-12 items-center gap-3 bg-emerald-50/40 px-4 py-2.5 cursor-pointer select-none hover:bg-emerald-50/70 transition-colors"
+            class="grid grid-cols-12 items-center gap-3 bg-emerald-50/40 px-4 py-2.5 cursor-pointer select-none hover:bg-emerald-50/70 dark:bg-emerald-950/25 dark:hover:bg-emerald-950/40 transition-colors"
             @click="toggleGroup('__income__')"
           >
             <div class="col-span-6 md:col-span-4 flex items-center gap-2 min-w-0">
@@ -380,7 +380,7 @@
                 class="pi text-[11px] text-surface-400"
                 :class="collapsedGroups['__income__'] ? 'pi-chevron-right' : 'pi-chevron-down'"
               />
-              <span class="text-xs font-bold uppercase tracking-wider text-emerald-800">
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                 Income
               </span>
               <span class="text-xs text-surface-500">({{ visibleIncomeCount }})</span>

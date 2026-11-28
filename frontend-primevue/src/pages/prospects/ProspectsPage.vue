@@ -275,6 +275,7 @@
                       size="small"
                       severity="secondary"
                       class="h-7! w-7!"
+                      aria-label="View or edit prospect"
                       v-tooltip.top="'View / Edit'"
                       @click="router.push(`/accounts/${data.customer_code}`)"
                     />
@@ -285,6 +286,7 @@
                       size="small"
                       severity="success"
                       class="h-7! w-7!"
+                      aria-label="Convert prospect to client"
                       v-tooltip.top="'Convert to client'"
                       @click="confirmConvert(data)"
                     />
@@ -294,6 +296,7 @@
                       size="small"
                       severity="danger"
                       class="h-7! w-7!"
+                      aria-label="Delete prospect"
                       v-tooltip.top="'Delete'"
                       @click="confirmDelete(data)"
                     />

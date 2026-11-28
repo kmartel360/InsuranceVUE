@@ -206,12 +206,12 @@ onMounted(load);
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <Button
-          label="Document Categories"
+          label="Templates & Categories"
           icon="pi pi-folder"
           severity="secondary"
           outlined
           size="small"
-          @click="router.push('/admin/document-categories')"
+          @click="router.push('/admin/document-templates')"
         />
         <Button
           label="Policy Templates"

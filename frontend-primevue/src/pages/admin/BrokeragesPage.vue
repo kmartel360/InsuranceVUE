@@ -40,6 +40,7 @@
           severity="secondary"
           outlined
           size="small"
+          aria-label="Refresh brokerages"
           @click="fetchBrokerages"
           v-tooltip="'Refresh'"
         />
@@ -61,8 +62,12 @@
         paginator-template="RowsPerPageDropdown FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink"
         :rows-per-page-options="[25, 50, 100]"
         current-page-report-template="{first} to {last} of {totalRecords}"
-        empty-message="No brokerages found."
       >
+        <template #empty>
+          <div class="py-10 text-center text-sm text-surface-500">
+            No brokerages found.
+          </div>
+        </template>
         <Column field="name" header="Name" sortable>
           <template #body="{ data }">
             <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
@@ -109,6 +114,7 @@
                 icon="pi pi-sitemap"
                 text
                 size="small"
+                aria-label="View brokerage branches"
                 v-tooltip="'View Branches'"
                 @click="viewBranches(data.id)"
               />
@@ -116,6 +122,7 @@
                 icon="pi pi-pencil"
                 text
                 size="small"
+                aria-label="Edit brokerage"
                 v-tooltip="'Edit'"
                 @click="openEdit(data)"
               />
@@ -124,6 +131,7 @@
                 text
                 size="small"
                 severity="danger"
+                aria-label="Delete brokerage"
                 v-tooltip="'Delete'"
                 @click="openDelete(data)"
               />

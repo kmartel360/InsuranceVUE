@@ -26,7 +26,7 @@
                 class="inline-flex items-center gap-1.5 rounded-[2px] border px-1.5 py-0.5 text-[11px] font-semibold"
                 :class="
                   branch.is_active
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300'
                     : 'border-surface-200 bg-surface-100 text-surface-600'
                 "
               >
@@ -114,8 +114,12 @@
           class="text-xs"
           size="small"
           :rows="50"
-          empty-message="No agreements yet — add NBS and RWL rates above."
         >
+          <template #empty>
+            <div class="py-8 text-center text-sm text-surface-500">
+              No agreements yet — add NBS and RWL rates above.
+            </div>
+          </template>
           <Column field="transaction_type" header="Type" style="width: 90px">
             <template #body="{ data }">
               <Tag
@@ -168,6 +172,7 @@
                   icon="pi pi-pencil"
                   text
                   size="small"
+                  aria-label="Edit brokerage agreement"
                   v-tooltip="'Edit'"
                   @click="openEditBrokerageAgreement(data)"
                 />
@@ -176,6 +181,7 @@
                   text
                   size="small"
                   severity="danger"
+                  aria-label="Deactivate brokerage agreement"
                   v-tooltip="'Deactivate'"
                   :disabled="!data.is_active"
                   @click="deactivateBrokerageAgreement(data)"
@@ -231,6 +237,7 @@
               text
               size="small"
               severity="danger"
+              aria-label="Remove user from branch"
               v-tooltip="'Remove from branch'"
               @click.stop="removeUser(u)"
             />
@@ -483,6 +490,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirm";
 import {
   branchesApi,
   type Branch,
@@ -510,6 +518,7 @@ import ToggleSwitch from "primevue/toggleswitch";
 const router = useRouter();
 const route = useRoute();
 const toast = useToast();
+const confirm = useConfirm();
 
 // ─── IDs ──────────────────────────────────────────────────────────────────────
 
@@ -758,19 +767,27 @@ async function saveBrokerageAgreement() {
   }
 }
 
-async function deactivateBrokerageAgreement(agr: BrokerageAgreement) {
-  if (!confirm(`Deactivate ${agr.transaction_type} agreement?`)) return;
-  try {
-    const res = await branchesApi.deleteBrokerageAgreement(branchId.value, agr.id);
-    if (res.success) {
-      showSuccess("Agreement deactivated.");
-      await loadData();
-    } else {
-      showError("Failed to deactivate.");
-    }
-  } catch (e) {
-    showError(apiError(e));
-  }
+function deactivateBrokerageAgreement(agr: BrokerageAgreement) {
+  confirm.require({
+    header: "Deactivate Agreement",
+    message: `Deactivate the ${agr.transaction_type} brokerage agreement?`,
+    icon: "pi pi-exclamation-triangle",
+    rejectProps: { label: "Cancel", severity: "secondary", outlined: true, size: "small" },
+    acceptProps: { label: "Deactivate", severity: "danger", size: "small" },
+    accept: async () => {
+      try {
+        const res = await branchesApi.deleteBrokerageAgreement(branchId.value, agr.id);
+        if (res.success) {
+          showSuccess("Agreement deactivated.");
+          await loadData();
+        } else {
+          showError("Failed to deactivate.");
+        }
+      } catch (e) {
+        showError(apiError(e));
+      }
+    },
+  });
 }
 
 // ─── Assign Users ─────────────────────────────────────────────────────────────
@@ -779,8 +796,9 @@ async function openAssignDialog() {
   try {
     const res = await branchesApi.getUnassignedUsers();
     unassignedUsers.value = res.users ?? [];
-  } catch {
+  } catch (e) {
     unassignedUsers.value = [];
+    showError(apiError(e));
   }
   selectedUnassignedUserId.value = null;
   assignDialog.value = true;
@@ -805,19 +823,27 @@ async function assignUser() {
   }
 }
 
-async function removeUser(user: BranchUser) {
-  if (!confirm(`Remove ${userName(user)} from this branch?`)) return;
-  try {
-    const res = await branchesApi.removeUser(branchId.value, user.id);
-    if (res.success) {
-      showSuccess("User removed from branch.");
-      await loadData();
-    } else {
-      showError("Failed to remove user.");
-    }
-  } catch (e) {
-    showError(apiError(e));
-  }
+function removeUser(user: BranchUser) {
+  confirm.require({
+    header: "Remove User",
+    message: `Remove ${userName(user)} from this branch?`,
+    icon: "pi pi-exclamation-triangle",
+    rejectProps: { label: "Cancel", severity: "secondary", outlined: true, size: "small" },
+    acceptProps: { label: "Remove", severity: "danger", size: "small" },
+    accept: async () => {
+      try {
+        const res = await branchesApi.removeUser(branchId.value, user.id);
+        if (res.success) {
+          showSuccess("User removed from branch.");
+          await loadData();
+        } else {
+          showError("Failed to remove user.");
+        }
+      } catch (e) {
+        showError(apiError(e));
+      }
+    },
+  });
 }
 
 onMounted(loadData);

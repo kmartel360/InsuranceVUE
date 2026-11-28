@@ -337,6 +337,7 @@
             <Button
               icon="pi pi-search"
               size="small"
+              aria-label="Search Google contacts"
               :loading="gcFindLoading"
               @click="searchGoogleContacts"
             />

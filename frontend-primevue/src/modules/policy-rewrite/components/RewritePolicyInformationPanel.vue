@@ -40,6 +40,7 @@
                 text
                 size="small"
                 class="h-7! w-7!"
+                aria-label="Add as named insured"
                 v-tooltip.top="'Add as named insured'"
                 @click="toggleMember(m.id)"
               />
@@ -50,6 +51,7 @@
                 size="small"
                 class="h-7! w-7!"
                 severity="secondary"
+                aria-label="Remove named insured"
                 v-tooltip.top="'Remove'"
                 @click="toggleMember(m.id)"
               />

@@ -33,6 +33,7 @@
             text
             size="small"
             class="h-7! w-7!"
+            aria-label="Link existing driver"
             v-tooltip="'Link existing driver'"
             @click="showMemberFinder = true"
           />
@@ -42,6 +43,7 @@
             severity="danger"
             size="small"
             class="h-7! w-7!"
+            aria-label="Remove driver"
             v-tooltip="'Remove driver'"
             @click="emit('remove')"
           />
@@ -423,6 +425,7 @@
                     severity="danger"
                     size="small"
                     class="h-7! w-7!"
+                    aria-label="Remove conviction"
                     @click="removeConviction(i)"
                   />
                 </template>
@@ -520,6 +523,7 @@
                     severity="danger"
                     size="small"
                     class="h-7! w-7!"
+                    aria-label="Remove claim"
                     @click="removeClaim(i)"
                   />
                 </template>
@@ -679,6 +683,7 @@
                     severity="danger"
                     size="small"
                     class="h-7! w-7!"
+                    aria-label="Remove lapse"
                     @click="removeLapse(i)"
                   />
                 </template>

@@ -9,7 +9,7 @@
         </p>
       </div>
       <div
-        class="inline-flex items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-800"
+        class="inline-flex items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300"
       >
         <span class="h-1.5 w-1.5 shrink-0 bg-amber-500" />
         <span>Admin Only</span>
@@ -126,18 +126,12 @@ const sections: AdminSection[] = [
     links: [{ label: "Manage Companies", to: "/admin/insurance-companies", icon: "pi-building" }],
   },
   {
-    title: "Commission System",
-    description: "Commission structures and saved company agreements.",
-    icon: "pi-percentage",
-    links: [{ label: "Commission Structures", to: "/commissions", icon: "pi-percentage" }],
-  },
-  {
     title: "Templates & Documents",
     description: "Manage document templates, categories, and generation settings.",
     icon: "pi-file-edit",
     links: [
       {
-        label: "General Document Templates",
+        label: "Document Templates & Categories",
         to: "/admin/document-templates",
         icon: "pi-file-word",
       },
@@ -146,7 +140,6 @@ const sections: AdminSection[] = [
         to: "/admin/policy-rewrite/document-templates",
         icon: "pi-file-export",
       },
-      { label: "Document Categories", to: "/admin/document-categories", icon: "pi-folder" },
       { label: "Document Settings", to: "/admin/document-settings", icon: "pi-sliders-h" },
     ],
   },
@@ -168,7 +161,7 @@ const sections: AdminSection[] = [
     icon: "pi-cog",
     links: [
       { label: "System Settings", to: "/admin/system-settings", icon: "pi-sliders-h" },
-      { label: "Email Templates", to: "/admin/email-templates", icon: "pi-envelope" },
+      { label: "Email Templates", to: "/email-templates", icon: "pi-envelope" },
     ],
   },
 ];

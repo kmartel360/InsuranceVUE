@@ -36,7 +36,7 @@ onActivated(() => {
   <div class="space-y-4">
     <div class="flex flex-wrap justify-between items-start gap-3">
       <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Coverage Builder Rewrite</h2>
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">Coverage Builder Rewrite</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
           Pages stack published components in order. Existing builders and policy coverage are
           unchanged.

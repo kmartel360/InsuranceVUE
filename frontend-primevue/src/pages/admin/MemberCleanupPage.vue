@@ -11,7 +11,7 @@
         </p>
       </div>
       <div
-        class="inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-800"
+        class="inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300"
       >
         <span class="h-1.5 w-1.5 shrink-0 bg-amber-500" />
         <span>Admin Only</span>
@@ -168,6 +168,7 @@
                 text
                 severity="secondary"
                 size="small"
+                aria-label="Edit member"
                 v-tooltip="'Edit member'"
                 @click.stop="openEditDialog(data)"
               />
@@ -176,6 +177,7 @@
                 text
                 severity="danger"
                 size="small"
+                aria-label="Delete member"
                 v-tooltip="'Delete member'"
                 @click.stop="confirmDeleteMember(data)"
               />
@@ -184,6 +186,7 @@
                 text
                 severity="secondary"
                 size="small"
+                aria-label="View member profile"
                 v-tooltip="'View profile'"
                 @click="router.push(`/members/${data.id}`)"
               />
@@ -274,6 +277,12 @@ async function doSearch() {
     });
   } catch {
     results.value = [];
+    toast.add({
+      severity: "error",
+      summary: "Search failed",
+      detail: "Could not search members. Please try again.",
+      life: 4000,
+    });
   } finally {
     loading.value = false;
   }

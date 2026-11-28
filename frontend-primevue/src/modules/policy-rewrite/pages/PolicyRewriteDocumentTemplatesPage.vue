@@ -302,7 +302,6 @@ function created(template: RewriteDocumentTemplate) {
             <Button
               icon="pi pi-download"
               text
-              rounded
               size="small"
               severity="secondary"
               v-tooltip.top="'Download source file'"
@@ -312,7 +311,6 @@ function created(template: RewriteDocumentTemplate) {
             <Button
               :icon="data.is_active ? 'pi pi-eye-slash' : 'pi pi-eye'"
               text
-              rounded
               size="small"
               :severity="data.is_active ? 'warn' : 'success'"
               v-tooltip.top="data.is_active ? 'Deactivate' : 'Activate'"

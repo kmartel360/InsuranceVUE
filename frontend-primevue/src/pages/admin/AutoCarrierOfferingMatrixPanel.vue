@@ -12,8 +12,8 @@
             class="inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold"
             :class="
               profile.is_configured
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                : 'border-amber-200 bg-amber-50 text-amber-800'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300'
+                : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300'
             "
           >
             <span
@@ -480,7 +480,7 @@
               <span
                 v-for="pak in bundle.applied_pak_codes"
                 :key="pak"
-                class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-700"
+                class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300"
               >
                 Applied {{ pak }}
               </span>
@@ -928,6 +928,7 @@
                 text
                 size="small"
                 severity="danger"
+                aria-label="Remove bundle item"
                 :disabled="(editingBundle.included_items?.length ?? 0) <= 1"
                 @click="editingBundle.included_items?.splice(itemIdx, 1)"
               />
@@ -1618,10 +1619,10 @@ function availabilityLabel(status: AutoOfferingAvailability) {
 
 function availabilityBadgeClass(status: AutoOfferingAvailability) {
   if (status === "available" || status === "built_in") {
-    return "border-emerald-200 bg-emerald-50 text-emerald-700";
+    return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300";
   }
   if (status === "bundled_only" || status === "grandfathered" || status === "unverified") {
-    return "border-amber-200 bg-amber-50 text-amber-800";
+    return "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300";
   }
   return "border-surface-200 bg-surface-100 text-surface-600";
 }

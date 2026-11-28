@@ -41,8 +41,12 @@
         paginator-template="RowsPerPageDropdown FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink"
         :rows-per-page-options="[25, 50, 100]"
         current-page-report-template="{first} to {last} of {totalRecords}"
-        empty-message="No lines of business found."
       >
+        <template #empty>
+          <div class="py-10 text-center text-sm text-surface-500">
+            No lines of business found.
+          </div>
+        </template>
         <Column field="name" header="Name" sortable>
           <template #body="{ data }">
             <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
@@ -105,6 +109,7 @@
                 icon="pi pi-pencil"
                 text
                 size="small"
+                aria-label="Edit line of business"
                 v-tooltip="'Edit'"
                 @click="openEdit(data)"
               />
@@ -113,6 +118,7 @@
                 text
                 size="small"
                 severity="danger"
+                aria-label="Delete line of business"
                 v-tooltip="'Delete'"
                 @click="openDelete(data)"
               />
@@ -131,9 +137,9 @@
     >
       <div
         v-if="formError"
-        class="mb-4 rounded-[2px] border border-red-200 border-l-[3px] border-l-red-600 bg-red-50 px-3 py-2"
+        class="mb-4 rounded-[2px] border border-red-200 border-l-[3px] border-l-red-600 bg-red-50 px-3 py-2 dark:border-red-800/70 dark:border-l-red-400 dark:bg-red-950/35"
       >
-        <p class="m-0 text-xs text-red-700">{{ formError }}</p>
+        <p class="m-0 text-xs text-red-700 dark:text-red-300">{{ formError }}</p>
       </div>
 
       <div class="grid grid-cols-2 gap-4">

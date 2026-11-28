@@ -5,10 +5,11 @@
       <div class="flex items-center gap-2.5">
         <Button
           icon="pi pi-arrow-left"
-          text
+          outlined
           size="small"
           severity="secondary"
           class="h-8! w-8!"
+          aria-label="Back to earnings"
           @click="router.back()"
         />
         <div>

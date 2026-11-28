@@ -55,11 +55,13 @@
     </div>
     <div
       v-else-if="modelValue"
-      class="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2 py-1"
+      class="mt-1.5 flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300"
     >
-      <i class="pi pi-check-circle text-emerald-600" />
+      <i class="pi pi-check-circle text-emerald-600 dark:text-emerald-400" />
       <span class="font-semibold">{{ modelValue.name }}</span>
-      <span v-if="modelValue.city" class="text-emerald-600">· {{ modelValue.city }}</span>
+      <span v-if="modelValue.city" class="text-emerald-600 dark:text-emerald-400"
+        >· {{ modelValue.city }}</span
+      >
     </div>
 
     <!-- Suggestions dropdown -->

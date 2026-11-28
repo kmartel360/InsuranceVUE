@@ -1389,6 +1389,7 @@ onMounted(() => {
                     severity="secondary"
                     outlined
                     size="small"
+                    aria-label="Refresh active sessions"
                     :loading="sessionsLoading"
                     @click="loadMySessions"
                   />

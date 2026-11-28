@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="tabStore.tabs.length > 0"
-    class="tab-bar flex items-stretch border-b border-surface-200 bg-surface-50 overflow-hidden shrink-0 h-[34px]"
+    class="tab-bar hidden sm:flex items-stretch border-b border-surface-200 bg-surface-50 overflow-hidden shrink-0 h-[34px]"
   >
     <!-- Scrollable tab list + inline "+" button -->
     <div

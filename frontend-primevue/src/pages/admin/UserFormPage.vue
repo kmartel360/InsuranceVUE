@@ -1291,6 +1291,7 @@ onMounted(async () => {
                       severity="secondary"
                       text
                       size="small"
+                      aria-label="Edit user agreement"
                       v-tooltip.top="'Edit'"
                       @click="openEditAgreement(data)"
                     />
@@ -1299,6 +1300,7 @@ onMounted(async () => {
                       severity="danger"
                       text
                       size="small"
+                      aria-label="Deactivate user agreement"
                       v-tooltip.top="'Deactivate'"
                       :disabled="!data.is_active"
                       :loading="deactivatingAgr === data.id"

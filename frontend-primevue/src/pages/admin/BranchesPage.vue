@@ -71,6 +71,7 @@
           severity="secondary"
           outlined
           size="small"
+          aria-label="Refresh branches"
           @click="fetchBranches"
           v-tooltip="'Refresh'"
         />
@@ -92,11 +93,15 @@
         paginator-template="RowsPerPageDropdown FirstPageLink PrevPageLink CurrentPageReport NextPageLink LastPageLink"
         :rows-per-page-options="[25, 50, 100]"
         current-page-report-template="{first} to {last} of {totalRecords}"
-        empty-message="No branches found."
         row-hover
         @row-click="(e) => viewBranch(e.data.id)"
         :row-class="() => 'cursor-pointer'"
       >
+        <template #empty>
+          <div class="py-10 text-center text-sm text-surface-500">
+            No branches found.
+          </div>
+        </template>
         <Column field="name" header="Branch" sortable>
           <template #body="{ data }">
             <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
@@ -158,6 +163,7 @@
                 icon="pi pi-eye"
                 text
                 size="small"
+                aria-label="View branch details"
                 v-tooltip="'View Detail'"
                 @click.stop="viewBranch(data.id)"
               />
@@ -165,6 +171,7 @@
                 icon="pi pi-pencil"
                 text
                 size="small"
+                aria-label="Edit branch"
                 v-tooltip="'Edit'"
                 @click.stop="openEdit(data)"
               />
@@ -173,6 +180,7 @@
                 text
                 size="small"
                 severity="danger"
+                aria-label="Delete branch"
                 v-tooltip="'Delete'"
                 @click.stop="openDelete(data)"
               />
@@ -446,6 +454,14 @@ async function fetchBranches() {
     if (brokerageFilter.value) params.brokerage_id = brokerageFilter.value;
     const res = await branchesApi.list(params);
     branches.value = res.branches ?? [];
+  } catch {
+    branches.value = [];
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to load branches.",
+      life: 4000,
+    });
   } finally {
     loading.value = false;
   }
@@ -457,6 +473,12 @@ async function fetchBrokerages() {
     brokeries.value = res.brokerages ?? [];
   } catch {
     brokeries.value = [];
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to load brokerages.",
+      life: 4000,
+    });
   }
 }
 

@@ -75,6 +75,14 @@
       />
     </section>
 
+    <!-- Error banner -->
+    <Message v-if="loadError" severity="error" :closable="false">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span>{{ loadError }}</span>
+        <Button label="Retry" icon="pi pi-refresh" size="small" text severity="danger" @click="load" />
+      </div>
+    </Message>
+
     <!-- Results -->
     <section class="im-panel overflow-hidden">
       <div class="im-panel-header">
@@ -202,6 +210,7 @@ import Tag from "primevue/tag";
 import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import Button from "primevue/button";
+import Message from "primevue/message";
 import MergeMemberDialog from "@/components/members/MergeMemberDialog.vue";
 import type { AuditMemberRow, MergeCandidate } from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
@@ -241,6 +250,7 @@ const includeDriverOnly = ref(false);
 
 const rows = ref<AuditMemberRow[]>([]);
 const loading = ref(false);
+const loadError = ref("");
 const page = ref(1);
 const perPage = 25;
 const total = ref<number | null>(null);
@@ -284,6 +294,7 @@ function onMerged() {
 
 async function load() {
   loading.value = true;
+  loadError.value = "";
   try {
     const result = await membersApi.audit({
       link_status: linkStatus.value,
@@ -294,8 +305,13 @@ async function load() {
     });
     rows.value = result.members;
     total.value = result.total;
-  } catch {
+  } catch (e) {
     rows.value = [];
+    total.value = null;
+    loadError.value =
+      e instanceof Error && e.message
+        ? e.message
+        : "Failed to load member audit results. Please try again.";
   } finally {
     loading.value = false;
   }

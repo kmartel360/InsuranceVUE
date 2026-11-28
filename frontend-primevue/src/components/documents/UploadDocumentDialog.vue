@@ -14,7 +14,7 @@
           dragOver
             ? 'border-primary bg-primary/[0.04]'
             : selectedFile
-              ? 'border-emerald-400 bg-emerald-50/50'
+              ? 'border-emerald-400 bg-emerald-50/50 dark:border-emerald-700 dark:bg-emerald-950/30'
               : 'border-surface-300 hover:border-primary/60 hover:bg-surface-50'
         "
         @click="fileInput?.click()"

@@ -1364,14 +1364,14 @@ function fmtPctDelta(curr: number, prev: number): string {
 
 function deltaClass(curr: number, prev: number): string {
   if (!prev) return "text-surface-400";
-  return curr >= prev ? "text-emerald-700" : "text-red-600";
+  return curr >= prev ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400";
 }
 
 function deltaPillClass(curr: number, prev: number): string {
   if (!prev) return "bg-surface-100 text-surface-500";
   return curr >= prev
-    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-    : "bg-red-50 text-red-600 border border-red-200";
+    ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300"
+    : "border border-red-200 bg-red-50 text-red-600 dark:border-red-800/70 dark:bg-red-950/35 dark:text-red-300";
 }
 
 function pct(part: number, total: number): string {

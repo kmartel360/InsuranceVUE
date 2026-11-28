@@ -1214,7 +1214,7 @@ onMounted(() => {
                   Section 1 — Third Party Liability
                 </h3>
                 <span
-                  class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+                  class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300"
                 >
                   <span class="h-1.5 w-1.5 shrink-0 bg-emerald-600" />
                   Standard Mandatory
@@ -1252,7 +1252,7 @@ onMounted(() => {
                   Section 2 — Accident Benefits
                 </h3>
                 <span
-                  class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+                  class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300"
                 >
                   <span class="h-1.5 w-1.5 shrink-0 bg-emerald-600" />
                   Standard Benefits Included
@@ -1288,7 +1288,7 @@ onMounted(() => {
                     Section 3 — Uninsured Automobile Coverage
                   </h3>
                   <span
-                    class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+                    class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300"
                   >
                     <span class="h-1.5 w-1.5 shrink-0 bg-emerald-600" />
                     Statutory Included
@@ -1314,7 +1314,7 @@ onMounted(() => {
                     Section 4 — Direct Compensation – Property Damage
                   </h3>
                   <span
-                    class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+                    class="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300"
                   >
                     <span class="h-1.5 w-1.5 shrink-0 bg-emerald-600" />
                     Statutory Included
@@ -1356,7 +1356,7 @@ onMounted(() => {
                 </h3>
                 <span
                   v-if="form.contract.endorsements.oef_71_included"
-                  class="inline-flex items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800"
+                  class="inline-flex items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300"
                 >
                   <span class="h-1.5 w-1.5 shrink-0 bg-amber-500" />
                   O.E.F. 71 Excluded

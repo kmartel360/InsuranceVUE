@@ -156,12 +156,6 @@ const router = createRouter({
           meta: { title: "Email Templates", icon: "pi-envelope" },
         },
         {
-          path: "commissions",
-          name: "commissions",
-          component: () => import("@/pages/commissions/CommissionsPage.vue"),
-          meta: { title: "Commissions", icon: "pi-percentage" },
-        },
-        {
           path: "earnings",
           name: "earnings",
           redirect: (to) => ({ name: "rewrite-earnings", query: to.query }),

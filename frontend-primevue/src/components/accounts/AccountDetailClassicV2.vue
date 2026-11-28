@@ -552,7 +552,7 @@ defineExpose({
               </span>
               <span
                 v-if="client.is_prospect"
-                class="rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800"
+                class="rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300"
               >
                 Prospect
               </span>
@@ -677,7 +677,7 @@ defineExpose({
           </span>
           <span
             v-if="totalInForcePremium.hasIncomplete"
-            class="rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+            class="rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300"
           >
             Partial
           </span>
@@ -702,7 +702,7 @@ defineExpose({
           </span>
           <span
             v-if="totalAccountCommission.hasPending"
-            class="rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+            class="rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300"
           >
             {{ totalAccountCommission.pendingCount }} pending
           </span>
@@ -765,8 +765,8 @@ defineExpose({
             class="rounded-[2px] border px-1.5 py-0.5 text-[10px] font-semibold"
             :class="
               attentionItems.count
-                ? 'border-amber-200 bg-amber-50 text-amber-800'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300'
             "
           >
             {{ attentionItems.count ? "Action" : "Clear" }}
@@ -827,7 +827,7 @@ defineExpose({
               <i class="pi pi-list-check mr-1.5 text-xs" />Activities
               <span
                 v-if="openActivities.length"
-                class="ml-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-800"
+                class="ml-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300"
               >
                 {{ openActivities.length }}
               </span>

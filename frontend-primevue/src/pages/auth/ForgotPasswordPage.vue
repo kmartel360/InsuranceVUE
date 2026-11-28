@@ -17,9 +17,9 @@
           <!-- Success state -->
           <div v-if="sent" class="text-center space-y-4">
             <div
-              class="inline-flex items-center justify-center w-10 h-10 rounded-[2px] border border-emerald-200 bg-emerald-50 mx-auto"
+              class="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-[2px] border border-emerald-200 bg-emerald-50 dark:border-emerald-800/70 dark:bg-emerald-950/35"
             >
-              <i class="pi pi-check text-emerald-700 text-base" aria-hidden="true" />
+              <i class="pi pi-check text-base text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
             </div>
             <p class="text-sm text-surface-700">
               If that email is registered, a reset link has been sent. Check your inbox (and spam

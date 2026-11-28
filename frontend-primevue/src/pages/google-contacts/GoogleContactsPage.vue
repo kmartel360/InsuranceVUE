@@ -316,6 +316,7 @@
                 size="small"
                 severity="success"
                 class="h-7! w-7!"
+                aria-label="Sync or update contact"
                 v-tooltip.top="'Sync / update contact'"
                 @click="openSyncDialog(data)"
               />
@@ -325,6 +326,9 @@
                 size="small"
                 severity="primary"
                 class="h-7! w-7!"
+                :aria-label="
+                  data.match_status === 'approved' ? 'Re-link client' : 'Find matching client'
+                "
                 v-tooltip.top="
                   data.match_status === 'approved' ? 'Re-link client' : 'Find matching client'
                 "
@@ -337,6 +341,7 @@
                 size="small"
                 severity="secondary"
                 class="h-7! w-7!"
+                aria-label="Skip contact"
                 v-tooltip.top="'No match — skip'"
                 @click="rejectContact(data)"
               />
@@ -347,6 +352,7 @@
                 size="small"
                 severity="secondary"
                 class="h-7! w-7!"
+                aria-label="Reset contact to pending"
                 v-tooltip.top="'Reset to pending'"
                 @click="resetContact(data)"
               />
@@ -356,6 +362,7 @@
                 size="small"
                 severity="danger"
                 class="h-7! w-7!"
+                aria-label="Remove contact from list"
                 v-tooltip.top="'Remove from list'"
                 @click="removeContact(data)"
               />

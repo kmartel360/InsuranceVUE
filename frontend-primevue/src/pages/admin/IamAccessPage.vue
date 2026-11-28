@@ -737,14 +737,22 @@ onMounted(async () => {
 
       <div
         class="px-4 py-3"
-        :class="overview.unscoped_active_users > 0 ? 'bg-amber-50' : 'bg-surface-0'"
+        :class="
+          overview.unscoped_active_users > 0
+            ? 'bg-amber-50 dark:bg-amber-950/30'
+            : 'bg-surface-0'
+        "
       >
         <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Fail-Closed Users
         </p>
         <p
           class="m-0 mt-1 text-2xl font-bold tabular-nums tracking-tight"
-          :class="overview.unscoped_active_users > 0 ? 'text-amber-700' : 'text-emerald-700'"
+          :class="
+            overview.unscoped_active_users > 0
+              ? 'text-amber-700 dark:text-amber-300'
+              : 'text-emerald-700 dark:text-emerald-400'
+          "
         >
           {{ overview.unscoped_active_users }}
         </p>
@@ -781,7 +789,7 @@ onMounted(async () => {
     <!-- ── Fail-Closed Alert Banner ────────────────────────────────────────── -->
     <div
       v-if="overview && overview.unscoped_active_users > 0"
-      class="flex flex-col gap-2 rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
+      class="flex flex-col gap-2 rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-800/70 dark:border-l-amber-400 dark:bg-amber-950/35 dark:text-amber-300"
     >
       <div class="flex items-center gap-2 font-semibold">
         <span class="h-1.5 w-1.5 shrink-0 bg-amber-500" />
@@ -988,6 +996,7 @@ onMounted(async () => {
                         severity="primary"
                         text
                         size="small"
+                        aria-label="Configure user access"
                         v-tooltip.top="'Configure Access'"
                         @click="openAccessDialog(data)"
                       />
@@ -996,6 +1005,7 @@ onMounted(async () => {
                         severity="secondary"
                         text
                         size="small"
+                        aria-label="Manage user sessions"
                         v-tooltip.top="'Sessions / Force Sign-Out'"
                         @click="openSessionsDialog(data)"
                       />
@@ -1004,6 +1014,7 @@ onMounted(async () => {
                         severity="secondary"
                         text
                         size="small"
+                        aria-label="Reset user password"
                         v-tooltip.top="'Reset Password'"
                         @click="openPasswordDialog(data)"
                       />
@@ -1012,6 +1023,7 @@ onMounted(async () => {
                         severity="secondary"
                         text
                         size="small"
+                        aria-label="Open full user profile"
                         v-tooltip.top="'Full User Profile'"
                         @click="router.push(`/admin/users/${data.id}/edit`)"
                       />
@@ -1020,6 +1032,7 @@ onMounted(async () => {
                         :severity="data.active ? 'danger' : 'success'"
                         text
                         size="small"
+                        :aria-label="data.active ? 'Deactivate user' : 'Reactivate user'"
                         v-tooltip.top="data.active ? 'Deactivate User' : 'Reactivate User'"
                         @click="toggleUserActive(data)"
                       />
@@ -1114,6 +1127,7 @@ onMounted(async () => {
                         severity="secondary"
                         text
                         size="small"
+                        aria-label="Edit role"
                         v-tooltip.top="'Edit Role'"
                         @click="openEditRole(data)"
                       />
@@ -1122,6 +1136,7 @@ onMounted(async () => {
                         severity="danger"
                         text
                         size="small"
+                        aria-label="Delete role"
                         :disabled="data.is_system || data.user_count > 0"
                         v-tooltip.top="
                           data.is_system

@@ -181,13 +181,13 @@
             </p>
             <div
               v-if="activePolicyCount > 0"
-              class="rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-4 py-3"
+              class="rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-4 py-3 dark:border-amber-800/70 dark:border-l-amber-400 dark:bg-amber-950/35"
             >
-              <p class="text-sm font-semibold text-amber-800 m-0">
+              <p class="m-0 text-sm font-semibold text-amber-800 dark:text-amber-300">
                 <i class="pi pi-exclamation-triangle mr-1.5" />{{ activePolicyCount }} active
                 {{ activePolicyCount === 1 ? "policy" : "policies" }}
               </p>
-              <p class="text-sm leading-6 text-amber-700 m-0 mt-1">
+              <p class="m-0 mt-1 text-sm leading-6 text-amber-700 dark:text-amber-200/90">
                 This client has active policies. Deactivating will not cancel them.
               </p>
             </div>

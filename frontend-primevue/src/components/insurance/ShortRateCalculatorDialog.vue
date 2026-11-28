@@ -311,8 +311,8 @@
             class="rounded-[2px] border px-3.5 py-3 flex flex-col gap-2"
             :class="
               paidSettlement.status === 'owes'
-                ? 'border-amber-200 bg-amber-50/70'
-                : 'border-emerald-200 bg-emerald-50/70'
+                ? 'border-amber-200 bg-amber-50/70 dark:border-amber-800/70 dark:bg-amber-950/30'
+                : 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-800/70 dark:bg-emerald-950/30'
             "
             data-testid="short-rate-paid-settlement"
           >

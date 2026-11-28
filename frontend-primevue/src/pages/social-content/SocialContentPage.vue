@@ -1,5 +1,5 @@
 <template>
-  <main class="flex flex-col gap-4">
+  <div class="flex flex-col gap-4">
     <!-- Compact Architectural Header (max 3 controls per DESIGN.md) -->
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div>
@@ -25,7 +25,7 @@
     <!-- Conditional Full-Width Setup Banner -->
     <div
       v-if="showIntegrationBanner"
-      class="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-3.5 py-2 text-xs text-amber-800"
+      class="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-3.5 py-2 text-xs text-amber-800 dark:border-amber-800/70 dark:border-l-amber-400 dark:bg-amber-950/35 dark:text-amber-300"
     >
       <div class="flex min-w-0 items-center gap-2">
         <span class="h-1.5 w-1.5 shrink-0 bg-amber-500" />
@@ -35,7 +35,7 @@
       </div>
       <button
         type="button"
-        class="shrink-0 cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-amber-800 hover:underline"
+        class="shrink-0 cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-amber-800 hover:underline dark:text-amber-300"
         @click="openIntegrationsSettings"
       >
         Configure in Integrations &rarr;
@@ -968,11 +968,11 @@
                     </Message>
                     <div
                       v-if="inlineGeneratedImage"
-                      class="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800"
+                      class="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300"
                     >
                       <button
                         type="button"
-                        class="cursor-zoom-in border-none bg-transparent p-0 text-left text-xs font-semibold text-emerald-800 hover:underline"
+                        class="cursor-zoom-in border-none bg-transparent p-0 text-left text-xs font-semibold text-emerald-800 hover:underline dark:text-emerald-300"
                         @click="popLivePreviewImage"
                       >
                         <i class="pi pi-search-plus mr-1 text-[11px]" />
@@ -1555,7 +1555,7 @@
         />
       </template>
     </Dialog>
-  </main>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -1942,8 +1942,10 @@ function statusBadgeClass(status: SocialPostStatus): string {
     {
       draft: "border-surface-200 bg-surface-50 text-surface-700",
       ready: "border-surface-300 bg-surface-100 text-surface-900",
-      scheduled: "border-amber-200 bg-amber-50 text-amber-800",
-      published: "border-emerald-200 bg-emerald-50 text-emerald-700",
+      scheduled:
+        "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300",
+      published:
+        "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300",
     }[status] ?? "border-surface-200 bg-surface-50 text-surface-700"
   );
 }
@@ -1966,9 +1968,11 @@ function deliveryBadgeClass(status: string): string {
     {
       draft: "border-surface-200 bg-surface-50 text-surface-700",
       queued: "border-surface-300 bg-surface-100 text-surface-800",
-      scheduled: "border-amber-200 bg-amber-50 text-amber-800",
-      sent: "border-emerald-200 bg-emerald-50 text-emerald-700",
-      error: "border-red-200 bg-red-50 text-red-700",
+      scheduled:
+        "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300",
+      sent: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300",
+      error:
+        "border-red-200 bg-red-50 text-red-700 dark:border-red-800/70 dark:bg-red-950/35 dark:text-red-300",
     }[status] ?? "border-surface-200 bg-surface-50 text-surface-700"
   );
 }

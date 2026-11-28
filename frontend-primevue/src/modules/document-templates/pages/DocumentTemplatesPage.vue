@@ -1,18 +1,21 @@
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <!-- Page header -->
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <h2 class="text-xl font-semibold text-surface-900 m-0">Account Document Templates</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
+    <header class="flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">
+          Account Document Templates
+        </h2>
+        <p class="m-0 mt-0.5 text-sm text-surface-500">
           General account documents. Manage policy documents under Policy Document Templates.
         </p>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
         <Button
           label="New Category"
           icon="pi pi-folder-plus"
           severity="secondary"
+          outlined
           size="small"
           @click="openCreateCategory"
         />
@@ -23,13 +26,13 @@
           @click="openUploadWizard"
         />
       </div>
-    </div>
+    </header>
 
     <!-- Filters -->
-    <div class="flex items-center gap-3">
-      <div class="flex-1 relative">
+    <section class="im-panel flex flex-wrap items-center gap-3 px-4 py-3">
+      <div class="relative min-w-[200px] flex-1">
         <i
-          class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10"
+          class="pi pi-search absolute left-2.5 top-1/2 z-10 -translate-y-1/2 text-xs text-surface-400"
         />
         <InputText
           v-model="searchQuery"
@@ -38,42 +41,46 @@
           size="small"
         />
       </div>
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex shrink-0 items-center gap-2">
         <ToggleSwitch v-model="showInactive" inputId="show-inactive" size="small" />
-        <label for="show-inactive" class="text-sm text-surface-700 cursor-pointer select-none"
+        <label for="show-inactive" class="cursor-pointer select-none text-sm text-surface-700"
           >Show inactive</label
         >
       </div>
-    </div>
+    </section>
 
     <!-- Loading skeleton -->
     <div v-if="loading" class="space-y-2">
-      <Skeleton v-for="n in 4" :key="n" height="56px" border-radius="8px" />
+      <Skeleton v-for="n in 4" :key="n" height="56px" border-radius="2px" />
     </div>
 
+    <!-- Load error -->
+    <Message v-else-if="loadError" severity="error" :closable="false">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span>{{ loadError }}</span>
+        <Button label="Retry" icon="pi pi-refresh" size="small" text severity="danger" @click="loadAll" />
+      </div>
+    </Message>
+
     <!-- Empty state -->
-    <div v-else-if="categories.length === 0" class="text-center py-16 text-surface-400">
-      <i class="pi pi-folder-open text-4xl mb-3 block opacity-40" />
-      <p class="text-sm m-0">No categories yet. Click "New Category" to create one.</p>
-    </div>
+    <section v-else-if="categories.length === 0" class="im-panel py-14 text-center text-surface-400">
+      <i class="pi pi-folder-open mb-3 block text-3xl opacity-40" />
+      <p class="m-0 text-sm">No categories yet. Click "New Category" to create one.</p>
+    </section>
 
     <!-- Category list -->
     <div v-else class="space-y-2">
-      <div
+      <section
         v-for="(cat, catIdx) in sortedCategories"
         :key="cat.id"
-        class="border rounded-[2px] overflow-hidden"
-        :class="
-          cat.is_active
-            ? 'border-surface-200 bg-surface-0'
-            : 'border-surface-200 bg-surface-50 opacity-70'
-        "
+        class="im-panel overflow-hidden"
+        :class="{ 'bg-surface-50 opacity-75': !cat.is_active }"
       >
         <!-- Category header row -->
         <div class="flex items-center gap-3 px-4 py-3">
           <!-- Drag handle -->
           <i
-            class="pi pi-bars text-surface-300 cursor-grab active:cursor-grabbing shrink-0"
+            class="pi pi-bars shrink-0 cursor-grab text-surface-300 active:cursor-grabbing"
             draggable="true"
             @dragstart="onDragStart(catIdx)"
             @dragover.prevent
@@ -83,32 +90,33 @@
           <!-- Icon -->
           <i
             :class="[
-              'pi text-base shrink-0',
+              'pi shrink-0 text-base',
               getCategoryIcon(cat.name),
               getCategoryIconClass(cat.name),
             ]"
           />
 
           <!-- Info -->
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
               <span class="text-sm font-semibold text-surface-900">{{ cat.name }}</span>
               <Tag v-if="!cat.is_active" value="Inactive" severity="danger" class="text-[10px]" />
             </div>
-            <p class="text-xs text-surface-500 m-0 mt-0.5">
+            <p class="m-0 mt-0.5 text-xs text-surface-500">
               {{ cat.description || "No description" }} ·
-              {{ visibleTemplatesForCategory(cat.name).length }} template(s)
+              <span class="tabular-nums">{{ visibleTemplatesForCategory(cat.name).length }}</span>
+              template(s)
             </p>
           </div>
 
           <!-- Actions -->
-          <div class="flex items-center gap-1 shrink-0">
+          <div class="flex shrink-0 items-center gap-1">
             <Button
               icon="pi pi-pencil"
               severity="secondary"
               text
-              rounded
               size="small"
+              aria-label="Edit category"
               v-tooltip.top="'Edit category'"
               @click="openEditCategory(cat)"
             />
@@ -117,8 +125,8 @@
               icon="pi pi-trash"
               severity="danger"
               text
-              rounded
               size="small"
+              aria-label="Delete category"
               v-tooltip.top="'Delete category'"
               @click="confirmDeleteCategory(cat)"
             />
@@ -126,8 +134,8 @@
               :icon="expandedIds.has(cat.id) ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
               severity="secondary"
               text
-              rounded
               size="small"
+              :aria-label="expandedIds.has(cat.id) ? 'Collapse category' : 'Expand category'"
               @click="toggleExpand(cat.id)"
             />
           </div>
@@ -136,7 +144,7 @@
         <!-- Expanded template list -->
         <div v-if="expandedIds.has(cat.id)" class="border-t border-surface-100">
           <div v-if="visibleTemplatesForCategory(cat.name).length === 0" class="px-4 py-3">
-            <p class="text-xs text-surface-400 m-0 italic">
+            <p class="m-0 text-xs italic text-surface-400">
               No templates in this category. Upload a template with this category to populate it.
             </p>
           </div>
@@ -144,17 +152,17 @@
             <div
               v-for="tpl in visibleTemplatesForCategory(cat.name)"
               :key="tpl.id"
-              class="flex items-center gap-3 px-4 py-2.5 border-b border-surface-50 last:border-b-0 hover:bg-surface-50 transition-colors"
+              class="flex flex-wrap items-center gap-3 border-b border-surface-100 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-surface-50 sm:flex-nowrap"
               :class="{ 'opacity-60': !tpl.is_active }"
             >
               <i
                 :class="[
-                  'pi pi-file-word text-base shrink-0',
+                  'pi pi-file-word shrink-0 text-base',
                   tpl.is_active ? 'text-navy-700 dark:text-surface-200' : 'text-surface-400',
                 ]"
               />
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
                   <span class="text-sm font-semibold text-surface-900">{{ tpl.name }}</span>
                   <Tag
                     v-if="!tpl.is_active"
@@ -163,19 +171,20 @@
                     class="text-[10px]"
                   />
                 </div>
-                <p class="text-xs text-surface-500 m-0 mt-0.5">
+                <p class="m-0 mt-0.5 text-xs text-surface-500">
                   {{ tpl.description || "No description" }}
-                  · {{ getFieldCount(tpl) }} field(s) mapped · v{{ tpl.version }} ·
-                  {{ formatDate(tpl.uploaded_at) }}
+                  · <span class="tabular-nums">{{ getFieldCount(tpl) }}</span> field(s) mapped ·
+                  <span class="tabular-nums">v{{ tpl.version }}</span> ·
+                  <span class="tabular-nums">{{ formatDate(tpl.uploaded_at) }}</span>
                 </p>
               </div>
-              <div class="flex items-center gap-1 shrink-0">
+              <div class="ml-auto flex shrink-0 items-center gap-1 sm:ml-0">
                 <Button
                   icon="pi pi-play"
                   severity="success"
                   text
-                  rounded
                   size="small"
+                  aria-label="Generate document"
                   v-tooltip.top="'Generate document'"
                   @click="openGenerate(tpl)"
                 />
@@ -183,8 +192,8 @@
                   icon="pi pi-sitemap"
                   severity="info"
                   text
-                  rounded
                   size="small"
+                  aria-label="Field mappings"
                   v-tooltip.top="'Field mappings'"
                   @click="openFieldMapping(tpl)"
                 />
@@ -192,8 +201,8 @@
                   icon="pi pi-pencil"
                   severity="secondary"
                   text
-                  rounded
                   size="small"
+                  aria-label="Edit template"
                   v-tooltip.top="'Edit template'"
                   @click="openEditTemplate(tpl)"
                 />
@@ -201,8 +210,8 @@
                   icon="pi pi-trash"
                   severity="danger"
                   text
-                  rounded
                   size="small"
+                  aria-label="Delete template"
                   v-tooltip.top="'Delete template'"
                   @click="confirmDeleteTemplate(tpl)"
                 />
@@ -210,27 +219,32 @@
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
       <!-- Uncategorized bucket -->
-      <div
+      <section
         v-if="uncategorizedTemplates.length > 0"
-        class="border border-dashed border-surface-300 rounded-[2px] overflow-hidden"
+        class="im-panel border-dashed overflow-hidden"
       >
         <div class="flex items-center gap-3 px-4 py-3">
-          <i class="pi pi-question-circle text-base text-surface-400 shrink-0 ml-5" />
-          <div class="flex-1 min-w-0">
+          <i class="pi pi-question-circle ml-5 shrink-0 text-base text-surface-400" />
+          <div class="min-w-0 flex-1">
             <span class="text-sm font-semibold text-surface-700">UNCATEGORIZED</span>
-            <p class="text-xs text-surface-500 m-0 mt-0.5">
-              Templates without a category · {{ uncategorizedTemplates.length }} template(s)
+            <p class="m-0 mt-0.5 text-xs text-surface-500">
+              Templates without a category ·
+              <span class="tabular-nums">{{ uncategorizedTemplates.length }}</span> template(s)
             </p>
           </div>
           <Button
             :icon="expandedIds.has(-1) ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
             severity="secondary"
             text
-            rounded
             size="small"
+            :aria-label="
+              expandedIds.has(-1)
+                ? 'Collapse uncategorized templates'
+                : 'Expand uncategorized templates'
+            "
             @click="toggleExpand(-1)"
           />
         </div>
@@ -239,24 +253,25 @@
           <div
             v-for="tpl in uncategorizedTemplates"
             :key="tpl.id"
-            class="flex items-center gap-3 px-4 py-2.5 border-b border-surface-50 last:border-b-0 hover:bg-surface-50 transition-colors"
+            class="flex flex-wrap items-center gap-3 border-b border-surface-100 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-surface-50 sm:flex-nowrap"
           >
-            <i class="pi pi-file-word text-base text-navy-700 dark:text-surface-200 shrink-0" />
-            <div class="flex-1 min-w-0">
+            <i class="pi pi-file-word shrink-0 text-base text-navy-700 dark:text-surface-200" />
+            <div class="min-w-0 flex-1">
               <span class="text-sm font-semibold text-surface-900">{{ tpl.name }}</span>
-              <p class="text-xs text-surface-500 m-0 mt-0.5">
+              <p class="m-0 mt-0.5 text-xs text-surface-500">
                 {{ tpl.description || "No description" }}
-                · {{ getFieldCount(tpl) }} field(s) mapped · v{{ tpl.version }} ·
-                {{ formatDate(tpl.uploaded_at) }}
+                · <span class="tabular-nums">{{ getFieldCount(tpl) }}</span> field(s) mapped ·
+                <span class="tabular-nums">v{{ tpl.version }}</span> ·
+                <span class="tabular-nums">{{ formatDate(tpl.uploaded_at) }}</span>
               </p>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
+            <div class="ml-auto flex shrink-0 items-center gap-1 sm:ml-0">
               <Button
                 icon="pi pi-play"
                 severity="success"
                 text
-                rounded
                 size="small"
+                aria-label="Generate document"
                 v-tooltip.top="'Generate document'"
                 @click="openGenerate(tpl)"
               />
@@ -264,8 +279,8 @@
                 icon="pi pi-sitemap"
                 severity="info"
                 text
-                rounded
                 size="small"
+                aria-label="Field mappings"
                 v-tooltip.top="'Field mappings'"
                 @click="openFieldMapping(tpl)"
               />
@@ -273,8 +288,8 @@
                 icon="pi pi-pencil"
                 severity="secondary"
                 text
-                rounded
                 size="small"
+                aria-label="Edit template"
                 v-tooltip.top="'Edit template'"
                 @click="openEditTemplate(tpl)"
               />
@@ -282,15 +297,15 @@
                 icon="pi pi-trash"
                 severity="danger"
                 text
-                rounded
                 size="small"
+                aria-label="Delete template"
                 v-tooltip.top="'Delete template'"
                 @click="confirmDeleteTemplate(tpl)"
               />
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- ── Dialogs ───────────────────────────────────────────────────────── -->
@@ -466,6 +481,7 @@ import ToggleSwitch from "primevue/toggleswitch";
 import Dialog from "primevue/dialog";
 import Tag from "primevue/tag";
 import Skeleton from "primevue/skeleton";
+import Message from "primevue/message";
 import ConfirmDialog from "primevue/confirmdialog";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -492,6 +508,7 @@ const router = useRouter();
 
 // ─── State ───────────────────────────────────────────────────────────────────
 const loading = ref(false);
+const loadError = ref("");
 const saving = ref(false);
 const templates = ref<DocumentTemplate[]>([]);
 const categories = ref<DocumentCategory[]>([]);
@@ -633,13 +650,13 @@ const categoryIconMap: Record<string, string> = {
   UNCATEGORIZED: "pi-question",
 };
 const categoryColorMap: Record<string, string> = {
-  CERTIFICATE: "text-emerald-500",
+  CERTIFICATE: "text-emerald-600 dark:text-emerald-400",
   BINDER: "text-navy-700 dark:text-surface-200",
-  INVOICE: "text-amber-500",
+  INVOICE: "text-amber-600 dark:text-amber-400",
   POLICY: "text-navy-700 dark:text-surface-200",
-  COMMERCIAL: "text-sky-500",
-  AUTO: "text-indigo-500",
-  HOME: "text-green-500",
+  COMMERCIAL: "text-navy-700 dark:text-surface-200",
+  AUTO: "text-navy-700 dark:text-surface-200",
+  HOME: "text-emerald-600 dark:text-emerald-400",
 };
 function getCategoryIcon(name: string): string {
   return categoryIconMap[name.toUpperCase()] ?? "pi-folder";
@@ -651,8 +668,20 @@ function getCategoryIconClass(name: string): string {
 // ─── Data loading ─────────────────────────────────────────────────────────────
 async function loadAll() {
   loading.value = true;
+  loadError.value = "";
   try {
     await Promise.all([loadCategories(), loadTemplates()]);
+  } catch (e) {
+    loadError.value =
+      e instanceof Error && e.message
+        ? e.message
+        : "Failed to load document templates and categories.";
+    toast.add({
+      severity: "error",
+      summary: "Load failed",
+      detail: loadError.value,
+      life: 4000,
+    });
   } finally {
     loading.value = false;
   }

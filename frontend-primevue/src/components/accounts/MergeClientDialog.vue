@@ -11,11 +11,13 @@
   >
     <!-- Step 1: Select source client -->
     <div v-if="step === 'search'" class="space-y-4">
-      <div class="rounded-[2px] bg-amber-50 border border-amber-200 px-4 py-3">
-        <p class="text-sm font-semibold text-amber-800 m-0">
+      <div
+        class="rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-4 py-3 dark:border-amber-800/70 dark:border-l-amber-400 dark:bg-amber-950/35"
+      >
+        <p class="m-0 text-sm font-semibold text-amber-800 dark:text-amber-300">
           <i class="pi pi-exclamation-triangle mr-1.5" />Destructive operation
         </p>
-        <p class="text-xs text-amber-700 m-0 mt-0.5">
+        <p class="m-0 mt-0.5 text-xs text-amber-700 dark:text-amber-200/90">
           The selected client will be <strong>permanently deleted</strong> after all its records are
           moved to <strong>{{ targetName }}</strong
           >.
@@ -44,11 +46,13 @@
 
     <!-- Step 2: Dry-run preview -->
     <div v-else-if="step === 'preview'" class="space-y-4">
-      <div class="rounded-[2px] bg-amber-50 border border-amber-200 px-4 py-3">
-        <p class="text-sm font-semibold text-amber-800 m-0">
+      <div
+        class="rounded-[2px] border border-amber-200 border-l-[3px] border-l-amber-500 bg-amber-50 px-4 py-3 dark:border-amber-800/70 dark:border-l-amber-400 dark:bg-amber-950/35"
+      >
+        <p class="m-0 text-sm font-semibold text-amber-800 dark:text-amber-300">
           <i class="pi pi-exclamation-triangle mr-1.5" />Confirm merge
         </p>
-        <p class="text-xs text-amber-700 m-0 mt-0.5">
+        <p class="m-0 mt-0.5 text-xs text-amber-700 dark:text-amber-200/90">
           <strong>{{ preview!.other_name }}</strong> ({{ preview!.other_customer_code }}) will be
           <strong>permanently deleted</strong> after its records are moved.
         </p>
@@ -56,20 +60,22 @@
 
       <div class="grid grid-cols-2 gap-3">
         <div class="rounded-[2px] border border-surface-200 p-3">
-          <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
+          <p class="m-0 text-xs font-semibold uppercase tracking-wider text-surface-400">
             Keep (target)
           </p>
-          <p class="text-sm font-semibold text-surface-900 m-0 mt-0.5">
+          <p class="m-0 mt-0.5 text-sm font-semibold text-surface-900">
             {{ preview!.target_name }}
           </p>
-          <p class="text-xs text-surface-500 m-0">{{ preview!.target_customer_code }}</p>
+          <p class="m-0 text-xs text-surface-500">{{ preview!.target_customer_code }}</p>
         </div>
-        <div class="rounded-[2px] border border-red-200 bg-red-50 p-3">
-          <p class="text-xs font-semibold text-red-400 uppercase tracking-wider m-0">
+        <div
+          class="rounded-[2px] border border-red-200 bg-red-50 p-3 dark:border-red-800/70 dark:bg-red-950/35"
+        >
+          <p class="m-0 text-xs font-semibold uppercase tracking-wider text-red-600 dark:text-red-300">
             Delete (source)
           </p>
-          <p class="text-sm font-semibold text-surface-900 m-0 mt-0.5">{{ preview!.other_name }}</p>
-          <p class="text-xs text-surface-500 m-0">{{ preview!.other_customer_code }}</p>
+          <p class="m-0 mt-0.5 text-sm font-semibold text-surface-900">{{ preview!.other_name }}</p>
+          <p class="m-0 text-xs text-surface-500">{{ preview!.other_customer_code }}</p>
         </div>
       </div>
 

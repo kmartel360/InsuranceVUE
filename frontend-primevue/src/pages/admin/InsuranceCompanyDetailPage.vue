@@ -45,7 +45,7 @@
             <i class="pi pi-file mr-2" />Commission Agreements
             <span
               v-if="activeAgreementsCount > 0"
-              class="ml-2 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-700"
+              class="ml-2 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300"
               >{{ activeAgreementsCount }}</span
             >
           </Tab>
@@ -56,7 +56,7 @@
             <i class="pi pi-car mr-2" />Auto Offerings
             <span
               v-if="company.auto_offerings_configured"
-              class="ml-2 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+              class="ml-2 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300"
               >Configured</span
             >
           </Tab>
@@ -378,6 +378,7 @@
                         text
                         size="small"
                         severity="secondary"
+                        aria-label="Edit commission agreement"
                         v-tooltip.top="'Edit'"
                         @click="openEditAgreement(data)"
                       />
@@ -386,6 +387,7 @@
                         text
                         size="small"
                         severity="danger"
+                        aria-label="Delete commission agreement"
                         v-tooltip.top="'Delete'"
                         @click="confirmDeleteAgreement(data)"
                       />
@@ -444,6 +446,7 @@
           <Button
             icon="pi pi-search"
             size="small"
+            aria-label="Search Google contacts"
             :loading="gcFindLoading"
             @click="searchGoogleContacts"
           />
