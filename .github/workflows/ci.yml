@@ -89,6 +89,7 @@ jobs:
         run: |
           pytest \
             tests/test_asgi_strangler.py \
+            tests/test_auth.py \
             tests/test_security_hardening_p0_p1.py \
             tests/test_security_hardening_m_l.py \
             tests/test_observability.py \

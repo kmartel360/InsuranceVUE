@@ -55,7 +55,7 @@ describe("Account merge confirmation", () => {
       events_count: 3,
       activities_count: 0,
       records: [
-        { kind: "policy_identities", count: 1, ids_sample: [1] },
+        { kind: "rewrite_quotes", count: 1, ids_sample: [1] },
         { kind: "documents", count: 4, ids_sample: [2, 3, 4, 5] },
       ],
       member_links_count: 2,
@@ -73,7 +73,7 @@ describe("Account merge confirmation", () => {
     await flushPromises();
     await button(page, "Preview Merge").trigger("click");
     await flushPromises();
-    expect(page.text()).toContain("Policy identities");
+    expect(page.text()).toContain("Policy rewrite quotes");
     expect(page.text()).toContain("Documents");
     expect(page.text()).toContain("ended history");
     expect(page.text()).toContain("writing-agent assignments stay unchanged");

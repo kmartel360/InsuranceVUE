@@ -140,10 +140,6 @@ export function scopeOptions(
         })),
       ),
     },
-    {
-      label: "Legacy source",
-      items: [{ label: "Legacy coverage-template lines", value: "type:template" }],
-    },
   ];
   const lineItems: ScopeOption[] = lines.flatMap((line) => {
     const sources = REWRITE_DOCUMENT_CONTRACT_TYPES.filter(

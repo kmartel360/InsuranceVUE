@@ -307,11 +307,10 @@ describe("RewriteTemplateUploadDialog", () => {
         "Shared",
         "Prebuilt sources",
         "Forms · published versions",
-        "Legacy source",
         "Line of business",
       ]);
       // Marine has no contract type the rewrite supports, so it cannot be targeted.
-      expect(groups[4]!.items).toEqual([
+      expect(groups[3]!.items).toEqual([
         { label: "Home (prebuilt) · Homeowners", value: "type:home:line:4" },
         { label: "Auto (prebuilt) · Personal Auto", value: "type:auto:line:3" },
       ]);

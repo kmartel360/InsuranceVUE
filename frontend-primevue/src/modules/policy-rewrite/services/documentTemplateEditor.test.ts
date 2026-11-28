@@ -196,7 +196,6 @@ describe("template scope", () => {
       "Shared",
       "Prebuilt sources",
       "Forms · published versions",
-      "Legacy source",
       "Line of business",
     ]);
     expect(groups[0].items).toEqual([{ label: "Shared / all sources", value: "all" }]);
@@ -206,7 +205,7 @@ describe("template scope", () => {
       "type:home",
       "type:garage_auto",
     ]);
-    expect(groups[4].items).toEqual([
+    expect(groups[3].items).toEqual([
       { label: "Auto (prebuilt) · Personal Auto", value: "type:auto:line:1" },
     ]);
   });
@@ -227,7 +226,6 @@ describe("template scope", () => {
       "Shared",
       "Prebuilt sources",
       "Forms · published versions",
-      "Legacy source",
     ]);
   });
 

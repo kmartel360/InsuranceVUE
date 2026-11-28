@@ -424,15 +424,14 @@ describe("settings", () => {
       "Shared",
       "Prebuilt sources",
       "Forms · published versions",
-      "Legacy source",
       "Line of business",
       "Saved source",
     ]);
-    expect(groups[4]!.items).toEqual([
+    expect(groups[3]!.items).toEqual([
       { label: "Home (prebuilt) · Homeowners", value: "type:home:line:4" },
       { label: "Auto (prebuilt) · Personal Auto", value: "type:auto:line:3" },
     ]);
-    expect(groups[5]!.items).toEqual([
+    expect(groups[4]!.items).toEqual([
       { label: "Auto (prebuilt) · Retired line", value: "type:auto:line:8" },
     ]);
   });

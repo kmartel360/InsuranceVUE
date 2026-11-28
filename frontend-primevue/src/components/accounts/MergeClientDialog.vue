@@ -190,17 +190,10 @@ const merging = ref(false);
 
 function recordLabel(kind: string): string {
   const labels: Record<string, string> = {
-    policy_identities: "Policy identities",
-    policies: "Policy terms",
-    events: "Policy transactions",
     activities: "Activities",
-    legacy_documents: "Legacy documents",
     documents: "Documents",
     referrals_given: "Referrals given",
     referrals_converted: "Converted referrals",
-    auto_policies: "Auto policies",
-    home_policies: "Home policies",
-    commercial_coverages: "Commercial coverages",
     document_generation_logs: "Document generation records",
     rewrite_quotes: "Policy rewrite quotes",
     google_matches: "Google Account matches",
