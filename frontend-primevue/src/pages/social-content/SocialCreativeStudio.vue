@@ -9,6 +9,7 @@ import SelectButton from "primevue/selectbutton";
 import Skeleton from "primevue/skeleton";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
+import SocialImageLightbox, { type LightboxImage } from "./SocialImageLightbox.vue";
 import {
   socialContentApi,
   socialAssetUrl,
@@ -45,6 +46,9 @@ const generated = ref<GeneratedSocialImage | null>(null);
 const imageSaved = ref(false);
 const altText = ref("");
 const savedSnapshot = ref("");
+const lightboxVisible = ref(false);
+const lightboxImage = ref<LightboxImage | null>(null);
+
 const isDirty = computed(() => JSON.stringify(branding) !== savedSnapshot.value);
 const previewUrl = computed(() =>
   generated.value ? `data:image/png;base64,${generated.value.image_base64}` : "",
@@ -70,6 +74,37 @@ function errorMessage(error: unknown, fallback: string) {
   return data?.details
     ? `${data.error}: ${JSON.stringify(data.details)}`
     : data?.message || data?.error || fallback;
+}
+
+function openLightbox(image: LightboxImage) {
+  lightboxImage.value = image;
+  lightboxVisible.value = true;
+}
+
+function popLogoPreview() {
+  if (!logo.value) return;
+  openLightbox({
+    src: socialAssetUrl(logo.value),
+    title: logo.value.original_filename,
+    alt: logo.value.alt_text || logo.value.original_filename,
+    width: logo.value.width,
+    height: logo.value.height,
+    sizeBytes: logo.value.size_bytes,
+    downloadName: logo.value.original_filename,
+  });
+}
+
+function popGeneratedPreview() {
+  if (!generated.value) return;
+  openLightbox({
+    src: previewUrl.value,
+    title: "Generated Campaign Artwork",
+    alt: altText.value || "Generated campaign preview",
+    width: generated.value.width,
+    height: generated.value.height,
+    subtitle: altText.value || prompt.value.trim(),
+    downloadName: "gemini-campaign-preview.png",
+  });
 }
 
 async function load() {
@@ -236,12 +271,20 @@ onMounted(load);
               placeholder="Select from Asset Library"
               class="w-full"
             />
-            <img
+            <button
               v-if="logo"
-              :src="socialAssetUrl(logo)"
-              :alt="logo.alt_text || logo.original_filename"
-              class="mt-2 h-14 max-w-full rounded-[2px] border border-surface-200 bg-surface-50 p-1 object-contain"
-            />
+              type="button"
+              class="group relative mt-2 inline-block cursor-zoom-in rounded-[2px] border border-surface-200 bg-surface-50 p-1"
+              :aria-label="`Expand logo ${logo.original_filename}`"
+              title="Click to view full size"
+              @click="popLogoPreview"
+            >
+              <img
+                :src="socialAssetUrl(logo)"
+                :alt="logo.alt_text || logo.original_filename"
+                class="block h-14 max-w-full object-contain"
+              />
+            </button>
           </div>
           <div class="md:col-span-2 lg:col-span-3">
             <label
@@ -270,7 +313,7 @@ onMounted(load);
         <h3 class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Standalone Gemini Image Generator
         </h3>
-        <span class="text-xs text-surface-500">Deterministic Pillow branding footer</span>
+        <span class="text-xs text-surface-500">Click generated preview to view full size</span>
       </div>
       <div class="grid items-start gap-5 p-4 lg:grid-cols-2">
         <div class="flex min-w-0 flex-col gap-3.5">
@@ -330,12 +373,25 @@ onMounted(load);
           <div
             class="flex min-h-64 items-center justify-center rounded-[2px] border border-surface-200 bg-surface-50 p-3"
           >
-            <img
+            <button
               v-if="generated"
-              :src="previewUrl"
-              :alt="altText || 'Generated campaign preview'"
-              class="max-h-[65vh] max-w-full object-contain"
-            />
+              type="button"
+              class="group relative block cursor-zoom-in border-0 bg-transparent p-0"
+              aria-label="Expand generated campaign preview"
+              title="Click to view full size"
+              @click="popGeneratedPreview"
+            >
+              <img
+                :src="previewUrl"
+                :alt="altText || 'Generated campaign preview'"
+                class="block max-h-[65vh] max-w-full object-contain"
+              />
+              <span
+                class="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-[2px] bg-surface-900/75 px-2 py-1 text-[11px] font-medium text-white opacity-90 transition-opacity group-hover:opacity-100"
+              >
+                <i class="pi pi-search-plus text-[11px]" /> Full size
+              </span>
+            </button>
             <div v-else class="flex flex-col items-center gap-2 py-12 text-surface-400">
               <i :class="generating ? 'pi pi-spin pi-spinner' : 'pi pi-image'" class="text-3xl" />
               <span class="text-xs">{{
@@ -366,5 +422,7 @@ onMounted(load);
         </div>
       </div>
     </section>
+
+    <SocialImageLightbox v-model:visible="lightboxVisible" :image="lightboxImage" />
   </div>
 </template>

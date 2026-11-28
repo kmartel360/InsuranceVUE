@@ -261,6 +261,45 @@ class SocialBufferChannelsEnvelope(LenientModel):
     data: SocialBufferChannelsData
 
 
+class SocialBufferPostAsset(LenientModel):
+    thumbnail_url: str
+    full_url: str
+    mime_type: str | None = None
+    alt_text: str | None = None
+    width: int | None = None
+    height: int | None = None
+
+
+class SocialBufferSchedulePost(LenientModel):
+    id: str
+    channel_id: str
+    channel_name: str
+    service: str
+    status: str
+    text: str
+    due_at: str | None = None
+    sent_at: str | None = None
+    created_at: str | None = None
+    external_link: str | None = None
+    assets: list[SocialBufferPostAsset] = Field(default_factory=list)
+    local_draft_id: int | None = None
+    local_draft_title: str | None = None
+
+
+class SocialBufferScheduleData(LenientModel):
+    connected: bool
+    organization_name: str | None = None
+    publish_now_enabled: bool = False
+    channels: list[SocialBufferChannelItem] = Field(default_factory=list)
+    posts: list[SocialBufferSchedulePost] = Field(default_factory=list)
+    fetched_at: str | None = None
+
+
+class SocialBufferScheduleEnvelope(LenientModel):
+    success: bool = True
+    data: SocialBufferScheduleData
+
+
 class SocialSendToBufferData(LenientModel):
     draft: SocialPostDraftResponse
     deliveries: list[SocialBufferDeliveryResponse] = Field(default_factory=list)

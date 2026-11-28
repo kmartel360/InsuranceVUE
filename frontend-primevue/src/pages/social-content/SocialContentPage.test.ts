@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   generateImage: vi.fn(),
   getBranding: vi.fn(),
   listBufferChannels: vi.fn(),
+  getBufferSchedule: vi.fn(),
   sendToBuffer: vi.fn(),
   syncBufferStatus: vi.fn(),
   getGeminiStatus: vi.fn(),
@@ -41,6 +42,7 @@ vi.mock("@/services/socialContentApi", () => ({
     generateImage: mocks.generateImage,
     getBranding: mocks.getBranding,
     listBufferChannels: mocks.listBufferChannels,
+    getBufferSchedule: mocks.getBufferSchedule,
     sendToBuffer: mocks.sendToBuffer,
     syncBufferStatus: mocks.syncBufferStatus,
   },
@@ -127,6 +129,54 @@ beforeEach(() => {
         organization_name: "Martel Insurance",
       },
     ],
+  });
+  mocks.getBufferSchedule.mockResolvedValue({
+    connected: true,
+    organization_name: "Martel Insurance",
+    publish_now_enabled: false,
+    channels: [
+      {
+        id: "ch_fb_1",
+        name: "All-Risks Facebook",
+        service: "facebook",
+        organization_id: "org_1",
+        organization_name: "Martel Insurance",
+      },
+      {
+        id: "ch_ig_1",
+        name: "All-Risks Instagram",
+        service: "instagram",
+        organization_id: "org_1",
+        organization_name: "Martel Insurance",
+      },
+    ],
+    posts: [
+      {
+        id: "buf_sched_1",
+        channel_id: "ch_fb_1",
+        channel_name: "All-Risks Facebook",
+        service: "facebook",
+        status: "scheduled",
+        text: "Scheduled winter storm reminder from Buffer.",
+        due_at: "2026-12-01T15:00:00",
+        sent_at: null,
+        created_at: "2026-11-28T10:00:00",
+        external_link: null,
+        assets: [
+          {
+            thumbnail_url: "https://cdn.example.com/thumb.png",
+            full_url: "https://cdn.example.com/full.png",
+            mime_type: "image/png",
+            alt_text: "Winter house photo",
+            width: 1080,
+            height: 1350,
+          },
+        ],
+        local_draft_id: null,
+        local_draft_title: null,
+      },
+    ],
+    fetched_at: "2026-11-28T14:30:00Z",
   });
   mocks.importStarterPack.mockResolvedValue({ imported: 12, skipped: 0 });
   mocks.uploadAsset.mockResolvedValue({ id: 2, original_filename: "asset.png" });
@@ -342,5 +392,18 @@ describe("Social Content workspace (Gemini + Buffer Studio)", () => {
     await flushPromises();
     expect(mocks.uploadAsset).toHaveBeenCalledWith(file, "A roofing crew on a residential roof");
     expect(mocks.listAssets).toHaveBeenCalledTimes(2);
+  });
+
+  it("displays the live Buffer schedule and pops full-size images when clicked", async () => {
+    await flushPromises();
+    expect(mocks.getBufferSchedule).toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Scheduled winter storm reminder from Buffer.");
+
+    await wrapper.find('button[aria-label="Expand Buffer post image 1"]').trigger("click");
+    await flushPromises();
+
+    const preview = document.body.querySelector<HTMLImageElement>(".social-content-asset-expanded");
+    expect(preview?.getAttribute("src")).toBe("https://cdn.example.com/full.png");
+    expect(document.body.textContent).toContain("1080 × 1350 px");
   });
 });

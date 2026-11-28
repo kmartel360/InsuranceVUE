@@ -57,6 +57,11 @@ describe("Social creative studio", () => {
     expect(mocks.uploadAsset).toHaveBeenCalledWith(expect.any(File), "A snow-covered home");
     expect(wrapper.emitted("saved")).toHaveLength(1);
     expect((button("Saved to Library").element as HTMLButtonElement).disabled).toBe(true);
+
+    await wrapper.find('button[aria-label="Expand generated campaign preview"]').trigger("click");
+    await flushPromises();
+    const expanded = document.body.querySelector<HTMLImageElement>(".social-content-asset-expanded");
+    expect(expanded?.getAttribute("src")).toBe("data:image/png;base64,AQID");
   });
 
   it("preserves the brief and reports unavailable image-model access", async () => {

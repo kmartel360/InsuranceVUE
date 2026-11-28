@@ -71,6 +71,40 @@ export interface SocialBufferChannelsData {
   channels: SocialBufferChannel[];
 }
 
+export interface SocialBufferPostAsset {
+  thumbnail_url: string;
+  full_url: string;
+  mime_type: string | null;
+  alt_text: string | null;
+  width: number | null;
+  height: number | null;
+}
+
+export interface SocialBufferSchedulePost {
+  id: string;
+  channel_id: string;
+  channel_name: string;
+  service: string;
+  status: string;
+  text: string;
+  due_at: string | null;
+  sent_at: string | null;
+  created_at: string | null;
+  external_link: string | null;
+  assets: SocialBufferPostAsset[];
+  local_draft_id: number | null;
+  local_draft_title: string | null;
+}
+
+export interface SocialBufferScheduleData {
+  connected: boolean;
+  organization_name: string | null;
+  publish_now_enabled: boolean;
+  channels: SocialBufferChannel[];
+  posts: SocialBufferSchedulePost[];
+  fetched_at: string | null;
+}
+
 export interface SocialSendToBufferPayload {
   channel_ids: string[];
   mode: BufferDeliveryMode;
@@ -201,6 +235,22 @@ export const socialContentApi = {
   listBufferChannels(): Promise<SocialBufferChannelsData> {
     return api
       .get<{ success: boolean; data: SocialBufferChannelsData }>("/social-content/buffer/channels")
+      .then(unwrap);
+  },
+
+  getBufferSchedule(params?: {
+    status?: "all" | "upcoming" | "draft" | "sent";
+    channel_id?: string | null;
+    limit?: number;
+  }): Promise<SocialBufferScheduleData> {
+    const query: Record<string, string | number> = {};
+    if (params?.status && params.status !== "all") query.status = params.status;
+    if (params?.channel_id) query.channel_id = params.channel_id;
+    if (params?.limit) query.limit = params.limit;
+    return api
+      .get<{ success: boolean; data: SocialBufferScheduleData }>("/social-content/buffer/schedule", {
+        params: query,
+      })
       .then(unwrap);
   },
 

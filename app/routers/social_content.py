@@ -35,6 +35,7 @@ from app.schemas.social_content import (
     SocialBrandProfileEnvelope,
     SocialBrandProfileRequest,
     SocialBufferChannelsEnvelope,
+    SocialBufferScheduleEnvelope,
     SocialCampaignCopyEnvelope,
     SocialCampaignCopyRequest,
     SocialContentAssetEnvelope,
@@ -837,6 +838,92 @@ def list_buffer_channels_route(
             "organization_name": info["organization_name"] or actor.buffer_organization_name,
             "publish_now_enabled": bool(get_config("BUFFER_ALLOW_PUBLISH_NOW", False)),
             "channels": info["channels"],
+        },
+    }
+
+
+@router.get("/buffer/schedule", response_model=SocialBufferScheduleEnvelope)
+def list_buffer_schedule_route(
+    status_scope: str = Query(default="all", alias="status"),
+    channel_id: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=100),
+    actor: models.User = Depends(require_permission("marketing.manage")),
+    session: Session = Depends(get_db),
+) -> Any:
+    """Pull the authenticated user's live Buffer post schedule (upcoming, drafts, sent)."""
+    if status_scope not in ("all", "upcoming", "draft", "sent"):
+        status_scope = "all"
+
+    if not actor.buffer_api_key:
+        return {
+            "success": True,
+            "data": {
+                "connected": False,
+                "organization_name": None,
+                "publish_now_enabled": bool(get_config("BUFFER_ALLOW_PUBLISH_NOW", False)),
+                "channels": [],
+                "posts": [],
+                "fetched_at": None,
+            },
+        }
+
+    try:
+        api_key = buffer_service.get_user_buffer_api_key(actor)
+        result = buffer_service.list_schedule_posts(
+            api_key,
+            channel_id=(channel_id or "").strip() or None,
+            status_scope=status_scope,
+            limit=limit,
+        )
+    except buffer_service.BufferIntegrationError as exc:
+        return _error(str(exc), exc.status_code)
+
+    posts = result["posts"]
+    post_ids = [post["id"] for post in posts]
+    draft_lookup: dict[str, tuple[int, str]] = {}
+    if post_ids:
+        deliveries = (
+            session.execute(
+                sa.select(
+                    models.SocialPostBufferDelivery.buffer_post_id,
+                    models.SocialPostDraft.id,
+                    models.SocialPostDraft.title,
+                )
+                .join(
+                    models.SocialPostDraft,
+                    models.SocialPostDraft.id == models.SocialPostBufferDelivery.draft_id,
+                )
+                .where(
+                    models.SocialPostBufferDelivery.user_id == actor.id,
+                    models.SocialPostBufferDelivery.buffer_post_id.in_(post_ids),
+                )
+            )
+            .all()
+        )
+        for buf_id, d_id, d_title in deliveries:
+            if buf_id:
+                draft_lookup[str(buf_id)] = (int(d_id), str(d_title))
+
+    enriched_posts: list[dict[str, Any]] = []
+    for post in posts:
+        linked = draft_lookup.get(post["id"])
+        enriched_posts.append(
+            {
+                **post,
+                "local_draft_id": linked[0] if linked else None,
+                "local_draft_title": linked[1] if linked else None,
+            }
+        )
+
+    return {
+        "success": True,
+        "data": {
+            "connected": True,
+            "organization_name": result["organization_name"] or actor.buffer_organization_name,
+            "publish_now_enabled": bool(get_config("BUFFER_ALLOW_PUBLISH_NOW", False)),
+            "channels": result["channels"],
+            "posts": enriched_posts,
+            "fetched_at": datetime.now(UTC).isoformat(),
         },
     }
 

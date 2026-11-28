@@ -5,7 +5,8 @@
       <div>
         <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">Social Content</h2>
         <p class="m-0 mt-0.5 text-xs text-surface-500">
-          Draft Facebook &amp; Instagram campaigns with Google Gemini and queue them in Buffer.
+          Create Facebook &amp; Instagram campaigns with Google Gemini, queue safely in Buffer, and
+          review your live Buffer schedule.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -47,25 +48,25 @@
     >
       <div class="bg-surface-0 px-4 py-3">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-          Active Drafts
+          Local Drafts
         </div>
         <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
           {{ kpiCounts.draft + kpiCounts.ready }}
         </div>
         <div class="mt-0.5 text-xs tabular-nums text-surface-500">
-          {{ kpiCounts.draft }} draft · {{ kpiCounts.ready }} ready
+          {{ kpiCounts.draft }} draft · {{ kpiCounts.ready }} ready · {{ assets.length }} assets
         </div>
       </div>
 
       <div class="bg-surface-0 px-4 py-3">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-          Buffer Pipeline
+          Buffer Schedule
         </div>
         <div class="mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
-          {{ kpiCounts.scheduled }}
+          {{ bufferUpcomingCount }}
         </div>
         <div class="mt-0.5 text-xs tabular-nums text-surface-500">
-          {{ kpiCounts.published }} published · {{ assets.length }} assets
+          {{ bufferDraftCount }} Buffer drafts · {{ bufferSentCount }} sent
         </div>
       </div>
 
@@ -116,19 +117,62 @@
       </div>
     </section>
 
+    <!-- Interactive 4-Step Workflow Strip (makes how the module works immediately clear) -->
+    <nav
+      aria-label="Social content workflow steps"
+      class="grid grid-cols-1 gap-px overflow-hidden rounded-[2px] border border-surface-200 bg-surface-200 sm:grid-cols-2 lg:grid-cols-4"
+    >
+      <button
+        v-for="step in workflowSteps"
+        :key="step.key"
+        type="button"
+        class="flex cursor-pointer items-start gap-2.5 border-none px-3.5 py-2.5 text-left transition-colors"
+        :class="
+          activeTab === step.tab
+            ? 'bg-surface-50 text-surface-900'
+            : 'bg-surface-0 text-surface-700 hover:bg-surface-50'
+        "
+        @click="selectWorkflowStep(step.tab)"
+      >
+        <span
+          class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border text-[11px] font-semibold tabular-nums"
+          :class="
+            activeTab === step.tab
+              ? 'border-surface-900 bg-surface-900 text-surface-0'
+              : 'border-surface-300 bg-surface-50 text-surface-600'
+          "
+        >
+          {{ step.num }}
+        </span>
+        <span class="min-w-0">
+          <span class="block text-xs font-semibold text-surface-900">{{ step.title }}</span>
+          <span class="block text-[11px] leading-snug text-surface-500">{{ step.hint }}</span>
+        </span>
+      </button>
+    </nav>
+
     <Message v-if="pageError" severity="error" :closable="false">{{ pageError }}</Message>
 
-    <!-- 4-Tab Workspace -->
-    <Tabs v-model:value="activeTab">
+    <!-- 5-Tab Workspace -->
+    <Tabs v-model:value="activeTab" @update:value="onTabChange">
       <TabList>
         <Tab value="drafts"><i class="pi pi-list mr-2" />Post Queue</Tab>
+        <Tab value="schedule">
+          <i class="pi pi-calendar mr-2" />Buffer Schedule
+          <span
+            v-if="bufferUpcomingCount > 0"
+            class="ml-1.5 rounded-[2px] border border-surface-200 bg-surface-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-surface-700"
+          >
+            {{ bufferUpcomingCount }}
+          </span>
+        </Tab>
         <Tab value="studio"><i class="pi pi-sparkles mr-2" />Gemini Studio</Tab>
         <Tab value="assets"><i class="pi pi-images mr-2" />Asset Library</Tab>
         <Tab value="branding"><i class="pi pi-palette mr-2" />Brand Identity</Tab>
       </TabList>
 
       <TabPanels>
-        <!-- TAB 1: POST QUEUE & BUFFER LEDGER -->
+        <!-- TAB 1: POST QUEUE (LOCAL DRAFTS & BUFFER HANDOFF) -->
         <TabPanel value="drafts">
           <div class="flex flex-col gap-3 pt-3">
             <!-- Single-Row Filter Bar -->
@@ -181,7 +225,8 @@
                     <i class="pi pi-sparkles mb-2.5 block text-2xl text-surface-300" />
                     <p class="m-0 text-sm font-semibold text-surface-700">No posts in this view</p>
                     <p class="m-0 mt-1 text-xs text-surface-500">
-                      Open Gemini Studio to draft a campaign or import your Attempt 5 assets.
+                      Start in Gemini Studio to draft a post, or upload artwork in the Asset
+                      Library.
                     </p>
                     <Button
                       class="mt-3"
@@ -198,15 +243,21 @@
                     <button
                       v-if="data.asset"
                       type="button"
-                      class="block cursor-zoom-in rounded-[2px] border border-surface-200 bg-surface-50 p-0"
+                      class="group relative block cursor-zoom-in overflow-hidden rounded-[2px] border border-surface-200 bg-surface-50 p-0"
                       :aria-label="`Preview ${data.asset.original_filename}`"
-                      @click="openAssetPreview(data.asset)"
+                      title="Click to view full size"
+                      @click="openAssetLightbox(data.asset)"
                     >
                       <img
                         :src="socialAssetUrl(data.asset)"
                         :alt="data.asset.alt_text || data.asset.original_filename"
-                        class="block h-14 w-11 rounded-[2px] object-cover"
+                        class="block h-14 w-11 object-cover"
                       />
+                      <span
+                        class="pointer-events-none absolute inset-0 flex items-center justify-center bg-surface-900/40 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                      >
+                        <i class="pi pi-search-plus text-xs" />
+                      </span>
                     </button>
                     <div
                       v-else
@@ -254,7 +305,7 @@
                   </template>
                 </Column>
 
-                <Column header="Platforms" style="width: 150px">
+                <Column header="Platforms" style="width: 145px">
                   <template #body="{ data }">
                     <div class="flex flex-wrap gap-1">
                       <span
@@ -268,7 +319,7 @@
                   </template>
                 </Column>
 
-                <Column field="status" header="Status" style="width: 135px">
+                <Column field="status" header="Status" style="width: 120px">
                   <template #body="{ data }">
                     <span
                       class="inline-flex items-center gap-1.5 rounded-[2px] border px-1.5 py-0.5 text-[11px] font-semibold"
@@ -280,7 +331,7 @@
                   </template>
                 </Column>
 
-                <Column field="updated_at" header="Updated" style="width: 120px">
+                <Column field="updated_at" header="Updated" style="width: 110px">
                   <template #body="{ data }">
                     <span class="text-xs tabular-nums text-surface-500">
                       {{ formatDate(data.updated_at) }}
@@ -288,17 +339,30 @@
                   </template>
                 </Column>
 
-                <Column header="" style="width: 196px">
+                <Column header="Actions" style="width: 280px">
                   <template #body="{ data }">
-                    <div class="flex justify-end gap-0.5">
+                    <div class="flex flex-wrap items-center justify-end gap-1">
                       <Button
                         v-if="data.status !== 'published'"
+                        label="Buffer"
                         icon="pi pi-send"
-                        text
+                        severity="secondary"
+                        outlined
                         size="small"
-                        title="Send to Buffer"
+                        title="Send this draft to Buffer"
                         aria-label="Send to Buffer"
                         @click="openBufferDialog(data)"
+                      />
+                      <Button
+                        v-if="data.status !== 'published'"
+                        label="Edit"
+                        icon="pi pi-pencil"
+                        severity="secondary"
+                        text
+                        size="small"
+                        title="Edit in Gemini Studio"
+                        aria-label="Edit draft"
+                        @click="openEditInStudio(data)"
                       />
                       <Button
                         v-if="hasTrackedBufferPost(data)"
@@ -306,7 +370,7 @@
                         text
                         size="small"
                         :loading="syncingDraftId === data.id"
-                        title="Sync Buffer status"
+                        title="Sync status from Buffer"
                         aria-label="Sync Buffer status"
                         @click="syncDraftBufferStatus(data)"
                       />
@@ -315,18 +379,9 @@
                         icon="pi pi-check"
                         text
                         size="small"
-                        title="Record as published"
+                        title="Record as published manually"
                         aria-label="Record as published"
                         @click="openPublish(data)"
-                      />
-                      <Button
-                        v-if="data.status !== 'published'"
-                        icon="pi pi-pencil"
-                        text
-                        size="small"
-                        title="Edit in Studio"
-                        aria-label="Edit draft"
-                        @click="openEditInStudio(data)"
                       />
                       <Button
                         v-if="data.status !== 'published'"
@@ -346,7 +401,221 @@
           </div>
         </TabPanel>
 
-        <!-- TAB 2: GEMINI STUDIO (UNIFIED 2-COLUMN CAMPAIGN WORKBENCH) -->
+        <!-- TAB 2: LIVE BUFFER POST SCHEDULE -->
+        <TabPanel value="schedule">
+          <div class="flex flex-col gap-3 pt-3">
+            <!-- Schedule Filter & Refresh Bar -->
+            <section
+              class="flex flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-surface-200 bg-surface-0 px-3.5 py-2.5"
+            >
+              <div class="flex flex-wrap items-center gap-2.5">
+                <Select
+                  v-model="scheduleStatusFilter"
+                  :options="scheduleStatusOptions"
+                  option-label="label"
+                  option-value="value"
+                  aria-label="Filter Buffer schedule by status"
+                  class="w-48"
+                  size="small"
+                  @change="loadBufferSchedule"
+                />
+                <Select
+                  v-model="scheduleChannelFilter"
+                  :options="scheduleChannelOptions"
+                  option-label="label"
+                  option-value="value"
+                  aria-label="Filter Buffer schedule by channel"
+                  class="w-56"
+                  size="small"
+                  @change="loadBufferSchedule"
+                />
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span v-if="bufferSchedule.fetched_at" class="text-xs tabular-nums text-surface-500">
+                  Synced {{ formatTime(bufferSchedule.fetched_at) }}
+                </span>
+                <Button
+                  label="Refresh from Buffer"
+                  icon="pi pi-refresh"
+                  severity="secondary"
+                  outlined
+                  size="small"
+                  :loading="bufferScheduleLoading"
+                  @click="loadBufferSchedule"
+                />
+              </div>
+            </section>
+
+            <Message v-if="bufferScheduleError" severity="error" :closable="false">
+              {{ bufferScheduleError }}
+            </Message>
+
+            <!-- Disconnected State -->
+            <section
+              v-if="!bufferSchedule.connected && !bufferScheduleLoading"
+              class="rounded-[2px] border border-surface-200 bg-surface-0 px-6 py-10 text-center"
+            >
+              <i class="pi pi-calendar mb-2.5 block text-2xl text-surface-300" />
+              <p class="m-0 text-sm font-semibold text-surface-800">
+                Connect Buffer to view your live posting schedule
+              </p>
+              <p class="m-0 mx-auto mt-1 max-w-md text-xs text-surface-500">
+                Once your personal Buffer API key is connected in Account Settings, upcoming
+                scheduled posts, Buffer drafts, and recently published posts appear here
+                automatically.
+              </p>
+              <Button
+                class="mt-3"
+                label="Connect Buffer in Integrations"
+                icon="pi pi-link"
+                size="small"
+                @click="openIntegrationsSettings"
+              />
+            </section>
+
+            <!-- Loading State -->
+            <section
+              v-else-if="bufferScheduleLoading && bufferSchedule.posts.length === 0"
+              class="rounded-[2px] border border-surface-200 bg-surface-0 px-6 py-10 text-center text-xs text-surface-500"
+            >
+              <i class="pi pi-spin pi-spinner mb-2 block text-xl text-surface-400" />
+              Loading scheduled posts from Buffer...
+            </section>
+
+            <!-- Empty Schedule State -->
+            <section
+              v-else-if="scheduleGroups.length === 0"
+              class="rounded-[2px] border border-surface-200 bg-surface-0 px-6 py-10 text-center"
+            >
+              <i class="pi pi-calendar-times mb-2.5 block text-2xl text-surface-300" />
+              <p class="m-0 text-sm font-semibold text-surface-800">
+                No Buffer posts match this filter
+              </p>
+              <p class="m-0 mt-1 text-xs text-surface-500">
+                Create a post in Gemini Studio and send it to Buffer as a draft, queue item, or
+                scheduled post.
+              </p>
+              <Button
+                class="mt-3"
+                label="Create Post in Gemini Studio"
+                icon="pi pi-sparkles"
+                size="small"
+                @click="openNewInStudio"
+              />
+            </section>
+
+            <!-- Date-Grouped Schedule Timeline -->
+            <div v-else class="flex flex-col gap-3">
+              <section
+                v-for="group in scheduleGroups"
+                :key="group.key"
+                class="overflow-hidden rounded-[2px] border border-surface-200 bg-surface-0"
+              >
+                <div
+                  class="flex items-center justify-between border-b border-surface-200 bg-surface-50 px-4 py-2"
+                >
+                  <h3
+                    class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-600"
+                  >
+                    {{ group.label }}
+                  </h3>
+                  <span class="text-[11px] font-semibold tabular-nums text-surface-500">
+                    {{ group.posts.length }} post{{ group.posts.length === 1 ? "" : "s" }}
+                  </span>
+                </div>
+
+                <div class="divide-y divide-surface-100">
+                  <article
+                    v-for="post in group.posts"
+                    :key="post.id"
+                    class="flex flex-col gap-3 p-3.5 transition-colors hover:bg-surface-50 sm:flex-row sm:items-start"
+                  >
+                    <!-- Left Time & Channel Column -->
+                    <div class="flex shrink-0 flex-row items-center gap-2 sm:w-44 sm:flex-col sm:items-start">
+                      <div class="text-xs font-semibold tabular-nums text-surface-900">
+                        {{ formatScheduleSlot(post) }}
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span
+                          class="inline-flex items-center gap-1.5 rounded-[2px] border px-1.5 py-0.5 text-[11px] font-semibold"
+                          :class="deliveryBadgeClass(post.status)"
+                        >
+                          <span
+                            class="h-1.5 w-1.5 shrink-0"
+                            :class="deliveryDotClass(post.status)"
+                          />
+                          {{ bufferStatusText(post.status) }}
+                        </span>
+                      </div>
+                      <div class="text-[11px] text-surface-500">
+                        {{ post.service === "instagram" ? "Instagram" : "Facebook" }} ·
+                        <span class="font-medium text-surface-700">{{ post.channel_name }}</span>
+                      </div>
+                    </div>
+
+                    <!-- Center Content + Clickable Images -->
+                    <div class="min-w-0 flex-1">
+                      <p
+                        class="m-0 whitespace-pre-line text-sm leading-relaxed text-surface-800"
+                      >
+                        {{ post.text || "No caption text" }}
+                      </p>
+
+                      <!-- Click-to-Pop Media Thumbnails -->
+                      <div v-if="post.assets.length" class="mt-2.5 flex flex-wrap gap-2">
+                        <button
+                          v-for="(asset, idx) in post.assets"
+                          :key="`${post.id}-asset-${idx}`"
+                          type="button"
+                          class="group relative block cursor-zoom-in overflow-hidden rounded-[2px] border border-surface-200 bg-surface-50 p-0"
+                          :aria-label="`Expand Buffer post image ${idx + 1}`"
+                          title="Click to view full size"
+                          @click="openBufferAssetLightbox(asset, post)"
+                        >
+                          <img
+                            :src="asset.thumbnail_url"
+                            :alt="asset.alt_text || `${post.channel_name} post image`"
+                            class="block h-24 w-24 object-cover"
+                          />
+                          <span
+                            class="pointer-events-none absolute inset-0 flex items-center justify-center bg-surface-900/45 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                          >
+                            <i class="pi pi-search-plus text-sm" />
+                          </span>
+                        </button>
+                      </div>
+
+                      <!-- Metadata Links -->
+                      <div class="mt-2 flex flex-wrap items-center gap-3 text-xs">
+                        <button
+                          v-if="post.local_draft_id"
+                          type="button"
+                          class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
+                          @click="openDraftById(post.local_draft_id)"
+                        >
+                          <i class="pi pi-file-edit mr-1 text-[11px]" />
+                          Linked draft: {{ post.local_draft_title }}
+                        </button>
+                        <a
+                          v-if="post.external_link"
+                          :href="post.external_link"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1 font-semibold text-emerald-700 no-underline hover:underline"
+                        >
+                          View live post <i class="pi pi-external-link text-[10px]" />
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              </section>
+            </div>
+          </div>
+        </TabPanel>
+
+        <!-- TAB 3: GEMINI STUDIO (UNIFIED 2-COLUMN CAMPAIGN WORKBENCH) -->
         <TabPanel value="studio">
           <div class="grid items-start gap-4 pt-3 xl:grid-cols-[minmax(0,1fr)_360px]">
             <!-- Left Column: Copy Assistant + Editor + Artwork -->
@@ -385,7 +654,7 @@
                       for="gemini-campaign-brief"
                       class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                     >
-                      Campaign brief
+                      What should this post cover?
                     </label>
                     <Textarea
                       id="gemini-campaign-brief"
@@ -466,7 +735,7 @@
 
                   <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span class="text-xs text-surface-500">
-                      Fills title &amp; caption below for review—nothing is saved or posted
+                      Fills title &amp; caption below for your review—nothing saves or posts
                       automatically.
                     </span>
                     <Button
@@ -564,7 +833,11 @@
                     class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
                     @click="inlineImageOpen = !inlineImageOpen"
                   >
-                    {{ inlineImageOpen ? "Hide Gemini image generator" : "+ Generate image with Gemini" }}
+                    {{
+                      inlineImageOpen
+                        ? "Hide Gemini image generator"
+                        : "+ Generate image with Gemini"
+                    }}
                   </button>
                 </div>
 
@@ -598,28 +871,41 @@
                     />
                   </div>
 
-                  <!-- Compact Recent Asset Picker Strip -->
+                  <!-- Compact Recent Asset Picker Strip (click to select, corner zoom to pop full size) -->
                   <div v-if="recentAssets.length" class="flex flex-wrap gap-2">
-                    <button
+                    <div
                       v-for="asset in recentAssets"
                       :key="asset.id"
-                      type="button"
-                      class="group relative h-16 w-14 cursor-pointer overflow-hidden rounded-[2px] border bg-surface-50 p-0 transition-colors"
+                      class="group relative h-20 w-16 overflow-hidden rounded-[2px] border bg-surface-50 transition-colors"
                       :class="
                         form.asset_id === asset.id
                           ? 'border-surface-900 ring-1 ring-surface-900'
                           : 'border-surface-200 hover:border-surface-400'
                       "
-                      :title="asset.original_filename"
-                      :aria-label="`Attach ${asset.original_filename}`"
-                      @click="form.asset_id = form.asset_id === asset.id ? null : asset.id"
                     >
-                      <img
-                        :src="socialAssetUrl(asset)"
-                        :alt="asset.alt_text || asset.original_filename"
-                        class="h-full w-full object-cover"
-                      />
-                    </button>
+                      <button
+                        type="button"
+                        class="block h-full w-full cursor-pointer border-0 bg-transparent p-0"
+                        :title="`Select ${asset.original_filename}`"
+                        :aria-label="`Attach ${asset.original_filename}`"
+                        @click="selectAsset(asset.id)"
+                      >
+                        <img
+                          :src="socialAssetUrl(asset)"
+                          :alt="asset.alt_text || asset.original_filename"
+                          class="h-full w-full object-cover"
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        class="absolute right-0.5 bottom-0.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-[2px] border-0 bg-surface-900/75 text-white opacity-85 transition-opacity hover:opacity-100"
+                        :aria-label="`Expand ${asset.original_filename} full size`"
+                        title="View full size"
+                        @click.stop="openAssetLightbox(asset)"
+                      >
+                        <i class="pi pi-search-plus text-[10px]" />
+                      </button>
+                    </div>
                   </div>
 
                   <!-- Inline Gemini Image Generator -->
@@ -684,10 +970,15 @@
                       v-if="inlineGeneratedImage"
                       class="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800"
                     >
-                      <span>
+                      <button
+                        type="button"
+                        class="cursor-zoom-in border-none bg-transparent p-0 text-left text-xs font-semibold text-emerald-800 hover:underline"
+                        @click="popLivePreviewImage"
+                      >
+                        <i class="pi pi-search-plus mr-1 text-[11px]" />
                         Preview ready ({{ inlineGeneratedImage.width }} ×
-                        {{ inlineGeneratedImage.height }} px) — visible in Live Preview on the right.
-                      </span>
+                        {{ inlineGeneratedImage.height }} px) — click to view full size
+                      </button>
                       <Button
                         label="Save & Attach Image"
                         icon="pi pi-check"
@@ -784,7 +1075,9 @@
                     </div>
                     <div class="min-w-0">
                       <p class="m-0 truncate text-xs font-semibold text-surface-900">
-                        {{ brandProfile.business_name || brandProfile.broker_name || "Your Brokerage" }}
+                        {{
+                          brandProfile.business_name || brandProfile.broker_name || "Your Brokerage"
+                        }}
                       </p>
                       <p class="m-0 text-[11px] text-surface-400">
                         {{ previewPlatform === "instagram" ? "Instagram Feed" : "Facebook Page" }} ·
@@ -797,18 +1090,38 @@
                     v-if="previewPlatform === 'facebook'"
                     class="m-0 mb-3 whitespace-pre-line text-xs leading-relaxed text-surface-800"
                   >
-                    {{ form.caption || "Your post caption will appear here as you write or generate with Gemini." }}
+                    {{
+                      form.caption ||
+                      "Your post caption will appear here as you write or generate with Gemini."
+                    }}
                   </p>
 
                   <div
                     class="overflow-hidden rounded-[2px] border border-surface-200 bg-surface-50"
                   >
-                    <img
+                    <button
                       v-if="livePreviewImageSrc"
-                      :src="livePreviewImageSrc"
-                      :alt="selectedAsset?.alt_text || selectedAsset?.original_filename || 'Campaign artwork preview'"
-                      class="block max-h-80 w-full object-contain"
-                    />
+                      type="button"
+                      class="group relative block w-full cursor-zoom-in border-0 bg-transparent p-0"
+                      aria-label="Expand live preview artwork full size"
+                      title="Click to view full size"
+                      @click="popLivePreviewImage"
+                    >
+                      <img
+                        :src="livePreviewImageSrc"
+                        :alt="
+                          selectedAsset?.alt_text ||
+                          selectedAsset?.original_filename ||
+                          'Campaign artwork preview'
+                        "
+                        class="block max-h-80 w-full object-contain"
+                      />
+                      <span
+                        class="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-[2px] bg-surface-900/75 px-2 py-0.5 text-[11px] font-medium text-white opacity-90 transition-opacity group-hover:opacity-100"
+                      >
+                        <i class="pi pi-search-plus text-[10px]" /> Full size
+                      </span>
+                    </button>
                     <div
                       v-else
                       class="flex aspect-[4/3] flex-col items-center justify-center gap-1.5 p-4 text-center text-surface-400"
@@ -875,7 +1188,7 @@
           </div>
         </TabPanel>
 
-        <!-- TAB 3: ASSET LIBRARY -->
+        <!-- TAB 4: ASSET LIBRARY -->
         <TabPanel value="assets">
           <div class="flex flex-col gap-3 pt-3">
             <section
@@ -886,7 +1199,10 @@
                   for="social-asset-alt"
                   class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
                 >
-                  Image description <span class="font-normal normal-case text-surface-400">(optional, applied on upload)</span>
+                  Image description
+                  <span class="font-normal normal-case text-surface-400">
+                    (optional, applied on upload)
+                  </span>
                 </label>
                 <InputText
                   id="social-asset-alt"
@@ -950,16 +1266,21 @@
                   <template #body="{ data }">
                     <button
                       type="button"
-                      class="block cursor-zoom-in rounded-[2px] border border-surface-200 bg-surface-50 p-0"
+                      class="group relative block cursor-zoom-in overflow-hidden rounded-[2px] border border-surface-200 bg-surface-50 p-0"
                       :aria-label="`Expand ${data.original_filename}`"
-                      title="Expand preview"
-                      @click="openAssetPreview(data)"
+                      title="Click to view full size"
+                      @click="openAssetLightbox(data)"
                     >
                       <img
                         :src="socialAssetUrl(data)"
                         :alt="data.alt_text || data.original_filename"
-                        class="block h-20 w-16 rounded-[2px] object-contain"
+                        class="block h-20 w-16 object-contain"
                       />
+                      <span
+                        class="pointer-events-none absolute inset-0 flex items-center justify-center bg-surface-900/40 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                      >
+                        <i class="pi pi-search-plus text-xs" />
+                      </span>
                     </button>
                   </template>
                 </Column>
@@ -985,16 +1306,16 @@
                     </span>
                   </template>
                 </Column>
-                <Column header="" style="width: 150px">
+                <Column header="" style="width: 160px">
                   <template #body="{ data }">
                     <div class="flex justify-end gap-1">
                       <Button
-                        label="Use"
+                        label="Use in Studio"
                         icon="pi pi-arrow-right"
                         severity="secondary"
                         text
                         size="small"
-                        title="Use in Gemini Studio"
+                        title="Attach in Gemini Studio"
                         @click="useAssetInStudio(data)"
                       />
                       <Button
@@ -1014,35 +1335,15 @@
           </div>
         </TabPanel>
 
-        <!-- TAB 4: BRAND IDENTITY & STANDALONE GENERATOR -->
+        <!-- TAB 5: BRAND IDENTITY & STANDALONE GENERATOR -->
         <TabPanel value="branding">
           <SocialCreativeStudio :assets="assets" @saved="onStudioSaved" />
         </TabPanel>
       </TabPanels>
     </Tabs>
 
-    <!-- Expanded Asset Preview Dialog -->
-    <Dialog
-      v-model:visible="assetPreviewVisible"
-      :header="previewAsset?.original_filename ?? 'Asset Preview'"
-      :style="{ width: 'min(96vw, 960px)' }"
-      modal
-    >
-      <div v-if="previewAsset" class="flex flex-col gap-3">
-        <div class="flex max-h-[78vh] items-center justify-center rounded-[2px] bg-surface-50 p-2">
-          <img
-            :src="socialAssetUrl(previewAsset)"
-            :alt="previewAsset.alt_text || previewAsset.original_filename"
-            class="social-content-asset-expanded max-h-[72vh] max-w-full object-contain"
-          />
-        </div>
-        <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs tabular-nums text-surface-700">
-          <span>{{ previewAsset.width }} × {{ previewAsset.height }} px</span>
-          <span>{{ formatBytes(previewAsset.size_bytes) }}</span>
-          <span>{{ previewAsset.alt_text || "No image description" }}</span>
-        </div>
-      </div>
-    </Dialog>
+    <!-- Universal Full-Size Image Lightbox -->
+    <SocialImageLightbox v-model:visible="lightboxVisible" :image="lightboxImage" />
 
     <!-- Send Draft to Buffer Dialog -->
     <Dialog
@@ -1052,17 +1353,30 @@
       modal
     >
       <div class="flex flex-col gap-4 pt-1">
-        <!-- Draft Context Strip -->
+        <!-- Draft Context Strip (clickable thumbnail pops full size) -->
         <div
           v-if="bufferTargetDraft"
           class="flex items-start gap-3 rounded-[2px] border border-surface-200 bg-surface-50 p-2.5"
         >
-          <img
+          <button
             v-if="bufferTargetDraft.asset"
-            :src="socialAssetUrl(bufferTargetDraft.asset)"
-            :alt="bufferTargetDraft.asset.alt_text || bufferTargetDraft.asset.original_filename"
-            class="h-14 w-11 shrink-0 rounded-[2px] border border-surface-200 object-cover"
-          />
+            type="button"
+            class="group relative block shrink-0 cursor-zoom-in overflow-hidden rounded-[2px] border border-surface-200 bg-surface-0 p-0"
+            :aria-label="`Expand ${bufferTargetDraft.asset.original_filename}`"
+            title="Click to view full size"
+            @click="openAssetLightbox(bufferTargetDraft.asset)"
+          >
+            <img
+              :src="socialAssetUrl(bufferTargetDraft.asset)"
+              :alt="bufferTargetDraft.asset.alt_text || bufferTargetDraft.asset.original_filename"
+              class="block h-14 w-11 object-cover"
+            />
+            <span
+              class="pointer-events-none absolute inset-0 flex items-center justify-center bg-surface-900/40 text-white opacity-0 transition-opacity group-hover:opacity-100"
+            >
+              <i class="pi pi-search-plus text-[10px]" />
+            </span>
+          </button>
           <div class="min-w-0">
             <p class="m-0 text-sm font-semibold text-surface-900">{{ bufferTargetDraft.title }}</p>
             <p class="m-0 mt-0.5 line-clamp-2 text-xs text-surface-600">
@@ -1175,7 +1489,13 @@
         </template>
       </div>
       <template #footer>
-        <Button label="Cancel" severity="secondary" text size="small" @click="bufferVisible = false" />
+        <Button
+          label="Cancel"
+          severity="secondary"
+          text
+          size="small"
+          @click="bufferVisible = false"
+        />
         <Button
           v-if="bufferMeta.connected && bufferMeta.channels.length > 0"
           label="Send to Buffer"
@@ -1210,11 +1530,22 @@
           >
             Published post link (optional)
           </label>
-          <InputText id="published-url" v-model="publishedUrl" class="w-full" placeholder="https://..." />
+          <InputText
+            id="published-url"
+            v-model="publishedUrl"
+            class="w-full"
+            placeholder="https://..."
+          />
         </div>
       </div>
       <template #footer>
-        <Button label="Cancel" severity="secondary" text size="small" @click="publishVisible = false" />
+        <Button
+          label="Cancel"
+          severity="secondary"
+          text
+          size="small"
+          @click="publishVisible = false"
+        />
         <Button
           label="Record Published"
           icon="pi pi-check"
@@ -1247,6 +1578,7 @@ import TabPanels from "primevue/tabpanels";
 import Tabs from "primevue/tabs";
 import Textarea from "primevue/textarea";
 import SocialCreativeStudio from "./SocialCreativeStudio.vue";
+import SocialImageLightbox, { type LightboxImage } from "./SocialImageLightbox.vue";
 import {
   socialContentApi,
   socialAssetUrl,
@@ -1255,6 +1587,9 @@ import {
   type SocialBrandProfile,
   type SocialBufferChannelsData,
   type SocialBufferDelivery,
+  type SocialBufferPostAsset,
+  type SocialBufferScheduleData,
+  type SocialBufferSchedulePost,
   type SocialContentAsset,
   type SocialPlatform,
   type SocialPostDraft,
@@ -1283,12 +1618,14 @@ const pageError = ref("");
 const assetError = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
 const uploadAltText = ref("");
-const assetPreviewVisible = ref(false);
-const previewAsset = ref<SocialContentAsset | null>(null);
 const publishVisible = ref(false);
 const editingId = ref<number | null>(null);
 const publishingDraft = ref<SocialPostDraft | null>(null);
 const publishedUrl = ref("");
+
+// Universal full-size image lightbox state
+const lightboxVisible = ref(false);
+const lightboxImage = ref<LightboxImage | null>(null);
 
 // Integration metadata for KPI strip & setup banner
 const integrationsLoaded = ref(false);
@@ -1318,6 +1655,20 @@ const brandProfile = reactive<SocialBrandProfile>({
   guidelines: "",
   logo_asset_id: null,
 });
+
+// Live Buffer Schedule state
+const bufferSchedule = ref<SocialBufferScheduleData>({
+  connected: false,
+  organization_name: null,
+  publish_now_enabled: false,
+  channels: [],
+  posts: [],
+  fetched_at: null,
+});
+const bufferScheduleLoading = ref(false);
+const bufferScheduleError = ref("");
+const scheduleStatusFilter = ref<"all" | "upcoming" | "draft" | "sent">("all");
+const scheduleChannelFilter = ref<string>("all");
 
 // Buffer dialog state
 const bufferChannelsLoading = ref(false);
@@ -1363,12 +1714,49 @@ const inlineImageSaving = ref(false);
 const inlineImageError = ref("");
 const inlineGeneratedImage = ref<GeneratedSocialImage | null>(null);
 
+const workflowSteps = [
+  {
+    key: "create",
+    num: "1",
+    tab: "studio",
+    title: "Draft with Gemini",
+    hint: "Generate & edit copy and branded artwork",
+  },
+  {
+    key: "assets",
+    num: "2",
+    tab: "assets",
+    title: "Manage Artwork",
+    hint: "Upload, preview full size, or pick saved assets",
+  },
+  {
+    key: "queue",
+    num: "3",
+    tab: "drafts",
+    title: "Send to Buffer",
+    hint: "Queue safely as Buffer draft or scheduled post",
+  },
+  {
+    key: "schedule",
+    num: "4",
+    tab: "schedule",
+    title: "Buffer Schedule",
+    hint: "View live upcoming, draft, and sent Buffer posts",
+  },
+] as const;
+
 const statusOptions = [
   { label: "All statuses", value: "all" },
   { label: "Draft", value: "draft" },
   { label: "Ready to post", value: "ready" },
   { label: "Scheduled / Queued", value: "scheduled" },
   { label: "Published", value: "published" },
+];
+const scheduleStatusOptions = [
+  { label: "All Buffer posts", value: "all" },
+  { label: "Upcoming (Queued / Scheduled)", value: "upcoming" },
+  { label: "Buffer Drafts", value: "draft" },
+  { label: "Recently Published", value: "sent" },
 ];
 const workflowOptions = [
   { label: "Draft", value: "draft" },
@@ -1395,6 +1783,14 @@ const inlineImageFormatOptions = [
   { label: "Square (1:1)", value: "square" },
 ];
 
+const scheduleChannelOptions = computed(() => [
+  { label: "All channels", value: "all" },
+  ...bufferMeta.value.channels.map((ch) => ({
+    label: `${ch.service === "instagram" ? "Instagram" : "Facebook"}: ${ch.name}`,
+    value: ch.id,
+  })),
+]);
+
 const filteredDrafts = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   if (!q) return drafts.value;
@@ -1410,6 +1806,63 @@ const kpiCounts = computed(() => {
     if (item.status in counts) counts[item.status as keyof typeof counts] += 1;
   }
   return counts;
+});
+
+const bufferUpcomingCount = computed(
+  () =>
+    bufferSchedule.value.posts.filter(
+      (p) => p.status === "scheduled" || p.status === "queued",
+    ).length,
+);
+const bufferDraftCount = computed(
+  () => bufferSchedule.value.posts.filter((p) => p.status === "draft").length,
+);
+const bufferSentCount = computed(
+  () => bufferSchedule.value.posts.filter((p) => p.status === "sent").length,
+);
+
+const scheduleGroups = computed(() => {
+  const groups = new Map<string, { key: string; label: string; posts: SocialBufferSchedulePost[] }>();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  for (const post of bufferSchedule.value.posts) {
+    let key: string;
+    let label: string;
+    if (post.status === "draft") {
+      key = "drafts";
+      label = "Buffer Drafts (Unscheduled)";
+    } else if (post.status === "sent") {
+      key = "sent";
+      label = "Recently Published";
+    } else if (post.due_at) {
+      const dt = new Date(post.due_at);
+      const dayStart = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      key = `day-${dayStart.toISOString().slice(0, 10)}`;
+      if (dayStart.getTime() === today.getTime()) {
+        label = `Today · ${dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}`;
+      } else if (dayStart.getTime() === tomorrow.getTime()) {
+        label = `Tomorrow · ${dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}`;
+      } else {
+        label = dt.toLocaleDateString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          year: dt.getFullYear() !== today.getFullYear() ? "numeric" : undefined,
+        });
+      }
+    } else {
+      key = "queued-unassigned";
+      label = "Buffer Queue (Next Available Slot)";
+    }
+
+    const existing = groups.get(key);
+    if (existing) existing.posts.push(post);
+    else groups.set(key, { key, label, posts: [post] });
+  }
+  return Array.from(groups.values());
 });
 
 const showIntegrationBanner = computed(
@@ -1473,6 +1926,17 @@ function statusLabel(status: SocialPostStatus): string {
     }[status] ?? status
   );
 }
+function bufferStatusText(status: string): string {
+  return (
+    {
+      draft: "Buffer Draft",
+      queued: "Queued",
+      scheduled: "Scheduled",
+      sent: "Published",
+      error: "Error",
+    }[status] ?? status
+  );
+}
 function statusBadgeClass(status: SocialPostStatus): string {
   return (
     {
@@ -1495,14 +1959,7 @@ function statusDotClass(status: SocialPostStatus): string {
 }
 function deliveryLabel(delivery: SocialBufferDelivery): string {
   const platform = delivery.service === "instagram" ? "IG" : "FB";
-  const statusMap: Record<string, string> = {
-    draft: "Buffer Draft",
-    queued: "Queued",
-    scheduled: "Scheduled",
-    sent: "Published",
-    error: "Error",
-  };
-  return `${platform} · ${statusMap[delivery.status] ?? delivery.status}`;
+  return `${platform} · ${bufferStatusText(delivery.status)}`;
 }
 function deliveryBadgeClass(status: string): string {
   return (
@@ -1532,11 +1989,76 @@ function hasTrackedBufferPost(draft: SocialPostDraft): boolean {
 function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleDateString() : "—";
 }
+function formatTime(value: string | null) {
+  return value
+    ? new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : "";
+}
+function formatScheduleSlot(post: SocialBufferSchedulePost): string {
+  const ts = post.status === "sent" ? post.sent_at || post.due_at : post.due_at;
+  if (!ts) return post.status === "draft" ? "Not scheduled" : "Next queue slot";
+  const dt = new Date(ts);
+  if (post.status === "sent") {
+    return dt.toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  }
+  return dt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
 function formatBytes(bytes: number) {
   return bytes >= 1024 * 1024
     ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
+
+// Universal Lightbox helpers
+function openLightbox(image: LightboxImage) {
+  lightboxImage.value = image;
+  lightboxVisible.value = true;
+}
+function openAssetLightbox(asset: SocialContentAsset) {
+  openLightbox({
+    src: socialAssetUrl(asset),
+    title: asset.original_filename,
+    alt: asset.alt_text || asset.original_filename,
+    width: asset.width,
+    height: asset.height,
+    sizeBytes: asset.size_bytes,
+    subtitle: asset.alt_text || "No image description",
+    downloadName: asset.original_filename,
+  });
+}
+function openBufferAssetLightbox(asset: SocialBufferPostAsset, post: SocialBufferSchedulePost) {
+  openLightbox({
+    src: asset.full_url || asset.thumbnail_url,
+    title: `${post.channel_name} · ${bufferStatusText(post.status)}`,
+    alt: asset.alt_text || post.text.slice(0, 120) || "Buffer post artwork",
+    width: asset.width,
+    height: asset.height,
+    subtitle: asset.alt_text || post.text.slice(0, 140),
+  });
+}
+function popLivePreviewImage() {
+  if (inlineGeneratedImage.value) {
+    openLightbox({
+      src: `data:image/png;base64,${inlineGeneratedImage.value.image_base64}`,
+      title: "Gemini Generated Preview",
+      alt: inlineImagePrompt.value.trim() || "Generated campaign preview",
+      width: inlineGeneratedImage.value.width,
+      height: inlineGeneratedImage.value.height,
+      subtitle: inlineImagePrompt.value.trim() || "Unsaved preview",
+      downloadName: "gemini-preview.png",
+    });
+    return;
+  }
+  if (selectedAsset.value) {
+    openAssetLightbox(selectedAsset.value);
+  }
+}
+
 function clearFilters() {
   searchQuery.value = "";
   if (statusFilter.value !== "all") {
@@ -1548,9 +2070,20 @@ function openIntegrationsSettings() {
   bufferVisible.value = false;
   void router?.push({ path: "/account-settings", query: { tab: "integrations" } });
 }
-function openAssetPreview(asset: SocialContentAsset) {
-  previewAsset.value = asset;
-  assetPreviewVisible.value = true;
+function selectWorkflowStep(tab: string) {
+  activeTab.value = tab;
+  if (tab === "schedule" && bufferMeta.value.connected && !bufferSchedule.value.fetched_at) {
+    void loadBufferSchedule();
+  }
+}
+function onTabChange(value: string | number) {
+  if (value === "schedule" && bufferMeta.value.connected && !bufferSchedule.value.fetched_at) {
+    void loadBufferSchedule();
+  }
+}
+function selectAsset(assetId: number) {
+  inlineGeneratedImage.value = null;
+  form.asset_id = form.asset_id === assetId ? null : assetId;
 }
 
 async function loadDrafts() {
@@ -1587,6 +2120,29 @@ async function loadBufferChannels() {
     // non-fatal
   } finally {
     bufferChannelsLoading.value = false;
+  }
+}
+async function loadBufferSchedule() {
+  bufferScheduleLoading.value = true;
+  bufferScheduleError.value = "";
+  try {
+    const data = await socialContentApi.getBufferSchedule({
+      status: scheduleStatusFilter.value,
+      channel_id: scheduleChannelFilter.value === "all" ? null : scheduleChannelFilter.value,
+    });
+    bufferSchedule.value = data;
+    if (data.connected) {
+      bufferMeta.value = {
+        connected: data.connected,
+        organization_name: data.organization_name,
+        publish_now_enabled: data.publish_now_enabled,
+        channels: data.channels,
+      };
+    }
+  } catch (error) {
+    bufferScheduleError.value = apiMessage(error, "Could not load your Buffer post schedule.");
+  } finally {
+    bufferScheduleLoading.value = false;
   }
 }
 async function loadGeminiStatus() {
@@ -1637,6 +2193,15 @@ function openEditInStudio(draft: SocialPostDraft) {
   previewPlatform.value = draft.platforms[0] ?? "facebook";
   inlineGeneratedImage.value = null;
   activeTab.value = "studio";
+}
+
+function openDraftById(draftId: number) {
+  const found = drafts.value.find((item) => item.id === draftId);
+  if (found) {
+    openEditInStudio(found);
+  } else {
+    activeTab.value = "drafts";
+  }
 }
 
 function useAssetInStudio(asset: SocialContentAsset) {
@@ -1820,16 +2385,16 @@ async function submitSendToBuffer() {
       due_at: dueAtIso,
     });
     bufferVisible.value = false;
-    activeTab.value = "drafts";
     toast.add({
       severity: result.errors.length ? "warn" : "success",
       summary: "Sent to Buffer",
       detail: result.errors.length
         ? `Sent with warnings: ${result.errors.join("; ")}`
-        : "Your post has been sent to Buffer.",
+        : "Your post has been sent to Buffer and added to your schedule.",
       life: 4500,
     });
-    await loadDrafts();
+    await Promise.all([loadDrafts(), loadBufferSchedule()]);
+    activeTab.value = "schedule";
   } catch (error) {
     bufferDialogError.value = apiMessage(error, "Could not send this post to Buffer.");
   } finally {
@@ -1842,7 +2407,7 @@ async function syncDraftBufferStatus(draft: SocialPostDraft) {
   pageError.value = "";
   try {
     await socialContentApi.syncBufferStatus(draft.id);
-    await loadDrafts();
+    await Promise.all([loadDrafts(), loadBufferSchedule()]);
     toast.add({
       severity: "success",
       summary: "Buffer status synced",
@@ -1930,5 +2495,8 @@ onMounted(async () => {
     loadBrandingSummary(),
   ]);
   integrationsLoaded.value = true;
+  if (bufferMeta.value.connected) {
+    void loadBufferSchedule();
+  }
 });
 </script>

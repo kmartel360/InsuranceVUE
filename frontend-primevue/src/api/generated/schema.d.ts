@@ -4179,6 +4179,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/social-content/buffer/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Buffer Schedule Route
+         * @description Pull the authenticated user's live Buffer post schedule (upcoming, drafts, sent).
+         */
+        get: operations["list_buffer_schedule_route_api_social_content_buffer_schedule_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/social-content/drafts": {
         parameters: {
             query?: never;
@@ -11575,6 +11595,77 @@ export interface components {
             status: string;
             /** Updated At */
             updated_at: string | null;
+        };
+        /** SocialBufferPostAsset */
+        SocialBufferPostAsset: {
+            /** Alt Text */
+            alt_text?: string | null;
+            /** Full Url */
+            full_url: string;
+            /** Height */
+            height?: number | null;
+            /** Mime Type */
+            mime_type?: string | null;
+            /** Thumbnail Url */
+            thumbnail_url: string;
+            /** Width */
+            width?: number | null;
+        };
+        /** SocialBufferScheduleData */
+        SocialBufferScheduleData: {
+            /** Channels */
+            channels?: components["schemas"]["SocialBufferChannelItem"][];
+            /** Connected */
+            connected: boolean;
+            /** Fetched At */
+            fetched_at?: string | null;
+            /** Organization Name */
+            organization_name?: string | null;
+            /** Posts */
+            posts?: components["schemas"]["SocialBufferSchedulePost"][];
+            /**
+             * Publish Now Enabled
+             * @default false
+             */
+            publish_now_enabled: boolean;
+        };
+        /** SocialBufferScheduleEnvelope */
+        SocialBufferScheduleEnvelope: {
+            data: components["schemas"]["SocialBufferScheduleData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** SocialBufferSchedulePost */
+        SocialBufferSchedulePost: {
+            /** Assets */
+            assets?: components["schemas"]["SocialBufferPostAsset"][];
+            /** Channel Id */
+            channel_id: string;
+            /** Channel Name */
+            channel_name: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Due At */
+            due_at?: string | null;
+            /** External Link */
+            external_link?: string | null;
+            /** Id */
+            id: string;
+            /** Local Draft Id */
+            local_draft_id?: number | null;
+            /** Local Draft Title */
+            local_draft_title?: string | null;
+            /** Sent At */
+            sent_at?: string | null;
+            /** Service */
+            service: string;
+            /** Status */
+            status: string;
+            /** Text */
+            text: string;
         };
         /** SocialCampaignCopyData */
         SocialCampaignCopyData: {
@@ -22835,6 +22926,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SocialBufferChannelsEnvelope"];
+                };
+            };
+        };
+    };
+    list_buffer_schedule_route_api_social_content_buffer_schedule_get: {
+        parameters: {
+            query?: {
+                status?: string;
+                channel_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialBufferScheduleEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

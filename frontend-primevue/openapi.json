@@ -23282,6 +23282,250 @@
         "title": "SocialBufferDeliveryResponse",
         "type": "object"
       },
+      "SocialBufferPostAsset": {
+        "properties": {
+          "alt_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt Text"
+          },
+          "full_url": {
+            "title": "Full Url",
+            "type": "string"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          },
+          "thumbnail_url": {
+            "title": "Thumbnail Url",
+            "type": "string"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "thumbnail_url",
+          "full_url"
+        ],
+        "title": "SocialBufferPostAsset",
+        "type": "object"
+      },
+      "SocialBufferScheduleData": {
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/SocialBufferChannelItem"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/SocialBufferSchedulePost"
+            },
+            "title": "Posts",
+            "type": "array"
+          },
+          "publish_now_enabled": {
+            "default": false,
+            "title": "Publish Now Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connected"
+        ],
+        "title": "SocialBufferScheduleData",
+        "type": "object"
+      },
+      "SocialBufferScheduleEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SocialBufferScheduleData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "SocialBufferScheduleEnvelope",
+        "type": "object"
+      },
+      "SocialBufferSchedulePost": {
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/SocialBufferPostAsset"
+            },
+            "title": "Assets",
+            "type": "array"
+          },
+          "channel_id": {
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "channel_name": {
+            "title": "Channel Name",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "external_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Link"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "local_draft_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Draft Id"
+          },
+          "local_draft_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Draft Title"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "channel_id",
+          "channel_name",
+          "service",
+          "status",
+          "text"
+        ],
+        "title": "SocialBufferSchedulePost",
+        "type": "object"
+      },
       "SocialCampaignCopyData": {
         "properties": {
           "caption": {
@@ -43087,6 +43331,78 @@
           }
         },
         "summary": "List Buffer Channels Route",
+        "tags": [
+          "social-content"
+        ]
+      }
+    },
+    "/api/social-content/buffer/schedule": {
+      "get": {
+        "description": "Pull the authenticated user's live Buffer post schedule (upcoming, drafts, sent).",
+        "operationId": "list_buffer_schedule_route_api_social_content_buffer_schedule_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialBufferScheduleEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Buffer Schedule Route",
         "tags": [
           "social-content"
         ]

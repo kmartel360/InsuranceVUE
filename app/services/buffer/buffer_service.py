@@ -381,3 +381,228 @@ def get_post_status(api_key: str, buffer_post_id: str) -> dict[str, Any]:
         "sent_at": parse_buffer_datetime(post.get("sentAt")),
         "external_link": str(post.get("externalLink") or "").strip() or None,
     }
+
+
+def _extract_post_assets(raw_assets: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw_assets, list):
+        return []
+    assets: list[dict[str, Any]] = []
+    for item in raw_assets:
+        if not isinstance(item, dict):
+            continue
+        source = str(item.get("source") or "").strip() or None
+        thumbnail = str(item.get("thumbnail") or "").strip() or source
+        full_url = source or thumbnail
+        if not full_url:
+            continue
+        image_meta = item.get("image") if isinstance(item.get("image"), dict) else {}
+        width = image_meta.get("width")
+        height = image_meta.get("height")
+        assets.append(
+            {
+                "thumbnail_url": thumbnail or full_url,
+                "full_url": full_url,
+                "mime_type": str(item.get("mimeType") or "").strip() or None,
+                "alt_text": str(image_meta.get("altText") or "").strip() or None,
+                "width": int(width) if isinstance(width, int) and width > 0 else None,
+                "height": int(height) if isinstance(height, int) and height > 0 else None,
+            }
+        )
+    return assets
+
+
+def _query_org_posts(
+    api_key: str,
+    *,
+    organization_id: str,
+    channel_ids: list[str],
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    if not _SAFE_ID_RE.fullmatch(organization_id):
+        return []
+    safe_channels = [cid for cid in channel_ids if _SAFE_ID_RE.fullmatch(cid)]
+    if not safe_channels:
+        return []
+    bounded_limit = max(1, min(int(limit), 100))
+    channels_literal = json.dumps(safe_channels)
+    org_literal = json.dumps(organization_id)
+
+    query = f"""
+    query GetScheduledPosts {{
+      posts(
+        first: {bounded_limit}
+        input: {{
+          organizationId: {org_literal}
+          filter: {{
+            channelIds: {channels_literal}
+          }}
+          sort: [{{ field: dueAt, direction: asc }}]
+        }}
+      ) {{
+        edges {{
+          node {{
+            id
+            text
+            status
+            dueAt
+            sentAt
+            createdAt
+            channelId
+            externalLink
+            assets {{
+              thumbnail
+              mimeType
+              source
+              ... on ImageAsset {{
+                image {{
+                  altText
+                  width
+                  height
+                }}
+              }}
+            }}
+          }}
+        }}
+      }}
+    }}
+    """.strip()
+
+    try:
+        data = _graphql_request(api_key, query)
+    except BufferIntegrationError:
+        # Fallback without sort/ImageAsset fragment in case Buffer's schema differs by plan
+        fallback_query = f"""
+        query GetScheduledPostsBasic {{
+          posts(
+            first: {bounded_limit}
+            input: {{
+              organizationId: {org_literal}
+              filter: {{
+                channelIds: {channels_literal}
+              }}
+            }}
+          ) {{
+            edges {{
+              node {{
+                id
+                text
+                status
+                dueAt
+                sentAt
+                createdAt
+                channelId
+                externalLink
+                assets {{
+                  thumbnail
+                  mimeType
+                  source
+                }}
+              }}
+            }}
+          }}
+        }}
+        """.strip()
+        data = _graphql_request(api_key, fallback_query)
+
+    posts_block = data.get("posts")
+    if not isinstance(posts_block, dict):
+        return []
+
+    nodes: list[dict[str, Any]] = []
+    edges = posts_block.get("edges")
+    if isinstance(edges, list):
+        for edge in edges:
+            if isinstance(edge, dict) and isinstance(edge.get("node"), dict):
+                nodes.append(edge["node"])
+    elif isinstance(posts_block.get("items"), list):
+        nodes = [item for item in posts_block["items"] if isinstance(item, dict)]
+    return nodes
+
+
+def list_schedule_posts(
+    api_key: str,
+    *,
+    channel_id: str | None = None,
+    status_scope: str = "all",
+    limit: int = 50,
+) -> dict[str, Any]:
+    """Fetch upcoming, draft, and recent sent posts across the user's Buffer FB/IG channels."""
+    info = validate_and_list_channels(api_key, supported_only=True)
+    channels = info["channels"]
+    by_channel_id = {ch["id"]: ch for ch in channels}
+
+    target_channels = [ch for ch in channels if ch["id"] == channel_id] if channel_id else channels
+
+    org_to_channel_ids: dict[str, list[str]] = {}
+    for ch in target_channels:
+        oid = ch.get("organization_id") or info["organization_id"]
+        if oid:
+            org_to_channel_ids.setdefault(str(oid), []).append(ch["id"])
+
+    raw_posts: list[dict[str, Any]] = []
+    for oid, cids in org_to_channel_ids.items():
+        raw_posts.extend(
+            _query_org_posts(api_key, organization_id=oid, channel_ids=cids, limit=limit)
+        )
+
+    normalized: list[dict[str, Any]] = []
+    for node in raw_posts:
+        post_id = str(node.get("id") or "").strip()
+        if not post_id:
+            continue
+        cid = str(node.get("channelId") or "").strip()
+        ch = by_channel_id.get(cid)
+        norm_status = normalize_post_status(node.get("status"), fallback="scheduled")
+
+        if status_scope == "upcoming" and norm_status not in ("queued", "scheduled"):
+            continue
+        if status_scope == "draft" and norm_status != "draft":
+            continue
+        if status_scope == "sent" and norm_status != "sent":
+            continue
+
+        due_dt = parse_buffer_datetime(node.get("dueAt"))
+        sent_dt = parse_buffer_datetime(node.get("sentAt"))
+        created_dt = parse_buffer_datetime(node.get("createdAt"))
+        normalized.append(
+            {
+                "id": post_id,
+                "channel_id": cid,
+                "channel_name": ch["name"] if ch else "Buffer Channel",
+                "service": ch["service"] if ch else "facebook",
+                "status": norm_status,
+                "text": str(node.get("text") or ""),
+                "due_at": due_dt.isoformat() if due_dt else None,
+                "sent_at": sent_dt.isoformat() if sent_dt else None,
+                "created_at": created_dt.isoformat() if created_dt else None,
+                "external_link": str(node.get("externalLink") or "").strip() or None,
+                "assets": _extract_post_assets(node.get("assets")),
+            }
+        )
+
+    # Sort upcoming chronologically (earliest due_at first), drafts next, sent newest-first
+    def _sort_key(item: dict[str, Any]) -> tuple[int, str]:
+        st = item["status"]
+        if st in ("queued", "scheduled"):
+            return (0, item["due_at"] or "9999-12-31T23:59:59")
+        if st == "draft":
+            return (1, item["due_at"] or item["created_at"] or "")
+        if st == "error":
+            return (2, item["created_at"] or "")
+        # sent: reverse lexicographical via date sort in second pass
+        return (3, item["sent_at"] or item["due_at"] or item["created_at"] or "")
+
+    upcoming_and_draft = [p for p in normalized if p["status"] != "sent"]
+    sent_posts = [p for p in normalized if p["status"] == "sent"]
+    upcoming_and_draft.sort(key=_sort_key)
+    sent_posts.sort(
+        key=lambda p: p["sent_at"] or p["due_at"] or p["created_at"] or "",
+        reverse=True,
+    )
+
+    return {
+        "organization_id": info["organization_id"],
+        "organization_name": info["organization_name"],
+        "channels": channels,
+        "posts": upcoming_and_draft + sent_posts,
+    }

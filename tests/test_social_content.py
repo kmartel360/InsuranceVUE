@@ -404,6 +404,53 @@ def test_buffer_connect_send_public_media_and_sync_workflow(
                     },
                 },
             )
+        if 'GetScheduledPosts' in query:
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {
+                    'data': {
+                        'posts': {
+                            'edges': [
+                                {
+                                    'node': {
+                                        'id': 'buf_post_ch_fb_1',
+                                        'text': 'Review your home insurance before snow season.',
+                                        'status': 'scheduled',
+                                        'dueAt': '2026-12-01T15:00:00.000Z',
+                                        'sentAt': None,
+                                        'createdAt': '2026-11-28T10:00:00.000Z',
+                                        'channelId': 'ch_fb_1',
+                                        'externalLink': None,
+                                        'assets': [{
+                                            'thumbnail': 'https://cdn.example.com/thumb.png',
+                                            'source': 'https://cdn.example.com/full.png',
+                                            'mimeType': 'image/png',
+                                            'image': {
+                                                'altText': 'Winter home',
+                                                'width': 1080,
+                                                'height': 1350,
+                                            },
+                                        }],
+                                    },
+                                },
+                                {
+                                    'node': {
+                                        'id': 'buf_ext_draft_2',
+                                        'text': 'Draft created directly in Buffer.',
+                                        'status': 'draft',
+                                        'dueAt': None,
+                                        'sentAt': None,
+                                        'createdAt': '2026-11-28T11:00:00.000Z',
+                                        'channelId': 'ch_ig_1',
+                                        'externalLink': None,
+                                        'assets': [],
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                },
+            )
         if 'GetPostStatus' in query:
             return SimpleNamespace(
                 status_code=200,
@@ -511,6 +558,27 @@ def test_buffer_connect_send_public_media_and_sync_workflow(
     assert public_resp.status_code == 200
     assert public_resp.mimetype == 'image/png'
     assert client.get('/api/social-content/public-media/invalid_token_value_1234567890').status_code == 404
+
+    # Pull live Buffer schedule and verify linked local draft + full-size image metadata
+    sched_resp = client.get('/api/social-content/buffer/schedule', headers=auth_headers)
+    assert sched_resp.status_code == 200, sched_resp.get_json()
+    sched_data = sched_resp.get_json()['data']
+    assert sched_data['connected'] is True
+    assert len(sched_data['posts']) == 2
+    first_sched = sched_data['posts'][0]
+    assert first_sched['id'] == 'buf_post_ch_fb_1'
+    assert first_sched['local_draft_id'] == draft['id']
+    assert first_sched['local_draft_title'] == 'Winter coverage tips'
+    assert first_sched['assets'][0]['full_url'] == 'https://cdn.example.com/full.png'
+    assert first_sched['assets'][0]['width'] == 1080
+
+    # Filtering schedule by status=draft returns only Buffer drafts
+    drafts_only = client.get('/api/social-content/buffer/schedule?status=draft', headers=auth_headers)
+    assert drafts_only.status_code == 200
+    assert [p['id'] for p in drafts_only.get_json()['data']['posts']] == ['buf_ext_draft_2']
+
+    # Other user sees disconnected schedule
+    assert client.get('/api/social-content/buffer/schedule', headers=other_headers).get_json()['data']['connected'] is False
 
     # Sync Buffer status marks draft published once all deliveries are sent
     synced = client.post(

@@ -32,6 +32,7 @@ Routes:
 - `GET /api/integrations/buffer/status`, `POST /api/integrations/buffer/connect`,
   `DELETE /api/integrations/buffer/disconnect`
 - `GET /api/social-content/buffer/channels`
+- `GET /api/social-content/buffer/schedule` (pulls live Buffer upcoming, draft, and sent posts with media & local draft linkage)
 - `POST /api/social-content/drafts/{draft_id}/send-to-buffer`
 - `POST /api/social-content/drafts/{draft_id}/sync-buffer-status`
 - `GET /api/social-content/public-media/{token}` (unauthenticated, token-scoped media fetch)
