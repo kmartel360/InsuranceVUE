@@ -123,9 +123,9 @@ def test_verified_signature_text_repair_preserves_other_field_types(tmp_path):
     assert inspect_pdf(output)["year"]["type"] == "Text"
     assert inspect_pdf(output)["question"]["type"] == "Button"
     if shutil.which("pdftk"):
-        from app.utils.documents.template_service import TemplateService
+        from app.utils.documents.pdf_forms import fill_pdf_form
         filled = tmp_path / "filled.pdf"
-        TemplateService.fill_pdf_form(str(output), {"year": "75"}, str(filled), flatten=False)
+        fill_pdf_form(str(output), {"year": "75"}, str(filled), flatten=False)
         assert PdfReader(filled).get_fields()["year"]["/V"] == "75"
 
 
@@ -1152,7 +1152,6 @@ def test_word_renders_corrected_number_and_preserves_existing_pdf_and_snapshot(b
         "reason": "Replace binder number", "draft_renewals": [],
     })
     assert corrected.status_code == 200, corrected.json
-    log_count = models.DocumentGenerationLog.query.count()
     response = backend.client.post(
         endpoint, json=payload,
         headers=admin_headers,
@@ -1168,7 +1167,6 @@ def test_word_renders_corrected_number_and_preserves_existing_pdf_and_snapshot(b
     assert backend.client.get(original_url, headers=admin_headers).data == original_pdf
     document = db.session.get(models.Document, response.json["data"]["document"]["id"])
     assert document.metadata_json is None
-    assert models.DocumentGenerationLog.query.count() == log_count
     assert not list(backend.root.rglob("*.source.docx"))
     assert len(list(backend.root.rglob("*.pdf"))) == 2
 
@@ -1615,7 +1613,6 @@ def test_liability_slips_use_only_the_chosen_saved_source_and_store_one_document
         assert seen[0]["insured_address"] == "1 Saved Street, Unit 5"
         assert seen[0]["insured_city_province_postal"] == "Ottawa, ON A1A 1A1"
     document = db.session.get(models.Document, response.json["data"]["document"]["id"])
-    assert document.template_id is None
     assert document.policy_rewrite_document_template_id is None
     assert document.policy_rewrite_quote_id == backend.quote.id
     assert document.policy_rewrite_revision_id == (None if saved_quote else backend.revision.id)

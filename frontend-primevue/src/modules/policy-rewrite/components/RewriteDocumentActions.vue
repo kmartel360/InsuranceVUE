@@ -8,7 +8,10 @@ import {
   policyRewriteApi,
   type RewriteAutoQuoteProposalSource,
 } from "@/services/policyRewriteApi";
-import type { RewriteGeneratedDocument } from "@/services/policyRewriteDocumentsApi";
+import {
+  policyRewriteDocumentsApi,
+  type RewriteGeneratedDocument,
+} from "@/services/policyRewriteDocumentsApi";
 import { downloadNative } from "@/utils/native";
 import type { RewriteDocumentContext } from "../services/documentGeneration";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
@@ -28,7 +31,9 @@ const props = defineProps<{
   autoBinder?: boolean;
   homeBinder?: boolean;
   commercialLiabilityCert?: boolean;
+  commercialVehicleSupplement?: boolean;
   quoteProposal?: boolean;
+  quoteVersion?: number | null;
   initialSourceKey?: string;
   disabled?: boolean;
 }>();
@@ -40,6 +45,7 @@ const showHomeBinderDialog = ref(false);
 const showCommercialCert = ref(false);
 const showQuoteEmail = ref(false);
 const downloadingProposal = ref(false);
+const generatingCvs = ref(false);
 const docsMenuRef = ref();
 
 let toast: ReturnType<typeof useToast> | null = null;
@@ -66,6 +72,55 @@ const showHomeBinder = computed(
 const showCommercialLiabilityCert = computed(
   () => Boolean(props.commercialLiabilityCert) && props.context?.contractType === "commercial",
 );
+const showCommercialVehicleSupplement = computed(
+  () => Boolean(props.commercialVehicleSupplement) && props.context?.contractType === "auto",
+);
+
+async function generateCvsPdf() {
+  if (generatingCvs.value || props.disabled) return;
+  const key = props.initialSourceKey ?? "";
+  let payload: { revision_id?: number; saved_quote?: boolean; version?: number };
+  if (key.startsWith("revision:")) {
+    const revId = Number(key.slice("revision:".length));
+    if (!Number.isSafeInteger(revId) || revId <= 0) return;
+    payload = { revision_id: revId };
+  } else {
+    if (!props.quoteVersion) return;
+    payload = { saved_quote: true, version: props.quoteVersion };
+  }
+  generatingCvs.value = true;
+  try {
+    const result = await policyRewriteDocumentsApi.generateCommercialVehicleSupplement(
+      props.customerCode,
+      props.quoteId,
+      payload,
+    );
+    emit("generated", result.document);
+    const blob = await policyRewriteDocumentsApi.downloadDocument(result.document.id);
+    const savedMessage = await downloadNative(result.document.filename, blob);
+    toast?.add({
+      severity: "success",
+      summary: "CSIO CVS generated",
+      detail: savedMessage || "Commercial Vehicle Supplement saved to policy documents.",
+      life: 5000,
+    });
+  } catch (cause: unknown) {
+    const response = cause as { response?: { data?: { message?: string } } };
+    const message =
+      response.response?.data?.message ??
+      (cause instanceof Error
+        ? cause.message
+        : "Could not generate the Commercial Vehicle Supplement PDF.");
+    toast?.add({
+      severity: "error",
+      summary: "CVS generation failed",
+      detail: message,
+      life: 6000,
+    });
+  } finally {
+    generatingCvs.value = false;
+  }
+}
 
 function proposalSource(): RewriteAutoQuoteProposalSource {
   const key = props.initialSourceKey ?? "";
@@ -164,6 +219,16 @@ const docsMenuItems = computed<MenuItem[]>(() => {
       },
     });
   }
+  if (showCommercialVehicleSupplement.value) {
+    policyDocItems.push({
+      label: "CSIO Commercial Vehicle Supplement (CVS)",
+      icon: "pi pi-file-pdf",
+      disabled: Boolean(props.disabled || generatingCvs.value),
+      command: () => {
+        void generateCvsPdf();
+      },
+    });
+  }
   policyDocItems.push({
     label: "Generate Document",
     icon: "pi pi-file-plus",
@@ -231,7 +296,7 @@ watch(
         severity="secondary"
         outlined
         size="small"
-        :loading="downloadingProposal"
+        :loading="downloadingProposal || generatingCvs"
         :disabled="disabled"
         aria-label="Documents menu"
         @click.stop="toggleDocsMenu"
@@ -317,6 +382,20 @@ watch(
         :outlined="!compact"
         :size="compact ? 'small' : undefined"
         @click.stop="showSlips = true"
+      />
+      <Button
+        v-if="showCommercialVehicleSupplement"
+        :label="compact ? undefined : 'CSIO CVS'"
+        icon="pi pi-file-pdf"
+        aria-label="CSIO Commercial Vehicle Supplement"
+        title="Generate CSIO Commercial Vehicle Supplement PDF"
+        severity="secondary"
+        :loading="generatingCvs"
+        :disabled="disabled || generatingCvs"
+        :text="compact"
+        :outlined="!compact"
+        :size="compact ? 'small' : undefined"
+        @click.stop="generateCvsPdf"
       />
       <Button
         :label="compact ? undefined : 'Generate document'"

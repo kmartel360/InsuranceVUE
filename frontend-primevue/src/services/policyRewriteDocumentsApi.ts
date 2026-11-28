@@ -268,6 +268,12 @@ export interface RewritePolicyImportResult {
   errors: string[];
 }
 
+export interface RewriteCommercialVehicleSupplementPayload {
+  saved_quote?: boolean;
+  revision_id?: number | null;
+  version?: number | null;
+}
+
 export interface RewritePolicyMergePayload {
   document_ids: number[];
   output_filename: string;
@@ -517,6 +523,19 @@ export const policyRewriteDocumentsApi = {
     return (
       await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
         `${quoteBase(customerCode, quoteId)}/commercial-liability-certificate`,
+        payload,
+      )
+    ).data.data;
+  },
+
+  async generateCommercialVehicleSupplement(
+    customerCode: string,
+    quoteId: number,
+    payload: RewriteCommercialVehicleSupplementPayload,
+  ): Promise<RewriteGenerateDocumentResult> {
+    return (
+      await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
+        `${quoteBase(customerCode, quoteId)}/commercial-vehicle-supplement`,
         payload,
       )
     ).data.data;

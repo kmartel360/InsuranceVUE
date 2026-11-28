@@ -206,12 +206,12 @@ onMounted(load);
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <Button
-          label="Templates & Categories"
+          label="Document Categories"
           icon="pi pi-folder"
           severity="secondary"
           outlined
           size="small"
-          @click="router.push('/admin/document-templates')"
+          @click="router.push('/admin/document-categories')"
         />
         <Button
           label="Policy Templates"
@@ -373,7 +373,7 @@ onMounted(load);
               class="w-full tabular-nums text-sm"
             />
             <p class="m-0 mt-1 text-xs text-surface-500">
-              Root directory where uploaded .docx general and policy templates are stored.
+              Root directory where uploaded policy document templates are stored.
             </p>
           </div>
 

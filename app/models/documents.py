@@ -1,8 +1,7 @@
-"""Client documents, templates, categories, and generation logs."""
+"""Client documents and document categories."""
 
 from datetime import date
 
-from app.db import utc_now
 from app.extensions import db
 
 
@@ -39,86 +38,6 @@ class DocumentCategory(db.Model):
 
     def __repr__(self):
         return f"<DocumentCategory {self.name}>"
-
-
-class DocumentTemplate(db.Model):
-    """Template for generating documents with custom field mappings."""
-    __tablename__ = "document_templates"
-
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(200), nullable=False, unique=True)
-    description = db.Column(db.Text)
-    category = db.Column(db.String(100), index=True)
-
-    # Storage
-    template_filename = db.Column(db.String(255), nullable=False)
-    template_path = db.Column(db.Text, nullable=False)
-    file_size = db.Column(db.Integer)
-    uploaded_at = db.Column(db.DateTime, default=utc_now, nullable=False)
-    uploaded_by = db.Column(db.String(128))
-
-    # Template type: 'docx' (Word/Jinja2) or 'pdf_form' (AcroForm PDF filled via pdftk)
-    template_type = db.Column(db.String(20), nullable=False, default='docx', server_default='docx')
-
-    # Configuration — single source of truth for database_fields, custom_fields,
-    # and extracted_variables. Native JSON (not a hand-encoded Text column).
-    field_mappings = db.Column(db.JSON, nullable=False, default=dict)
-
-    # Explicit hook for code that needs to find "the" template for a specific
-    # system purpose (e.g. the shared change-letter template) instead of
-    # string-matching against the free-text `category` field.
-    # NULL = plain client document template, no special behavior.
-    template_purpose = db.Column(db.String(50), nullable=True, index=True)
-
-    # Settings
-    is_active = db.Column(db.Boolean, default=True, nullable=False, index=True)
-    requires_policy = db.Column(db.Boolean, default=False, nullable=False)
-    default_filename_pattern = db.Column(db.String(255))
-
-    # Certificate-specific settings (controls what's shown during generation)
-    show_coverages = db.Column(db.Boolean, default=False, nullable=False)  # Show commercial coverage display
-    show_certificate_holder = db.Column(db.Boolean, default=False, nullable=False)  # Show certificate holder search
-    show_named_insured = db.Column(db.Boolean, default=False, nullable=False)  # Show named insured search
-
-    # Optional policy type filter — limits the policy dropdown during generation
-    # e.g. 'auto', 'home', 'commercial' (case-insensitive substring match against line_of_business)
-    # NULL = no filter, show all policies
-    policy_type = db.Column(db.String(50), nullable=True)
-
-    # Metadata
-    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
-    updated_at = db.Column(db.DateTime, default=utc_now, onupdate=utc_now, nullable=False)
-    version = db.Column(db.Integer, default=1, nullable=False)
-
-    # Relationships
-    documents = db.relationship('Document', back_populates='template')
-    generation_logs = db.relationship('DocumentGenerationLog', back_populates='template', cascade='all, delete-orphan')
-
-    def __repr__(self):
-        return f"<DocumentTemplate {self.name}>"
-
-
-class DocumentGenerationLog(db.Model):
-    """Log of all document generation attempts."""
-    __tablename__ = "document_generation_log"
-
-    id = db.Column(db.Integer, primary_key=True)
-    template_id = db.Column(db.Integer, db.ForeignKey('document_templates.id'), nullable=False, index=True)
-    document_id = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
-    client_customer_code = db.Column(db.String(6))
-    policy_id = db.Column(db.Integer)
-    generated_by = db.Column(db.String(128))
-    generated_at = db.Column(db.DateTime, default=utc_now, nullable=False, index=True)
-    field_values_snapshot = db.Column(db.Text)  # JSON
-    success = db.Column(db.Boolean, nullable=False)
-    error_message = db.Column(db.Text)
-
-    # Relationships
-    template = db.relationship('DocumentTemplate', back_populates='generation_logs')
-    document = db.relationship('Document', foreign_keys=[document_id])
-
-    def __repr__(self):
-        return f"<DocumentGenerationLog {self.id} Template:{self.template_id} Success:{self.success}>"
 
 
 class Document(db.Model):
@@ -170,12 +89,6 @@ class Document(db.Model):
     expense_amount = db.Column(db.Numeric(10, 2), nullable=True)
 
     # Template system
-    template_id = db.Column(
-        db.Integer,
-        db.ForeignKey("document_templates.id", ondelete="SET NULL"),
-        nullable=True,
-        index=True
-    )
     policy_rewrite_document_template_id = db.Column(
         db.Integer,
         db.ForeignKey("policy_rewrite_document_templates.id", ondelete="SET NULL"),
@@ -219,7 +132,6 @@ class Document(db.Model):
     )
     user = db.relationship('User', foreign_keys=[user_id])
     tax_category = db.relationship('TaxCategory', foreign_keys=[tax_category_id])
-    template = db.relationship('DocumentTemplate', back_populates='documents')
     rewrite_template = db.relationship(
         "PolicyRewriteDocumentTemplate",
         foreign_keys=[policy_rewrite_document_template_id],

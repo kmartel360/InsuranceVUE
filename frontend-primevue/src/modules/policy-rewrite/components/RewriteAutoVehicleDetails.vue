@@ -24,6 +24,8 @@ const endorsementCodes = new Set([
   "opcf48",
   "opcf_19",
   "opcf_19a",
+  "opcf_21a",
+  "opcf_21b",
   "opcf_23b",
   "opcf_25a",
   "opcf_27b",

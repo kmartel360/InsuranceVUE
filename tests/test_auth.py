@@ -181,17 +181,17 @@ def test_google_status_and_unlink(asgi_client, db, auth_headers, test_user):
 
 def test_api_route_without_token_is_rejected(asgi_client):
     """Protected /api/* routes must reject requests without a token."""
-    resp = asgi_client.get("/api/document-templates")
+    resp = asgi_client.get("/api/document-categories")
     assert resp.status_code == 401
 
 
 def test_api_route_with_bearer_token_succeeds(asgi_client, auth_headers):
-    resp = asgi_client.get("/api/document-templates", headers=auth_headers)
+    resp = asgi_client.get("/api/document-categories", headers=auth_headers)
     assert resp.status_code == 200
 
 
 def test_api_route_with_garbage_token_is_rejected(asgi_client):
-    resp = asgi_client.get("/api/document-templates", headers={"Authorization": "Bearer not-a-real-token"})
+    resp = asgi_client.get("/api/document-categories", headers={"Authorization": "Bearer not-a-real-token"})
     assert resp.status_code == 401
 
 

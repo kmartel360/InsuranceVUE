@@ -17,7 +17,7 @@ import type { FormSummary } from "@/modules/coverage-builder-rewrite/services/fo
 import {
   scoreVariableAgainstField,
   SUGGESTION_THRESHOLD,
-} from "@/modules/document-templates/utils/fieldMatcher";
+} from "./fieldMatcher";
 
 export function selectionOptions(
   contractType: RewriteDocumentContractType | null,

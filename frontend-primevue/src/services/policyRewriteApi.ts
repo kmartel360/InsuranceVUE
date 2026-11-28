@@ -991,13 +991,33 @@ export interface RewriteAutoCvsMountedEquipment {
   opcf_30_excluded?: boolean | null;
 }
 
+export interface RewriteAutoCvsFiling {
+  auto_no?: string | null;
+  jurisdiction?: string | null;
+  us_dot_number?: string | null;
+  docket_number?: string | null;
+  filing_type?: string | null;
+  filing_name?: string | null;
+}
+
+export interface RewriteAutoCvsNonOwnedVehicle {
+  vehicle_type?: string | null;
+  avg_count?: number | null;
+  avg_value?: number | string | null;
+  max_count?: number | null;
+  most_expensive_value?: number | string | null;
+}
+
 export interface RewriteAutoCommercialVehicleSupplement {
   nature_of_business?: string | null;
   years_in_business?: number | null;
+  year_business_started?: number | null;
+  ibc_industry_code?: string | null;
   operation_types?: RewriteAutoCvsOperationType[];
   other_operation_details?: string | null;
   cvor_number?: string | null;
   nsc_number?: string | null;
+  rin_number?: string | null;
   cvor_safety_rating?: RewriteAutoCvsSafetyRating | null;
   cvor_violation_rate_pct?: number | string | null;
   commodities_hauled?: string | null;
@@ -1014,6 +1034,7 @@ export interface RewriteAutoCommercialVehicleSupplement {
   leased_or_rented_to_others?: boolean | null;
   leased_or_rented_details?: string | null;
   garaging_locations?: string | null;
+  garaging_location_list?: string[];
   normal_radius_km?: number | null;
   max_radius_km?: number | null;
   pct_trips_within_40km?: number | string | null;
@@ -1026,6 +1047,7 @@ export interface RewriteAutoCommercialVehicleSupplement {
   us_max_distance_from_border_km?: number | null;
   us_filing_required?: boolean | null;
   us_dot_or_mc_number?: string | null;
+  filings?: RewriteAutoCvsFiling[];
   pulls_trailers?: boolean | null;
   trailer_ownership?: RewriteAutoCvsTrailerOwnership | null;
   trailer_max_tonnage?: number | null;
@@ -1036,11 +1058,15 @@ export interface RewriteAutoCommercialVehicleSupplement {
   permitted_drivers?: RewriteAutoCvsPermittedDrivers | null;
   mvr_checks_performed?: boolean | null;
   driver_control_notes?: string | null;
+  liability_assumed_under_contract?: boolean | null;
+  needs_opcf_27b?: boolean | null;
   non_owned_auto_exposure?: boolean | null;
   non_owned_auto_details?: string | null;
+  non_owned_vehicles?: RewriteAutoCvsNonOwnedVehicle[];
   prior_insurer?: string | null;
   years_continuously_insured?: number | null;
   five_year_loss_summary?: string | null;
+  public_transportation?: boolean | null;
   carries_passengers_for_hire?: boolean | null;
   emergency_or_municipal_use?: boolean | null;
   driving_school_use?: boolean | null;
@@ -1048,9 +1074,60 @@ export interface RewriteAutoCommercialVehicleSupplement {
   additional_notes?: string | null;
 }
 
+export type RewriteAutoFleetEndorsementBasis =
+  | "opcf_21b_blanket"
+  | "opcf_21a_monthly_reporting"
+  | "scheduled";
+export type RewriteAutoFleetAdjustmentBasis =
+  | "mileage"
+  | "gross_receipts"
+  | "payroll"
+  | "unit_count"
+  | "flat";
+export type RewriteAutoFleetDriverReviewFrequency =
+  | "annual"
+  | "semi_annual"
+  | "quarterly"
+  | "hire_only"
+  | "none";
+
+export interface RewriteAutoFleetLossYear {
+  policy_year?: string | null;
+  insurer?: string | null;
+  power_units?: number | null;
+  earned_premium?: number | string | null;
+  claims_count?: number | null;
+  incurred_losses?: number | string | null;
+  notes?: string | null;
+}
+
+export interface RewriteAutoFleetSchedule {
+  endorsement_basis?: RewriteAutoFleetEndorsementBasis | null;
+  fleet_rating_applied?: boolean | null;
+  annual_adjustment_basis?: RewriteAutoFleetAdjustmentBasis | null;
+  estimated_annual_exposure?: number | string | null;
+  deposit_premium_pct?: number | string | null;
+  automatic_acquisition_limit?: number | string | null;
+  automatic_acquisition_days?: number | null;
+  blanket_tpl_limit?: number | string | null;
+  blanket_all_perils_deductible?: number | string | null;
+  blanket_collision_deductible?: number | string | null;
+  blanket_comprehensive_deductible?: number | string | null;
+  has_written_safety_program?: boolean | null;
+  driver_abstract_review_frequency?: RewriteAutoFleetDriverReviewFrequency | null;
+  telematics_or_dashcams?: boolean | null;
+  telematics_provider?: string | null;
+  maintenance_program?: string | null;
+  fleet_manager_name?: string | null;
+  fleet_manager_contact?: string | null;
+  loss_experience?: RewriteAutoFleetLossYear[];
+  notes?: string | null;
+}
+
 export interface RewriteAutoContract {
   application_remarks?: RewriteAutoApplicationRemarks;
   commercial_vehicle_supplement?: RewriteAutoCommercialVehicleSupplement;
+  fleet_schedule?: RewriteAutoFleetSchedule;
   vehicles: RewriteAutoVehicle[];
   drivers: RewriteAutoDriver[];
 }
@@ -1096,6 +1173,8 @@ export const REWRITE_AUTO_COVERAGES = [
   ["opcf48", "OPCF 48 - Offset Tort Deductibles"],
   ["opcf_19", "OPCF 19 – Limiting the Amount Paid for Loss or Damage"],
   ["opcf_19a", "OPCF 19A – Valued Automobile(s)"],
+  ["opcf_21a", "OPCF 21A – Monthly Reporting Basis Fleet"],
+  ["opcf_21b", "OPCF 21B – Blanket Basis Fleet"],
   ["opcf_23b", "OPCF 23B – Standard Mortgage Endorsement (Commercial)"],
   ["opcf_25a", "OPCF 25A – Alteration"],
   ["opcf_27b", "OPCF 27B – Business Operations (Non-Owned Auto)"],

@@ -393,6 +393,22 @@ export const COVERAGE_META: CoverageMeta[] = [
     endorsement: true,
   },
   {
+    code: "opcf_21a",
+    label: "OPCF 21A – Monthly Reporting Basis Fleet",
+    hasLimit: false,
+    hasDeductible: false,
+    mandatory: false,
+    endorsement: true,
+  },
+  {
+    code: "opcf_21b",
+    label: "OPCF 21B – Blanket Basis Fleet",
+    hasLimit: false,
+    hasDeductible: false,
+    mandatory: false,
+    endorsement: true,
+  },
+  {
     code: "opcf_23b",
     label: "OPCF 23B – Standard Mortgage Endorsement (Commercial)",
     hasLimit: false,

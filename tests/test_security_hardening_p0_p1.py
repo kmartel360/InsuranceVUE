@@ -1,8 +1,8 @@
 """Security regression tests for Critical & High P0/P1 audit findings.
 
 Covers:
-- C-1: Unsandboxed Jinja2 SSTI in legacy DOCX templates + upload magic-byte verification
-- C-2: Document template generation permission + cross-tenant policy/member IDOR
+- C-1: Unsandboxed Jinja2 SSTI in DOCX templates + upload magic-byte verification
+- C-2: Policy rewrite document generation permission + cross-tenant quote IDOR
 - C-3: Cross-brokerage privilege escalation via ``branches.manage``
 - H-1: Cross-user IDOR & permission enforcement on earnings adjustments
 - H-2: Stored XSS via user-controlled ``mime_type`` served inline + sandbox CSP
@@ -24,7 +24,8 @@ from jinja2.exceptions import SecurityError
 
 import models
 from app.services.google import oauth_service
-from app.utils.documents.template_service import TemplateService
+from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
+from app.services.policy.rewrite_documents import service as rewrite_doc_service
 from app.utils.uploads import UploadedFile
 from tests.auth_support import established_session_headers
 from tests.factories import (
@@ -67,30 +68,28 @@ def test_c1_docx_template_ssti_blocked_and_magic_bytes_validated(tmp_path):
 
     tpl = DocxTemplate(str(ssti_docx))
     with pytest.raises(SecurityError):
-        tpl.render({}, jinja_env=TemplateService._sandboxed_jinja_env(), autoescape=True)
+        tpl.render({}, jinja_env=rewrite_doc_service._word_environment(), autoescape=True)
 
-    # 2. Magic bytes checked on validate_file
+    # 2. Magic bytes checked on _validate_file
     fake_docx = UploadedFile(stream=io.BytesIO(b"not a zip archive"), filename="evil.docx", content_type="application/octet-stream")
-    ok, err = TemplateService.validate_file(fake_docx)
-    assert not ok
-    assert "DOCX" in (err or "")
+    with pytest.raises(PolicyRewriteQuoteError, match="Word document"):
+        rewrite_doc_service._validate_file(fake_docx)
 
     fake_pdf = UploadedFile(stream=io.BytesIO(b"<html><script>alert(1)</script></html>"), filename="evil.pdf", content_type="application/pdf")
-    ok, err = TemplateService.validate_file(fake_pdf)
-    assert not ok
-    assert "PDF" in (err or "")
+    with pytest.raises(PolicyRewriteQuoteError, match="PDF"):
+        rewrite_doc_service._validate_file(fake_pdf)
 
     valid_docx = UploadedFile(stream=io.BytesIO(_make_docx_bytes("Hello {{ client_name }}")), filename="ok.docx", content_type="application/octet-stream")
-    ok, err = TemplateService.validate_file(valid_docx)
-    assert ok and err is None
+    filename, ext, size = rewrite_doc_service._validate_file(valid_docx)
+    assert filename == "ok.docx" and ext == "docx" and size > 0
 
     valid_pdf = UploadedFile(stream=io.BytesIO(b"%PDF-1.4\n%%EOF\n"), filename="ok.pdf", content_type="application/pdf")
-    ok, err = TemplateService.validate_file(valid_pdf)
-    assert ok and err is None
+    filename, ext, size = rewrite_doc_service._validate_file(valid_pdf)
+    assert filename == "ok.pdf" and ext == "pdf" and size > 0
 
 
 # ---------------------------------------------------------------------------
-# C-2: Document template generation permission & policy/member IDOR
+# C-2: Document template generation permission & policy/account IDOR
 # ---------------------------------------------------------------------------
 
 
@@ -119,11 +118,11 @@ def test_c2_document_template_generate_requires_permission_and_blocks_idor(
 
     acct_a = make_account(db, brokerage_id=brok.id, branch_id=branch_a.id)
     acct_b = make_account(db, brokerage_id=brok.id, branch_id=branch_b.id)
-    member_b = make_member(db, account=acct_b)
 
     lob = models.LineOfBusiness(name="C2 Auto", coverage_type="auto", is_active=True)
     co = models.InsuranceCompany(name="C2 Insurer")
-    db.session.add_all([lob, co])
+    cat = models.DocumentCategory(name="C2 DOCS", category_type="client_document", is_active=True)
+    db.session.add_all([lob, co, cat])
     db.session.flush()
     ag = models.CommissionCompanyAgreement(
         insurance_company_id=co.id,
@@ -133,6 +132,20 @@ def test_c2_document_template_generate_requires_permission_and_blocks_idor(
     )
     db.session.add(ag)
     db.session.flush()
+    quote_a = models.PolicyRewriteQuote(
+        client_customer_code=acct_a.customer_code,
+        line_of_business_id=lob.id,
+        insurance_company_id=co.id,
+        commission_agreement_id=ag.id,
+        brokerage_id=brok.id,
+        branch_id=branch_a.id,
+        writing_user_id=broker_a.id,
+        start_date=date(2026, 6, 1),
+        expiry_date=date(2027, 6, 1),
+        premium=Decimal("1000.00"),
+        commission_basis={"company": {"rate": "0.125"}},
+        status="quote",
+    )
     quote_b = models.PolicyRewriteQuote(
         client_customer_code=acct_b.customer_code,
         line_of_business_id=lob.id,
@@ -147,56 +160,47 @@ def test_c2_document_template_generate_requires_permission_and_blocks_idor(
         commission_basis={"company": {"rate": "0.125"}},
         status="quote",
     )
-    tpl = models.DocumentTemplate(
-        name="C2 Template",
-        category="general",
-        template_filename="c2.docx",
-        template_path="/tmp/c2.docx",
+    tpl = models.PolicyRewriteDocumentTemplate(
+        name="C2 Rewrite Template",
+        purpose="insurer_form",
+        document_category_id=cat.id,
+        original_filename="c2.docx",
+        stored_filename="c2_00000001.docx",
+        file_path="instance/document_templates/policy_rewrite/c2_00000001.docx",
         file_size=100,
+        file_type="docx",
         is_active=True,
-        requires_policy=False,
-        field_mappings={"database_fields": [], "custom_fields": []},
-        version=1,
     )
-    db.session.add_all([quote_b, tpl])
+    db.session.add_all([quote_a, quote_b, tpl])
     db.session.commit()
 
     # Read-only user lacks documents.generate -> 403
     ro_headers = established_session_headers(readonly_user)
     assert (
         asgi_client.post(
-            f"/api/document-templates/{tpl.id}/generate",
+            f"/api/accounts/{acct_a.customer_code}/policy-rewrite/quotes/{quote_a.id}/documents",
             headers=ro_headers,
-            json={"client_code": acct_a.customer_code},
+            json={"template_id": tpl.id},
         ).status_code
         == 403
     )
 
     broker_headers = established_session_headers(broker_a)
-    # Out-of-scope policy_id without client_code -> 404
+    # Out-of-scope account + quote -> 404
     assert (
         asgi_client.post(
-            f"/api/document-templates/{tpl.id}/generate",
+            f"/api/accounts/{acct_b.customer_code}/policy-rewrite/quotes/{quote_b.id}/documents",
             headers=broker_headers,
-            json={"policy_id": quote_b.id},
+            json={"template_id": tpl.id},
         ).status_code
         == 404
     )
-    # In-scope client_code paired with mismatched out-of-scope policy_id -> 404
+    # In-scope account paired with mismatched out-of-scope quote_id -> 404
     assert (
         asgi_client.post(
-            f"/api/document-templates/{tpl.id}/generate",
+            f"/api/accounts/{acct_a.customer_code}/policy-rewrite/quotes/{quote_b.id}/documents",
             headers=broker_headers,
-            json={"client_code": acct_a.customer_code, "policy_id": quote_b.id},
-        ).status_code
-        == 404
-    )
-    # Out-of-scope named_insured AccountMember -> 404
-    assert (
-        asgi_client.post(
-            f"/api/document-templates/{tpl.id}/generate",
-            headers=broker_headers,
-            json={"client_code": acct_a.customer_code, "named_insured": {"id": member_b.id}},
+            json={"template_id": tpl.id},
         ).status_code
         == 404
     )

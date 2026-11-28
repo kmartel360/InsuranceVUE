@@ -285,7 +285,7 @@ test.describe("Authenticated E2E smoke suite", () => {
     // Admin pages touched by cleanup
     for (const path of [
       "/admin/lob",
-      "/admin/document-templates",
+      "/admin/document-categories",
       "/admin/policy-rewrite/document-templates",
       "/admin/coverage-builder-rewrite",
       "/admin/coverage-builder-rewrite/forms",

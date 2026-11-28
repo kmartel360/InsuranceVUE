@@ -131,14 +131,14 @@ const sections: AdminSection[] = [
     icon: "pi-file-edit",
     links: [
       {
-        label: "Document Templates & Categories",
-        to: "/admin/document-templates",
-        icon: "pi-file-word",
-      },
-      {
         label: "Policy Document Templates",
         to: "/admin/policy-rewrite/document-templates",
         icon: "pi-file-export",
+      },
+      {
+        label: "Document Categories",
+        to: "/admin/document-categories",
+        icon: "pi-folder",
       },
       { label: "Document Settings", to: "/admin/document-settings", icon: "pi-sliders-h" },
     ],

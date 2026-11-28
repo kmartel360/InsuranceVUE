@@ -23,7 +23,6 @@ ACCOUNT_REFERENCES = (
     (models.Document, "client_customer_code", "documents"),
     (models.Referral, "referrer_customer_code", "referrals_given"),
     (models.Referral, "converted_customer_code", "referrals_converted"),
-    (models.DocumentGenerationLog, "client_customer_code", "document_generation_logs"),
     (models.PolicyRewriteQuote, "client_customer_code", "rewrite_quotes"),
     (models.GoogleContact, "matched_client_id", "google_matches"),
     (models.GoogleContact, "best_candidate_id", "google_candidates"),

@@ -70,6 +70,15 @@ function openNewGarageAutoRewriteQuote() {
   });
 }
 
+function openNewFormRewriteQuote() {
+  tabStore.pendingNewTab = true;
+  router.push({
+    name: "policy-rewrite-form-quote-new",
+    params: { customerCode: props.customerCode },
+    query: { returnTo: router.currentRoute.value.fullPath },
+  });
+}
+
 function openEditRewriteQuote(quote: PolicyRewriteLineQuote) {
   tabStore.pendingNewTab = true;
   router.push({
@@ -189,6 +198,13 @@ function reloadRewriteIssue() {
           size="small"
           outlined
           @click="openNewGarageAutoRewriteQuote"
+        />
+        <Button
+          label="New Boat / Form Quote"
+          icon="pi pi-plus"
+          size="small"
+          outlined
+          @click="openNewFormRewriteQuote"
         />
       </div>
     </div>

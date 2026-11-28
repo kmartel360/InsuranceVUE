@@ -60,8 +60,10 @@ it("removes legacy policy maintenance and report links from Admin", () => {
   });
   const links = wrapper.findAll("a").map((link) => link.attributes("href"));
   expect(links).toContain("/admin/policy-rewrite/document-templates");
+  expect(links).toContain("/admin/document-categories");
   expect(links).toContain("/admin/coverage-builder-rewrite");
   for (const retired of [
+    "/admin/document-templates",
     "/admin/data-migration",
     "/admin/data-cleanup",
     "/admin/commission-reports",
@@ -86,6 +88,8 @@ it.each([
   ["/admin/step-builder/3", "/admin/coverage-builder-rewrite"],
   ["/admin/application-builder", "/admin/coverage-builder-rewrite"],
   ["/admin/commercial-coverage-gaps", "/admin/coverage-builder-rewrite"],
+  ["/admin/document-templates", "/admin/policy-rewrite/document-templates"],
+  ["/admin/document-templates/9/field-mapping", "/admin/policy-rewrite/document-templates"],
   ["/admin/template-management", "/admin/coverage-builder-rewrite"],
   ["/admin/legacy-coverage-sections", "/admin/coverage-builder-rewrite"],
   ["/admin/data-cleanup", "/admin"],

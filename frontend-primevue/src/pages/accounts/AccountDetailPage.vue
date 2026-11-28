@@ -389,18 +389,6 @@ const overflowActionItems = computed(() => {
         showShortRateCalculator.value = true;
       },
     },
-    ...(canPermission("documents.generate")
-      ? [
-          {
-            label: "Generate Document",
-            icon: "pi pi-file-export",
-            command: () => {
-              activeTab.value = "documents";
-              detailRef.value?.openGenerateDocument();
-            },
-          },
-        ]
-      : []),
     ...(canPermission("documents.upload")
       ? [
           {

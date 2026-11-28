@@ -43,6 +43,18 @@
         {{ tabStore.tabs.length }}
       </button>
       <Button
+        icon="pi pi-sparkles"
+        label="AI"
+        text
+        size="small"
+        severity="secondary"
+        class="h-8! px-2! rounded! text-xs! font-semibold!"
+        aria-label="Open Broker AI Assistant"
+        v-tooltip.bottom="'Broker AI Assistant (UW Manuals & Page Helper)'"
+        data-testid="header-ai-assistant-btn"
+        @click="emit('toggle-assistant')"
+      />
+      <Button
         :icon="isDark ? 'pi pi-sun' : 'pi pi-moon'"
         text
         size="small"
@@ -167,7 +179,7 @@ import { useTabStore, type AppTab } from "@/stores/tabs";
 import { useTheme } from "@/composables/useTheme";
 import GlobalSearch from "@/components/ui/GlobalSearch.vue";
 
-const emit = defineEmits<{ "toggle-sidebar": [] }>();
+const emit = defineEmits<{ "toggle-sidebar": []; "toggle-assistant": [] }>();
 
 const route = useRoute();
 const router = useRouter();

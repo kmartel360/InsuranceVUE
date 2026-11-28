@@ -32,6 +32,8 @@ _DOCUMENT_ENDORSEMENTS = (
     ("loss_of_use", "OPCF 20"),
     ("opcf_19", "OPCF 19 - Limiting the Amount Paid for Loss or Damage"),
     ("opcf_19a", "OPCF 19A - Valued Automobile(s)"),
+    ("opcf_21a", "OPCF 21A - Monthly Reporting Basis Fleet"),
+    ("opcf_21b", "OPCF 21B - Blanket Basis Fleet"),
     ("opcf_23b", "OPCF 23B - Standard Mortgage Endorsement (Commercial)"),
     ("opcf_25a", "OPCF 25A - Alteration"),
     ("opcf_27b", "OPCF 27B - Business Operations (Non-Owned Auto)"),
@@ -130,6 +132,49 @@ def _document_context(contract):
         result["commercial_vehicle_supplement"] = deepcopy(
             contract["commercial_vehicle_supplement"]
         )
+    if "fleet_schedule" in contract:
+        fleet = deepcopy(contract["fleet_schedule"])
+        result["fleet_schedule"] = fleet
+        loss_rows = fleet.get("loss_experience") or []
+        total_premium = Decimal("0")
+        total_losses = Decimal("0")
+        total_claims = 0
+        for row in loss_rows:
+            if row.get("earned_premium") is not None:
+                try:
+                    total_premium += Decimal(str(row["earned_premium"]))
+                except InvalidOperation:
+                    pass
+            if row.get("incurred_losses") is not None:
+                try:
+                    total_losses += Decimal(str(row["incurred_losses"]))
+                except InvalidOperation:
+                    pass
+            if isinstance(row.get("claims_count"), int):
+                total_claims += row["claims_count"]
+        loss_ratio = (
+            float((total_losses / total_premium * Decimal("100")).quantize(Decimal("0.01")))
+            if total_premium > 0
+            else None
+        )
+        heavy_count = sum(1 for v in vehicles if (v.get("gvw") or 0) > 4500)
+        total_value = Decimal("0")
+        for v in vehicles:
+            if v.get("purchase_price") is not None:
+                try:
+                    total_value += Decimal(str(v["purchase_price"]))
+                except InvalidOperation:
+                    pass
+        result["fleet_summary"] = {
+            "total_units": len(vehicles),
+            "heavy_units_over_4500kg": heavy_count,
+            "total_scheduled_value": str(total_value) if total_value > 0 else None,
+            "experience_years": len(loss_rows),
+            "total_earned_premium": str(total_premium) if loss_rows else None,
+            "total_incurred_losses": str(total_losses) if loss_rows else None,
+            "total_claims": total_claims if loss_rows else None,
+            "aggregate_loss_ratio_pct": loss_ratio,
+        }
     return result
 
 
@@ -176,6 +221,26 @@ def _document_field_definitions(contract):
             "path": "contract.drivers[].member_snapshot.date_of_birth",
             "label": "Driver Date Of Birth",
             "type": "date",
+        },
+        {
+            "path": "contract.fleet_summary.total_units",
+            "label": "Fleet Total Units (helper)",
+            "type": "number",
+        },
+        {
+            "path": "contract.fleet_summary.heavy_units_over_4500kg",
+            "label": "Fleet Heavy Units Over 4,500 kg (helper)",
+            "type": "number",
+        },
+        {
+            "path": "contract.fleet_summary.total_scheduled_value",
+            "label": "Fleet Total Scheduled Value (helper)",
+            "type": "currency",
+        },
+        {
+            "path": "contract.fleet_summary.aggregate_loss_ratio_pct",
+            "label": "Fleet Aggregate Loss Ratio % (helper)",
+            "type": "number",
         },
     ])
     return fields

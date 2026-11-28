@@ -133,7 +133,7 @@ import Button from "primevue/button";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
-import { templateApi } from "@/services/templateApi";
+import { getClientDocumentCategories } from "@/services/documentCategoriesApi";
 import { documentsApi } from "@/services/documentsApi";
 import type { Policy } from "@/services/accountsApi";
 
@@ -187,7 +187,7 @@ watch(visible, async (open) => {
   if (open && categories.value.length === 0) {
     loadingCategories.value = true;
     try {
-      const all = await templateApi.listCategories();
+      const all = await getClientDocumentCategories();
       categories.value = all.filter((c) => c.is_active);
     } catch {
       // non-fatal

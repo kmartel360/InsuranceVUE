@@ -62,6 +62,8 @@ _AUTO_COVERAGE_CODES: tuple[str, ...] = (
     "opcf48",
     "opcf_19",
     "opcf_19a",
+    "opcf_21a",
+    "opcf_21b",
     "opcf_23b",
     "opcf_25a",
     "opcf_27b",
@@ -314,14 +316,34 @@ class RewriteAutoCvsMountedEquipmentModel(StrictModel):
     opcf_30_excluded: bool | None = None
 
 
+class RewriteAutoCvsFilingModel(StrictModel):
+    auto_no: StrictStr | None = Field(default=None, max_length=32)
+    jurisdiction: StrictStr | None = Field(default=None, max_length=255)
+    us_dot_number: StrictStr | None = Field(default=None, max_length=64)
+    docket_number: StrictStr | None = Field(default=None, max_length=64)
+    filing_type: StrictStr | None = Field(default=None, max_length=128)
+    filing_name: StrictStr | None = Field(default=None, max_length=255)
+
+
+class RewriteAutoCvsNonOwnedVehicleModel(StrictModel):
+    vehicle_type: StrictStr | None = Field(default=None, max_length=255)
+    avg_count: NonBoolInt | None = Field(default=None, ge=0)
+    avg_value: NonNegativeMoney | None = None
+    max_count: NonBoolInt | None = Field(default=None, ge=0)
+    most_expensive_value: NonNegativeMoney | None = None
+
+
 class RewriteAutoCommercialVehicleSupplementModel(StrictModel):
     # 1. Business & Carrier Profile
     nature_of_business: StrictStr | None = Field(default=None, max_length=1000)
     years_in_business: NonBoolInt | None = Field(default=None, ge=0, le=200)
+    year_business_started: NonBoolInt | None = Field(default=None, ge=1800, le=2100)
+    ibc_industry_code: StrictStr | None = Field(default=None, max_length=64)
     operation_types: list[CvsOperationTypeLiteral] = Field(default_factory=list, max_length=20)
     other_operation_details: StrictStr | None = Field(default=None, max_length=500)
     cvor_number: StrictStr | None = Field(default=None, max_length=64)
     nsc_number: StrictStr | None = Field(default=None, max_length=64)
+    rin_number: StrictStr | None = Field(default=None, max_length=64)
     cvor_safety_rating: CvsSafetyRatingLiteral | None = None
     cvor_violation_rate_pct: PercentMoney | None = None
 
@@ -342,6 +364,9 @@ class RewriteAutoCommercialVehicleSupplementModel(StrictModel):
 
     # 3. Radius, Garaging & Cross-Border (U.S.) Travel
     garaging_locations: StrictStr | None = Field(default=None, max_length=1000)
+    garaging_location_list: list[Annotated[StrictStr, Field(max_length=255)]] = Field(
+        default_factory=list, max_length=10
+    )
     normal_radius_km: NonBoolInt | None = Field(default=None, ge=0)
     max_radius_km: NonBoolInt | None = Field(default=None, ge=0)
     pct_trips_within_40km: PercentMoney | None = None
@@ -354,6 +379,7 @@ class RewriteAutoCommercialVehicleSupplementModel(StrictModel):
     us_max_distance_from_border_km: NonBoolInt | None = Field(default=None, ge=0)
     us_filing_required: bool | None = None
     us_dot_or_mc_number: StrictStr | None = Field(default=None, max_length=64)
+    filings: list[RewriteAutoCvsFilingModel] = Field(default_factory=list, max_length=10)
 
     # 4. Trailers & Mounted Equipment
     pulls_trailers: bool | None = None
@@ -370,11 +396,17 @@ class RewriteAutoCommercialVehicleSupplementModel(StrictModel):
     permitted_drivers: CvsPermittedDriversLiteral | None = None
     mvr_checks_performed: bool | None = None
     driver_control_notes: StrictStr | None = Field(default=None, max_length=2000)
+    liability_assumed_under_contract: bool | None = None
+    needs_opcf_27b: bool | None = None
     non_owned_auto_exposure: bool | None = None
     non_owned_auto_details: StrictStr | None = Field(default=None, max_length=2000)
+    non_owned_vehicles: list[RewriteAutoCvsNonOwnedVehicleModel] = Field(
+        default_factory=list, max_length=10
+    )
     prior_insurer: StrictStr | None = Field(default=None, max_length=255)
     years_continuously_insured: NonBoolInt | None = Field(default=None, ge=0, le=100)
     five_year_loss_summary: StrictStr | None = Field(default=None, max_length=5000)
+    public_transportation: bool | None = None
     carries_passengers_for_hire: bool | None = None
     emergency_or_municipal_use: bool | None = None
     driving_school_use: bool | None = None
@@ -385,7 +417,13 @@ class RewriteAutoCommercialVehicleSupplementModel(StrictModel):
     @classmethod
     def _reject_null_lists(cls, data: Any) -> Any:
         if isinstance(data, Mapping):
-            for key in ("operation_types", "mounted_equipment"):
+            for key in (
+                "operation_types",
+                "mounted_equipment",
+                "garaging_location_list",
+                "filings",
+                "non_owned_vehicles",
+            ):
                 if key in data and data[key] is None:
                     raise ValueError(f"{key} may not be null.")
         return data
@@ -396,6 +434,73 @@ class RewriteAutoCommercialVehicleSupplementModel(StrictModel):
         cls, value: list[CvsOperationTypeLiteral]
     ) -> list[CvsOperationTypeLiteral]:
         return list(dict.fromkeys(value))
+
+
+FleetEndorsementBasisLiteral = Literal[
+    "opcf_21b_blanket",
+    "opcf_21a_monthly_reporting",
+    "scheduled",
+]
+FleetAdjustmentBasisLiteral = Literal[
+    "mileage",
+    "gross_receipts",
+    "payroll",
+    "unit_count",
+    "flat",
+]
+FleetDriverReviewFrequencyLiteral = Literal[
+    "annual",
+    "semi_annual",
+    "quarterly",
+    "hire_only",
+    "none",
+]
+
+
+class RewriteAutoFleetLossYearModel(StrictModel):
+    policy_year: StrictStr | None = Field(default=None, max_length=32)
+    insurer: StrictStr | None = Field(default=None, max_length=200)
+    power_units: NonBoolInt | None = Field(default=None, ge=0, le=10000)
+    earned_premium: NonNegativeMoney | None = None
+    claims_count: NonBoolInt | None = Field(default=None, ge=0, le=10000)
+    incurred_losses: NonNegativeMoney | None = None
+    notes: StrictStr | None = Field(default=None, max_length=500)
+
+
+class RewriteAutoFleetScheduleModel(StrictModel):
+    endorsement_basis: FleetEndorsementBasisLiteral | None = None
+    fleet_rating_applied: bool | None = None
+    annual_adjustment_basis: FleetAdjustmentBasisLiteral | None = None
+    estimated_annual_exposure: NonNegativeMoney | None = None
+    deposit_premium_pct: PercentMoney | None = None
+    automatic_acquisition_limit: NonNegativeMoney | None = None
+    automatic_acquisition_days: NonBoolInt | None = Field(default=None, ge=0, le=365)
+    blanket_tpl_limit: NonNegativeMoney | None = None
+    blanket_all_perils_deductible: NonNegativeMoney | None = None
+    blanket_collision_deductible: NonNegativeMoney | None = None
+    blanket_comprehensive_deductible: NonNegativeMoney | None = None
+    has_written_safety_program: bool | None = None
+    driver_abstract_review_frequency: FleetDriverReviewFrequencyLiteral | None = None
+    telematics_or_dashcams: bool | None = None
+    telematics_provider: StrictStr | None = Field(default=None, max_length=200)
+    maintenance_program: StrictStr | None = Field(default=None, max_length=500)
+    fleet_manager_name: StrictStr | None = Field(default=None, max_length=200)
+    fleet_manager_contact: StrictStr | None = Field(default=None, max_length=200)
+    loss_experience: list[RewriteAutoFleetLossYearModel] = Field(
+        default_factory=list, max_length=10
+    )
+    notes: StrictStr | None = Field(default=None, max_length=5000)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_null_loss_experience(cls, data: Any) -> Any:
+        if (
+            isinstance(data, Mapping)
+            and "loss_experience" in data
+            and data["loss_experience"] is None
+        ):
+            raise ValueError("loss_experience may not be null.")
+        return data
 
 
 # ---------------------------------------------------------------------------
@@ -652,14 +757,15 @@ class RewriteAutoDriverInputModel(RewriteAutoDriverDetailsModel):
 class RewriteAutoContractInputModel(StrictModel):
     application_remarks: RewriteAutoApplicationRemarksModel | None = None
     commercial_vehicle_supplement: RewriteAutoCommercialVehicleSupplementModel | None = None
-    vehicles: list[RewriteAutoVehicleInputModel] = Field(min_length=1, max_length=100)
-    drivers: list[RewriteAutoDriverInputModel] = Field(default_factory=list, max_length=200)
+    fleet_schedule: RewriteAutoFleetScheduleModel | None = None
+    vehicles: list[RewriteAutoVehicleInputModel] = Field(min_length=1, max_length=500)
+    drivers: list[RewriteAutoDriverInputModel] = Field(default_factory=list, max_length=500)
 
     @model_validator(mode="before")
     @classmethod
     def _reject_null_remarks(cls, data: Any) -> Any:
         if isinstance(data, Mapping):
-            for key in ("application_remarks", "commercial_vehicle_supplement"):
+            for key in ("application_remarks", "commercial_vehicle_supplement", "fleet_schedule"):
                 if key in data and data[key] is None:
                     raise ValueError(f"{key} may not be null.")
         return data
@@ -715,6 +821,8 @@ class RewriteAutoContractInputModel(StrictModel):
             out["commercial_vehicle_supplement"] = self.commercial_vehicle_supplement.model_dump(
                 exclude_unset=True
             )
+        if "fleet_schedule" in self.model_fields_set and self.fleet_schedule is not None:
+            out["fleet_schedule"] = self.fleet_schedule.model_dump(exclude_unset=True)
         return out
 
 

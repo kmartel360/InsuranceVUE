@@ -26,7 +26,6 @@ OWNERS = {
 }
 ACCOUNT_TABLES = (
     "policy_rewrite_quotes", "documents", "client_activities",
-    "document_generation_log",
 )
 # These links participate in checks/partial uniqueness and must survive until deletion.
 CONSTRAINED_DELETE_EDGES = {
@@ -74,7 +73,7 @@ def lock_reset_tables():
     names = set(ACCOUNT_TABLES) | set(OWNERS) | {
         "account", "account_member_links", "account_members", "google_contact",
         "google_contact_clients", "referral", "test_account_resets",
-        models.DocumentTemplate.__tablename__,
+        models.PolicyRewriteDocumentTemplate.__tablename__,
     }
     for table in _tables().values():
         if any(fk.column.table.name in names for fk in table.foreign_keys):
@@ -155,7 +154,7 @@ def _files(customer_code, documents):
     # Another account or template must never share a file in the removed directory.
     for model, fields in (
         (models.Document, ("file_path", "pdf_version_path")),
-        (models.DocumentTemplate, ("template_path",)),
+        (models.PolicyRewriteDocumentTemplate, ("file_path",)),
     ):
         for record in db.session.execute(sa.select(model.__table__)).mappings():
             if model is models.Document and record["client_customer_code"] == customer_code:

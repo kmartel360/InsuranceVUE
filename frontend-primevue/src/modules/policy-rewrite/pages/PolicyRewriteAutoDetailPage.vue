@@ -30,6 +30,8 @@ import RewriteSnapshotFields from "../components/RewriteSnapshotFields.vue";
 import RewriteAutoVehicleDetails from "../components/RewriteAutoVehicleDetails.vue";
 import ApplicationRemarks from "../components/RewriteAutoApplicationRemarks.vue";
 import CommercialSupplement from "../components/RewriteAutoCommercialSupplement.vue";
+import FleetSchedule from "../components/RewriteAutoFleetSchedule.vue";
+import { exportFleetVehiclesCsv } from "../services/fleetCsv";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
@@ -105,15 +107,39 @@ function canPolicy(permissionKey: string): boolean {
 }
 
 const isHistoricalStub = computed(() => Boolean(detail.value?.is_historical_stub));
-const showCommercialSupplement = computed(
-  () =>
-    !isHistoricalStub.value &&
-    (Boolean(snapshot.value?.contract_data.commercial_vehicle_supplement) ||
-      Boolean(snapshot.value?.contract_data.vehicles.some((v) => v.is_commercial)) ||
-      (snapshot.value?.commission_basis?.line_of_business?.name ?? "")
-        .toLowerCase()
-        .includes("commercial")),
-);
+const showCommercialSupplement = computed(() => {
+  if (isHistoricalStub.value) return false;
+  const lob = (snapshot.value?.commission_basis?.line_of_business?.name ?? "").toLowerCase();
+  return (
+    Boolean(snapshot.value?.contract_data.commercial_vehicle_supplement) ||
+    Boolean(snapshot.value?.contract_data.fleet_schedule) ||
+    Boolean(snapshot.value?.contract_data.vehicles.some((v) => v.is_commercial)) ||
+    lob.includes("commercial") ||
+    lob.includes("fleet")
+  );
+});
+const showFleetSchedule = computed(() => {
+  if (isHistoricalStub.value) return false;
+  const lob = (snapshot.value?.commission_basis?.line_of_business?.name ?? "").toLowerCase();
+  return (
+    Boolean(snapshot.value?.contract_data.fleet_schedule) ||
+    lob.includes("fleet") ||
+    (showCommercialSupplement.value && (snapshot.value?.contract_data.vehicles.length ?? 0) >= 5)
+  );
+});
+
+function exportSnapshotFleetCsv() {
+  const vehicles = snapshot.value?.contract_data.vehicles ?? [];
+  if (!vehicles.length) return;
+  const csv = exportFleetVehiclesCsv(vehicles);
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `fleet-schedule-${detail.value?.policy_number || detail.value?.quote_id || "policy"}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 const moreMenuItems = computed<MenuItem[]>(() => {
   if (!detail.value || detail.value.status !== "issued") return [];
@@ -548,10 +574,12 @@ onActivated(() => {
             :quote-id="Number(quoteId)"
             :context="documentContext"
             :initial-source-key="documentSourceKey"
+            :quote-version="detail.version"
             menu-mode
             quote-proposal
             auto-binder
             liability-slips
+            :commercial-vehicle-supplement="showCommercialSupplement"
             @generated="documentsRefresh++"
           />
           <Button
@@ -744,6 +772,7 @@ onActivated(() => {
             <Tab v-if="showCommercialSupplement" value="commercial-supplement"
               >Commercial Supplement (CVS)</Tab
             >
+            <Tab v-if="showFleetSchedule" value="fleet-schedule">Fleet Schedule</Tab>
             <Tab v-if="!isHistoricalStub" value="application-remarks">Application Remarks</Tab>
             <Tab v-if="detail.status === 'issued' && !isHistoricalStub" value="documents"
               >Documents</Tab
@@ -759,6 +788,19 @@ onActivated(() => {
             </TabPanel>
 
             <TabPanel value="vehicles" class="pt-4">
+              <div
+                v-if="showCommercialSupplement || showFleetSchedule"
+                class="mb-3 flex justify-end"
+              >
+                <Button
+                  label="Export Schedule CSV"
+                  icon="pi pi-download"
+                  size="small"
+                  severity="secondary"
+                  outlined
+                  @click="exportSnapshotFleetCsv"
+                />
+              </div>
               <section class="im-panel overflow-hidden">
                 <DataTable
                   :value="snapshot.contract_data.vehicles"
@@ -929,6 +971,14 @@ onActivated(() => {
               <CommercialSupplement
                 v-if="activeTab === 'commercial-supplement'"
                 :model-value="snapshot.contract_data.commercial_vehicle_supplement ?? {}"
+                :vehicles="snapshot.contract_data.vehicles"
+                readonly
+              />
+            </TabPanel>
+            <TabPanel v-if="showFleetSchedule" value="fleet-schedule" class="pt-4">
+              <FleetSchedule
+                v-if="activeTab === 'fleet-schedule'"
+                :model-value="snapshot.contract_data.fleet_schedule ?? {}"
                 :vehicles="snapshot.contract_data.vehicles"
                 readonly
               />

@@ -48,8 +48,6 @@ from .coverage_builder import (
 from .documents import (
     Document,
     DocumentCategory,
-    DocumentGenerationLog,
-    DocumentTemplate,
 )
 from .finance import (
     Budget,
@@ -133,8 +131,6 @@ __all__ = [
     "UserCommissionAgreement",
     "EarningsAdjustment",
     "DocumentCategory",
-    "DocumentTemplate",
-    "DocumentGenerationLog",
     "Document",
     "Budget",
     "BudgetMonth",

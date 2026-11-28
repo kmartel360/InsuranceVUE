@@ -42,7 +42,7 @@ from app.utils.core.audit import create_audit_log, get_operator
 from app.utils.core.settings_service import SettingsService
 from app.utils.documents.document_service import DocumentService
 from app.utils.documents.pdf_conversion import convert_docx_to_pdf
-from app.utils.documents.pdf_forms import inspect_pdf
+from app.utils.documents.pdf_forms import fill_pdf_form, inspect_pdf
 from app.utils.uploads import secure_filename
 from app.validation import DomainValidationError
 
@@ -736,14 +736,12 @@ def _word_environment():
 
 def _render_pdf(template, context, output_path):
     if template.file_type == "pdf_form":
-        from app.utils.documents.template_service import TemplateService
-
         if not template.field_mappings:
             raise PolicyRewriteQuoteError("Map at least one PDF field before generating this document.", 422)
         metadata = pdf_field_metadata(_template_path(template))
         _validate_pdf_targets(_template_path(template), template.field_mappings)
         values = pdf_values(_pdf_context(template, context), metadata)
-        TemplateService.fill_pdf_form(str(_template_path(template)), values, str(output_path))
+        fill_pdf_form(str(_template_path(template)), values, str(output_path))
         if not output_path.is_file():
             raise RuntimeError("The PDF form renderer did not produce an output file.")
         return

@@ -2,15 +2,21 @@ import type { RouteRecordRaw } from "vue-router";
 
 const documentTemplatesRoutes: RouteRecordRaw[] = [
   {
+    path: "admin/document-categories",
+    name: "admin-document-categories",
+    component: () => import("@/pages/admin/DocumentCategoriesPage.vue"),
+    meta: { title: "Document Categories", requiresAdmin: true },
+  },
+  {
     path: "admin/document-templates",
     name: "admin-document-templates",
-    component: () => import("./pages/DocumentTemplatesPage.vue"),
+    redirect: "/admin/policy-rewrite/document-templates",
     meta: { title: "Document Templates", requiresAdmin: true },
   },
   {
     path: "admin/document-templates/:id/field-mapping",
     name: "admin-template-field-mapping",
-    component: () => import("./pages/TemplateFieldMappingPage.vue"),
+    redirect: "/admin/policy-rewrite/document-templates",
     meta: { title: "Field Mappings", requiresAdmin: true },
   },
   {

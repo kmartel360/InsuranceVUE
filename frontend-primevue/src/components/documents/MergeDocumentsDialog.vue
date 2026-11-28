@@ -222,7 +222,7 @@ import InputText from "primevue/inputtext";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import { useToast } from "primevue/usetoast";
-import { templateApi } from "@/services/templateApi";
+import { getClientDocumentCategories } from "@/services/documentCategoriesApi";
 import { documentsApi, type ClientDocument } from "@/services/documentsApi";
 import {
   policyRewriteDocumentsApi,
@@ -353,7 +353,7 @@ async function loadCategories() {
   if (categories.value.length > 0) return;
   loadingCategories.value = true;
   try {
-    const all = await templateApi.listCategories();
+    const all = await getClientDocumentCategories();
     categories.value = all.filter((c) => c.is_active);
   } catch {
     // non-fatal

@@ -6,7 +6,6 @@ import { useConfirm } from "primevue/useconfirm";
 import { documentsApi, type ClientDocument } from "@/services/documentsApi";
 import { useAuthStore } from "@/stores/auth";
 import { viewNative, downloadNative } from "@/utils/native";
-import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import UploadDocumentDialog from "@/components/documents/UploadDocumentDialog.vue";
 import ImportDocumentsDialog from "@/components/documents/ImportDocumentsDialog.vue";
 import MergeDocumentsDialog from "@/components/documents/MergeDocumentsDialog.vue";
@@ -28,14 +27,12 @@ function canDoc(permissionKey: string): boolean {
 }
 
 const canUploadDocuments = computed(() => canDoc("documents.upload"));
-const canGenerateDocuments = computed(() => canDoc("documents.generate"));
 const canDeleteDocuments = computed(() => canDoc("documents.delete"));
 
 // ClientDocument is imported from documentsApi
 
 const documents = ref<ClientDocument[]>([]);
 const loading = ref(false);
-const showGenerateDialog = ref(false);
 const showUploadDialog = ref(false);
 const showImportDialog = ref(false);
 const showMergeDialog = ref(false);
@@ -112,15 +109,12 @@ function deleteDocument(d: ClientDocument) {
 }
 
 // Exposed for parent actions menu
-function openGenerate() {
-  showGenerateDialog.value = true;
-}
 function openUpload() {
   showUploadDialog.value = true;
 }
 
 onMounted(load);
-defineExpose({ openGenerate, openUpload });
+defineExpose({ openUpload });
 
 const emit = defineEmits<{
   (e: "send-email", doc: { id: number; filename: string }): void;
@@ -161,13 +155,6 @@ const emit = defineEmits<{
           outlined
           @click="showMergeDialog = true"
         />
-        <Button
-          v-if="canGenerateDocuments"
-          label="Generate"
-          icon="pi pi-file-export"
-          size="small"
-          @click="showGenerateDialog = true"
-        />
       </div>
     </div>
 
@@ -180,7 +167,7 @@ const emit = defineEmits<{
           <i class="pi pi-folder-open text-4xl mb-3 block opacity-30" />
           <p class="m-0 font-medium">No documents on file</p>
           <p class="m-0 text-xs text-surface-400 mt-1">
-            Upload a file or generate one from a template.
+            Upload or import a client document.
           </p>
         </div>
       </template>
@@ -288,12 +275,6 @@ const emit = defineEmits<{
       </Column>
     </DataTable>
 
-    <GenerateDocumentDialog
-      v-model="showGenerateDialog"
-      :client-code="customerCode"
-      @generated="load"
-      @send-email="emit('send-email', $event)"
-    />
     <UploadDocumentDialog v-model="showUploadDialog" :client-code="customerCode" @uploaded="load" />
     <ImportDocumentsDialog
       v-model="showImportDialog"

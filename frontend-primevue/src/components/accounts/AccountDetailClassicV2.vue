@@ -441,7 +441,6 @@ onMounted(() => {
 defineExpose({
   accountMembers,
   loadMembers: () => membersRailRef.value?.loadMembers?.(),
-  openGenerateDocument: () => documentsTabRef.value?.openGenerate?.(),
   openUploadDocument: () => documentsTabRef.value?.openUpload?.(),
 });
 </script>

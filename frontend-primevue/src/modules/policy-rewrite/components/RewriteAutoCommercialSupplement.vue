@@ -9,7 +9,9 @@ import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import type {
   RewriteAutoCommercialVehicleSupplement,
+  RewriteAutoCvsFiling,
   RewriteAutoCvsMountedEquipment,
+  RewriteAutoCvsNonOwnedVehicle,
   RewriteAutoCvsOperationType,
 } from "@/services/policyRewriteApi";
 
@@ -108,6 +110,10 @@ const radiusPctTotal = computed(() => {
 const mountedEquipment = computed<RewriteAutoCvsMountedEquipment[]>(
   () => props.modelValue.mounted_equipment ?? [],
 );
+const filings = computed<RewriteAutoCvsFiling[]>(() => props.modelValue.filings ?? []);
+const nonOwnedVehicles = computed<RewriteAutoCvsNonOwnedVehicle[]>(
+  () => props.modelValue.non_owned_vehicles ?? [],
+);
 
 const hasSpecialtyFlags = computed(() =>
   Boolean(
@@ -168,6 +174,56 @@ function removeEquipment(index: number) {
     "mounted_equipment",
     mountedEquipment.value.filter((_, pos) => pos !== index),
   );
+}
+
+function addFiling() {
+  if (props.readonly) return;
+  update("filings", [
+    ...filings.value,
+    { auto_no: null, jurisdiction: null, us_dot_number: null, docket_number: null, filing_type: null, filing_name: null },
+  ]);
+}
+
+function updateFiling<K extends keyof RewriteAutoCvsFiling>(
+  index: number,
+  key: K,
+  value: RewriteAutoCvsFiling[K],
+) {
+  if (props.readonly) return;
+  update(
+    "filings",
+    filings.value.map((row, pos) => (pos === index ? { ...row, [key]: value } : row)),
+  );
+}
+
+function removeFiling(index: number) {
+  if (props.readonly) return;
+  update("filings", filings.value.filter((_, pos) => pos !== index));
+}
+
+function addNonOwnedVehicle() {
+  if (props.readonly) return;
+  update("non_owned_vehicles", [
+    ...nonOwnedVehicles.value,
+    { vehicle_type: null, avg_count: null, avg_value: null, max_count: null, most_expensive_value: null },
+  ]);
+}
+
+function updateNonOwnedVehicle<K extends keyof RewriteAutoCvsNonOwnedVehicle>(
+  index: number,
+  key: K,
+  value: RewriteAutoCvsNonOwnedVehicle[K],
+) {
+  if (props.readonly) return;
+  update(
+    "non_owned_vehicles",
+    nonOwnedVehicles.value.map((row, pos) => (pos === index ? { ...row, [key]: value } : row)),
+  );
+}
+
+function removeNonOwnedVehicle(index: number) {
+  if (props.readonly) return;
+  update("non_owned_vehicles", nonOwnedVehicles.value.filter((_, pos) => pos !== index));
 }
 </script>
 
@@ -270,7 +326,7 @@ function removeEquipment(index: number) {
         />
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
         <div class="flex flex-col gap-1">
           <label
             :for="`cvs-cvor-${id}`"
@@ -299,6 +355,53 @@ function removeEquipment(index: number) {
             placeholder="If interprovincial"
             class="w-full"
             @update:model-value="update('nsc_number', $event || null)"
+          />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label
+            :for="`cvs-rin-${id}`"
+            class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Ontario R.I.N. #</label
+          >
+          <InputText
+            :id="`cvs-rin-${id}`"
+            :model-value="modelValue.rin_number ?? ''"
+            :disabled="readonly"
+            placeholder="Registrant ID #"
+            class="w-full"
+            @update:model-value="update('rin_number', $event || null)"
+          />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label
+            :for="`cvs-ibc-${id}`"
+            class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >IBC Industry Code</label
+          >
+          <InputText
+            :id="`cvs-ibc-${id}`"
+            :model-value="modelValue.ibc_industry_code ?? ''"
+            :disabled="readonly"
+            placeholder="e.g., 1731"
+            class="w-full"
+            @update:model-value="update('ibc_industry_code', $event || null)"
+          />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label
+            :for="`cvs-yr-started-${id}`"
+            class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Year Business Started</label
+          >
+          <InputNumber
+            :id="`cvs-yr-started-${id}`"
+            :model-value="modelValue.year_business_started ?? null"
+            :disabled="readonly"
+            :min="1800"
+            :max="2100"
+            :use-grouping="false"
+            fluid
+            @update:model-value="update('year_business_started', $event ?? null)"
           />
         </div>
         <div class="flex flex-col gap-1">
@@ -978,6 +1081,134 @@ function removeEquipment(index: number) {
         class="w-full"
         @update:model-value="update('non_owned_auto_details', $event || null)"
       />
+
+      <!-- CSIO Section 4 & 5: Filings, Contractual Liability & Non-Owned Schedule -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Liability Assumed Under Contract / Agreement?</label
+          >
+          <Select
+            :model-value="modelValue.liability_assumed_under_contract ?? null"
+            :options="YES_NO_OPTIONS"
+            option-label="label"
+            option-value="value"
+            :disabled="readonly"
+            show-clear
+            placeholder="Select"
+            class="w-full"
+            @update:model-value="update('liability_assumed_under_contract', $event ?? null)"
+          />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Needs 27 / 27B Liability for Damage to Non-Owned Vehicles?</label
+          >
+          <Select
+            :model-value="modelValue.needs_opcf_27b ?? null"
+            :options="YES_NO_OPTIONS"
+            option-label="label"
+            option-value="value"
+            :disabled="readonly"
+            show-clear
+            placeholder="Select"
+            class="w-full"
+            @update:model-value="update('needs_opcf_27b', $event ?? null)"
+          />
+        </div>
+      </div>
+
+      <div class="pt-1 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >CSIO Section 4: Regulatory Filings ({{ filings.length }})</span
+          >
+          <Button
+            v-if="!readonly"
+            label="Add Filing"
+            icon="pi pi-plus"
+            severity="secondary"
+            outlined
+            size="small"
+            @click="addFiling"
+          />
+        </div>
+        <div
+          v-for="(row, idx) in filings"
+          :key="idx"
+          class="p-3 rounded-[2px] border border-surface-200 bg-surface-50 grid grid-cols-1 md:grid-cols-[70px_1fr_110px_100px_110px_1fr_auto] gap-2 items-end"
+        >
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-surface-500">Auto #</label>
+            <InputText :model-value="row.auto_no ?? ''" :disabled="readonly" size="small" class="w-full" @update:model-value="updateFiling(idx, 'auto_no', $event || null)" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-surface-500">City / Prov / State</label>
+            <InputText :model-value="row.jurisdiction ?? ''" :disabled="readonly" size="small" class="w-full" @update:model-value="updateFiling(idx, 'jurisdiction', $event || null)" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-surface-500">U.S. DOT #</label>
+            <InputText :model-value="row.us_dot_number ?? ''" :disabled="readonly" size="small" class="w-full" @update:model-value="updateFiling(idx, 'us_dot_number', $event || null)" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-surface-500">Docket #</label>
+            <InputText :model-value="row.docket_number ?? ''" :disabled="readonly" size="small" class="w-full" @update:model-value="updateFiling(idx, 'docket_number', $event || null)" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-surface-500">Filing Type</label>
+            <InputText :model-value="row.filing_type ?? ''" :disabled="readonly" size="small" class="w-full" @update:model-value="updateFiling(idx, 'filing_type', $event || null)" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-surface-500">Exact Name on Filing</label>
+            <InputText :model-value="row.filing_name ?? ''" :disabled="readonly" size="small" class="w-full" @update:model-value="updateFiling(idx, 'filing_name', $event || null)" />
+          </div>
+          <Button v-if="!readonly" icon="pi pi-trash" severity="danger" text size="small" aria-label="Remove filing" @click="removeFiling(idx)" />
+        </div>
+      </div>
+
+      <div class="pt-1 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >CSIO Section 5: Non-Owned Vehicles / Trailers Schedule ({{ nonOwnedVehicles.length }})</span
+          >
+          <Button
+            v-if="!readonly"
+            label="Add Non-Owned Row"
+            icon="pi pi-plus"
+            severity="secondary"
+            outlined
+            size="small"
+            @click="addNonOwnedVehicle"
+          />
+        </div>
+        <div
+          v-for="(row, idx) in nonOwnedVehicles"
+          :key="idx"
+          class="p-3 rounded-[2px] border border-surface-200 bg-surface-50 grid grid-cols-1 md:grid-cols-[1fr_90px_130px_90px_130px_auto] gap-2 items-end"
+        >
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-surface-500">Type of Non-Owned Vehicle / Trailer</label>
+            <InputText :model-value="row.vehicle_type ?? ''" :disabled="readonly" size="small" class="w-full" @update:model-value="updateNonOwnedVehicle(idx, 'vehicle_type', $event || null)" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-surface-500">Avg #</label>
+            <InputNumber :model-value="row.avg_count ?? null" :disabled="readonly" :min="0" :use-grouping="false" fluid size="small" @update:model-value="updateNonOwnedVehicle(idx, 'avg_count', $event ?? null)" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-surface-500">Avg Value</label>
+            <InputNumber :model-value="numericValue(row.avg_value)" :disabled="readonly" mode="currency" currency="CAD" locale="en-CA" :min="0" fluid size="small" @update:model-value="updateNonOwnedVehicle(idx, 'avg_value', $event ?? null)" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-surface-500">Max # / Yr</label>
+            <InputNumber :model-value="row.max_count ?? null" :disabled="readonly" :min="0" :use-grouping="false" fluid size="small" @update:model-value="updateNonOwnedVehicle(idx, 'max_count', $event ?? null)" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] text-surface-500">Most Expensive</label>
+            <InputNumber :model-value="numericValue(row.most_expensive_value)" :disabled="readonly" mode="currency" currency="CAD" locale="en-CA" :min="0" fluid size="small" @update:model-value="updateNonOwnedVehicle(idx, 'most_expensive_value', $event ?? null)" />
+          </div>
+          <Button v-if="!readonly" icon="pi pi-trash" severity="danger" text size="small" aria-label="Remove non-owned row" @click="removeNonOwnedVehicle(idx)" />
+        </div>
+      </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="md:col-span-2 flex flex-col gap-1">

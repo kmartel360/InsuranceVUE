@@ -200,7 +200,6 @@ function recordLabel(kind: string): string {
     documents: "Documents",
     referrals_given: "Referrals given",
     referrals_converted: "Converted referrals",
-    document_generation_logs: "Document generation records",
     rewrite_quotes: "Policy rewrite quotes",
     google_matches: "Google Account matches",
     google_candidates: "Google Account match candidates",

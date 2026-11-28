@@ -145,7 +145,7 @@ def test_endorsements_helper_uses_selected_snapshot_and_prints_each_included_opt
     assert backend.revision.contract_snapshot == snapshot
     if shutil.which("pdftk"):
         from reportlab.pdfgen import canvas
-        from app.utils.documents.template_service import TemplateService
+        from app.utils.documents.pdf_forms import fill_pdf_form
         source, output = tmp_path / "binder.pdf", tmp_path / "filled.pdf"
         pdf = canvas.Canvas(str(source))
         pdf.acroForm.textfield(
@@ -154,7 +154,7 @@ def test_endorsements_helper_uses_selected_snapshot_and_prints_each_included_opt
         )
         pdf.showPage()
         pdf.save()
-        TemplateService.fill_pdf_form(str(source), {"endorsements": expected}, str(output), flatten=False)
+        fill_pdf_form(str(source), {"endorsements": expected}, str(output), flatten=False)
         assert PdfReader(output).get_fields()["endorsements"]["/V"] == expected
 
 

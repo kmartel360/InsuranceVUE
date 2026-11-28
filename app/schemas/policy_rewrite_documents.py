@@ -306,6 +306,21 @@ class RewriteCommercialLiabilityCertGenerateRequest(StrictModel):
         return self
 
 
+class RewriteCommercialVehicleSupplementGenerateRequest(StrictModel):
+    saved_quote: bool = False
+    revision_id: PositiveStrictInt | None = None
+    version: PositiveStrictInt | None = None
+
+    @model_validator(mode="after")
+    def _validate_source(self) -> RewriteCommercialVehicleSupplementGenerateRequest:
+        has_revision = self.revision_id is not None
+        if int(self.saved_quote) + int(has_revision) != 1:
+            raise ValueError("Select exactly one saved quote or issued revision.")
+        if self.saved_quote and self.version is None:
+            raise ValueError("Reload the saved source before generating the Commercial Vehicle Supplement.")
+        return self
+
+
 class RewriteAutoRemarksPrintQuery(_StrictQueryModel):
     saved_quote: bool = False
     revision_id: int | None = Field(default=None, ge=1)

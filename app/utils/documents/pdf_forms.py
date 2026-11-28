@@ -3,17 +3,23 @@
 import argparse
 import hashlib
 import json
+import logging
+import os
 import re
+import subprocess
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DictionaryObject, NameObject, NumberObject, TextStringObject
 
+logger = logging.getLogger(__name__)
 
 _TYPES = {"/Tx": "Text", "/Btn": "Button", "/Ch": "Choice", "/Sig": "Signature"}
 _RADIO = 1 << 15
+_PDF_TRUTHY = frozenset({"yes", "true", "1", "on", "\u2612"})
 
 
 def _named_fields(reader):
@@ -144,10 +150,126 @@ def normalize_pdf(source, destination, *, text_fields=()):
     return {"source_sha256": original_hash, "pages": len(after.pages), "fields": len(metadata), "changes": changes}
 
 
+def _get_pdf_field_info(pdf_path: str) -> dict[str, dict]:
+    """Parse full AcroForm field metadata from a PDF via pdftk dump_data_fields_utf8."""
+    info: dict[str, dict] = {}
+    try:
+        result = subprocess.run(
+            ["pdftk", pdf_path, "dump_data_fields_utf8"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        current: dict[str, Any] = {}
+        for line in result.stdout.splitlines():
+            if line.startswith("---"):
+                if current.get("name"):
+                    info[current["name"]] = {
+                        "type": current.get("type", "Text"),
+                        "state_options": current.get("state_options", []),
+                        "value": current.get("value", ""),
+                    }
+                current = {}
+            elif line.startswith("FieldType:"):
+                current["type"] = line.split(":", 1)[1].strip()
+            elif line.startswith("FieldName:"):
+                current["name"] = line.split(":", 1)[1].strip()
+            elif line.startswith("FieldValue:"):
+                current["value"] = line.split(":", 1)[1].strip()
+            elif line.startswith("FieldStateOption:"):
+                current.setdefault("state_options", []).append(line.split(":", 1)[1].strip())
+        if current.get("name"):
+            info[current["name"]] = {
+                "type": current.get("type", "Text"),
+                "state_options": current.get("state_options", []),
+                "value": current.get("value", ""),
+            }
+    except (FileNotFoundError, subprocess.TimeoutExpired, Exception) as exc:
+        logger.warning("pdftk unavailable or failed — no fields extracted: %s", exc)
+    return info
+
+
+def fill_pdf_form(
+    template_path: str,
+    context: dict[str, Any],
+    output_path: str,
+    *,
+    flatten: bool = True,
+) -> None:
+    """Fill a PDF AcroForm using pdftk + fdfgen and write the output PDF."""
+    try:
+        from fdfgen import forge_fdf
+    except ImportError as exc:
+        raise RuntimeError("fdfgen is not installed. Add 'fdfgen' to requirements.txt.") from exc
+
+    field_info = _get_pdf_field_info(template_path)
+
+    fields = []
+    for name, value in context.items():
+        info = field_info.get(name, {})
+        field_type = info.get("type", "Text")
+        state_options = info.get("state_options", [])
+
+        if field_type == "Button":
+            val_str = str(value).strip() if value is not None else ""
+            matching_option = next(
+                (
+                    s
+                    for s in state_options
+                    if s.lower() == val_str.lower() and s.lower() != "off"
+                ),
+                None,
+            )
+            if matching_option:
+                fields.append((name, matching_option))
+            else:
+                checked_val = next((s for s in state_options if s.lower() != "off"), "Yes")
+                is_truthy = (value is True) or (val_str.lower() in _PDF_TRUTHY)
+                fields.append((name, checked_val if is_truthy else "Off"))
+        elif value is None:
+            fields.append((name, ""))
+        elif isinstance(value, bool):
+            fields.append((name, str(value)))
+        else:
+            fields.append((name, str(value)))
+
+    fdf_data = forge_fdf("", fields, [], [], [])
+
+    with tempfile.NamedTemporaryFile(suffix=".fdf", delete=False) as fdf_file:
+        fdf_path = fdf_file.name
+        fdf_file.write(fdf_data)
+
+    try:
+        result = subprocess.run(
+            [
+                "pdftk",
+                template_path,
+                "fill_form",
+                fdf_path,
+                "output",
+                output_path,
+                *(["flatten"] if flatten else []),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"pdftk failed (exit {result.returncode}): {result.stderr.strip()}"
+            )
+    except FileNotFoundError as exc:
+        raise RuntimeError(
+            "pdftk is not installed or not on PATH. "
+            "Install pdftk-java on the server (Dockerfile already includes it)."
+        ) from exc
+    finally:
+        if os.path.exists(fdf_path):
+            os.remove(fdf_path)
+
+
 def roundtrip_options(path):
     """Test every actual choice using the same pdftk renderer used in production."""
-    from app.utils.documents.template_service import TemplateService
-
     fields = inspect_pdf(path)
     options = {name: [value for value in info["options"] if value != "Off"]
                for name, info in fields.items() if info["type"] in {"Button", "Choice"}}
@@ -159,7 +281,7 @@ def roundtrip_options(path):
         for index in range(max(map(len, options.values()), default=0)):
             values = {name: choices[index] for name, choices in options.items() if index < len(choices)}
             output = Path(directory) / f"options-{index}.pdf"
-            TemplateService.fill_pdf_form(str(path), values, str(output), flatten=False)
+            fill_pdf_form(str(path), values, str(output), flatten=False)
             saved = PdfReader(output).get_fields()
             for name, expected in values.items():
                 actual = str(saved[name].get("/V", ""))
@@ -207,7 +329,6 @@ def main():
         report["validated_mappings"] = len(mappings)
         if arguments.context:
             from app.services.policy.rewrite_documents.mapping import pdf_values
-            from app.utils.documents.template_service import TemplateService
             template = SimpleNamespace(
                 field_mappings=mappings, file_type="pdf_form",
                 input_fields=configuration.get("input_fields", []),
@@ -220,7 +341,7 @@ def main():
             values = pdf_values(service._pdf_context(template, context), target_metadata)
             with tempfile.TemporaryDirectory(prefix="pdf-mapping-validation-") as directory:
                 output = Path(directory) / "mapped.pdf"
-                TemplateService.fill_pdf_form(str(path), values, str(output), flatten=False)
+                fill_pdf_form(str(path), values, str(output), flatten=False)
                 saved = PdfReader(output).get_fields()
                 for name, value in values.items():
                     actual = str(saved[name].get("/V", ""))

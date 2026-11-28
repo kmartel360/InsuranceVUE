@@ -20,7 +20,10 @@
 
     <div class="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
       <!-- Top header -->
-      <AppHeader @toggle-sidebar="handleToggleSidebar" />
+      <AppHeader
+        @toggle-sidebar="handleToggleSidebar"
+        @toggle-assistant="assistantOpen = !assistantOpen"
+      />
 
       <!-- Open-tab strip -->
       <AppTabBar />
@@ -67,6 +70,9 @@
 
     <!-- Global confirm dialog -->
     <ConfirmDialog />
+
+    <!-- Global Broker AI Assistant drawer -->
+    <BrokerAssistantDrawer v-model:visible="assistantOpen" />
   </div>
 </template>
 
@@ -79,11 +85,13 @@ import GoogleReauthDialog from "@/components/GoogleReauthDialog.vue";
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppHeader from "@/components/layout/AppHeader.vue";
 import AppTabBar from "@/components/layout/AppTabBar.vue";
+import BrokerAssistantDrawer from "@/components/assistant/BrokerAssistantDrawer.vue";
 import { useTabStore, DASHBOARD_KEY } from "@/stores/tabs";
 import { usePullToRefresh } from "@/composables/usePullToRefresh";
 
 const sidebarCollapsed = ref(false);
 const mobileDrawerOpen = ref(false);
+const assistantOpen = ref(false);
 const mainEl = ref<HTMLElement | null>(null);
 const route = useRoute();
 const tabStore = useTabStore();

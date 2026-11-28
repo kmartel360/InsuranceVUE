@@ -77,12 +77,11 @@ def account_graph(db, test_user, tmp_path):
     target, source = make_account(db), make_account(db)
     quote = make_rewrite_quote(db, source, test_user)
     category = models.DocumentCategory(name="Merge safety documents")
-    template = models.DocumentTemplate(name="Merge safety template", template_filename="test.docx", template_path="test.docx")
     contact = models.GoogleContact(
         user_id=test_user.id, google_resource_name="people/merge",
         matched_client_id=source.customer_code, best_candidate_id=source.customer_code,
     )
-    db.session.add_all([category, template, contact])
+    db.session.add_all([category, contact])
     db.session.flush()
     file = tmp_path / "source-document.pdf"
     file.write_bytes(b"Document content must survive")
@@ -95,7 +94,6 @@ def account_graph(db, test_user, tmp_path):
         document,
         models.ClientActivity(client_customer_code=source.customer_code, related_policy_id=quote.id, activity_type="manual", title="Keep activity"),
         models.Referral(referrer_customer_code=source.customer_code, converted_customer_code=source.customer_code, prospect_name="Keep referral"),
-        models.DocumentGenerationLog(client_customer_code=source.customer_code, template_id=template.id, success=True),
         models.GoogleContactClient(google_contact_id=contact.id, customer_code=target.customer_code, label="Target label"),
         models.GoogleContactClient(google_contact_id=contact.id, customer_code=source.customer_code, label="Source label"),
     ]

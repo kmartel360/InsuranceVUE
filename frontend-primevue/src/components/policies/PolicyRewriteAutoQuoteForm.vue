@@ -15,7 +15,13 @@ import Textarea from "primevue/textarea";
 import VehicleCard from "@/modules/policy-rewrite/components/RewriteAutoVehicleCard.vue";
 import ApplicationRemarks from "@/modules/policy-rewrite/components/RewriteAutoApplicationRemarks.vue";
 import CommercialSupplement from "@/modules/policy-rewrite/components/RewriteAutoCommercialSupplement.vue";
+import FleetSchedule from "@/modules/policy-rewrite/components/RewriteAutoFleetSchedule.vue";
 import DriverCard from "@/modules/policy-rewrite/components/RewriteAutoDriverCard.vue";
+import {
+  exportFleetVehiclesCsv,
+  fleetScheduleCsvTemplate,
+  parseFleetVehiclesCsv,
+} from "@/modules/policy-rewrite/services/fleetCsv";
 import VehicleCoverageGrid from "@/modules/policy-rewrite/components/RewriteAutoVehicleCoverageGrid.vue";
 import AutoQuoteImportPreview from "@/modules/policy-rewrite/components/RewriteAutoQuoteImportPreview.vue";
 import type { AutoQuoteImportMode } from "@/modules/policy-rewrite/services/autoEditor";
@@ -51,6 +57,7 @@ import {
   type RewriteAutoVehicle,
   type RewriteAutoApplicationRemarks,
   type RewriteAutoCommercialVehicleSupplement,
+  type RewriteAutoFleetSchedule,
   mapRewriteAutoPdf,
   type RewriteAutoPdfImport,
   rewriteCoveragesForEditor,
@@ -166,6 +173,7 @@ type QuoteVehicleForm = Omit<
 interface AutoQuoteForm {
   applicationRemarks: RewriteAutoApplicationRemarks;
   commercialVehicleSupplement: RewriteAutoCommercialVehicleSupplement;
+  fleetSchedule: RewriteAutoFleetSchedule;
   startDate: Date;
   expiryDate: Date;
   namedInsuredIds: number[];
@@ -278,6 +286,7 @@ function buildInitialForm(): AutoQuoteForm {
   return {
     applicationRemarks: {},
     commercialVehicleSupplement: {},
+    fleetSchedule: {},
     startDate: start,
     expiryDate: expiry,
     namedInsuredIds: firstInsured ? [firstInsured.id] : [],
@@ -390,8 +399,147 @@ const isCommercialAuto = computed(
     selectedAgreement.value?.line_of_business_segment === "commercial" ||
     props.quote?.line_of_business_segment === "commercial" ||
     form.vehicles.some((v) => v.is_commercial) ||
-    Object.keys(form.commercialVehicleSupplement).length > 0,
+    Object.keys(form.commercialVehicleSupplement).length > 0 ||
+    Object.keys(form.fleetSchedule).length > 0,
 );
+const isFleetAuto = computed(() => {
+  const lobName = (
+    selectedAgreement.value?.line_of_business_name ||
+    props.quote?.line_of_business_name ||
+    ""
+  ).toLowerCase();
+  return (
+    lobName.includes("fleet") ||
+    Object.keys(form.fleetSchedule).length > 0 ||
+    (isCommercialAuto.value && form.vehicles.length >= 5)
+  );
+});
+
+const fleetCsvInput = ref<HTMLInputElement | null>(null);
+const fleetCsvNotice = ref("");
+
+function downloadCsvBlob(content: string, filename: string) {
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function downloadFleetCsvTemplate() {
+  downloadCsvBlob(fleetScheduleCsvTemplate(), "fleet-schedule-template.csv");
+}
+
+function exportFleetScheduleCsv() {
+  const name = form.policyNumber.trim()
+    ? `fleet-schedule-${form.policyNumber.trim()}.csv`
+    : "fleet-schedule.csv";
+  downloadCsvBlob(exportFleetVehiclesCsv(form.vehicles), name);
+}
+
+async function importFleetCsv(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  fleetCsvNotice.value = "";
+  const text = await file.text();
+  const existingVins = new Set(form.vehicles.map((v) => (v.vin || "").toUpperCase()).filter(Boolean));
+  const parsed = parseFleetVehiclesCsv(text, existingVins);
+  if (parsed.errors.length && !parsed.vehicles.length) {
+    fleetCsvNotice.value = parsed.errors.join(" ");
+    return;
+  }
+  const replaceEmptyStarter =
+    form.vehicles.length === 1 && !form.vehicles[0].make.trim() && !form.vehicles[0].model.trim();
+  const imported: QuoteVehicleForm[] = parsed.vehicles.map((row) => ({
+    ...emptyVehicle(row.is_commercial),
+    year: row.year,
+    make: row.make,
+    model: row.model,
+    trim: row.trim,
+    vin: row.vin,
+    plate: row.plate,
+    gvw: row.gvw,
+    purchase_price: row.purchase_price,
+    ownership: row.ownership,
+    use_code: row.use_code,
+    normal_radius: row.normal_radius,
+    max_radius: row.max_radius,
+    annual_km: row.annual_km,
+    is_commercial: row.is_commercial,
+    lienholder_name: row.lienholder_name,
+  }));
+  form.vehicles = replaceEmptyStarter ? imported : [...form.vehicles, ...imported];
+  if (Object.keys(form.fleetSchedule).length > 0) {
+    applyBlanketFleetCoverages(form.fleetSchedule, false);
+  }
+  const parts = [`Imported ${imported.length} vehicle(s) from CSV.`];
+  if (parsed.warnings.length) parts.push(parsed.warnings.slice(0, 3).join(" "));
+  if (parsed.errors.length) parts.push(`Skipped ${parsed.errors.length} invalid row(s).`);
+  fleetCsvNotice.value = parts.join(" ");
+}
+
+function applyBlanketFleetCoverages(schedule: RewriteAutoFleetSchedule, notify = true) {
+  const tpl = schedule.blanket_tpl_limit != null ? Number(schedule.blanket_tpl_limit) : null;
+  const apDed =
+    schedule.blanket_all_perils_deductible != null
+      ? Number(schedule.blanket_all_perils_deductible)
+      : null;
+  const colDed =
+    schedule.blanket_collision_deductible != null
+      ? Number(schedule.blanket_collision_deductible)
+      : null;
+  const compDed =
+    schedule.blanket_comprehensive_deductible != null
+      ? Number(schedule.blanket_comprehensive_deductible)
+      : null;
+  const basis = schedule.endorsement_basis ?? null;
+
+  for (const vehicle of form.vehicles) {
+    const byCode = new Map(vehicle.coverages.map((c) => [c.coverage_code, { ...c }]));
+    const ensure = (
+      code: string,
+      patch: {
+        state?: "unknown" | "included" | "excluded";
+        limit_amount?: number | null;
+        deductible?: number | null;
+      },
+    ) => {
+      const prev = byCode.get(code) ?? {
+        coverage_code: code,
+        state: "included" as const,
+        limit_amount: null,
+        deductible: null,
+        quoted_premium: null,
+        notes: null,
+      };
+      byCode.set(code, { ...prev, ...patch });
+    };
+    if (tpl != null) ensure("tpl", { state: "included", limit_amount: tpl });
+    if (apDed != null) ensure("all_perils", { state: "included", deductible: apDed });
+    if (colDed != null) ensure("collision", { state: "included", deductible: colDed });
+    if (compDed != null) ensure("comprehensive", { state: "included", deductible: compDed });
+    if (basis === "opcf_21b_blanket") {
+      ensure("opcf_21b", { state: "included" });
+      if (byCode.has("opcf_21a")) ensure("opcf_21a", { state: "excluded" });
+    } else if (basis === "opcf_21a_monthly_reporting") {
+      ensure("opcf_21a", { state: "included" });
+      if (byCode.has("opcf_21b")) ensure("opcf_21b", { state: "excluded" });
+    }
+    vehicle.coverages = [...byCode.values()];
+  }
+  if (notify) {
+    toast.add({
+      severity: "success",
+      summary: "Blanket coverages applied",
+      detail: `Applied blanket fleet coverages to ${form.vehicles.length} vehicle(s).`,
+      life: 3500,
+    });
+  }
+}
 const agreementOptions = computed(() =>
   agreements.value
     .filter((item) => !companyId.value || item.insurance_company_id === companyId.value)
@@ -724,6 +872,7 @@ function resetForm() {
     form.commercialVehicleSupplement = structuredClone(
       toRaw(props.quote.contract_data.commercial_vehicle_supplement ?? {}),
     );
+    form.fleetSchedule = structuredClone(toRaw(props.quote.contract_data.fleet_schedule ?? {}));
     form.startDate = isoToDate(props.quote.start_date);
     form.expiryDate = isoToDate(props.quote.expiry_date);
     form.namedInsuredIds = props.quote.named_insureds.map((member) => member.member_id);
@@ -1340,6 +1489,7 @@ function quotePayload(): PolicyRewriteQuoteInput {
       ...(Object.keys(form.commercialVehicleSupplement).length
         ? { commercial_vehicle_supplement: form.commercialVehicleSupplement }
         : {}),
+      ...(Object.keys(form.fleetSchedule).length ? { fleet_schedule: form.fleetSchedule } : {}),
       vehicles: form.vehicles.map((vehicle) => {
         if (vehicle.year == null) throw new Error("Enter a year for every vehicle.");
         return {
@@ -1733,6 +1883,7 @@ watch(
           <Tab v-if="isCommercialAuto" value="commercial-supplement"
             >Commercial Supplement (CVS)</Tab
           >
+          <Tab v-if="isFleetAuto" value="fleet-schedule">Fleet Schedule</Tab>
           <Tab value="application-remarks">Application Remarks</Tab>
         </TabList>
         <TabPanels>
@@ -1742,6 +1893,15 @@ watch(
               v-model="form.commercialVehicleSupplement"
               :vehicles="form.vehicles"
               :readonly="busy"
+            />
+          </TabPanel>
+          <TabPanel v-if="isFleetAuto" value="fleet-schedule" class="pt-4">
+            <FleetSchedule
+              v-if="activeTab === 'fleet-schedule'"
+              v-model="form.fleetSchedule"
+              :vehicles="form.vehicles"
+              :readonly="busy"
+              @apply-blanket="applyBlanketFleetCoverages"
             />
           </TabPanel>
           <TabPanel value="application-remarks" class="pt-4">
@@ -1822,6 +1982,60 @@ watch(
 
           <TabPanel value="vehicles" class="p-0 pt-4">
             <div class="space-y-4">
+              <div
+                v-if="isCommercialAuto || isFleetAuto"
+                class="im-panel flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
+              >
+                <div class="text-xs text-surface-600">
+                  <span class="font-semibold text-surface-900">Fleet / Commercial Vehicle Schedule</span>
+                  &middot; {{ form.vehicles.length }} unit(s)
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input
+                    ref="fleetCsvInput"
+                    type="file"
+                    accept=".csv,text/csv"
+                    class="hidden"
+                    aria-label="Import Fleet CSV"
+                    :disabled="busy"
+                    @change="importFleetCsv"
+                  />
+                  <Button
+                    label="CSV Template"
+                    icon="pi pi-file"
+                    size="small"
+                    severity="secondary"
+                    text
+                    :disabled="busy"
+                    @click="downloadFleetCsvTemplate"
+                  />
+                  <Button
+                    label="Import CSV"
+                    icon="pi pi-upload"
+                    size="small"
+                    severity="secondary"
+                    outlined
+                    :disabled="busy"
+                    @click="fleetCsvInput?.click()"
+                  />
+                  <Button
+                    label="Export CSV"
+                    icon="pi pi-download"
+                    size="small"
+                    severity="secondary"
+                    outlined
+                    :disabled="busy || !form.vehicles.length"
+                    @click="exportFleetScheduleCsv"
+                  />
+                </div>
+              </div>
+              <Message
+                v-if="fleetCsvNotice"
+                severity="info"
+                class="m-0"
+                @close="fleetCsvNotice = ''"
+                >{{ fleetCsvNotice }}</Message
+              >
               <VehicleCard
                 v-for="(vehicle, index) in form.vehicles"
                 :key="vehicle.vehicle_key"

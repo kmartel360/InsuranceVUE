@@ -4113,123 +4113,6 @@
         "title": "Body_upload_client_document_api_accounts__customer_code__documents_post",
         "type": "object"
       },
-      "Body_upload_document_template_api_document_templates_upload_post": {
-        "properties": {
-          "category": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "file": {
-            "anyOf": [
-              {
-                "contentMediaType": "application/octet-stream",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "policy_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Policy Type"
-          },
-          "requires_policy": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requires Policy"
-          },
-          "show_certificate_holder": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Show Certificate Holder"
-          },
-          "show_coverages": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Show Coverages"
-          },
-          "show_named_insured": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Show Named Insured"
-          },
-          "template_purpose": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Template Purpose"
-          }
-        },
-        "title": "Body_upload_document_template_api_document_templates_upload_post",
-        "type": "object"
-      },
       "Body_upload_document_template_route_api_policy_rewrite_document_templates_post": {
         "properties": {
           "file": {
@@ -5275,6 +5158,421 @@
           "count"
         ],
         "title": "BranchesListResponse",
+        "type": "object"
+      },
+      "BrokerAssistantChatData": {
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/BrokerAssistantCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "key_source": {
+            "enum": [
+              "user",
+              "server",
+              "none"
+            ],
+            "title": "Key Source",
+            "type": "string"
+          },
+          "manuals_searched": {
+            "title": "Manuals Searched",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "page_context_used": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrokerAssistantPageContextSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/BrokerAssistantUsage"
+          }
+        },
+        "required": [
+          "reply",
+          "model",
+          "key_source",
+          "citations",
+          "manuals_searched",
+          "usage"
+        ],
+        "title": "BrokerAssistantChatData",
+        "type": "object"
+      },
+      "BrokerAssistantChatEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BrokerAssistantChatData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "BrokerAssistantChatEnvelope",
+        "type": "object"
+      },
+      "BrokerAssistantChatRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "carriers": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Carriers",
+            "type": "array"
+          },
+          "include_page_context": {
+            "default": true,
+            "title": "Include Page Context",
+            "type": "boolean"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/BrokerAssistantMessage"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Messages",
+            "type": "array"
+          },
+          "mode": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "underwriting",
+              "page_context",
+              "general"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "page_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrokerAssistantPageContextInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "title": "BrokerAssistantChatRequest",
+        "type": "object"
+      },
+      "BrokerAssistantCitation": {
+        "properties": {
+          "carrier": {
+            "title": "Carrier",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "carrier",
+          "filename",
+          "page",
+          "excerpt",
+          "score"
+        ],
+        "title": "BrokerAssistantCitation",
+        "type": "object"
+      },
+      "BrokerAssistantManualInfo": {
+        "properties": {
+          "carrier": {
+            "title": "Carrier",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "carrier",
+          "filename",
+          "page_count"
+        ],
+        "title": "BrokerAssistantManualInfo",
+        "type": "object"
+      },
+      "BrokerAssistantMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "maxLength": 6000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "BrokerAssistantMessage",
+        "type": "object"
+      },
+      "BrokerAssistantPageContextInput": {
+        "additionalProperties": false,
+        "properties": {
+          "customer_code": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Code"
+          },
+          "quote_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Id"
+          },
+          "route_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Name"
+          },
+          "route_path": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Path"
+          }
+        },
+        "title": "BrokerAssistantPageContextInput",
+        "type": "object"
+      },
+      "BrokerAssistantPageContextSummary": {
+        "properties": {
+          "active_insurer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Insurer"
+          },
+          "active_policy_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Policy Label"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "customer_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Type"
+          },
+          "pii_redacted": {
+            "default": true,
+            "title": "Pii Redacted",
+            "type": "boolean"
+          },
+          "quote_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Id"
+          }
+        },
+        "required": [
+          "customer_code"
+        ],
+        "title": "BrokerAssistantPageContextSummary",
+        "type": "object"
+      },
+      "BrokerAssistantStatusData": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "key_source": {
+            "enum": [
+              "user",
+              "server",
+              "none"
+            ],
+            "title": "Key Source",
+            "type": "string"
+          },
+          "manuals": {
+            "items": {
+              "$ref": "#/components/schemas/BrokerAssistantManualInfo"
+            },
+            "title": "Manuals",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "key_source",
+          "model",
+          "manuals"
+        ],
+        "title": "BrokerAssistantStatusData",
+        "type": "object"
+      },
+      "BrokerAssistantStatusEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BrokerAssistantStatusData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "BrokerAssistantStatusEnvelope",
+        "type": "object"
+      },
+      "BrokerAssistantUsage": {
+        "properties": {
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "prompt_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Tokens"
+          },
+          "total_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Tokens"
+          }
+        },
+        "title": "BrokerAssistantUsage",
         "type": "object"
       },
       "BrokerageAgreementCreateRequest": {
@@ -8092,23 +8390,6 @@
         "title": "ContactMatchesResponse",
         "type": "object"
       },
-      "ContactRefPayload": {
-        "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          }
-        },
-        "title": "ContactRefPayload",
-        "type": "object"
-      },
       "CoverageBuilderDetailEnvelope": {
         "properties": {
           "data": {
@@ -9109,128 +9390,6 @@
         "title": "DocumentCategoryUpdateRequest",
         "type": "object"
       },
-      "DocumentGenerationHistoryResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "logs": {
-            "items": {
-              "$ref": "#/components/schemas/DocumentGenerationLogItemResponse"
-            },
-            "title": "Logs",
-            "type": "array"
-          },
-          "page": {
-            "title": "Page",
-            "type": "integer"
-          },
-          "pages": {
-            "title": "Pages",
-            "type": "integer"
-          },
-          "per_page": {
-            "title": "Per Page",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "logs",
-          "total",
-          "page",
-          "per_page",
-          "pages"
-        ],
-        "title": "DocumentGenerationHistoryResponse",
-        "type": "object"
-      },
-      "DocumentGenerationLogItemResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "client_customer_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Customer Code"
-          },
-          "document_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Document Id"
-          },
-          "error_message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Message"
-          },
-          "generated_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Generated At"
-          },
-          "generated_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Generated By"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "policy_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Policy Id"
-          },
-          "success": {
-            "title": "Success",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "success"
-        ],
-        "title": "DocumentGenerationLogItemResponse",
-        "type": "object"
-      },
       "DocumentImportRequest": {
         "properties": {
           "files": {
@@ -9664,632 +9823,6 @@
           "files"
         ],
         "title": "DocumentScanResponse",
-        "type": "object"
-      },
-      "DocumentTemplateDeleteResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message"
-        ],
-        "title": "DocumentTemplateDeleteResponse",
-        "type": "object"
-      },
-      "DocumentTemplateDetailResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "category": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category"
-          },
-          "created_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created At"
-          },
-          "default_filename_pattern": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Filename Pattern"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "field_mappings": {
-            "additionalProperties": true,
-            "title": "Field Mappings",
-            "type": "object"
-          },
-          "file_size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Size"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "is_active": {
-            "title": "Is Active",
-            "type": "boolean"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "policy_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Policy Type"
-          },
-          "requires_policy": {
-            "title": "Requires Policy",
-            "type": "boolean"
-          },
-          "show_certificate_holder": {
-            "title": "Show Certificate Holder",
-            "type": "boolean"
-          },
-          "show_coverages": {
-            "title": "Show Coverages",
-            "type": "boolean"
-          },
-          "show_named_insured": {
-            "title": "Show Named Insured",
-            "type": "boolean"
-          },
-          "template_filename": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Template Filename"
-          },
-          "template_path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Template Path"
-          },
-          "template_purpose": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Template Purpose"
-          },
-          "template_type": {
-            "default": "docx",
-            "title": "Template Type",
-            "type": "string"
-          },
-          "updated_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated At"
-          },
-          "uploaded_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Uploaded At"
-          },
-          "uploaded_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Uploaded By"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "field_mappings",
-          "is_active",
-          "requires_policy",
-          "show_coverages",
-          "show_certificate_holder",
-          "show_named_insured",
-          "version"
-        ],
-        "title": "DocumentTemplateDetailResponse",
-        "type": "object"
-      },
-      "DocumentTemplateFieldMappingsRequest": {
-        "properties": {
-          "custom_fields": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Custom Fields",
-            "type": "array"
-          },
-          "database_fields": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Database Fields",
-            "type": "array"
-          }
-        },
-        "title": "DocumentTemplateFieldMappingsRequest",
-        "type": "object"
-      },
-      "DocumentTemplateListResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/DocumentTemplateSummaryResponse"
-            },
-            "title": "Data",
-            "type": "array"
-          },
-          "page": {
-            "title": "Page",
-            "type": "integer"
-          },
-          "pages": {
-            "title": "Pages",
-            "type": "integer"
-          },
-          "per_page": {
-            "title": "Per Page",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "data",
-          "total",
-          "page",
-          "per_page",
-          "pages"
-        ],
-        "title": "DocumentTemplateListResponse",
-        "type": "object"
-      },
-      "DocumentTemplateSummaryResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "category": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category"
-          },
-          "created_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created At"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "extracted_variables": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Extracted Variables",
-            "type": "array"
-          },
-          "field_count": {
-            "default": 0,
-            "title": "Field Count",
-            "type": "integer"
-          },
-          "file_size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Size"
-          },
-          "generation_count": {
-            "default": 0,
-            "title": "Generation Count",
-            "type": "integer"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "is_active": {
-            "title": "Is Active",
-            "type": "boolean"
-          },
-          "last_generated_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Generated At"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "policy_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Policy Type"
-          },
-          "requires_policy": {
-            "title": "Requires Policy",
-            "type": "boolean"
-          },
-          "show_certificate_holder": {
-            "title": "Show Certificate Holder",
-            "type": "boolean"
-          },
-          "show_coverages": {
-            "title": "Show Coverages",
-            "type": "boolean"
-          },
-          "show_named_insured": {
-            "title": "Show Named Insured",
-            "type": "boolean"
-          },
-          "template_filename": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Template Filename"
-          },
-          "template_purpose": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Template Purpose"
-          },
-          "template_type": {
-            "default": "docx",
-            "title": "Template Type",
-            "type": "string"
-          },
-          "updated_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated At"
-          },
-          "uploaded_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Uploaded At"
-          },
-          "uploaded_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Uploaded By"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "is_active",
-          "requires_policy",
-          "show_coverages",
-          "show_certificate_holder",
-          "show_named_insured",
-          "version"
-        ],
-        "title": "DocumentTemplateSummaryResponse",
-        "type": "object"
-      },
-      "DocumentTemplateUpdateRequest": {
-        "properties": {
-          "category": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category"
-          },
-          "default_filename_pattern": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Filename Pattern"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "is_active": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Active"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "policy_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Policy Type"
-          },
-          "requires_policy": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requires Policy"
-          },
-          "show_certificate_holder": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Show Certificate Holder"
-          },
-          "show_coverages": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Show Coverages"
-          },
-          "show_named_insured": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Show Named Insured"
-          },
-          "template_purpose": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Template Purpose"
-          }
-        },
-        "title": "DocumentTemplateUpdateRequest",
-        "type": "object"
-      },
-      "DocumentTemplateUpdateResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "template": {
-            "additionalProperties": true,
-            "title": "Template",
-            "type": "object"
-          }
-        },
-        "required": [
-          "message",
-          "template"
-        ],
-        "title": "DocumentTemplateUpdateResponse",
-        "type": "object"
-      },
-      "DocumentTemplateUploadResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "template": {
-            "additionalProperties": true,
-            "title": "Template",
-            "type": "object"
-          }
-        },
-        "required": [
-          "message",
-          "template"
-        ],
-        "title": "DocumentTemplateUploadResponse",
         "type": "object"
       },
       "DocumentUpdateRequest": {
@@ -11082,106 +10615,6 @@
         "title": "GeminiIntegrationStatusResponse",
         "type": "object"
       },
-      "GenerateTemplateDocumentEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "document": {
-            "$ref": "#/components/schemas/GeneratedTemplateDocumentResponse"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message",
-          "document"
-        ],
-        "title": "GenerateTemplateDocumentEnvelope",
-        "type": "object"
-      },
-      "GenerateTemplateDocumentRequest": {
-        "properties": {
-          "activity_params": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Activity Params"
-          },
-          "certificate_holder": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ContactRefPayload"
-              },
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Certificate Holder"
-          },
-          "client_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Code"
-          },
-          "custom_values": {
-            "additionalProperties": true,
-            "title": "Custom Values",
-            "type": "object"
-          },
-          "named_insured": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ContactRefPayload"
-              },
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Named Insured"
-          },
-          "policy_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Policy Id"
-          },
-          "selected_vehicle_indices": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Selected Vehicle Indices",
-            "type": "array"
-          }
-        },
-        "title": "GenerateTemplateDocumentRequest",
-        "type": "object"
-      },
       "GeneratedCustomerCodeData": {
         "properties": {
           "customer_code": {
@@ -11255,85 +10688,6 @@
           "height"
         ],
         "title": "GeneratedSocialImageResponse",
-        "type": "object"
-      },
-      "GeneratedTemplateDocumentResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "client_customer_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Customer Code"
-          },
-          "download_url": {
-            "title": "Download Url",
-            "type": "string"
-          },
-          "file_path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Path"
-          },
-          "file_size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Size"
-          },
-          "filename": {
-            "title": "Filename",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "policy_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Policy Id"
-          },
-          "uploaded_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Uploaded At"
-          }
-        },
-        "required": [
-          "id",
-          "filename",
-          "download_url"
-        ],
-        "title": "GeneratedTemplateDocumentResponse",
         "type": "object"
       },
       "GlobalSearchResponse": {
@@ -18694,6 +18048,42 @@
         "title": "RewriteCommercialLiabilityCustomCoverage",
         "type": "object"
       },
+      "RewriteCommercialVehicleSupplementGenerateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "revision_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "saved_quote": {
+            "default": false,
+            "title": "Saved Quote",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "title": "RewriteCommercialVehicleSupplementGenerateRequest",
+        "type": "object"
+      },
       "RewriteCommissionTrendEnvelope": {
         "properties": {
           "data": {
@@ -24198,55 +23588,6 @@
         "title": "StarterPackImportResult",
         "type": "object"
       },
-      "SuggestFieldMappingsRequest": {
-        "properties": {
-          "document_template_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Document Template Id"
-          },
-          "top_n": {
-            "default": 5,
-            "maximum": 50.0,
-            "minimum": 1.0,
-            "title": "Top N",
-            "type": "integer"
-          },
-          "variable": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Variable"
-          },
-          "variables": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Variables"
-          }
-        },
-        "title": "SuggestFieldMappingsRequest",
-        "type": "object"
-      },
       "SyncUpdateRequest": {
         "properties": {
           "app": {
@@ -25135,55 +24476,6 @@
           "total_amount"
         ],
         "title": "TaxSummaryCategoryItem",
-        "type": "object"
-      },
-      "TemplateAvailableTablesResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "tables": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Tables",
-            "type": "array"
-          }
-        },
-        "required": [
-          "tables"
-        ],
-        "title": "TemplateAvailableTablesResponse",
-        "type": "object"
-      },
-      "TemplateSuggestResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "suggestions": {
-            "title": "Suggestions"
-          }
-        },
-        "required": [
-          "suggestions"
-        ],
-        "title": "TemplateSuggestResponse",
-        "type": "object"
-      },
-      "TemplateTableFieldsResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "fields": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Fields",
-            "type": "array"
-          }
-        },
-        "required": [
-          "fields"
-        ],
-        "title": "TemplateTableFieldsResponse",
         "type": "object"
       },
       "TemplateVariableResponse": {
@@ -29952,6 +29244,67 @@
         ]
       }
     },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/commercial-vehicle-supplement": {
+      "post": {
+        "operationId": "generate_quote_commercial_vehicle_supplement_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__commercial_vehicle_supplement_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteCommercialVehicleSupplementGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteGeneratedDocumentEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Quote Commercial Vehicle Supplement Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/convert-contract-type": {
       "post": {
         "description": "Convert an existing policy/quote to its Line of Business's configured coded form.",
@@ -32381,6 +31734,70 @@
         "summary": "Update Additional Interest Route",
         "tags": [
           "CRM Core"
+        ]
+      }
+    },
+    "/api/assistant/chat": {
+      "post": {
+        "description": "Answer an underwriting or page-context broker question with Gemini.",
+        "operationId": "assistant_chat_route_api_assistant_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerAssistantChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerAssistantChatEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assistant Chat Route",
+        "tags": [
+          "Broker Assistant"
+        ]
+      }
+    },
+    "/api/assistant/status": {
+      "get": {
+        "description": "Return Gemini configuration status and available Ontario UW manuals.",
+        "operationId": "assistant_status_route_api_assistant_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerAssistantStatusEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Assistant Status Route",
+        "tags": [
+          "Broker Assistant"
         ]
       }
     },
@@ -35140,451 +34557,6 @@
         "summary": "Toggle Category Active",
         "tags": [
           "documents"
-        ]
-      }
-    },
-    "/api/document-templates": {
-      "get": {
-        "operationId": "list_document_templates_api_document_templates_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "category",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Category"
-            }
-          },
-          {
-            "in": "query",
-            "name": "is_active",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Is Active"
-            }
-          },
-          {
-            "in": "query",
-            "name": "search",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Search"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "per_page",
-            "required": false,
-            "schema": {
-              "default": 25,
-              "maximum": 500,
-              "minimum": 1,
-              "title": "Per Page",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentTemplateListResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Document Templates",
-        "tags": [
-          "document-templates"
-        ]
-      }
-    },
-    "/api/document-templates/upload": {
-      "post": {
-        "operationId": "upload_document_template_api_document_templates_upload_post",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_upload_document_template_api_document_templates_upload_post"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentTemplateUploadResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Upload Document Template",
-        "tags": [
-          "document-templates"
-        ]
-      }
-    },
-    "/api/document-templates/{template_id}": {
-      "delete": {
-        "operationId": "delete_document_template_api_document_templates__template_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "template_id",
-            "required": true,
-            "schema": {
-              "title": "Template Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentTemplateDeleteResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Delete Document Template",
-        "tags": [
-          "document-templates"
-        ]
-      },
-      "get": {
-        "operationId": "get_document_template_api_document_templates__template_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "template_id",
-            "required": true,
-            "schema": {
-              "title": "Template Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentTemplateDetailResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Document Template",
-        "tags": [
-          "document-templates"
-        ]
-      },
-      "put": {
-        "operationId": "update_document_template_api_document_templates__template_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "template_id",
-            "required": true,
-            "schema": {
-              "title": "Template Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DocumentTemplateUpdateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentTemplateUpdateResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Document Template",
-        "tags": [
-          "document-templates"
-        ]
-      }
-    },
-    "/api/document-templates/{template_id}/field-mappings": {
-      "post": {
-        "operationId": "update_document_template_field_mappings_api_document_templates__template_id__field_mappings_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "template_id",
-            "required": true,
-            "schema": {
-              "title": "Template Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DocumentTemplateFieldMappingsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentTemplateDetailResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Document Template Field Mappings",
-        "tags": [
-          "document-templates"
-        ]
-      }
-    },
-    "/api/document-templates/{template_id}/generate": {
-      "post": {
-        "operationId": "generate_document_from_template_api_document_templates__template_id__generate_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "template_id",
-            "required": true,
-            "schema": {
-              "title": "Template Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GenerateTemplateDocumentRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GenerateTemplateDocumentEnvelope"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Generate Document From Template",
-        "tags": [
-          "document-templates"
-        ]
-      }
-    },
-    "/api/document-templates/{template_id}/generations": {
-      "get": {
-        "operationId": "get_document_template_generation_history_api_document_templates__template_id__generations_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "template_id",
-            "required": true,
-            "schema": {
-              "title": "Template Id",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "per_page",
-            "required": false,
-            "schema": {
-              "default": 25,
-              "maximum": 500,
-              "minimum": 1,
-              "title": "Per Page",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentGenerationHistoryResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Document Template Generation History",
-        "tags": [
-          "document-templates"
         ]
       }
     },
@@ -44297,156 +43269,6 @@
         "summary": "Delete Tax Profile",
         "tags": [
           "finance"
-        ]
-      }
-    },
-    "/api/template-fields/available-tables": {
-      "get": {
-        "operationId": "get_available_template_tables_api_template_fields_available_tables_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "document_template_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Document Template Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TemplateAvailableTablesResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Available Template Tables",
-        "tags": [
-          "document-templates"
-        ]
-      }
-    },
-    "/api/template-fields/suggest": {
-      "post": {
-        "operationId": "suggest_template_field_mappings_api_template_fields_suggest_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SuggestFieldMappingsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TemplateSuggestResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Suggest Template Field Mappings",
-        "tags": [
-          "document-templates"
-        ]
-      }
-    },
-    "/api/template-fields/table/{table_name}/fields": {
-      "get": {
-        "operationId": "get_template_table_fields_api_template_fields_table__table_name__fields_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "table_name",
-            "required": true,
-            "schema": {
-              "title": "Table Name",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "document_template_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Document Template Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TemplateTableFieldsResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Template Table Fields",
-        "tags": [
-          "document-templates"
         ]
       }
     },

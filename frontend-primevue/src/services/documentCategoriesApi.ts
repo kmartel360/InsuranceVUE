@@ -26,6 +26,14 @@ export async function getAllCategories(): Promise<DocumentCategory[]> {
   return res.data.data;
 }
 
+/** Fetch client document categories for upload/import/merge pickers */
+export async function getClientDocumentCategories(): Promise<DocumentCategory[]> {
+  const res = await api.get<{ data: DocumentCategory[]; total: number }>("/document-categories", {
+    params: { category_type: "client_document" },
+  });
+  return res.data.data;
+}
+
 /** Create a new document category */
 export async function createCategory(data: DocumentCategoryForm): Promise<DocumentCategory> {
   const res = await api.post<{ message: string; category: DocumentCategory }>(

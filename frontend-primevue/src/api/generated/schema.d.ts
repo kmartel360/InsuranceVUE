@@ -604,6 +604,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/commercial-vehicle-supplement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Quote Commercial Vehicle Supplement Route */
+        post: operations["generate_quote_commercial_vehicle_supplement_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__commercial_vehicle_supplement_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/convert-contract-type": {
         parameters: {
             query?: never;
@@ -1131,6 +1148,46 @@ export interface paths {
         post?: never;
         /** Delete Additional Interest Route */
         delete: operations["delete_additional_interest_route_api_additional_interests__interest_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assistant Chat Route
+         * @description Answer an underwriting or page-context broker question with Gemini.
+         */
+        post: operations["assistant_chat_route_api_assistant_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assistant Status Route
+         * @description Return Gemini configuration status and available Ontario UW manuals.
+         */
+        get: operations["assistant_status_route_api_assistant_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1961,110 +2018,6 @@ export interface paths {
          * @description Toggle a document category's active status.
          */
         post: operations["toggle_category_active_api_document_categories__category_id__toggle_active_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/document-templates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Document Templates */
-        get: operations["list_document_templates_api_document_templates_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/document-templates/upload": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Upload Document Template */
-        post: operations["upload_document_template_api_document_templates_upload_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/document-templates/{template_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Document Template */
-        get: operations["get_document_template_api_document_templates__template_id__get"];
-        /** Update Document Template */
-        put: operations["update_document_template_api_document_templates__template_id__put"];
-        post?: never;
-        /** Delete Document Template */
-        delete: operations["delete_document_template_api_document_templates__template_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/document-templates/{template_id}/field-mappings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Update Document Template Field Mappings */
-        post: operations["update_document_template_field_mappings_api_document_templates__template_id__field_mappings_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/document-templates/{template_id}/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Generate Document From Template */
-        post: operations["generate_document_from_template_api_document_templates__template_id__generate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/document-templates/{template_id}/generations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Document Template Generation History */
-        get: operations["get_document_template_generation_history_api_document_templates__template_id__generations_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4471,57 +4424,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/template-fields/available-tables": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Available Template Tables */
-        get: operations["get_available_template_tables_api_template_fields_available_tables_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/template-fields/suggest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Suggest Template Field Mappings */
-        post: operations["suggest_template_field_mappings_api_template_fields_suggest_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/template-fields/table/{table_name}/fields": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Template Table Fields */
-        get: operations["get_template_table_fields_api_template_fields_table__table_name__fields_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/test-account-resets/pending": {
         parameters: {
             query?: never;
@@ -5871,29 +5773,6 @@ export interface components {
             /** Policy Id */
             policy_id?: string | null;
         };
-        /** Body_upload_document_template_api_document_templates_upload_post */
-        Body_upload_document_template_api_document_templates_upload_post: {
-            /** Category */
-            category?: string | null;
-            /** Description */
-            description?: string | null;
-            /** File */
-            file?: string | null;
-            /** Name */
-            name?: string | null;
-            /** Policy Type */
-            policy_type?: string | null;
-            /** Requires Policy */
-            requires_policy?: string | null;
-            /** Show Certificate Holder */
-            show_certificate_holder?: string | null;
-            /** Show Coverages */
-            show_coverages?: string | null;
-            /** Show Named Insured */
-            show_named_insured?: string | null;
-            /** Template Purpose */
-            template_purpose?: string | null;
-        };
         /** Body_upload_document_template_route_api_policy_rewrite_document_templates_post */
         Body_upload_document_template_route_api_policy_rewrite_document_templates_post: {
             /** File */
@@ -6175,6 +6054,145 @@ export interface components {
              * @default true
              */
             success: boolean;
+        };
+        /** BrokerAssistantChatData */
+        BrokerAssistantChatData: {
+            /** Citations */
+            citations: components["schemas"]["BrokerAssistantCitation"][];
+            /**
+             * Key Source
+             * @enum {string}
+             */
+            key_source: "user" | "server" | "none";
+            /** Manuals Searched */
+            manuals_searched: boolean;
+            /** Model */
+            model: string;
+            page_context_used?: components["schemas"]["BrokerAssistantPageContextSummary"] | null;
+            /** Reply */
+            reply: string;
+            usage: components["schemas"]["BrokerAssistantUsage"];
+        };
+        /** BrokerAssistantChatEnvelope */
+        BrokerAssistantChatEnvelope: {
+            data: components["schemas"]["BrokerAssistantChatData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** BrokerAssistantChatRequest */
+        BrokerAssistantChatRequest: {
+            /** Carriers */
+            carriers?: string[];
+            /**
+             * Include Page Context
+             * @default true
+             */
+            include_page_context: boolean;
+            /** Messages */
+            messages: components["schemas"]["BrokerAssistantMessage"][];
+            /**
+             * Mode
+             * @default auto
+             * @enum {string}
+             */
+            mode: "auto" | "underwriting" | "page_context" | "general";
+            page_context?: components["schemas"]["BrokerAssistantPageContextInput"] | null;
+        };
+        /** BrokerAssistantCitation */
+        BrokerAssistantCitation: {
+            /** Carrier */
+            carrier: string;
+            /** Excerpt */
+            excerpt: string;
+            /** Filename */
+            filename: string;
+            /** Page */
+            page: number;
+            /** Score */
+            score: number;
+        };
+        /** BrokerAssistantManualInfo */
+        BrokerAssistantManualInfo: {
+            /** Carrier */
+            carrier: string;
+            /** Filename */
+            filename: string;
+            /** Page Count */
+            page_count: number;
+        };
+        /** BrokerAssistantMessage */
+        BrokerAssistantMessage: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+        };
+        /** BrokerAssistantPageContextInput */
+        BrokerAssistantPageContextInput: {
+            /** Customer Code */
+            customer_code?: string | null;
+            /** Quote Id */
+            quote_id?: number | null;
+            /** Route Name */
+            route_name?: string | null;
+            /** Route Path */
+            route_path?: string | null;
+        };
+        /** BrokerAssistantPageContextSummary */
+        BrokerAssistantPageContextSummary: {
+            /** Active Insurer */
+            active_insurer?: string | null;
+            /** Active Policy Label */
+            active_policy_label?: string | null;
+            /** Customer Code */
+            customer_code: string;
+            /** Customer Type */
+            customer_type?: string | null;
+            /**
+             * Pii Redacted
+             * @default true
+             */
+            pii_redacted: boolean;
+            /** Quote Id */
+            quote_id?: number | null;
+        };
+        /** BrokerAssistantStatusData */
+        BrokerAssistantStatusData: {
+            /** Configured */
+            configured: boolean;
+            /**
+             * Key Source
+             * @enum {string}
+             */
+            key_source: "user" | "server" | "none";
+            /** Manuals */
+            manuals: components["schemas"]["BrokerAssistantManualInfo"][];
+            /** Model */
+            model: string;
+        };
+        /** BrokerAssistantStatusEnvelope */
+        BrokerAssistantStatusEnvelope: {
+            data: components["schemas"]["BrokerAssistantStatusData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** BrokerAssistantUsage */
+        BrokerAssistantUsage: {
+            /** Output Tokens */
+            output_tokens?: number | null;
+            /** Prompt Tokens */
+            prompt_tokens?: number | null;
+            /** Total Tokens */
+            total_tokens?: number | null;
         };
         /** BrokerageAgreementCreateRequest */
         BrokerageAgreementCreateRequest: {
@@ -6966,11 +6984,6 @@ export interface components {
              */
             success: boolean;
         };
-        /** ContactRefPayload */
-        ContactRefPayload: {
-            /** Id */
-            id?: number | null;
-        };
         /** CoverageBuilderDetailEnvelope */
         CoverageBuilderDetailEnvelope: {
             data: components["schemas"]["CoverageBuilderDetailResponse"];
@@ -7305,38 +7318,6 @@ export interface components {
             /** Sort Order */
             sort_order?: number | null;
         };
-        /** DocumentGenerationHistoryResponse */
-        DocumentGenerationHistoryResponse: {
-            /** Logs */
-            logs: components["schemas"]["DocumentGenerationLogItemResponse"][];
-            /** Page */
-            page: number;
-            /** Pages */
-            pages: number;
-            /** Per Page */
-            per_page: number;
-            /** Total */
-            total: number;
-        };
-        /** DocumentGenerationLogItemResponse */
-        DocumentGenerationLogItemResponse: {
-            /** Client Customer Code */
-            client_customer_code?: string | null;
-            /** Document Id */
-            document_id?: number | null;
-            /** Error Message */
-            error_message?: string | null;
-            /** Generated At */
-            generated_at?: string | null;
-            /** Generated By */
-            generated_by?: string | null;
-            /** Id */
-            id: number;
-            /** Policy Id */
-            policy_id?: number | null;
-            /** Success */
-            success: boolean;
-        };
         /** DocumentImportRequest */
         DocumentImportRequest: {
             /** Files */
@@ -7454,188 +7435,6 @@ export interface components {
              * @default true
              */
             success: boolean;
-        };
-        /** DocumentTemplateDeleteResponse */
-        DocumentTemplateDeleteResponse: {
-            /** Message */
-            message: string;
-        };
-        /** DocumentTemplateDetailResponse */
-        DocumentTemplateDetailResponse: {
-            /** Category */
-            category?: string | null;
-            /** Created At */
-            created_at?: string | null;
-            /** Default Filename Pattern */
-            default_filename_pattern?: string | null;
-            /** Description */
-            description?: string | null;
-            /** Field Mappings */
-            field_mappings: {
-                [key: string]: unknown;
-            };
-            /** File Size */
-            file_size?: number | null;
-            /** Id */
-            id: number;
-            /** Is Active */
-            is_active: boolean;
-            /** Name */
-            name: string;
-            /** Policy Type */
-            policy_type?: string | null;
-            /** Requires Policy */
-            requires_policy: boolean;
-            /** Show Certificate Holder */
-            show_certificate_holder: boolean;
-            /** Show Coverages */
-            show_coverages: boolean;
-            /** Show Named Insured */
-            show_named_insured: boolean;
-            /** Template Filename */
-            template_filename?: string | null;
-            /** Template Path */
-            template_path?: string | null;
-            /** Template Purpose */
-            template_purpose?: string | null;
-            /**
-             * Template Type
-             * @default docx
-             */
-            template_type: string;
-            /** Updated At */
-            updated_at?: string | null;
-            /** Uploaded At */
-            uploaded_at?: string | null;
-            /** Uploaded By */
-            uploaded_by?: string | null;
-            /** Version */
-            version: number;
-        };
-        /** DocumentTemplateFieldMappingsRequest */
-        DocumentTemplateFieldMappingsRequest: {
-            /** Custom Fields */
-            custom_fields?: {
-                [key: string]: unknown;
-            }[];
-            /** Database Fields */
-            database_fields?: {
-                [key: string]: unknown;
-            }[];
-        };
-        /** DocumentTemplateListResponse */
-        DocumentTemplateListResponse: {
-            /** Data */
-            data: components["schemas"]["DocumentTemplateSummaryResponse"][];
-            /** Page */
-            page: number;
-            /** Pages */
-            pages: number;
-            /** Per Page */
-            per_page: number;
-            /** Total */
-            total: number;
-        };
-        /** DocumentTemplateSummaryResponse */
-        DocumentTemplateSummaryResponse: {
-            /** Category */
-            category?: string | null;
-            /** Created At */
-            created_at?: string | null;
-            /** Description */
-            description?: string | null;
-            /** Extracted Variables */
-            extracted_variables?: string[];
-            /**
-             * Field Count
-             * @default 0
-             */
-            field_count: number;
-            /** File Size */
-            file_size?: number | null;
-            /**
-             * Generation Count
-             * @default 0
-             */
-            generation_count: number;
-            /** Id */
-            id: number;
-            /** Is Active */
-            is_active: boolean;
-            /** Last Generated At */
-            last_generated_at?: string | null;
-            /** Name */
-            name: string;
-            /** Policy Type */
-            policy_type?: string | null;
-            /** Requires Policy */
-            requires_policy: boolean;
-            /** Show Certificate Holder */
-            show_certificate_holder: boolean;
-            /** Show Coverages */
-            show_coverages: boolean;
-            /** Show Named Insured */
-            show_named_insured: boolean;
-            /** Template Filename */
-            template_filename?: string | null;
-            /** Template Purpose */
-            template_purpose?: string | null;
-            /**
-             * Template Type
-             * @default docx
-             */
-            template_type: string;
-            /** Updated At */
-            updated_at?: string | null;
-            /** Uploaded At */
-            uploaded_at?: string | null;
-            /** Uploaded By */
-            uploaded_by?: string | null;
-            /** Version */
-            version: number;
-        };
-        /** DocumentTemplateUpdateRequest */
-        DocumentTemplateUpdateRequest: {
-            /** Category */
-            category?: string | null;
-            /** Default Filename Pattern */
-            default_filename_pattern?: string | null;
-            /** Description */
-            description?: string | null;
-            /** Is Active */
-            is_active?: boolean | null;
-            /** Name */
-            name?: string | null;
-            /** Policy Type */
-            policy_type?: string | null;
-            /** Requires Policy */
-            requires_policy?: boolean | null;
-            /** Show Certificate Holder */
-            show_certificate_holder?: boolean | null;
-            /** Show Coverages */
-            show_coverages?: boolean | null;
-            /** Show Named Insured */
-            show_named_insured?: boolean | null;
-            /** Template Purpose */
-            template_purpose?: string | null;
-        };
-        /** DocumentTemplateUpdateResponse */
-        DocumentTemplateUpdateResponse: {
-            /** Message */
-            message: string;
-            /** Template */
-            template: {
-                [key: string]: unknown;
-            };
-        };
-        /** DocumentTemplateUploadResponse */
-        DocumentTemplateUploadResponse: {
-            /** Message */
-            message: string;
-            /** Template */
-            template: {
-                [key: string]: unknown;
-            };
         };
         /** DocumentUpdateRequest */
         DocumentUpdateRequest: {
@@ -7885,37 +7684,6 @@ export interface components {
             /** Text Model */
             text_model: string;
         };
-        /** GenerateTemplateDocumentEnvelope */
-        GenerateTemplateDocumentEnvelope: {
-            document: components["schemas"]["GeneratedTemplateDocumentResponse"];
-            /** Message */
-            message: string;
-        };
-        /** GenerateTemplateDocumentRequest */
-        GenerateTemplateDocumentRequest: {
-            /** Activity Params */
-            activity_params?: {
-                [key: string]: unknown;
-            } | null;
-            /** Certificate Holder */
-            certificate_holder?: components["schemas"]["ContactRefPayload"] | {
-                [key: string]: unknown;
-            } | null;
-            /** Client Code */
-            client_code?: string | null;
-            /** Custom Values */
-            custom_values?: {
-                [key: string]: unknown;
-            };
-            /** Named Insured */
-            named_insured?: components["schemas"]["ContactRefPayload"] | {
-                [key: string]: unknown;
-            } | null;
-            /** Policy Id */
-            policy_id?: number | null;
-            /** Selected Vehicle Indices */
-            selected_vehicle_indices?: number[];
-        };
         /** GeneratedCustomerCodeData */
         GeneratedCustomerCodeData: {
             /** Customer Code */
@@ -7949,25 +7717,6 @@ export interface components {
             mime_type: string;
             /** Width */
             width: number;
-        };
-        /** GeneratedTemplateDocumentResponse */
-        GeneratedTemplateDocumentResponse: {
-            /** Client Customer Code */
-            client_customer_code?: string | null;
-            /** Download Url */
-            download_url: string;
-            /** File Path */
-            file_path?: string | null;
-            /** File Size */
-            file_size?: number | null;
-            /** Filename */
-            filename: string;
-            /** Id */
-            id: number;
-            /** Policy Id */
-            policy_id?: number | null;
-            /** Uploaded At */
-            uploaded_at?: string | null;
         };
         /** GlobalSearchResponse */
         GlobalSearchResponse: {
@@ -10132,6 +9881,18 @@ export interface components {
             /** Limit */
             limit?: string | number | null;
         };
+        /** RewriteCommercialVehicleSupplementGenerateRequest */
+        RewriteCommercialVehicleSupplementGenerateRequest: {
+            /** Revision Id */
+            revision_id?: number | null;
+            /**
+             * Saved Quote
+             * @default false
+             */
+            saved_quote: boolean;
+            /** Version */
+            version?: number | null;
+        };
         /** RewriteCommissionTrendEnvelope */
         RewriteCommissionTrendEnvelope: {
             /** Data */
@@ -11903,20 +11664,6 @@ export interface components {
             /** Skipped */
             skipped: number;
         };
-        /** SuggestFieldMappingsRequest */
-        SuggestFieldMappingsRequest: {
-            /** Document Template Id */
-            document_template_id?: number | null;
-            /**
-             * Top N
-             * @default 5
-             */
-            top_n: number;
-            /** Variable */
-            variable?: string | null;
-            /** Variables */
-            variables?: string[] | null;
-        };
         /** SyncUpdateRequest */
         SyncUpdateRequest: {
             /** App */
@@ -12187,25 +11934,6 @@ export interface components {
             tax_category: components["schemas"]["TaxSummaryCategoryInfo"];
             /** Total Amount */
             total_amount: number;
-        };
-        /** TemplateAvailableTablesResponse */
-        TemplateAvailableTablesResponse: {
-            /** Tables */
-            tables: {
-                [key: string]: unknown;
-            }[];
-        };
-        /** TemplateSuggestResponse */
-        TemplateSuggestResponse: {
-            /** Suggestions */
-            suggestions: unknown;
-        };
-        /** TemplateTableFieldsResponse */
-        TemplateTableFieldsResponse: {
-            /** Fields */
-            fields: {
-                [key: string]: unknown;
-            }[];
         };
         /** TemplateVariableResponse */
         TemplateVariableResponse: {
@@ -14374,6 +14102,42 @@ export interface operations {
             };
         };
     };
+    generate_quote_commercial_vehicle_supplement_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__commercial_vehicle_supplement_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteCommercialVehicleSupplementGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     convert_policy_rewrite_contract_type_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__convert_contract_type_post: {
         parameters: {
             query?: never;
@@ -15751,6 +15515,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_chat_route_api_assistant_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrokerAssistantChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerAssistantChatEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_status_route_api_assistant_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerAssistantStatusEnvelope"];
                 };
             };
         };
@@ -17641,275 +17458,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentCategoryMutationResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_document_templates_api_document_templates_get: {
-        parameters: {
-            query?: {
-                category?: string | null;
-                is_active?: string | null;
-                search?: string | null;
-                page?: number;
-                per_page?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentTemplateListResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    upload_document_template_api_document_templates_upload_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_upload_document_template_api_document_templates_upload_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentTemplateUploadResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_document_template_api_document_templates__template_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                template_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentTemplateDetailResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_document_template_api_document_templates__template_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                template_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DocumentTemplateUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentTemplateUpdateResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_document_template_api_document_templates__template_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                template_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentTemplateDeleteResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_document_template_field_mappings_api_document_templates__template_id__field_mappings_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                template_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DocumentTemplateFieldMappingsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentTemplateDetailResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    generate_document_from_template_api_document_templates__template_id__generate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                template_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GenerateTemplateDocumentRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GenerateTemplateDocumentEnvelope"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_document_template_generation_history_api_document_templates__template_id__generations_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                per_page?: number;
-            };
-            header?: never;
-            path: {
-                template_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentGenerationHistoryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -23556,103 +23104,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceMessageResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_available_template_tables_api_template_fields_available_tables_get: {
-        parameters: {
-            query?: {
-                document_template_id?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TemplateAvailableTablesResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    suggest_template_field_mappings_api_template_fields_suggest_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SuggestFieldMappingsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TemplateSuggestResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_template_table_fields_api_template_fields_table__table_name__fields_get: {
-        parameters: {
-            query?: {
-                document_template_id?: number | null;
-            };
-            header?: never;
-            path: {
-                table_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TemplateTableFieldsResponse"];
                 };
             };
             /** @description Validation Error */
