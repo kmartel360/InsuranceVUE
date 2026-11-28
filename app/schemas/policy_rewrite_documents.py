@@ -271,6 +271,42 @@ class RewriteHomeBinderGenerateRequest(StrictModel):
         return self
 
 
+class RewriteCommercialLiabilityCustomCoverage(StrictModel):
+    description: str | None = Field(default=None, max_length=160)
+    deductible: str | int | float | None = None
+    limit: str | int | float | None = None
+
+
+class RewriteCommercialLiabilityCertGenerateRequest(StrictModel):
+    certificate_holder_id: PositiveStrictInt
+    additional_insured_id: PositiveStrictInt | None = None
+    additional_insured_same_as_holder: bool = False
+    description_of_operations: str | None = Field(default=None, max_length=500)
+    description_line1: str | None = Field(default=None, max_length=500)
+    description_line2: str | None = Field(default=None, max_length=500)
+    cancellation_notice_days: str | int | None = None
+    custom_coverages: list[RewriteCommercialLiabilityCustomCoverage] = Field(
+        default_factory=list, max_length=2
+    )
+    broker_fax: str | None = Field(default=None, max_length=64)
+    saved_quote: bool = False
+    revision_id: PositiveStrictInt | None = None
+    version: PositiveStrictInt | None = None
+
+    @model_validator(mode="after")
+    def _validate_source(self) -> RewriteCommercialLiabilityCertGenerateRequest:
+        has_revision = self.revision_id is not None
+        if int(self.saved_quote) + int(has_revision) != 1:
+            raise ValueError("Select exactly one saved quote or issued revision.")
+        if self.saved_quote and self.version is None:
+            raise ValueError("Reload the saved source before generating a certificate of liability.")
+        if self.cancellation_notice_days is not None:
+            raw = str(self.cancellation_notice_days).strip()
+            if len(raw) > 10:
+                raise ValueError("Cancellation notice days must be 10 characters or fewer.")
+        return self
+
+
 class RewriteAutoRemarksPrintQuery(_StrictQueryModel):
     saved_quote: bool = False
     revision_id: int | None = Field(default=None, ge=1)

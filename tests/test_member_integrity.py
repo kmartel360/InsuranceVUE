@@ -583,26 +583,6 @@ def test_google_commercial_fallback_updates_selected_entity_not_a_ghost_account_
     assert member.addresses[0]["address2"] == "Unit 2"
 
 
-def test_profile_changes_do_not_rewrite_bound_driver_snapshot(asgi_client, db, member_context):
-    from tests.factories import make_auto_policy
-    accounts, member, headers = member_context
-    auto = make_auto_policy(db, client_customer_code=accounts[0].customer_code, policy_status="active")
-    driver = models.AutoDriver(
-        auto_policy_id=auto.id, member_id=member.id, first_name="Bound", last_name="Evidence",
-        added_date=date(2026, 1, 1),
-    )
-    db.session.add(driver)
-    db.session.commit()
-    driver_id = driver.id
-    response = asgi_client.put(f"/api/members/{member.id}", headers=headers, json={
-        "first_name": "Changed", "version": member.version,
-    })
-    assert response.status_code == 200
-    db.session.expire_all()
-    reloaded_driver = db.session.get(models.AutoDriver, driver_id)
-    assert reloaded_driver.first_name == "Bound" and reloaded_driver.last_name == "Evidence"
-
-
 @pytest.mark.parametrize("stored", [[None]])
 def test_google_rejects_malformed_stored_addresses_without_silent_conversion(
     compat_asgi_client, db, member_context, commissioned, stored

@@ -7,6 +7,7 @@ import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 import RewriteLiabilitySlipsDialog from "./RewriteLiabilitySlipsDialog.vue";
 import RewriteAutoBinderDialog from "./RewriteAutoBinderDialog.vue";
 import RewriteHomeBinderDialog from "./RewriteHomeBinderDialog.vue";
+import RewriteCommercialLiabilityCertDialog from "./RewriteCommercialLiabilityCertDialog.vue";
 import RewriteAutoQuoteEmailDialog from "./RewriteAutoQuoteEmailDialog.vue";
 import { documentContextForQuote } from "../services/documentGeneration";
 
@@ -32,6 +33,7 @@ function open(
     quoteProposal?: boolean;
     autoBinder?: boolean;
     homeBinder?: boolean;
+    commercialLiabilityCert?: boolean;
     menuMode?: boolean;
     initialSourceKey?: string;
   } = {},
@@ -44,6 +46,7 @@ function open(
       liabilitySlips: !compact,
       autoBinder: extra.autoBinder ?? false,
       homeBinder: extra.homeBinder ?? false,
+      commercialLiabilityCert: extra.commercialLiabilityCert ?? false,
       menuMode: extra.menuMode ?? false,
       quoteProposal: extra.quoteProposal ?? false,
       compact,
@@ -56,6 +59,7 @@ function open(
         RewriteLiabilitySlipsDialog: true,
         RewriteAutoBinderDialog: true,
         RewriteHomeBinderDialog: true,
+        RewriteCommercialLiabilityCertDialog: true,
         RewriteAutoQuoteEmailDialog: true,
       },
     },
@@ -187,4 +191,21 @@ it("opens the home binder dialog for Home contracts only and forwards generated 
 
   await wrapper.setProps({ context: { contractType: "auto", lineOfBusinessId: 2 } });
   expect(wrapper.find('button[aria-label="Home binder"]').exists()).toBe(false);
+});
+it("opens the commercial liability certificate dialog for Commercial contracts only and forwards generated documents", async () => {
+  open(
+    false,
+    { contractType: "commercial", lineOfBusinessId: 5 },
+    { commercialLiabilityCert: true },
+  );
+  await wrapper.get('button[aria-label="Certificate of liability"]').trigger("click");
+  const dialog = wrapper.findComponent(RewriteCommercialLiabilityCertDialog);
+  expect(
+    propsOf<{ quoteId: number; initialSourceKey: string }>(dialog),
+  ).toMatchObject({ quoteId: 9, initialSourceKey: "revision:11" });
+  dialog.vm.$emit("generated", { id: 105 });
+  expect(wrapper.emitted("generated")).toEqual([[{ id: 105 }]]);
+
+  await wrapper.setProps({ context: { contractType: "auto", lineOfBusinessId: 2 } });
+  expect(wrapper.find('button[aria-label="Certificate of liability"]').exists()).toBe(false);
 });

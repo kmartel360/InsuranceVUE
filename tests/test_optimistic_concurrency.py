@@ -15,12 +15,12 @@ import models
 from app.schemas.crm_internal import dump_member, validate_member_profile
 from app.utils.core.optimistic_locking import check_version, increment_version
 from app.validation import DomainValidationError
-from tests.factories import make_account, make_auto_policy, make_home_policy, make_member, make_policy
+from tests.factories import make_account, make_member, make_policy
 from tests.db_support import temporary_database
 from tests.schema_baseline import restore_baseline
 
 
-@pytest.fixture(params=["account", "member", "term", "auto", "home", "commercial"])
+@pytest.fixture(params=["account", "member", "term"])
 def versioned_row(request, db):
     if request.param == "account":
         row = make_account(db)
@@ -28,20 +28,9 @@ def versioned_row(request, db):
     elif request.param == "member":
         row = make_member(db, make_account(db))
         field = "notes"
-    elif request.param == "term":
+    else:
         row = make_policy(db)
         field = "policy_number"
-    elif request.param == "auto":
-        row = make_auto_policy(db)
-        field = "policy_number"
-    elif request.param == "home":
-        row = make_home_policy(db)
-        field = "policy_number"
-    else:
-        row = models.CommercialPolicyCoverage()
-        db.session.add(row)
-        db.session.commit()
-        field = "description_of_operations"
     return type(row), sa.inspect(row).identity[0], field
 
 

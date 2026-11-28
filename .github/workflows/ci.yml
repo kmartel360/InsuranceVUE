@@ -4,8 +4,20 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Check mode: fast (~1-2 min smoke gate) or full (entire pytest & Vitest suites)"
+        required: false
+        default: "full"
+        type: choice
+        options:
+          - fast
+          - full
   workflow_call:
     inputs:
+      mode:
+        type: string
+        default: "full"
       run_backend:
         type: boolean
         default: true
@@ -40,6 +52,7 @@ jobs:
       SECRET_KEY: ci-testing-secret-key-at-least-32-characters-long
       DATABASE_URL: postgresql+psycopg://insurance_test:ci_test_password@127.0.0.1:6432/insurance_test
       TEST_DATABASE_URL: postgresql+psycopg://insurance_test:ci_test_password@127.0.0.1:6432/insurance_test
+      CI_MODE: ${{ inputs.mode || 'full' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4.3.1
@@ -71,7 +84,20 @@ jobs:
       - name: Verify Alembic migration graph & ORM parity
         run: python -m tests.check_migrations
 
-      - name: Run backend test suite
+      - name: Run fast backend smoke suite (main push gate)
+        if: ${{ env.CI_MODE == 'fast' }}
+        run: |
+          pytest \
+            tests/test_asgi_strangler.py \
+            tests/test_security_hardening_p0_p1.py \
+            tests/test_security_hardening_m_l.py \
+            tests/test_observability.py \
+            tests/test_observability_hardening.py \
+            tests/test_ops_hardening.py \
+            -q
+
+      - name: Run full backend test suite (PR / manual full)
+        if: ${{ env.CI_MODE != 'fast' }}
         run: pytest -q
 
   frontend-checks:
@@ -80,6 +106,8 @@ jobs:
     defaults:
       run:
         working-directory: frontend-primevue
+    env:
+      CI_MODE: ${{ inputs.mode || 'full' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4.3.1
@@ -105,5 +133,6 @@ jobs:
       - name: Production build
         run: pnpm run build
 
-      - name: Vitest unit tests
+      - name: Vitest unit tests (PR / manual full)
+        if: ${{ env.CI_MODE != 'fast' }}
         run: pnpm run test

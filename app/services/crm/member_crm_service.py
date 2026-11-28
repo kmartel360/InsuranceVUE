@@ -684,7 +684,7 @@ def preview_member_merge(
         "duplicate_accounts": duplicate_accounts,
         "overlapping_account_codes": overlapping,
         "duplicate_policy_insured_count": len(duplicate.policy_insureds),
-        "duplicate_policy_driver_count": len(duplicate.policy_drivers),
+        "duplicate_policy_driver_count": 0,
         "role_collisions": role_collisions,
         "duplicate_has_google_contact": duplicate.google_contact_id is not None,
         "survivor_has_google_contact": survivor.google_contact_id is not None,
@@ -803,7 +803,7 @@ def delete_member_global(
 
     account_link_count = len(member.account_links)
     policy_insured_count = len(member.policy_insureds)
-    driver_count = len(member.policy_drivers)
+    driver_count = 0
     if account_link_count or policy_insured_count or driver_count:
         raise CrmServiceError(
             "This member has account, policy, or driver history and cannot be permanently deleted.",

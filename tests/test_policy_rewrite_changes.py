@@ -450,7 +450,7 @@ def test_change_issue_keeps_original_contract_and_pending_finances(app, db, make
     assert models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one().contract_snapshot == original
     assert models.PolicyRewriteQuote.query.one().contract_data == original["contract_data"]
     assert models.PolicyRewriteTransaction.query.filter_by(transaction_type="NBS").count() == 1
-    assert models.PolicyTerm.query.count() == models.AutoPolicy.query.count() == 0
+    assert models.PolicyTerm.query.count() == 0
     listing = client.get(path + "/changes", headers=admin_headers).json["data"]
     assert listing["latest_contract"]["contract_data"]["vehicles"][0]["make"] == "Toyota"
     assert listing["applicable_contract"]["contract_data"]["vehicles"][0]["make"] == "Honda"

@@ -192,6 +192,22 @@ export type RewriteHomeBinderPayload = { location_keys: string[] } & (
   | { saved_quote: true; version: number }
   | { revision_id: number }
 );
+export interface RewriteCommercialLiabilityCustomCoverage {
+  description?: string | null;
+  deductible?: string | number | null;
+  limit?: string | number | null;
+}
+export type RewriteCommercialLiabilityCertPayload = {
+  certificate_holder_id: number;
+  additional_insured_id?: number | null;
+  additional_insured_same_as_holder?: boolean;
+  description_of_operations?: string | null;
+  description_line1?: string | null;
+  description_line2?: string | null;
+  cancellation_notice_days?: string | number | null;
+  custom_coverages?: RewriteCommercialLiabilityCustomCoverage[];
+  broker_fax?: string | null;
+} & ({ saved_quote: true; version: number } | { revision_id: number });
 export interface RewriteDocumentGeneratePayload {
   template_id: number;
   inputs: RewriteDocumentInputValues;
@@ -454,6 +470,19 @@ export const policyRewriteDocumentsApi = {
     return (
       await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
         `${quoteBase(customerCode, quoteId)}/home-binder`,
+        payload,
+      )
+    ).data.data;
+  },
+
+  async generateCommercialLiabilityCertificate(
+    customerCode: string,
+    quoteId: number,
+    payload: RewriteCommercialLiabilityCertPayload,
+  ): Promise<RewriteGenerateDocumentResult> {
+    return (
+      await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
+        `${quoteBase(customerCode, quoteId)}/commercial-liability-certificate`,
         payload,
       )
     ).data.data;

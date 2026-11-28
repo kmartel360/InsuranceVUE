@@ -37,7 +37,7 @@ import RewriteCommercialNonLocationCoverages from "../components/RewriteCommerci
 import RewriteCommercialLiability from "../components/RewriteCommercialLiability.vue";
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
 import RewriteCommercialOperations from "../components/RewriteCommercialOperations.vue";
-import RewriteGenerateDocumentDialog from "../components/RewriteGenerateDocumentDialog.vue";
+import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
 
 const props = defineProps<{ customerCode: string; quoteId?: string; commercial?: boolean }>();
 const route = useRoute();
@@ -58,7 +58,6 @@ const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
 type QuoteContract = PolicyRewriteFormContract | RewriteCommercialContract;
 const quote = ref<PolicyRewriteQuote<QuoteContract> | null>(null);
-const showDocuments = ref(false);
 const documentContext = computed(() => {
   const saved = quote.value;
   if (!saved) return null;
@@ -554,24 +553,16 @@ onActivated(() => {
             </p>
           </div>
         </div>
-        <Button
+        <RewriteDocumentActions
           v-if="quote"
-          label="Generate document"
-          icon="pi pi-file"
-          severity="secondary"
-          size="small"
+          :customer-code="customerCode"
+          :quote-id="quote.id"
+          :context="documentContext"
+          initial-source-key="quote"
+          commercial-liability-cert
           :disabled="saving"
-          @click="showDocuments = true"
         />
       </header>
-      <RewriteGenerateDocumentDialog
-        v-if="quote && documentContext && showDocuments"
-        v-model="showDocuments"
-        :customer-code="customerCode"
-        :quote-id="quote.id"
-        v-bind="documentContext"
-        preview-on-success
-      />
 
       <Message v-if="formError" severity="error" :closable="false">{{ formError }}</Message>
       <Message v-if="canConvertToGarageAuto" severity="info" :closable="false">

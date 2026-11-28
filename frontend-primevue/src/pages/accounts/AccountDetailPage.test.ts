@@ -3,9 +3,6 @@ import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import AccountDetailPage from "./AccountDetailPage.vue";
 import TestAccountResetDialog from "@/components/accounts/TestAccountResetDialog.vue";
-import AccountDetailRedesigned from "@/components/accounts/AccountDetailRedesigned.vue";
-import AccountDetailDossierSquare from "@/components/accounts/AccountDetailDossierSquare.vue";
-import AccountDetailWorkbench from "@/components/accounts/AccountDetailWorkbench.vue";
 import AccountDetailClassicV2 from "@/components/accounts/AccountDetailClassicV2.vue";
 import type { PolicyRewriteQuote } from "@/services/policyRewriteApi";
 
@@ -149,7 +146,7 @@ function rewriteRecord(
         : null,
   };
 }
-it("renders the redesigned account layout directly without the deprecated Classic/New switcher", async () => {
+it("renders Classic v2.0 account layout directly without any layout variant switcher", async () => {
   const records = [
     rewriteRecord(1, "quote"),
     rewriteRecord(2, "issued"),
@@ -158,66 +155,15 @@ it("renders the redesigned account layout directly without the deprecated Classi
   const component = await open(true, records);
   expect(mocks.listRewrite).toHaveBeenCalledExactlyOnceWith("123456");
   expect(component.find('[data-testid="account-detail-layout-switcher"]').exists()).toBe(false);
-  const redesigned = component.findComponent(AccountDetailRedesigned);
-  expect(redesigned.exists()).toBe(true);
-  expect(redesigned.props()).toMatchObject({
+  expect(component.find('[data-testid="account-detail-ab-switcher"]').exists()).toBe(false);
+  const classicV2 = component.findComponent(AccountDetailClassicV2);
+  expect(classicV2.exists()).toBe(true);
+  expect(classicV2.props()).toMatchObject({
     customerCode: "123456",
     unissuedRewriteQuotes: [records[0]],
     issuedRewritePolicies: records.slice(1),
   });
   expect(component.findComponent({ name: "ClientPoliciesTab" }).exists()).toBe(false);
-});
-
-it("toggles across Layout A, B, C (3-Zone Workbench), and D (Classic v2.0) and persists selection", async () => {
-  const records = [rewriteRecord(2, "issued", "confirmed")];
-  const component = await open(true, records);
-
-  const switcher = component.find('[data-testid="account-detail-ab-switcher"]');
-  expect(switcher.exists()).toBe(true);
-  expect(component.findComponent(AccountDetailRedesigned).exists()).toBe(true);
-  expect(component.findComponent(AccountDetailDossierSquare).exists()).toBe(false);
-  expect(component.findComponent(AccountDetailWorkbench).exists()).toBe(false);
-  expect(component.findComponent(AccountDetailClassicV2).exists()).toBe(false);
-
-  const btnB = switcher.findAll("button").find((b) => b.text().includes("Square Dossier"))!;
-  await btnB.trigger("click");
-  await flushPromises();
-
-  expect(localStorage.getItem("account_detail_ab_layout")).toBe("b");
-  expect(component.findComponent(AccountDetailDossierSquare).exists()).toBe(true);
-  expect(component.findComponent(AccountDetailDossierSquare).props()).toMatchObject({
-    customerCode: "123456",
-    issuedRewritePolicies: records,
-  });
-
-  const btnC = switcher.findAll("button").find((b) => b.text().includes("3-Zone Workbench"))!;
-  await btnC.trigger("click");
-  await flushPromises();
-
-  expect(localStorage.getItem("account_detail_ab_layout")).toBe("c");
-  const workbench = component.findComponent(AccountDetailWorkbench);
-  expect(workbench.exists()).toBe(true);
-  expect(workbench.props()).toMatchObject({
-    customerCode: "123456",
-    issuedRewritePolicies: records,
-  });
-
-  // Switching away from Workbench while on "household" normalizes activeTab back to "policies"
-  workbench.vm.$emit("update:activeTab", "household");
-  await flushPromises();
-
-  const btnD = switcher.findAll("button").find((b) => b.text().includes("Classic v2.0"))!;
-  await btnD.trigger("click");
-  await flushPromises();
-
-  expect(localStorage.getItem("account_detail_ab_layout")).toBe("d");
-  const classicV2 = component.findComponent(AccountDetailClassicV2);
-  expect(classicV2.exists()).toBe(true);
-  expect(classicV2.props()).toMatchObject({
-    customerCode: "123456",
-    activeTab: "policies",
-    issuedRewritePolicies: records,
-  });
 });
 
 it.each(["pending", "confirmed"] as const)(
@@ -226,17 +172,17 @@ it.each(["pending", "confirmed"] as const)(
     const component = await open(true, [rewriteRecord(1, "quote")]);
     const issued = rewriteRecord(1, "issued", status);
     mocks.listRewrite.mockResolvedValue([issued]);
-    component.findComponent(AccountDetailRedesigned).vm.$emit("quotes-reload", "policies");
+    component.findComponent(AccountDetailClassicV2).vm.$emit("quotes-reload", "policies");
     await flushPromises();
-    expect(component.findComponent(AccountDetailRedesigned).props()).toMatchObject({
+    expect(component.findComponent(AccountDetailClassicV2).props()).toMatchObject({
       activeTab: "policies",
       unissuedRewriteQuotes: [],
       issuedRewritePolicies: [issued],
     });
     expect(mocks.listRewrite).toHaveBeenCalledTimes(2);
-    component.findComponent(AccountDetailRedesigned).vm.$emit("reload");
+    component.findComponent(AccountDetailClassicV2).vm.$emit("reload");
     await flushPromises();
-    expect(component.findComponent(AccountDetailRedesigned).props()).toMatchObject({
+    expect(component.findComponent(AccountDetailClassicV2).props()).toMatchObject({
       unissuedRewriteQuotes: [],
       issuedRewritePolicies: [issued],
     });
@@ -246,9 +192,9 @@ it.each(["pending", "confirmed"] as const)(
 it("surfaces rewrite load failures to the account layout without hiding the account", async () => {
   const component = await open();
   mocks.listRewrite.mockRejectedValue({ response: { data: { message: "Rewrite unavailable." } } });
-  component.findComponent(AccountDetailRedesigned).vm.$emit("reload");
+  component.findComponent(AccountDetailClassicV2).vm.$emit("reload");
   await flushPromises();
-  expect(component.findComponent(AccountDetailRedesigned).props()).toMatchObject({
+  expect(component.findComponent(AccountDetailClassicV2).props()).toMatchObject({
     rewriteLoadError: "Rewrite unavailable.",
     issuedRewritePolicies: [],
     unissuedRewriteQuotes: [],
@@ -267,9 +213,9 @@ it("hides legacy policies and quotes and excludes them from passed rewrite colle
     start_date: "2026-12-01",
   };
   mocks.get.mockResolvedValue({ ...account, policies: [legacyQuote, legacyPolicy] });
-  component.findComponent(AccountDetailRedesigned).vm.$emit("reload");
+  component.findComponent(AccountDetailClassicV2).vm.$emit("reload");
   await flushPromises();
-  expect(component.findComponent(AccountDetailRedesigned).props()).toMatchObject({
+  expect(component.findComponent(AccountDetailClassicV2).props()).toMatchObject({
     unissuedRewriteQuotes: [expect.objectContaining({ id: 1 })],
     issuedRewritePolicies: [expect.objectContaining({ id: 2 })],
   });
@@ -289,7 +235,7 @@ it("uses current rewrite terms rather than legacy copies in the deactivation war
     ...account,
     policies: [{ issued_at: "2026-01-01", policy_status: "active" }],
   });
-  component.findComponent(AccountDetailRedesigned).vm.$emit("reload");
+  component.findComponent(AccountDetailClassicV2).vm.$emit("reload");
   await flushPromises();
   const vm = component.vm as typeof component.vm & { activePolicyCount: number };
   expect(vm.activePolicyCount).toBe(2);
@@ -302,12 +248,12 @@ it("does not replace a newer issued-policy refresh with an older quote response"
     resolveOlder = resolve;
   });
   mocks.listRewrite.mockReturnValueOnce(older).mockResolvedValueOnce([rewriteRecord(1, "issued")]);
-  component.findComponent(AccountDetailRedesigned).vm.$emit("reload");
-  component.findComponent(AccountDetailRedesigned).vm.$emit("quotes-reload", "policies");
+  component.findComponent(AccountDetailClassicV2).vm.$emit("reload");
+  component.findComponent(AccountDetailClassicV2).vm.$emit("quotes-reload", "policies");
   await flushPromises();
   resolveOlder([rewriteRecord(1, "quote")]);
   await flushPromises();
-  expect(component.findComponent(AccountDetailRedesigned).props()).toMatchObject({
+  expect(component.findComponent(AccountDetailClassicV2).props()).toMatchObject({
     unissuedRewriteQuotes: [],
     issuedRewritePolicies: [expect.objectContaining({ id: 1, status: "issued" })],
   });
@@ -326,7 +272,7 @@ it("loads all rewrite lines so Home quotes and policies reach their account surf
   };
   const component = await open(true, [homeQuote, homePolicy]);
   expect(mocks.listRewrite).toHaveBeenCalledWith("123456");
-  expect(component.findComponent(AccountDetailRedesigned).props()).toMatchObject({
+  expect(component.findComponent(AccountDetailClassicV2).props()).toMatchObject({
     unissuedRewriteQuotes: [homeQuote],
     issuedRewritePolicies: [homePolicy],
   });
@@ -340,7 +286,7 @@ it("mounts TestAccountResetDialog only for administrators and omits reset from o
   const adminView = await open(true);
   expect(adminView.findComponent(TestAccountResetDialog).exists()).toBe(true);
   const overflowItems = (
-    adminView.findComponent(AccountDetailRedesigned).props() as {
+    adminView.findComponent(AccountDetailClassicV2).props() as {
       overflowActionItems?: { items?: { label: string }[] }[];
     }
   ).overflowActionItems ?? [];

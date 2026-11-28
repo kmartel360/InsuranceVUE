@@ -374,14 +374,6 @@ class PolicyTerm(VersionedMixin, db.Model):
     writing_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     servicing_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
 
-    # Link to the AutoPolicy quote this policy was issued from (set at issue time)
-    auto_policy_id = db.Column(db.Integer, db.ForeignKey('auto_policy.id', ondelete='SET NULL'), nullable=True, index=True)
-    auto_policy_rel = db.relationship('AutoPolicy', foreign_keys=[auto_policy_id], backref=db.backref('issued_policy', uselist=False))
-
-    # Link to the HomePolicy quote this policy was issued from (set at issue time)
-    home_policy_id = db.Column(db.Integer, db.ForeignKey('home_policy.id', ondelete='SET NULL'), nullable=True, index=True)
-    home_policy_rel = db.relationship('HomePolicy', foreign_keys=[home_policy_id], backref=db.backref('issued_policy', uselist=False))
-
     insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
     line_of_business_rel = db.relationship("LineOfBusiness", foreign_keys=[line_of_business_id])
     # FK to the specific commission agreement used for this policy (nullable for migration)
@@ -397,22 +389,6 @@ class PolicyTerm(VersionedMixin, db.Model):
     # Transactions on this policy — see PolicyTransaction.policy's backref
     # (`Policy.transactions`). PolicyEvent (the old mirrored model) was
     # dropped in the Phase C cutover; PolicyTransaction is now canonical.
-
-    @property
-    def has_commercial_coverage(self):
-        """Check if this policy has a v2 CommercialPolicyCoverage record attached"""
-        cached = self.__dict__.get('_has_commercial_coverage')
-        if cached is not None:
-            return cached
-        # Use scalar subquery for efficiency (avoids loading the entire relationship)
-        from sqlalchemy import exists, select
-
-        from .legacy_lines import CommercialPolicyCoverage
-        return bool(
-            db.session.execute(
-                select(exists().where(CommercialPolicyCoverage.policy_id == self.id))
-            ).scalar()
-        )
 
     def latest_commission(self):
         """Return the latest commission for this policy.
@@ -608,70 +584,3 @@ class PolicyTransaction(ReconciliationMixin, db.Model):
 
     def __repr__(self):
         return f'<PolicyTransaction {self.policy_number} {self.transaction_type} {self.status}>'
-
-
-class BillingLedger(db.Model):
-    """
-    Transaction-level financial ledger entries.
-
-    Financially ready policy transactions generate COMMISSION_EARNED entries.
-    Historical premium/remittance entries and subsequent cash movements remain
-    available for reporting and reconciliation.
-
-    Signed amounts: positive = normal, negative = reversal / cancellation.
-    """
-    __tablename__ = 'billing_ledger'
-    __table_args__ = (
-        CheckConstraint(
-            "statement_month IS NULL OR statement_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'",
-            name="ck_billing_ledger_statement_month",
-        ),
-    )
-
-    # Valid entry_type values
-    ENTRY_TYPES = (
-        'PREMIUM_RECEIVABLE',
-        'PREMIUM_RECEIVED',
-        'REMITTANCE_DUE',
-        'REMITTANCE_PAID',
-        'COMMISSION_EARNED',
-        'COMMISSION_RECEIVED',
-    )
-
-    id = db.Column(db.Integer, primary_key=True)
-
-    # Source links
-    policy_id = db.Column(
-        db.Integer, db.ForeignKey('policy_term.id', ondelete='CASCADE'),
-        nullable=False, index=True
-    )
-    policy_event_id = db.Column(
-        db.Integer, db.ForeignKey('policy_transactions.id'),
-        nullable=True, index=True
-    )
-    insurance_company_id = db.Column(
-        db.Integer, db.ForeignKey('insurance_company.id', ondelete='SET NULL'),
-        nullable=True
-    )
-
-    entry_type = db.Column(db.String(30), nullable=False)
-    # Signed: positive for normal entries, negative for reversals/cancellations
-    amount = db.Column(db.Numeric(12, 2), nullable=False)
-
-    entry_date = db.Column(db.Date, nullable=False, index=True)
-    statement_month = db.Column(db.String(7), nullable=True, index=True)  # YYYY-MM
-    reconciled = db.Column(db.Boolean, nullable=False, default=False)
-    notes = db.Column(db.String(512), nullable=True)
-    
-    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
-    created_by = db.Column(
-        db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True
-    )
-
-    # Relationships
-    policy = db.relationship('PolicyTerm', backref=sa_backref('ledger_entries', passive_deletes=True), foreign_keys=[policy_id])
-    policy_event_rel = db.relationship('PolicyTransaction', backref='ledger_entries', foreign_keys=[policy_event_id])
-    insurance_company_rel = db.relationship('InsuranceCompany', foreign_keys=[insurance_company_id])
-
-    def __repr__(self):
-        return f'<BillingLedger {self.entry_type} {self.amount} policy={self.policy_id}>'

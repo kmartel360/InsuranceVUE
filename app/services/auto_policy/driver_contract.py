@@ -2,7 +2,6 @@
 
 from copy import deepcopy
 
-
 DRIVER_ROLES = ("principal", "secondary", "occasional", "excluded")
 
 
@@ -88,13 +87,3 @@ def derive_driver_exclusions(vehicles, drivers, *, vehicle_key="vehicle_uuid"):
         else:
             row["is_waived"] = not included
             row.pop("is_unrecorded", None)
-
-
-def stored_driver_details(driver):
-    assignments = deepcopy(driver.vehicle_assignments)
-    if assignments is None and driver.principal_vehicle_id and driver.role in DRIVER_ROLES:
-        vehicle = driver.principal_vehicle
-        if vehicle and vehicle.auto_policy_id == driver.auto_policy_id:
-            assignments = [{"vehicle_key": vehicle.vehicle_uuid, "role": driver.role}]
-    return {"suspensions": deepcopy(driver.suspensions or []),
-            "vehicle_assignments": assignments}

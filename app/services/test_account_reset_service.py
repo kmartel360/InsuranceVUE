@@ -22,15 +22,6 @@ OWNERS = {
     "policy_transactions": ("policy_id", "policy_term"),
     "policy_insureds": ("policy_id", "policy_term"),
     "commission_allocations": ("transaction_id", "policy_transactions"),
-    "billing_ledger": ("policy_id", "policy_term"),
-    "auto_vehicle": ("auto_policy_id", "auto_policy"),
-    "auto_driver": ("auto_policy_id", "auto_policy"),
-    "auto_vehicle_coverage": ("auto_vehicle_id", "auto_vehicle"),
-    "auto_change_log": ("auto_policy_id", "auto_policy"),
-    "home_policy_details": ("home_policy_id", "home_policy"),
-    "home_policy_change_log": ("home_policy_id", "home_policy"),
-    "commercial_policy_coverage_location": ("coverage_id", "commercial_policy_coverage"),
-    "commercial_coverage_change_log": ("coverage_id", "commercial_policy_coverage"),
     "policy_rewrite_revisions": ("quote_id", "policy_rewrite_quotes"),
     "policy_rewrite_transactions": ("quote_id", "policy_rewrite_quotes"),
     "policy_rewrite_changes": ("quote_id", "policy_rewrite_quotes"),
@@ -38,9 +29,9 @@ OWNERS = {
     "policy_rewrite_lifecycle_transactions": ("quote_id", "policy_rewrite_quotes"),
 }
 ACCOUNT_TABLES = (
-    "policy", "policy_term", "policy_transactions", "auto_policy", "home_policy",
+    "policy", "policy_term", "policy_transactions",
     "policy_rewrite_quotes", "documents", "client_document", "client_activities",
-    "commercial_policy_coverage", "document_generation_log",
+    "document_generation_log",
 )
 # These links participate in checks/partial uniqueness and must survive until deletion.
 CONSTRAINED_DELETE_EDGES = {
@@ -235,15 +226,8 @@ def preview(account):
     for name in ACCOUNT_TABLES:
         if any(row["client_customer_code"] != code for row in plan[name]):
             raise TestResetError(f"Cross-account ownership in {name}; reset refused.")
-    for name in ("auto_policy", "home_policy"):
-        for row in plan[name]:
-            if row["linked_policy_id"] and row["linked_policy_id"] not in {term["id"] for term in plan["policy_term"]}:
-                raise TestResetError(f"{name} links to another Account's policy; reset refused.")
-        linked_ids = {row[name + "_id"] for row in plan["policy_term"] if row[name + "_id"]}
-        if not linked_ids.issubset({row["id"] for row in plan[name]}):
-            raise TestResetError(f"A policy uses an unowned {name} record; reset refused.")
     candidates = {row["member_id"] for row in plan["account_member_links"]} | {
-        row["member_id"] for row in plan["policy_insureds"] + plan["auto_driver"]
+        row["member_id"] for row in plan["policy_insureds"]
     }
     candidates |= set().union(*(
         _member_ids(row["named_insureds"]) | _member_ids(row["contract_data"])
@@ -276,7 +260,7 @@ def preview(account):
         shared = row["id"] in external_members or row["google_contact_id"] is not None
         for name, column in (
             ("account_member_links", "member_id"), ("policy_insureds", "member_id"),
-            ("auto_driver", "member_id"), ("google_contact", "matched_member_id"),
+            ("google_contact", "matched_member_id"),
         ):
             planned_ids = {item["id"] for item in plan.get(name, [])}
             refs = _rows(name, tables[name].c[column] == row["id"])

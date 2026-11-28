@@ -125,38 +125,6 @@ def make_branch(db, brokerage=None, **overrides):
     return branch
 
 
-def make_auto_policy(db, **overrides):
-    n = next(_seq)
-    defaults = dict(
-        policy_number=f"AUTO-{n:05d}",
-        insured_name=f"Test Insured {n}",
-        start_date=date(2026, 1, 1),
-        expiry_date=date(2027, 1, 1),
-        policy_status="quote",
-    )
-    defaults.update(overrides)
-    auto_policy = models.AutoPolicy(**defaults)
-    db.session.add(auto_policy)
-    db.session.commit()
-    return auto_policy
-
-
-def make_home_policy(db, **overrides):
-    n = next(_seq)
-    defaults = dict(
-        policy_number=f"HOME-{n:05d}",
-        insured_name=f"Test Insured {n}",
-        start_date=date(2026, 1, 1),
-        expiry_date=date(2027, 1, 1),
-        policy_status="quote",
-    )
-    defaults.update(overrides)
-    home_policy = models.HomePolicy(**defaults)
-    db.session.add(home_policy)
-    db.session.commit()
-    return home_policy
-
-
 def make_rewrite_quote(db, account, user, **overrides):
     """Draft rewrite quote with the insurer, line and three commission agreements it requires."""
     n = next(_seq)

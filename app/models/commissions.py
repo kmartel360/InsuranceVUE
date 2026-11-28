@@ -576,11 +576,6 @@ class StatementItem(db.Model):
     match_status      = db.Column(db.String(20), nullable=False, default='unmatched')
     discrepancy_amount = db.Column(db.Numeric(12, 2), nullable=True)
 
-    # Linked ledger entry (written on reconciliation)
-    ledger_entry_id = db.Column(
-        db.Integer, db.ForeignKey('billing_ledger.id', ondelete='SET NULL'), nullable=True
-    )
-
     notes      = db.Column(db.String(512), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
 
@@ -588,7 +583,6 @@ class StatementItem(db.Model):
     statement        = db.relationship('InsurerStatement', back_populates='items')
     policy_rel       = db.relationship('PolicyTerm',      foreign_keys=[policy_id])
     policy_event_rel = db.relationship('PolicyTransaction', foreign_keys=[policy_event_id])
-    ledger_entry_rel = db.relationship('BillingLedger', foreign_keys=[ledger_entry_id])
 
     def __repr__(self):
         return f'<StatementItem {self.raw_policy_number} {self.raw_commission} [{self.match_status}]>'
@@ -608,7 +602,6 @@ class StatementItem(db.Model):
             'policy_number': self.policy_rel.policy_number if self.policy_rel else None,
             'match_status': self.match_status,
             'discrepancy_amount': float(self.discrepancy_amount) if self.discrepancy_amount else None,
-            'ledger_entry_id': self.ledger_entry_id,
             'notes': self.notes,
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }

@@ -12,7 +12,7 @@ import sqlalchemy as sa
 import models
 from tests.auth_support import established_session_headers
 from tests.factories import (
-    make_account, make_auto_policy, make_home_policy, make_member, make_policy,
+    make_account, make_member, make_policy,
     make_policy_event, make_rewrite_quote,
 )
 
@@ -41,10 +41,8 @@ def test_account_merge_moves_identity_term_transaction_and_shells(asgi_client, a
     target, source = make_account(db), make_account(db, notes="Source-only notes")
     term = make_policy(db, account=source)
     event = make_policy_event(db, term)
-    auto = make_auto_policy(db, linked_policy_id=term.id, client_customer_code=source.customer_code)
-    home = make_home_policy(db, client_customer_code=source.customer_code)
     identity_id, source_code = term.policy_id, source.customer_code
-    term_id, event_id, auto_id, home_id = term.id, event.id, auto.id, home.id
+    term_id, event_id = term.id, event.id
     target_code = target.customer_code
     response = asgi_client.post(
         account_url(target, source), headers=auth_headers,
@@ -57,8 +55,6 @@ def test_account_merge_moves_identity_term_transaction_and_shells(asgi_client, a
         db.session.get(models.Policy, identity_id),
         db.session.get(models.PolicyTerm, term_id),
         db.session.get(models.PolicyTransaction, event_id),
-        db.session.get(models.AutoPolicy, auto_id),
-        db.session.get(models.HomePolicy, home_id),
     ):
         assert row.client_customer_code == target_code
     audit = models.AuditLog.query.filter_by(operation="merge", entity_type="client").one()
@@ -127,7 +123,6 @@ def account_graph(db, test_user, tmp_path):
         models.ClientDocument(client_customer_code=source.customer_code, filename="legacy.pdf", policy_id=term.id),
         models.ClientActivity(client_customer_code=source.customer_code, activity_type="manual", title="Keep activity"),
         models.Referral(referrer_customer_code=source.customer_code, converted_customer_code=source.customer_code, prospect_name="Keep referral"),
-        models.CommercialPolicyCoverage(client_customer_code=source.customer_code, policy_id=term.id),
         models.DocumentGenerationLog(client_customer_code=source.customer_code, template_id=template.id, success=True),
         models.GoogleContactClient(google_contact_id=contact.id, customer_code=target.customer_code, label="Target label"),
         models.GoogleContactClient(google_contact_id=contact.id, customer_code=source.customer_code, label="Source label"),
@@ -391,23 +386,18 @@ def test_member_merge_preserves_driver_snapshots_google_matches_and_link_history
     account = make_account(db)
     survivor, duplicate = make_member(db, account), make_member(db, account)
     term = make_policy(db, account=account)
-    auto = make_auto_policy(db)
-    driver = models.AutoDriver(
-        auto_policy_id=auto.id, member=duplicate, first_name="Bound", last_name="Snapshot",
-        added_date=date(2026, 1, 1), removed_date=date(2026, 2, 1),
-    )
     insured = models.PolicyInsured(policy=term, member=duplicate, role="secondary_insured")
     survivor_insured = models.PolicyInsured(policy=term, member=survivor, role="named_insured")
     google = models.GoogleContact(
         user_id=test_user.id, google_resource_name="people/duplicate", matched_member=duplicate,
     )
     preferred = models.GoogleContact(user_id=test_user.id, google_resource_name="people/survivor", matched_member=survivor)
-    db.session.add_all([driver, insured, survivor_insured, google, preferred])
+    db.session.add_all([insured, survivor_insured, google, preferred])
     db.session.flush()
     survivor.google_contact_id, duplicate.google_contact_id = preferred.id, google.id
     link_id = models.AccountMemberLink.query.filter_by(member_id=duplicate.id).one().id
     survivor_id, duplicate_id = survivor.id, duplicate.id
-    driver_id, google_id, preferred_id = driver.id, google.id, preferred.id
+    google_id, preferred_id = google.id, preferred.id
     db.session.commit()
     response = asgi_client.post(f"/api/members/{survivor_id}/merge", headers=auth_headers, json={
         "duplicate_id": duplicate_id, "overrides": {"last_name": "Chosen"},
@@ -417,13 +407,9 @@ def test_member_merge_preserves_driver_snapshots_google_matches_and_link_history
     db.session.expire_all()
     reloaded_survivor = db.session.get(models.AccountMember, survivor_id)
     reloaded_google = db.session.get(models.GoogleContact, google_id)
-    reloaded_driver = db.session.get(models.AutoDriver, driver_id)
     assert reloaded_survivor.last_name == "Chosen"
     assert reloaded_survivor.google_contact_id == preferred_id
     assert reloaded_google.matched_member_id == survivor_id
-    assert reloaded_driver.member_id == survivor_id
-    assert reloaded_driver.first_name == "Bound" and reloaded_driver.last_name == "Snapshot"
-    assert reloaded_driver.removed_date == date(2026, 2, 1)
     link = db.session.get(models.AccountMemberLink, link_id)
     assert link.member_id == survivor_id and link.end_date == date.today()
     assert models.PolicyInsured.query.one().role == "named_insured"

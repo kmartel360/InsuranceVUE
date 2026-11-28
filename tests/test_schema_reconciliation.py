@@ -20,10 +20,6 @@ from tests.schema_baseline import baseline_snapshot, fingerprint, restore_baseli
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 HEAD = "schema_index_names_001"
 TRANSACTION_REFERENCES = (
-    (models.AutoChangeLog, "linked_policy_event_id"),
-    (models.BillingLedger, "policy_event_id"),
-    (models.CommercialCoverageChangeLog, "linked_policy_event_id"),
-    (models.HomePolicyChangeLog, "linked_policy_event_id"),
     (models.StatementItem, "policy_event_id"),
 )
 
@@ -103,17 +99,6 @@ def test_active_policy_number_uniqueness_spans_identities(connection, policy_con
     insert_term(connection, other_identity, "SHARED", active=False)
 
 
-def test_coverage_uniqueness_allows_unlinked_drafts(connection, policy_context):
-    term = insert_term(connection, policy_context, "COVERAGE")
-    insert_id(connection, models.CommercialPolicyCoverage, policy_id=term)
-    with pytest.raises(sa.exc.IntegrityError) as error:
-        with connection.begin_nested():
-            insert_id(connection, models.CommercialPolicyCoverage, policy_id=term)
-    assert error.value.orig.diag.constraint_name == "commercial_policy_coverage_policy_id_key"
-    insert_id(connection, models.CommercialPolicyCoverage)
-    insert_id(connection, models.CommercialPolicyCoverage)
-
-
 @pytest.mark.parametrize("model,column", TRANSACTION_REFERENCES)
 def test_transaction_deletion_requires_explicit_reference_cleanup(
     connection, policy_context, model, column,
@@ -122,30 +107,17 @@ def test_transaction_deletion_requires_explicit_reference_cleanup(
     event = insert_id(
         connection, models.PolicyTransaction, policy_id=term, transaction_type="PCH",
     )
-    values = {column: event}
-    if model is models.BillingLedger:
-        values.update(
-            policy_id=term, entry_type="COMMISSION_EARNED",
-            amount=125, entry_date=date(2026, 1, 1),
-        )
-    elif model is models.StatementItem:
-        insurer = insert_id(connection, models.InsuranceCompany, name="Synthetic insurer")
-        statement = insert_id(
-            connection, models.InsurerStatement,
-            insurance_company_id=insurer, statement_month="2026-01",
-        )
-        values.update(statement_id=statement, raw_policy_number="REFERENCED", raw_commission=125)
-    elif model is models.CommercialCoverageChangeLog:
-        coverage = insert_id(connection, models.CommercialPolicyCoverage, policy_id=term)
-        values.update(coverage_id=coverage, effective_date=date(2026, 1, 1))
-    else:
-        shell_model = models.AutoPolicy if model is models.AutoChangeLog else models.HomePolicy
-        shell = insert_id(
-            connection, shell_model, policy_number="REFERENCED",
-            insured_name="Synthetic insured", start_date=date(2026, 1, 1),
-        )
-        shell_column = "auto_policy_id" if model is models.AutoChangeLog else "home_policy_id"
-        values.update({shell_column: shell, "effective_date": date(2026, 1, 1)})
+    insurer = insert_id(connection, models.InsuranceCompany, name="Synthetic insurer")
+    statement = insert_id(
+        connection, models.InsurerStatement,
+        insurance_company_id=insurer, statement_month="2026-01",
+    )
+    values = {
+        column: event,
+        "statement_id": statement,
+        "raw_policy_number": "REFERENCED",
+        "raw_commission": 125,
+    }
     reference = insert_id(connection, model, **values)
     with pytest.raises(sa.exc.IntegrityError) as error:
         with connection.begin_nested():

@@ -15,6 +15,7 @@ import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 import RewriteLiabilitySlipsDialog from "./RewriteLiabilitySlipsDialog.vue";
 import RewriteAutoBinderDialog from "./RewriteAutoBinderDialog.vue";
 import RewriteHomeBinderDialog from "./RewriteHomeBinderDialog.vue";
+import RewriteCommercialLiabilityCertDialog from "./RewriteCommercialLiabilityCertDialog.vue";
 import RewriteAutoQuoteEmailDialog from "./RewriteAutoQuoteEmailDialog.vue";
 
 const props = defineProps<{
@@ -26,6 +27,7 @@ const props = defineProps<{
   liabilitySlips?: boolean;
   autoBinder?: boolean;
   homeBinder?: boolean;
+  commercialLiabilityCert?: boolean;
   quoteProposal?: boolean;
   initialSourceKey?: string;
   disabled?: boolean;
@@ -35,6 +37,7 @@ const showDocument = ref(false);
 const showSlips = ref(false);
 const showBinder = ref(false);
 const showHomeBinderDialog = ref(false);
+const showCommercialCert = ref(false);
 const showQuoteEmail = ref(false);
 const downloadingProposal = ref(false);
 const docsMenuRef = ref();
@@ -59,6 +62,9 @@ const showAutoBinder = computed(
 );
 const showHomeBinder = computed(
   () => Boolean(props.homeBinder) && props.context?.contractType === "home",
+);
+const showCommercialLiabilityCert = computed(
+  () => Boolean(props.commercialLiabilityCert) && props.context?.contractType === "commercial",
 );
 
 function proposalSource(): RewriteAutoQuoteProposalSource {
@@ -138,6 +144,16 @@ const docsMenuItems = computed<MenuItem[]>(() => {
       },
     });
   }
+  if (showCommercialLiabilityCert.value) {
+    policyDocItems.push({
+      label: "Certificate of Liability",
+      icon: "pi pi-verified",
+      disabled: Boolean(props.disabled),
+      command: () => {
+        showCommercialCert.value = true;
+      },
+    });
+  }
   if (props.liabilitySlips) {
     policyDocItems.push({
       label: "Pink Slips / Liability Slips",
@@ -199,6 +215,7 @@ watch(
     showSlips.value = false;
     showBinder.value = false;
     showHomeBinderDialog.value = false;
+    showCommercialCert.value = false;
     showQuoteEmail.value = false;
   },
 );
@@ -280,6 +297,20 @@ watch(
         @click.stop="showHomeBinderDialog = true"
       />
       <Button
+        v-if="showCommercialLiabilityCert"
+        :label="compact ? undefined : 'Certificate of liability'"
+        icon="pi pi-verified"
+        aria-label="Certificate of liability"
+        title="Generate certificate of liability insurance"
+        severity="secondary"
+        :disabled="disabled"
+        :text="compact"
+        :rounded="compact"
+        :outlined="!compact"
+        :size="compact ? 'small' : undefined"
+        @click.stop="showCommercialCert = true"
+      />
+      <Button
         v-if="liabilitySlips"
         :label="compact ? undefined : 'Liability slips'"
         icon="pi pi-id-card"
@@ -336,6 +367,14 @@ watch(
     <RewriteHomeBinderDialog
       v-if="showHomeBinderDialog"
       v-model="showHomeBinderDialog"
+      :customer-code="customerCode"
+      :quote-id="quoteId"
+      :initial-source-key="initialSourceKey"
+      @generated="emit('generated', $event)"
+    />
+    <RewriteCommercialLiabilityCertDialog
+      v-if="showCommercialCert"
+      v-model="showCommercialCert"
       :customer-code="customerCode"
       :quote-id="quoteId"
       :initial-source-key="initialSourceKey"

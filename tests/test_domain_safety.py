@@ -8,7 +8,7 @@ import pytest
 import models
 from tests.auth_support import established_session_headers
 from tests.factories import (
-    make_account, make_auto_policy, make_home_policy, make_branch, make_member, make_policy,
+    make_account, make_branch, make_member, make_policy,
     make_policy_event,
 )
 

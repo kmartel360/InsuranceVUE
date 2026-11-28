@@ -2,61 +2,29 @@
   <div class="space-y-3">
     <PageLoadState :loading="loading" :error="error" :on-retry="load">
       <template #loading>
-        <div class="space-y-5">
+        <div class="space-y-4">
           <div class="flex items-start justify-between gap-4 flex-wrap">
             <div class="space-y-2">
-              <Skeleton height="2rem" width="18rem" />
-              <Skeleton height="1rem" width="24rem" />
+              <Skeleton height="2rem" width="18rem" border-radius="2px" />
+              <Skeleton height="1rem" width="24rem" border-radius="2px" />
             </div>
-            <Skeleton height="2.25rem" width="8rem" />
+            <Skeleton height="2.25rem" width="8rem" border-radius="2px" />
           </div>
-          <Skeleton height="6rem" />
+          <Skeleton height="6rem" border-radius="2px" />
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <Skeleton class="lg:col-span-2" height="18rem" />
+            <Skeleton class="lg:col-span-2" height="18rem" border-radius="2px" />
             <div class="space-y-4">
-              <Skeleton height="10rem" />
-              <Skeleton height="10rem" />
+              <Skeleton height="10rem" border-radius="2px" />
+              <Skeleton height="10rem" border-radius="2px" />
             </div>
           </div>
-          <Skeleton height="26rem" />
+          <Skeleton height="26rem" border-radius="2px" />
         </div>
       </template>
 
-      <div v-if="client" class="space-y-2">
-        <!-- A/B/C/D Layout Test Switcher -->
-        <div
-          data-testid="account-detail-ab-switcher"
-          class="flex flex-wrap items-center justify-end gap-2"
-        >
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-400">
-            Layout test
-          </span>
-          <div
-            class="inline-flex flex-wrap rounded border border-surface-200 bg-surface-100 p-0.5"
-            role="group"
-            aria-label="Client detail layout variant"
-          >
-            <button
-              v-for="opt in layoutOptions"
-              :key="opt.id"
-              type="button"
-              class="cursor-pointer rounded-[2px] border-none px-2 py-0.5 text-xs transition-colors"
-              :class="
-                layoutVariant === opt.id
-                  ? 'bg-surface-0 font-semibold text-surface-900'
-                  : 'bg-transparent font-medium text-surface-500 hover:text-surface-900'
-              "
-              :aria-pressed="layoutVariant === opt.id"
-              @click="setLayoutVariant(opt.id)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <component
-          :is="activeLayoutComponent"
-          ref="redesignedRef"
+      <div v-if="client">
+        <AccountDetailClassicV2
+          ref="detailRef"
           :client="client"
           :customer-code="customerCode"
           :issued-rewrite-policies="issuedRewritePolicies"
@@ -268,9 +236,6 @@ import MemberEditDrawer from "@/components/accounts/MemberEditDrawer.vue";
 import MemberLinkEditDialog from "@/components/accounts/MemberLinkEditDialog.vue";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
-import AccountDetailRedesigned from "@/components/accounts/AccountDetailRedesigned.vue";
-import AccountDetailDossierSquare from "@/components/accounts/AccountDetailDossierSquare.vue";
-import AccountDetailWorkbench from "@/components/accounts/AccountDetailWorkbench.vue";
 import AccountDetailClassicV2 from "@/components/accounts/AccountDetailClassicV2.vue";
 import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculatorDialog.vue";
 import { policyRewriteApi, type PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
@@ -326,60 +291,12 @@ const canPermission = (key: string) => {
 const customerCode = ref(route.params["id"] as string);
 const dialogWidth = "min(420px, calc(100vw - 2rem))";
 
-// A/B/C/D layout switcher state (persisted locally for side-by-side comparison)
-type AccountDetailLayoutVariant = "a" | "b" | "c" | "d";
-const AB_LAYOUT_STORAGE_KEY = "account_detail_ab_layout";
-const layoutOptions: Array<{ id: AccountDetailLayoutVariant; label: string }> = [
-  { id: "a", label: "A · Current" },
-  { id: "b", label: "B · Square Dossier" },
-  { id: "c", label: "C · 3-Zone Workbench" },
-  { id: "d", label: "D · Classic v2.0" },
-];
-function readInitialLayoutVariant(): AccountDetailLayoutVariant {
-  try {
-    const saved = localStorage.getItem(AB_LAYOUT_STORAGE_KEY);
-    if (saved === "a" || saved === "b" || saved === "c" || saved === "d") return saved;
-    return "a";
-  } catch {
-    return "a";
-  }
-}
-const layoutVariant = ref<AccountDetailLayoutVariant>(readInitialLayoutVariant());
-const activeLayoutComponent = computed(() => {
-  switch (layoutVariant.value) {
-    case "b":
-      return AccountDetailDossierSquare;
-    case "c":
-      return AccountDetailWorkbench;
-    case "d":
-      return AccountDetailClassicV2;
-    default:
-      return AccountDetailRedesigned;
-  }
-});
-function setLayoutVariant(variant: AccountDetailLayoutVariant) {
-  layoutVariant.value = variant;
-  if (variant !== "c" && activeTab.value === "household") {
-    activeTab.value = "policies";
-  }
-  try {
-    localStorage.setItem(AB_LAYOUT_STORAGE_KEY, variant);
-  } catch {
-    // Storage unavailable
-  }
-}
-
 // Template refs
-const redesignedRef = ref<
-  | InstanceType<typeof AccountDetailRedesigned>
-  | InstanceType<typeof AccountDetailDossierSquare>
-  | InstanceType<typeof AccountDetailWorkbench>
-  | InstanceType<typeof AccountDetailClassicV2>
->();
+const detailRef = ref<InstanceType<typeof AccountDetailClassicV2>>();
 
 // Derived from members rail
 const accountMembers = computed<AccountMember[]>(
-  () => redesignedRef.value?.accountMembers ?? [],
+  () => detailRef.value?.accountMembers ?? [],
 );
 const entityMember = computed(
   () => accountMembers.value.find((m) => m.member_type === "entity") ?? null,
@@ -474,7 +391,7 @@ const overflowActionItems = computed(() => {
             icon: "pi pi-file-export",
             command: () => {
               activeTab.value = "documents";
-              redesignedRef.value?.openGenerateDocument();
+              detailRef.value?.openGenerateDocument();
             },
           },
         ]
@@ -486,7 +403,7 @@ const overflowActionItems = computed(() => {
             icon: "pi pi-upload",
             command: () => {
               activeTab.value = "documents";
-              redesignedRef.value?.openUploadDocument();
+              detailRef.value?.openUploadDocument();
             },
           },
         ]
@@ -581,7 +498,7 @@ async function onTestAccountReset(result: TestAccountResetResult) {
 }
 
 async function refreshClientAndMembers() {
-  await Promise.all([load(), redesignedRef.value?.loadMembers?.()]);
+  await Promise.all([load(), detailRef.value?.loadMembers?.()]);
 }
 
 function openAddMember() {

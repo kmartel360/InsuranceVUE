@@ -7,7 +7,7 @@ import sqlalchemy as sa
 import models
 from app.services import test_account_reset_service as service
 from app.utils.documents.file_storage import FileStorageService
-from tests.factories import make_account, make_auto_policy, make_member, make_policy, make_policy_event
+from tests.factories import make_account, make_member, make_policy, make_policy_event
 from tests.test_policy_rewrite_auto_quotes import _rewrite_auto_setup, _quote_payload
 
 
@@ -89,28 +89,11 @@ def test_reset_deletes_legacy_issued_chain_assets_members_files_and_preserves_au
     code = account.customer_code
     member = make_member(db, account)
     member_id = member.id
-    auto = make_auto_policy(db, client_customer_code=code)
-    policy = make_policy(db, account, auto_policy_id=auto.id)
-    auto.linked_policy_id = policy.id
+    policy = make_policy(db, account)
     event = make_policy_event(db, policy)
     db.session.add(models.CommissionAllocation(
         transaction_id=event.id, recipient_type="brokerage", percentage=100, amount=10,
     ))
-    db.session.add(models.BillingLedger(
-        policy_id=policy.id, policy_event_id=event.id, entry_type="COMMISSION_EARNED",
-        amount=10, entry_date=date(2026, 1, 1),
-    ))
-    driver = models.AutoDriver(
-        auto_policy_id=auto.id, member_id=member.id, first_name="Fake", last_name="Driver",
-        added_date=date(2026, 1, 1),
-    )
-    vehicle = models.AutoVehicle(
-        auto_policy_id=auto.id, year=2020, make="Honda", model="Civic", added_date=date(2026, 1, 1),
-    )
-    db.session.add_all([driver, vehicle])
-    db.session.flush()
-    driver.principal_vehicle_id = vehicle.id
-    db.session.add(models.AutoVehicleCoverage(auto_vehicle_id=vehicle.id, coverage_code="tpl"))
     db.session.add(models.PolicyInsured(policy_id=policy.id, member_id=member.id, role="named_insured"))
     db.session.commit()
     directory = storage / f"Old_Name_{code}" / "policy"
@@ -122,7 +105,7 @@ def test_reset_deletes_legacy_issued_chain_assets_members_files_and_preserves_au
     other_dir.mkdir()
     (other_dir / "keep.pdf").write_bytes(b"keep")
     loaded = preview(asgi_client, code, admin_headers)
-    assert loaded["counts"]["auto_driver"] == loaded["counts"]["auto_vehicle_coverage"] == 1
+    assert loaded["counts"]["policy_term"] == loaded["counts"]["policy_insureds"] == 1
     assert loaded["file_count"] == 2
     assert models.Account.query.count() == 2
     response = reset(asgi_client, code, admin_headers, loaded)
@@ -131,10 +114,9 @@ def test_reset_deletes_legacy_issued_chain_assets_members_files_and_preserves_au
     db.session.expire_all()
     assert db.session.get(models.Account, code) is None
     assert db.session.get(models.AccountMember, member_id) is None
-    for model in (models.Policy, models.PolicyTerm, models.PolicyTransaction, models.AutoPolicy,
-                  models.AutoDriver, models.AutoVehicle, models.AutoVehicleCoverage, models.PolicyInsured):
+    for model in (models.Policy, models.PolicyTerm, models.PolicyTransaction, models.PolicyInsured):
         assert model.query.count() == 0
-    assert models.BillingLedger.query.count() == models.CommissionAllocation.query.count() == 0
+    assert models.CommissionAllocation.query.count() == 0
     assert not directory.parent.exists()
     assert (other_dir / "keep.pdf").read_bytes() == b"keep"
     assert db.session.get(models.SystemSettings, setting_id)
@@ -231,7 +213,7 @@ def test_changed_preview_or_version_never_deletes_records(asgi_client, db, admin
         reloaded.notes = "changed"
         db.session.commit()
     elif change == "child":
-        make_auto_policy(db, client_customer_code=code)
+        make_policy(db, db.session.get(models.Account, code))
     else:
         file.write_bytes(b"changed")
     response = reset(asgi_client, code, admin_headers, loaded)
@@ -244,16 +226,7 @@ def test_changed_preview_or_version_never_deletes_records(asgi_client, db, admin
 def test_reset_refuses_cross_account_policy_links_and_referrals(asgi_client, db, admin_headers):
     enable(db)
     account = make_account(db, is_test_data=True)
-    other = make_account(db)
     code = account.customer_code
-    auto = make_auto_policy(db, client_customer_code=code)
-    policy = make_policy(db, other, auto_policy_id=auto.id)
-    policy_id = policy.id
-    response = asgi_client.get(f"/api/accounts/{code}/test-reset", headers=admin_headers)
-    assert response.status_code == 409
-    assert "policy_term.auto_policy_id" in response.json()["message"]
-    reloaded_policy = db.session.get(models.PolicyTerm, policy_id)
-    reloaded_policy.auto_policy_id = None
     db.session.add(models.Referral(referrer_customer_code=code, prospect_name="Fake"))
     db.session.commit()
     response = asgi_client.get(f"/api/accounts/{code}/test-reset", headers=admin_headers)

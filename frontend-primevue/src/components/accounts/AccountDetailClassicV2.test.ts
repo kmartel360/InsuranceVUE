@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import { defineComponent } from "vue";
-import AccountDetailRedesigned from "./AccountDetailRedesigned.vue";
+import AccountDetailClassicV2 from "./AccountDetailClassicV2.vue";
 import type { Client } from "@/services/accountsApi";
 import type { PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 
@@ -57,24 +57,25 @@ afterEach(() => {
   wrapper?.unmount();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
-function makeClient(): Client {
+function makeClient(overrides: Partial<Client> = {}): Client {
   return {
     customer_code: "482910",
     customer_type: "personal",
-    name: "Sarah & Mark Reynolds",
+    name: "Martin & Claire Tremblay",
     contact: null,
-    phones: [{ type: "primary", number: "(519) 555-0142", is_primary: true }],
-    emails: [{ type: "primary", email: "sarah@example.ca", is_primary: true }],
-    primary_phone: "(519) 555-0142",
-    primary_email: "sarah@example.ca",
-    address1: "418 Maple Grove Rd",
+    phones: [{ type: "primary", number: "(613) 555-0194", is_primary: true }],
+    emails: [{ type: "primary", email: "martin@example.ca", is_primary: true }],
+    primary_phone: "(613) 555-0194",
+    primary_email: "martin@example.ca",
+    address1: "412 Meadowbrook Cres",
     address2: null,
-    city: "London",
+    city: "Ottawa",
     province: "ON",
-    postal_code: "N6H 3V4",
-    notes: "Prefers email before 3 PM.",
+    postal_code: "K2G 4R1",
+    notes: "Prefers email for renewal packages.",
     active: true,
     brokerage_id: 1,
     branch_id: 1,
@@ -86,18 +87,22 @@ function makeClient(): Client {
     do_not_solicit: false,
     follow_up_date: null,
     estimated_annual_premium: null,
-    created_at: "2021-05-01T10:00:00Z",
+    created_at: "2019-05-01T10:00:00Z",
     updated_at: "2026-11-01T10:00:00Z",
     version: 5,
     policy_rewrite_global_enabled: true,
-    total_premium: 4820,
-    total_premium_formatted: "$4,820.00",
-    total_commission: 720,
-    total_commission_formatted: "$720.00",
+    total_premium: 4780,
+    total_premium_formatted: "$4,780.00",
+    total_commission: 685.5,
+    total_commission_formatted: "$685.50",
+    ...overrides,
   };
 }
 
-function makePolicy(id: number, overrides: Partial<PolicyRewriteLineQuote> = {}): PolicyRewriteLineQuote {
+function makePolicy(
+  id: number,
+  overrides: Partial<PolicyRewriteLineQuote> = {},
+): PolicyRewriteLineQuote {
   return {
     id,
     version: 1,
@@ -107,9 +112,9 @@ function makePolicy(id: number, overrides: Partial<PolicyRewriteLineQuote> = {})
     in_force: true,
     coverage_type: "auto",
     client_customer_code: "482910",
-    policy_number: `PA-${id}`,
+    policy_number: `AVV-${id}`,
     insurance_company_id: 1,
-    insurance_company_name: "Intact Insurance",
+    insurance_company_name: "Aviva Canada",
     line_of_business_id: 2,
     line_of_business_name: "Personal Auto",
     commission_agreement_id: 3,
@@ -118,36 +123,47 @@ function makePolicy(id: number, overrides: Partial<PolicyRewriteLineQuote> = {})
     brokerage_id: 6,
     branch_id: 7,
     writing_user_id: 8,
-    start_date: "2025-12-18",
-    expiry_date: "2026-12-18",
-    premium: 2840,
-    statement_month: null,
+    start_date: "2026-11-01",
+    expiry_date: "2027-11-01",
+    premium: 2480,
+    statement_month: "2026-11",
     named_insureds: [],
     contract_data: {},
     commission_basis: {
-      company: { id: 3, name: "Intact Insurance", rate: "0.125", label: null },
+      company: { id: 3, name: "Aviva Canada", rate: "0.125", label: null },
       line_of_business: { id: 2, name: "Personal Auto" },
       brokerage: { id: 6, agreement_id: 4, percentage: "10" },
       branch: { id: 7, percentage: "30" },
       agent: { id: 8, agreement_id: 5, percentage: "60", allow_chargeback: false },
-      transaction_type: "RWL",
-      effective_date: "2025-12-18",
+      transaction_type: "NBS",
+      effective_date: "2026-11-01",
     },
     notes: null,
-    issued_at: "2025-12-01T10:00:00Z",
+    issued_at: "2026-11-01T10:00:00Z",
     created_at: null,
     updated_at: null,
-    transaction: null,
+    transaction: {
+      id,
+      transaction_type: "NBS",
+      status: "confirmed",
+      effective_date: "2026-11-01",
+      premium: 2480,
+      statement_month: "2026-11",
+      gross_commission: 310,
+      brokerage_amount: 31,
+      branch_amount: 93,
+      agent_amount: 186,
+    },
     financial_summary: {
       premium_complete: true,
-      net_term_premium: 2840,
-      pending_transactions: 1,
+      net_term_premium: 2480,
+      pending_transactions: 0,
     },
     ...overrides,
   };
 }
 
-function mountView(policies: PolicyRewriteLineQuote[] = [makePolicy(101)]) {
+function mountClassicV2(policies: PolicyRewriteLineQuote[] = [makePolicy(101)]) {
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -156,49 +172,17 @@ function mountView(policies: PolicyRewriteLineQuote[] = [makePolicy(101)]) {
       disconnect() {}
     },
   );
-  mocks.listMembers.mockResolvedValue([
-    {
-      id: 1,
-      version: 2,
-      customer_code: "482910",
-      member_type: "insured",
-      relationship: null,
-      company_name: null,
-      first_name: "Sarah",
-      last_name: "Reynolds",
-      dob: "1984-04-14",
-      phones: [{ type: "mobile", number: "(519) 555-0142", is_primary: true }],
-      emails: [{ type: "primary", email: "sarah@example.ca", is_primary: true }],
-      addresses: [],
-      is_primary: true,
-      notes: null,
-      google_contact_id: null,
-      created_at: "2021-05-01T10:00:00Z",
-      updated_at: "2026-11-01T10:00:00Z",
-    },
-  ]);
-  mocks.byClientGc.mockResolvedValue({ data: { data: [] } });
   mocks.listActivities.mockResolvedValue({
-    data: [
-      {
-        id: 301,
-        activity_type: "policy_change",
-        client_customer_code: "482910",
-        title: "Send updated pink slips",
-        status: "open",
-        priority: "high",
-        follow_up_date: "2026-11-28",
-        source: "manual",
-        created_at: "2026-11-24T12:00:00Z",
-      },
-    ],
-    total: 1,
+    data: [],
+    total: 0,
     page: 1,
     per_page: 25,
-    pages: 1,
+    pages: 0,
   });
+  mocks.listMembers.mockResolvedValue([]);
+  mocks.byClientGc.mockResolvedValue({ data: { data: [] } });
 
-  wrapper = mount(AccountDetailRedesigned, {
+  wrapper = mount(AccountDetailClassicV2, {
     props: {
       client: makeClient(),
       customerCode: "482910",
@@ -209,30 +193,18 @@ function mountView(policies: PolicyRewriteLineQuote[] = [makePolicy(101)]) {
       activeTab: "policies",
       supportingDataWarning: null,
       overflowActionItems: [],
-      addressStreet: "418 Maple Grove Rd",
+      addressStreet: "412 Meadowbrook Cres",
       clientAddress: null,
-      clientNotes: "Prefers email before 3 PM.",
+      clientNotes: "Prefers email for renewal packages.",
     },
     global: {
       plugins: [PrimeVue],
       directives: { tooltip: () => {} },
       stubs: {
-        Tabs: defineComponent({
-          props: ["value"],
-          emits: ["update:value"],
-          template: "<div><slot /></div>",
-        }),
-        TabList: defineComponent({ template: "<div><slot /></div>" }),
-        Tab: defineComponent({ props: ["value"], template: "<div><slot /></div>" }),
-        TabPanels: defineComponent({ template: "<div><slot /></div>" }),
-        TabPanel: defineComponent({ props: ["value"], template: "<div><slot /></div>" }),
-        RewriteAccountPoliciesCards: defineComponent({
-          props: ["policies", "focusPolicyId"],
-          template: "<div data-testid='policy-cards'>{{ policies.length }} policies</div>",
-        }),
-        ClientQuotesTab: true,
-        ClientActivitiesTab: true,
-        ClientDocumentsTab: true,
+        RewriteAccountPoliciesCards: defineComponent({ template: "<div data-stub='policies' />" }),
+        ClientQuotesTab: defineComponent({ template: "<div data-stub='quotes' />" }),
+        ClientActivitiesTab: defineComponent({ template: "<div data-stub='activities' />" }),
+        ClientDocumentsTab: defineComponent({ template: "<div data-stub='documents' />" }),
         ActivityDialog: true,
         CloseActivityDialog: true,
       },
@@ -241,35 +213,33 @@ function mountView(policies: PolicyRewriteLineQuote[] = [makePolicy(101)]) {
   return wrapper;
 }
 
-it("renders KPI rollups, inline header metadata, household rail, and open follow-ups", async () => {
-  const view = mountView([
-    makePolicy(101, {
-      financial_summary: { premium_complete: true, net_term_premium: 2840, pending_transactions: 1 },
-    }),
-    makePolicy(102, {
-      policy_number: "HO-551",
-      line_of_business_name: "Homeowners",
-      expiry_date: "2027-05-01",
-      financial_summary: { premium_complete: true, net_term_premium: 1980, pending_transactions: 0 },
-    }),
-  ]);
+it("renders Classic v2.0 with joined hairline KPIs, Total Commission, and classic right rail cards", async () => {
+  const view = mountClassicV2([makePolicy(101), makePolicy(102, { assets_unrecorded: true })]);
   await flushPromises();
 
-  const text = view.text();
-  expect(text).toContain("Sarah & Mark Reynolds");
-  expect(text).toContain("#482910");
-  expect(text).toContain("418 Maple Grove Rd, London, ON N6H 3V4");
-  expect(text).toContain("$4,820.00");
-  expect(text).toContain("2 active policies");
-  expect(text).toContain("1 open");
-  expect(text).toContain("1 pending");
-  expect(text).toContain("Send updated pink slips");
-  expect(text).toContain("Sarah Reynolds");
+  const summary = view.find('[aria-label="Account summary"]');
+  expect(summary.text()).toContain("In-Force Premium");
+  expect(summary.text()).toContain("$4,960.00");
+  expect(summary.text()).toContain("Total Commission");
+  expect(summary.text()).toContain("$372.00");
+  expect(summary.text()).toContain("Open Activities");
+  expect(summary.text()).toContain("Needs Attention");
+  expect(summary.text()).toContain("All clear");
+  expect(summary.text()).not.toContain("Next Renewal");
+
+  expect(view.text()).toContain("Open Follow-Ups (0)");
+  expect(view.text()).toContain("Account Notes");
+  expect(view.text()).toContain("Mailing Address");
+  expect(view.text()).not.toContain("Action needed:");
 });
 
 it("saves inline account notes using optimistic version concurrency", async () => {
-  mocks.updateClient.mockResolvedValue({ ...makeClient(), notes: "Updated broker note", version: 6 });
-  const view = mountView();
+  mocks.updateClient.mockResolvedValue({
+    ...makeClient(),
+    notes: "Updated broker note",
+    version: 6,
+  });
+  const view = mountClassicV2();
   await flushPromises();
 
   const editNoteBtn = view

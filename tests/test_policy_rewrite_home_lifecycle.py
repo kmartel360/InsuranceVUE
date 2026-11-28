@@ -119,7 +119,6 @@ def test_home_quote_create_review_issue_uses_shared_lifecycle_without_legacy_wri
     assert issued.json["data"]["transaction"]["status"] == "pending"
     assert models.PolicyRewriteQuote.query.one().status == "issued"
     assert models.PolicyTerm.query.count() == 0
-    assert models.HomePolicy.query.count() == 0
     assert models.PolicyRewriteTransaction.query.count() == 1
 
     assert len(client.get(base, headers=admin_headers).json["data"]) == 1

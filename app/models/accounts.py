@@ -194,10 +194,6 @@ class AccountMember(VersionedMixin, db.Model):
     google_contact_rel = db.relationship('GoogleContact', foreign_keys=[google_contact_id])
     policy_insureds    = db.relationship('PolicyInsured', back_populates='member', cascade='all, delete-orphan')
     account_links      = db.relationship('AccountMemberLink', back_populates='member', cascade='all, delete-orphan')
-    # No cascade/delete-orphan — AutoDriver.member_id is ondelete='RESTRICT',
-    # a member can never be hard-deleted while any driver row (active or
-    # historical) still points at them. See delete_member_global().
-    policy_drivers     = db.relationship('AutoDriver', back_populates='member')
 
     @property
     def primary_member_type(self):

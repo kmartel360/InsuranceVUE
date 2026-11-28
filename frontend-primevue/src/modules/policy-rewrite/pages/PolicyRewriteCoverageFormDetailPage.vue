@@ -241,6 +241,7 @@ onActivated(() => {
             :customer-code="customerCode"
             :quote-id="quote.id"
             :context="documentContextForQuote(quote)"
+            commercial-liability-cert
             @generated="documentsRefresh++"
           />
           <RewritePolicyServicing

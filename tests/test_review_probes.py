@@ -359,24 +359,6 @@ def test_new_account_is_visible_to_its_branch_agent(application):
     assert account_in_scope(user, created)
 
 
-def test_member_detail_supports_auto_driver_roles(application):
-    member = models.AccountMember(first_name='Driver', last_name='Person')
-    db.session.add(member)
-    db.session.flush()
-    auto = models.AutoPolicy(
-        policy_number='AUTO-REVIEW', insured_name='Driver Person', start_date=date(2026, 1, 1),
-    )
-    db.session.add(auto)
-    db.session.flush()
-    db.session.add(models.AutoDriver(
-        auto_policy_id=auto.id, member_id=member.id, first_name='Driver',
-        last_name='Person', added_date=date(2026, 1, 1), role='principal',
-    ))
-    db.session.commit()
-    detail = member_crm_service.get_member_detail(db.session, user=_actor(), member_id=member.id)
-    assert detail['id'] == member.id
-
-
 def test_member_merge_does_not_discard_duplicate_only_contacts(application):
     survivor = models.AccountMember(first_name='Survivor', phones=[], emails=[], addresses=[])
     duplicate = models.AccountMember(

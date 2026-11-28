@@ -27,9 +27,6 @@ ACCOUNT_REFERENCES = (
     (models.Document, "client_customer_code", "documents"),
     (models.Referral, "referrer_customer_code", "referrals_given"),
     (models.Referral, "converted_customer_code", "referrals_converted"),
-    (models.AutoPolicy, "client_customer_code", "auto_policies"),
-    (models.HomePolicy, "client_customer_code", "home_policies"),
-    (models.CommercialPolicyCoverage, "client_customer_code", "commercial_coverages"),
     (models.DocumentGenerationLog, "client_customer_code", "document_generation_logs"),
     (models.PolicyRewriteQuote, "client_customer_code", "rewrite_quotes"),
     (models.GoogleContact, "matched_client_id", "google_matches"),
@@ -248,7 +245,6 @@ def member_merge_plan(survivor, duplicate, lock=False):
     references = {
         "account_links": _rows(models.AccountMemberLink, "member_id", ids, lock),
         "policy_insureds": _rows(models.PolicyInsured, "member_id", ids, lock),
-        "drivers": _rows(models.AutoDriver, "member_id", ids, lock),
         "google_contacts": db.session.execute(google_stmt).scalars().all(),
     }
     originals = {
@@ -315,9 +311,6 @@ def merge_members(survivor, duplicate, plan, overrides, primary_choices, preview
         if row.policy_id in survivor_policy_ids:
             db.session.delete(row)
         else:
-            row.member = survivor
-    for row in references["drivers"]:
-        if row.member_id == duplicate.id:
             row.member = survivor
     for row in references["google_contacts"]:
         if row.matched_member_id != survivor.id:
