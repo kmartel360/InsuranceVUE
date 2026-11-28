@@ -72,8 +72,7 @@ const ready = computed(
     !submitting.value &&
     !saved.value &&
     Boolean(source.value) &&
-    (source.value?.kind !== "quote" || quoteVersion.value !== null) &&
-    certificateHolder.value !== null,
+    (source.value?.kind !== "quote" || quoteVersion.value !== null),
 );
 
 function resetForm() {
@@ -173,15 +172,16 @@ async function generate() {
   const chosen = source.value;
   const holder = certificateHolder.value;
   const version = quoteVersion.value;
-  if (!ready.value || !chosen || !holder) return;
+  if (!ready.value || !chosen) return;
   if (chosen.kind === "quote" && version === null) return;
   submitting.value = true;
   error.value = "";
   try {
+    const sameAsHolder = Boolean(holder) && additionalInsuredSame.value;
     const base = {
-      certificate_holder_id: holder.id,
-      additional_insured_same_as_holder: additionalInsuredSame.value,
-      additional_insured_id: additionalInsuredSame.value
+      certificate_holder_id: holder?.id ?? null,
+      additional_insured_same_as_holder: sameAsHolder,
+      additional_insured_id: sameAsHolder
         ? null
         : (additionalInsured.value?.id ?? null),
       description_line1: descriptionLine1.value.trim() || null,
@@ -260,13 +260,12 @@ async function generate() {
             :id="`${id}-holder-label`"
             class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
           >
-            1. Certificate Holder <span aria-hidden="true">*</span>
-            <span class="sr-only">(required)</span>
+            1. Certificate Holder (Optional)
           </label>
           <div role="group" :aria-labelledby="`${id}-holder-label`">
             <ContactSelector
               v-model="certificateHolder"
-              placeholder="Search certificate holder name..."
+              placeholder="Search certificate holder name (leave blank for general proof)..."
               show-full-address
             />
           </div>
@@ -280,7 +279,7 @@ async function generate() {
             >
               7. Additional Insured (Optional)
             </label>
-            <div class="flex items-center gap-2">
+            <div v-if="certificateHolder" class="flex items-center gap-2">
               <Checkbox
                 v-model="additionalInsuredSame"
                 binary
@@ -293,7 +292,7 @@ async function generate() {
             </div>
           </div>
           <div
-            v-if="!additionalInsuredSame"
+            v-if="!(certificateHolder && additionalInsuredSame)"
             role="group"
             :aria-labelledby="`${id}-add-insured-label`"
           >

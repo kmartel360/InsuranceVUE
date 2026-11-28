@@ -278,7 +278,7 @@ class RewriteCommercialLiabilityCustomCoverage(StrictModel):
 
 
 class RewriteCommercialLiabilityCertGenerateRequest(StrictModel):
-    certificate_holder_id: PositiveStrictInt
+    certificate_holder_id: PositiveStrictInt | None = None
     additional_insured_id: PositiveStrictInt | None = None
     additional_insured_same_as_holder: bool = False
     description_line1: str | None = Field(default=None, max_length=500)

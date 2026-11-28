@@ -180,6 +180,11 @@ def test_commercial_liability_cert_draws_other_broker_signature():
 
 
 def test_commercial_liability_cert_schema_validation():
+    # General proof of insurance with no certificate holder or additional insured
+    req_blank = RewriteCommercialLiabilityCertGenerateRequest(saved_quote=True, version=3)
+    assert req_blank.certificate_holder_id is None
+    assert req_blank.additional_insured_id is None
+
     req = RewriteCommercialLiabilityCertGenerateRequest(
         certificate_holder_id=42,
         additional_insured_same_as_holder=True,

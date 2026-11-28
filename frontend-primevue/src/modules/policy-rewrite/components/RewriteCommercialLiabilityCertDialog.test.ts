@@ -93,12 +93,33 @@ afterEach(() => {
 });
 
 describe("commercial-liability-certificate generation", () => {
-  it("requires a certificate holder, supports same-as-holder additional insured, and opens the saved PDF", async () => {
+  it("allows generating immediately with no holder or additional insured for general proof of insurance", async () => {
     await open();
-    expect(button("Generate certificate").attributes("disabled")).toBeDefined();
+    expect(button("Generate certificate").attributes("disabled")).toBeUndefined();
+    await button("Generate certificate").trigger("click");
+    await flushPromises();
+
+    expect(mocks.generate).toHaveBeenCalledWith("436718", 19, {
+      certificate_holder_id: null,
+      additional_insured_same_as_holder: false,
+      additional_insured_id: null,
+      description_line1: null,
+      description_line2: null,
+      cancellation_notice_days: null,
+      custom_coverages: [],
+      saved_quote: true,
+      version: 3,
+    });
+    expect(mocks.view).toHaveBeenCalledWith(105);
+    expect(wrapper.emitted("generated")).toEqual([[saved]]);
+  });
+
+  it("supports certificate holder + same-as-holder additional insured and opens the saved PDF", async () => {
+    await open();
 
     const selectors = wrapper.findAllComponents(ContactSelectorStub);
     selectors[0]!.vm.$emit("update:modelValue", { id: 42, name: "Town of Milton" });
+    await flushPromises();
     wrapper.findComponent(Checkbox).vm.$emit("update:modelValue", true);
     await flushPromises();
 

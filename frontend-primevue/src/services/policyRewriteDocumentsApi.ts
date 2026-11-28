@@ -198,7 +198,7 @@ export interface RewriteCommercialLiabilityCustomCoverage {
   limit?: string | number | null;
 }
 export type RewriteCommercialLiabilityCertPayload = {
-  certificate_holder_id: number;
+  certificate_holder_id?: number | null;
   additional_insured_id?: number | null;
   additional_insured_same_as_holder?: boolean;
   description_line1?: string | null;

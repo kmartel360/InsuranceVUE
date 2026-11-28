@@ -544,7 +544,7 @@ def _load_additional_interest(contact_id: int | None, label: str) -> dict[str, A
 def generate_commercial_liability_cert(
     quote,
     *,
-    certificate_holder_id: int,
+    certificate_holder_id: int | None = None,
     additional_insured_id: int | None = None,
     additional_insured_same_as_holder: bool = False,
     description_line1: str | None = None,
