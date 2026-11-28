@@ -181,6 +181,7 @@ const newQuoteMenuItems = computed<MenuItem[]>(() => {
 const activePolicies = computed(() =>
   props.issuedRewritePolicies.filter(
     (p) =>
+      !p.is_historical_stub &&
       p.recorded_status !== "cancelled" &&
       p.term_state !== "expired" &&
       p.term_state !== "cancelled",
@@ -255,6 +256,7 @@ const attentionItems = computed(() => {
   let label = "No pending items";
 
   for (const p of props.issuedRewritePolicies) {
+    if (p.is_historical_stub) continue;
     const pendingTx = p.financial_summary
       ? (p.financial_summary.pending_transactions ?? 0)
       : p.transaction?.status === "pending"

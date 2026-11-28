@@ -18,6 +18,7 @@ describe("renewalEligibility", () => {
     expect(canRenewPolicy(null)).toBe(false);
     expect(canRenewPolicy({ id: 1, status: "quote" })).toBe(false);
     expect(canRenewPolicy({ id: 1, status: "withdrawn" })).toBe(false);
+    expect(canRenewPolicy({ id: 1, status: "issued", is_historical_stub: true })).toBe(false);
     expect(canRenewPolicy({ id: 1, status: "issued", recorded_status: "cancelled" })).toBe(false);
     expect(canRenewPolicy({ id: 1, status: "issued" }, { cancelled: true })).toBe(false);
     expect(canRenewPolicy({ id: 1, status: "issued" }, { hasIssuedRenewal: true })).toBe(false);

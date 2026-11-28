@@ -75,6 +75,7 @@ def list_expiring_terms(writing_user_id, *, month=None, window=None, today=None)
         )
         .where(
             models.PolicyRewriteQuote.status == "issued",
+            models.PolicyRewriteQuote.is_historical_stub.is_(False),
             models.PolicyRewriteQuote.writing_user_id == writing_user_id,
             models.PolicyRewriteQuote.expiry_date >= range_start,
             models.PolicyRewriteQuote.expiry_date < range_end,

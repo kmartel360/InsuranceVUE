@@ -43,6 +43,10 @@ def transactions(quote):
 
 
 def require_change_allowed(quote, change=None):
+    if quote.is_historical_stub:
+        raise PolicyRewriteQuoteError(
+            "Historical stub terms are read-only and cannot have policy changes.", 409
+        )
     if active_cancellation(quote):
         raise PolicyRewriteQuoteError("This policy is recorded as cancelled. Withdraw or reinstate cancellation before making policy changes.", 409)
     if change:
@@ -82,6 +86,8 @@ def preview(quote, data, user):
 
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Only an issued policy can be cancelled.", 409)
+    if quote.is_historical_stub:
+        raise PolicyRewriteQuoteError("Historical stub terms cannot be cancelled.", 409)
     if active_cancellation(quote):
         raise PolicyRewriteQuoteError("This term already has a recorded cancellation.", 409)
     effective = changes.toronto_instant(data["effective_at"])

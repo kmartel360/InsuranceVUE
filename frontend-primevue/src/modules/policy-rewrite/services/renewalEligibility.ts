@@ -4,6 +4,7 @@ export interface RenewalPolicyCandidate {
   id: number;
   status?: "quote" | "issued" | "withdrawn" | null | undefined;
   recorded_status?: "quote" | "issued" | "withdrawn" | "cancelled" | null | undefined;
+  is_historical_stub?: boolean | null | undefined;
   writing_user_id?: number | null | undefined;
 }
 
@@ -25,6 +26,7 @@ export function canRenewPolicy(
   options: RenewalEligibilityOptions = {},
 ): boolean {
   if (!policy) return false;
+  if (policy.is_historical_stub) return false;
   if (policy.status != null && policy.status !== "issued") return false;
   if (policy.recorded_status === "cancelled" || options.cancelled) return false;
   if (options.hasIssuedRenewal) return false;

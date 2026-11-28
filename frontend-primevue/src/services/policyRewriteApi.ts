@@ -1619,6 +1619,8 @@ export interface PolicyRewriteRevisionDetail<TContract = RewriteAutoContract> {
   version: number;
   policy_number?: string | null;
   status: "quote" | "issued" | "withdrawn";
+  is_historical_stub?: boolean;
+  opening_premium_unrecorded?: boolean;
   issued_at: string | null;
   transaction: PolicyRewriteTransaction | null;
   revisions: PolicyRewriteRevision<TContract>[];

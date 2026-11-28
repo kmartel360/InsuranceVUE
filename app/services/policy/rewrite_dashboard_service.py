@@ -972,6 +972,8 @@ def _book_hygiene(active_rows, work_queue: dict, commission_watch: dict, today: 
     uncontacted_renewals_30d = 0
     opening_unrecorded = 0
     for quote, _account, _line in active_rows:
+        if quote.is_historical_stub:
+            continue
         if quote.opening_premium_unrecorded:
             opening_unrecorded += 1
         if (

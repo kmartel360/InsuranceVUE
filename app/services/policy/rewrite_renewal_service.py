@@ -28,6 +28,8 @@ def source_contract(predecessor):
 def require_predecessor(predecessor):
     if predecessor.status != "issued":
         raise PolicyRewriteQuoteError("Only an issued term can be renewed.", 409)
+    if predecessor.is_historical_stub:
+        raise PolicyRewriteQuoteError("Historical stub terms cannot be renewed.", 409)
     if active_cancellation(predecessor):
         raise PolicyRewriteQuoteError("Restore the predecessor's cancellation before preparing or issuing a renewal.", 409)
     if db.session.execute(

@@ -233,6 +233,35 @@ it("renders Classic v2.0 with joined hairline KPIs, Total Commission, and classi
   expect(view.text()).not.toContain("Action needed:");
 });
 
+it("ignores historical stubs for Needs Attention warnings and active policy KPI rollups", async () => {
+  const view = mountClassicV2([
+    makePolicy(101),
+    makePolicy(999, {
+      policy_number: "STUB-999",
+      is_historical_stub: true,
+      opening_premium_unrecorded: true,
+      assets_unrecorded: true,
+      term_state: "expired",
+      in_force: false,
+      premium: 0,
+      financial_summary: {
+        premium_complete: false,
+        net_term_premium: null,
+        pending_transactions: 1,
+      },
+    }),
+  ]);
+  await flushPromises();
+
+  const summary = view.find('[aria-label="Account summary"]');
+  expect(summary.text()).toContain("In-Force Premium");
+  expect(summary.text()).toContain("$2,480.00");
+  expect(summary.text()).toContain("1 active policy");
+  expect(summary.text()).toContain("All clear");
+  expect(summary.text()).not.toContain("Opening premium unrecorded");
+  expect(view.text()).not.toContain("Action needed:");
+});
+
 it("saves inline account notes using optimistic version concurrency", async () => {
   mocks.updateClient.mockResolvedValue({
     ...makeClient(),

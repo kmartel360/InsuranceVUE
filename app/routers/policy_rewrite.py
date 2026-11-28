@@ -668,6 +668,11 @@ def correct_quote_assets_route(
             return _error_response(
                 "Only issued rewrite policies can have assets corrected.", 409
             )
+        if quote.is_historical_stub:
+            session.rollback()
+            return _error_response(
+                "Historical stub terms are read-only and cannot have assets edited.", 409
+            )
 
         from app.services.policy import rewrite_change_service as changes
 
@@ -1063,6 +1068,8 @@ def get_quote_revisions_route(
             "version": quote.version,
             "policy_number": quote.policy_number,
             "status": quote.status,
+            "is_historical_stub": quote.is_historical_stub,
+            "opening_premium_unrecorded": quote.opening_premium_unrecorded,
             **cancellations.coverage_state(quote),
             "issued_at": quote.issued_at.isoformat() if quote.issued_at else None,
             "transaction": serialize_transaction(transaction),

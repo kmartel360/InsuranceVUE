@@ -18601,18 +18601,6 @@
             ],
             "title": "Description Line2"
           },
-          "description_of_operations": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description Of Operations"
-          },
           "revision_id": {
             "anyOf": [
               {

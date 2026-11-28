@@ -55,9 +55,40 @@ function canPolicy(permissionKey: string): boolean {
   return typeof auth.hasPermission === "function" ? auth.hasPermission(permissionKey) : true;
 }
 
+const isHistoricalStub = computed(() => Boolean(quote.value?.is_historical_stub));
+
 const moreMenuItems = computed<MenuItem[]>(() => {
   if (!quote.value || quote.value.status !== "issued") return [];
   const groups: MenuItem[] = [];
+
+  if (isHistoricalStub.value) {
+    if (renewRef.value?.issuedRenewal) {
+      groups.push({
+        label: "Policy Lifecycle",
+        items: [
+          {
+            label: "View Renewal",
+            icon: "pi pi-arrow-right",
+            command: () => renewRef.value?.openIssuedRenewal(),
+          },
+        ],
+      });
+    }
+    if (canPolicy("policies.edit_transactions")) {
+      if (groups.length > 0) groups.push({ separator: true });
+      groups.push({
+        label: "Corrections & Servicing",
+        items: [
+          {
+            label: "Edit Transactions",
+            icon: "pi pi-file-edit",
+            command: () => servicingRef.value?.open("transaction"),
+          },
+        ],
+      });
+    }
+    return groups;
+  }
 
   const lifecycleItems: MenuItem[] = [];
   if (renewRef.value?.issuedRenewal) {
@@ -135,11 +166,13 @@ const contract = computed(() =>
   snapshot.value ? normalizeRewriteHomeContract(snapshot.value.contract_data) : null,
 );
 const statusLabel = computed(() =>
-  quote.value?.status === "issued"
-    ? "Issued"
-    : quote.value?.status === "withdrawn"
-      ? "Withdrawn"
-      : "Quote",
+  isHistoricalStub.value
+    ? "Historical stub"
+    : quote.value?.status === "issued"
+      ? "Issued"
+      : quote.value?.status === "withdrawn"
+        ? "Withdrawn"
+        : "Quote",
 );
 
 async function load() {
@@ -226,7 +259,9 @@ onActivated(() => {
                 </h2>
                 <Tag
                   :value="statusLabel"
-                  :severity="quote.status === 'issued' ? 'success' : 'secondary'"
+                  :severity="
+                    !isHistoricalStub && quote.status === 'issued' ? 'success' : 'secondary'
+                  "
                 />
               </div>
               <p class="m-0 mt-1 text-xs text-surface-500">
@@ -248,6 +283,7 @@ onActivated(() => {
           <!-- Compact Header Controls -->
           <div class="flex flex-wrap items-center gap-2">
             <RewriteDocumentActions
+              v-if="!isHistoricalStub"
               :customer-code="customerCode"
               :quote-id="quote.id"
               :context="documentContextForQuote(quote)"
@@ -347,21 +383,28 @@ onActivated(() => {
         The issued Home snapshot is missing. Current draft data is not substituted for the saved
         contract.
       </Message>
+      <Message v-if="isHistoricalStub" severity="info" :closable="false">
+        Historical stub created during legacy import to anchor prior-term endorsement transactions.
+        Coverage details, policy changes, renewals, cancellations, and document generation do not
+        apply.
+      </Message>
       <template v-if="snapshot">
         <Tabs v-model:value="activeTab">
           <TabList class="overflow-x-auto">
             <Tab value="policy-information">Policy Information</Tab>
-            <Tab v-if="contract" value="property"
+            <Tab v-if="contract && !isHistoricalStub" value="property"
               >Property &amp; Coverages ({{ contract.locations.length }})</Tab
             >
-            <Tab v-if="quote.status === 'issued'" value="documents">Documents</Tab>
+            <Tab v-if="quote.status === 'issued' && !isHistoricalStub" value="documents"
+              >Documents</Tab
+            >
           </TabList>
           <TabPanels>
             <TabPanel value="policy-information" class="pt-4">
               <RewritePolicyInformationSnapshot
                 :snapshot="snapshot"
                 :current-policy-number="quote.policy_number"
-                show-missing-address-warning
+                :show-missing-address-warning="!isHistoricalStub"
               />
             </TabPanel>
             <TabPanel v-if="contract" value="property" class="pt-4">

@@ -367,7 +367,9 @@ const deactivateLoading = ref(false);
 const activePolicyCount = computed(
   () =>
     issuedRewritePolicies.value.filter(
-      (policy) => policy.in_force === true || policy.term_state === "future",
+      (policy) =>
+        !policy.is_historical_stub &&
+        (policy.in_force === true || policy.term_state === "future"),
     ).length,
 );
 const supportingDataWarning = computed(() => {

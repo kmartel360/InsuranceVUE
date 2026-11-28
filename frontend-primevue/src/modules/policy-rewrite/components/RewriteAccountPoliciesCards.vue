@@ -65,9 +65,11 @@ const canWriteAccountPolicies = computed(() => canForOwner("policies.write"));
 const expanded = ref<Record<number, boolean>>({});
 const historical = ref(false);
 
-const activePolicies = computed(() => props.policies.filter((p) => p.term_state !== "expired"));
+const activePolicies = computed(() =>
+  props.policies.filter((p) => !p.is_historical_stub && p.term_state !== "expired"),
+);
 const expiredCount = computed(
-  () => props.policies.filter((p) => p.term_state === "expired").length,
+  () => props.policies.filter((p) => p.is_historical_stub || p.term_state === "expired").length,
 );
 const displayed = computed(() =>
   historical.value || activePolicies.value.length === 0 ? props.policies : activePolicies.value,
@@ -150,13 +152,19 @@ function status(policy: PolicyRewriteLineQuote): {
   label: string;
   severity: "success" | "danger" | "secondary";
 } {
+  if (policy.is_historical_stub) return { label: "Historical stub", severity: "secondary" };
   if (policy.recorded_status === "cancelled") return { label: "Cancelled", severity: "danger" };
   if (policy.term_state === "expired") return { label: "Expired", severity: "secondary" };
   return { label: "Issued", severity: "success" };
 }
 
 function daysUntilExpiry(policy: PolicyRewriteLineQuote): number | null {
-  if (!policy.expiry_date || policy.recorded_status === "cancelled" || policy.term_state === "expired")
+  if (
+    policy.is_historical_stub ||
+    !policy.expiry_date ||
+    policy.recorded_status === "cancelled" ||
+    policy.term_state === "expired"
+  )
     return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -167,6 +175,7 @@ function daysUntilExpiry(policy: PolicyRewriteLineQuote): number | null {
 
 function canPolicyChange(policy: PolicyRewriteLineQuote): boolean {
   return (
+    !policy.is_historical_stub &&
     policy.recorded_status !== "cancelled" &&
     (["form", "commercial", "garage_auto"].includes(policy.contract_type || "") ||
       ["auto", "home", "garage_auto"].includes(policy.coverage_type || ""))
@@ -178,16 +187,19 @@ function canRenew(policy: PolicyRewriteLineQuote): boolean {
 }
 
 function isRenewalDue(policy: PolicyRewriteLineQuote): boolean {
+  if (policy.is_historical_stub) return false;
   const days = daysUntilExpiry(policy);
   return days !== null && days >= 0 && days <= 45;
 }
 
 function pendingFinancialCount(policy: PolicyRewriteLineQuote): number {
+  if (policy.is_historical_stub) return 0;
   if (policy.financial_summary) return policy.financial_summary.pending_transactions ?? 0;
   return policy.transaction?.status === "pending" ? 1 : 0;
 }
 
 function displayPremium(policy: PolicyRewriteLineQuote): string {
+  if (policy.is_historical_stub) return "—";
   if (policy.opening_premium_unrecorded) return "Unrecorded";
   if (policy.financial_summary) {
     return policy.financial_summary.premium_complete
@@ -198,6 +210,7 @@ function displayPremium(policy: PolicyRewriteLineQuote): string {
 }
 
 function moreActions(policy: PolicyRewriteLineQuote, event: MouseEvent) {
+  if (policy.is_historical_stub) return;
   const cancelled = policy.recorded_status === "cancelled";
   const allowEditNumber = canForPolicy("policies.edit_policy_number", policy);
   const allowEditTx = canForPolicy("policies.edit_transactions", policy);
@@ -404,7 +417,7 @@ watch(
         >
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer border-none"
+            class="rounded-[2px] px-2.5 py-1 font-medium transition-colors cursor-pointer border-none"
             :class="
               !historical
                 ? 'bg-surface-0 text-surface-900 font-semibold shadow-xs'
@@ -417,7 +430,7 @@ watch(
           <button
             v-if="expiredCount"
             type="button"
-            class="rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer border-none"
+            class="rounded-[2px] px-2.5 py-1 font-medium transition-colors cursor-pointer border-none"
             :class="
               historical
                 ? 'bg-surface-0 text-surface-900 font-semibold shadow-xs'
@@ -454,8 +467,8 @@ watch(
     </div>
 
     <div v-else-if="loading" class="space-y-2.5">
-      <Skeleton height="5.5rem" border-radius="0.75rem" />
-      <Skeleton height="5.5rem" border-radius="0.75rem" />
+      <Skeleton height="5.5rem" border-radius="2px" />
+      <Skeleton height="5.5rem" border-radius="2px" />
     </div>
 
     <div
@@ -516,7 +529,7 @@ watch(
                   </span>
                   <Tag :value="status(p).label" :severity="status(p).severity" class="text-xs!" />
                   <Tag
-                    v-if="pendingFinancialCount(p) > 0"
+                    v-if="!p.is_historical_stub && pendingFinancialCount(p) > 0"
                     :value="
                       pendingFinancialCount(p) === 1
                         ? 'Financials pending'
@@ -526,15 +539,9 @@ watch(
                     class="text-xs!"
                   />
                   <Tag
-                    v-if="p.opening_premium_unrecorded"
+                    v-if="!p.is_historical_stub && p.opening_premium_unrecorded"
                     value="Premium unrecorded"
                     severity="warn"
-                    class="text-xs!"
-                  />
-                  <Tag
-                    v-if="p.is_historical_stub"
-                    value="Historical stub"
-                    severity="secondary"
                     class="text-xs!"
                   />
                 </div>
@@ -565,53 +572,70 @@ watch(
                   {{ displayPremium(p) }}
                 </div>
                 <div class="text-xs text-surface-500">
-                  {{ p.renewal_of_id || p.opening_type === "RWL" ? "Renewal" : "New Business" }}
+                  {{
+                    p.is_historical_stub
+                      ? "Prior-term stub"
+                      : p.renewal_of_id || p.opening_type === "RWL"
+                        ? "Renewal"
+                        : "New Business"
+                  }}
                 </div>
               </div>
 
               <div class="flex items-center gap-1">
                 <Button
-                  label="Coverage"
+                  v-if="p.is_historical_stub"
+                  label="Transactions"
                   size="small"
                   severity="secondary"
                   outlined
                   class="h-8! px-2.5! text-xs!"
-                  @click="open(p)"
+                  @click="toggleExpanded(p)"
                 />
-                <Button
-                  v-if="canForPolicy('policies.write', p) && canPolicyChange(p)"
-                  label="Change"
-                  size="small"
-                  severity="secondary"
-                  outlined
-                  class="h-8! px-2.5! text-xs!"
-                  @click="open(p, true)"
-                />
-                <Button
-                  v-if="canForPolicy('policies.write', p) && isRenewalDue(p) && canRenew(p)"
-                  label="Renew"
-                  size="small"
-                  class="h-8! px-2.5! text-xs!"
-                  @click="selectAction(p, 'renew')"
-                />
-                <RewriteDocumentActions
-                  v-if="canForPolicy('documents.generate', p)"
-                  :customer-code="customerCode"
-                  :quote-id="p.id"
-                  :context="documentContextForQuote(p)"
-                  initial-source-key="quote"
-                  compact
-                />
-                <Button
-                  icon="pi pi-ellipsis-v"
-                  aria-label="More actions"
-                  title="More actions"
-                  text
-                  rounded
-                  size="small"
-                  severity="secondary"
-                  @click="moreActions(p, $event)"
-                />
+                <template v-else>
+                  <Button
+                    label="Coverage"
+                    size="small"
+                    severity="secondary"
+                    outlined
+                    class="h-8! px-2.5! text-xs!"
+                    @click="open(p)"
+                  />
+                  <Button
+                    v-if="canForPolicy('policies.write', p) && canPolicyChange(p)"
+                    label="Change"
+                    size="small"
+                    severity="secondary"
+                    outlined
+                    class="h-8! px-2.5! text-xs!"
+                    @click="open(p, true)"
+                  />
+                  <Button
+                    v-if="canForPolicy('policies.write', p) && isRenewalDue(p) && canRenew(p)"
+                    label="Renew"
+                    size="small"
+                    class="h-8! px-2.5! text-xs!"
+                    @click="selectAction(p, 'renew')"
+                  />
+                  <RewriteDocumentActions
+                    v-if="canForPolicy('documents.generate', p)"
+                    :customer-code="customerCode"
+                    :quote-id="p.id"
+                    :context="documentContextForQuote(p)"
+                    initial-source-key="quote"
+                    compact
+                  />
+                  <Button
+                    icon="pi pi-ellipsis-v"
+                    aria-label="More actions"
+                    title="More actions"
+                    text
+                    size="small"
+                    class="h-7! w-7!"
+                    severity="secondary"
+                    @click="moreActions(p, $event)"
+                  />
+                </template>
               </div>
             </div>
           </div>
@@ -636,6 +660,15 @@ watch(
               @click="loadHistory(p)"
             />
           </div>
+
+          <p
+            v-if="p.is_historical_stub"
+            class="mb-2.5 mt-0 rounded-[2px] border border-surface-200 bg-surface-0 px-3 py-2 text-xs text-surface-600"
+          >
+            Historical stub created during legacy import to anchor prior-term endorsement
+            transactions. Coverage details, renewals, policy changes, cancellations, and document
+            generation do not apply.
+          </p>
 
           <template v-if="history[p.id]?.loading">
             <Skeleton height="2rem" class="mb-2" />
@@ -741,7 +774,10 @@ watch(
             </Column>
             <Column header="Action" style="min-width: 120px">
               <template #body="{ data: row }">
-                <div class="flex items-center gap-1">
+                <div
+                  v-if="!(p.is_historical_stub && row.ledger === 'opening')"
+                  class="flex items-center gap-1"
+                >
                   <Button
                     v-if="
                       row.transaction.status === 'pending' &&
@@ -776,6 +812,7 @@ watch(
                     @saved="emit('reload')"
                   />
                 </div>
+                <span v-else class="text-xs text-surface-400">Stub anchor</span>
               </template>
             </Column>
           </DataTable>

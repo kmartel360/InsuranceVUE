@@ -10033,8 +10033,6 @@ export interface components {
             description_line1?: string | null;
             /** Description Line2 */
             description_line2?: string | null;
-            /** Description Of Operations */
-            description_of_operations?: string | null;
             /** Revision Id */
             revision_id?: number | null;
             /**

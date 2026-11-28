@@ -214,8 +214,12 @@ onActivated(() => {
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <Tag severity="success" value="Issued" />
+          <Tag
+            :severity="quote.is_historical_stub ? 'secondary' : 'success'"
+            :value="quote.is_historical_stub ? 'Historical stub' : 'Issued'"
+          />
           <Button
+            v-if="!quote.is_historical_stub"
             label="Policy changes"
             icon="pi pi-file-edit"
             severity="secondary"
@@ -223,14 +227,14 @@ onActivated(() => {
             @click="openChanges"
           />
           <RewritePolicyRenewButton
-            v-if="quote.status === 'issued'"
+            v-if="quote.status === 'issued' && !quote.is_historical_stub"
             :customer-code="customerCode"
             :quote-id="quote.id"
             :policy="quote"
             @saved="load"
           />
           <Button
-            v-if="auth.isAdmin"
+            v-if="auth.isAdmin && !quote.is_historical_stub"
             label="Edit assets"
             icon="pi pi-pencil"
             severity="secondary"
@@ -238,6 +242,7 @@ onActivated(() => {
             @click="openAssets"
           />
           <RewriteDocumentActions
+            v-if="!quote.is_historical_stub"
             :customer-code="customerCode"
             :quote-id="quote.id"
             :context="documentContextForQuote(quote)"
@@ -246,6 +251,7 @@ onActivated(() => {
             @generated="documentsRefresh++"
           />
           <RewritePolicyServicing
+            v-if="!quote.is_historical_stub"
             :customer-code="customerCode"
             :quote-id="quote.id"
             :version="quote.version"
@@ -254,7 +260,17 @@ onActivated(() => {
         </div>
       </header>
 
-      <Message v-if="canConvertToGarageAuto" severity="info" :closable="false">
+      <Message v-if="quote.is_historical_stub" severity="info" :closable="false">
+        Historical stub created during legacy import to anchor prior-term endorsement transactions.
+        Coverage details, policy changes, renewals, cancellations, and document generation do not
+        apply.
+      </Message>
+
+      <Message
+        v-if="canConvertToGarageAuto && !quote.is_historical_stub"
+        severity="info"
+        :closable="false"
+      >
         <div class="flex flex-wrap items-center justify-between gap-3">
           <span>
             The <strong>{{ quote.line_of_business_name }}</strong> line of business is configured
@@ -275,16 +291,18 @@ onActivated(() => {
       <Tabs v-model:value="activeTab">
         <TabList class="overflow-x-auto">
           <Tab value="policy-information">Policy Information</Tab>
-          <Tab v-if="commercial" value="customer-information">Customer Information</Tab>
-          <template v-if="commercial">
-            <Tab value="operations">Operations</Tab>
-            <Tab value="location-information">Location Information</Tab>
-            <Tab value="location-coverage">Location Coverage</Tab>
-            <Tab value="non-location-coverages">Non-Location Coverages</Tab>
-            <Tab value="liability">Liability</Tab>
+          <template v-if="!quote.is_historical_stub">
+            <Tab v-if="commercial" value="customer-information">Customer Information</Tab>
+            <template v-if="commercial">
+              <Tab value="operations">Operations</Tab>
+              <Tab value="location-information">Location Information</Tab>
+              <Tab value="location-coverage">Location Coverage</Tab>
+              <Tab value="non-location-coverages">Non-Location Coverages</Tab>
+              <Tab value="liability">Liability</Tab>
+            </template>
+            <Tab v-else value="coverage">Coverage</Tab>
+            <Tab value="documents">Documents</Tab>
           </template>
-          <Tab v-else value="coverage">Coverage</Tab>
-          <Tab value="documents">Documents</Tab>
         </TabList>
         <TabPanels>
           <TabPanel value="policy-information" class="pt-4">
@@ -292,7 +310,7 @@ onActivated(() => {
               v-if="snapshot"
               :snapshot="snapshot"
               :current-policy-number="quote.policy_number"
-              show-missing-address-warning
+              :show-missing-address-warning="!quote.is_historical_stub"
             />
             <Message v-else severity="error" :closable="false">
               The issued policy information snapshot is missing. Current quote data is not

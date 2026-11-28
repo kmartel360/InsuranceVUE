@@ -103,9 +103,40 @@ function canPolicy(permissionKey: string): boolean {
   return typeof auth.hasPermission === "function" ? auth.hasPermission(permissionKey) : true;
 }
 
+const isHistoricalStub = computed(() => Boolean(detail.value?.is_historical_stub));
+
 const moreMenuItems = computed<MenuItem[]>(() => {
   if (!detail.value || detail.value.status !== "issued") return [];
   const groups: MenuItem[] = [];
+
+  if (isHistoricalStub.value) {
+    if (renewRef.value?.issuedRenewal) {
+      groups.push({
+        label: "Policy Lifecycle",
+        items: [
+          {
+            label: "View Renewal",
+            icon: "pi pi-arrow-right",
+            command: () => renewRef.value?.openIssuedRenewal(),
+          },
+        ],
+      });
+    }
+    if (canPolicy("policies.edit_transactions")) {
+      if (groups.length > 0) groups.push({ separator: true });
+      groups.push({
+        label: "Corrections & Servicing",
+        items: [
+          {
+            label: "Edit Transactions",
+            icon: "pi pi-file-edit",
+            command: () => servicingRef.value?.open("transaction"),
+          },
+        ],
+      });
+    }
+    return groups;
+  }
 
   const lifecycleItems: MenuItem[] = [];
   if (renewRef.value?.issuedRenewal) {
@@ -443,22 +474,30 @@ onActivated(() => {
               <Tag
                 v-if="detail"
                 :value="
-                  detail.status === 'issued'
-                    ? 'Issued'
-                    : detail.status === 'withdrawn'
-                      ? 'Withdrawn'
-                      : 'Quote'
+                  isHistoricalStub
+                    ? 'Historical stub'
+                    : detail.status === 'issued'
+                      ? 'Issued'
+                      : detail.status === 'withdrawn'
+                        ? 'Withdrawn'
+                        : 'Quote'
                 "
                 :severity="
-                  detail.status === 'issued'
-                    ? 'success'
-                    : detail.status === 'withdrawn'
-                      ? 'secondary'
-                      : 'info'
+                  isHistoricalStub
+                    ? 'secondary'
+                    : detail.status === 'issued'
+                      ? 'success'
+                      : detail.status === 'withdrawn'
+                        ? 'secondary'
+                        : 'info'
                 "
               />
               <button
-                v-if="detail?.status === 'issued' && detail.transaction?.status === 'pending'"
+                v-if="
+                  !isHistoricalStub &&
+                  detail?.status === 'issued' &&
+                  detail.transaction?.status === 'pending'
+                "
                 type="button"
                 class="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80"
                 aria-label="Finance pending — open Financials tab"
@@ -481,7 +520,7 @@ onActivated(() => {
         <!-- 3 Focused Header Controls -->
         <div v-if="detail" class="flex flex-wrap items-center gap-2">
           <Button
-            v-if="detail.status === 'issued'"
+            v-if="detail.status === 'issued' && !isHistoricalStub"
             label="Policy Change"
             icon="pi pi-file-edit"
             size="small"
@@ -494,6 +533,7 @@ onActivated(() => {
             "
           />
           <RewriteDocumentActions
+            v-if="!isHistoricalStub"
             :customer-code="customerCode"
             :quote-id="Number(quoteId)"
             :context="documentContext"
@@ -666,15 +706,22 @@ onActivated(() => {
           />
         </div>
       </Message>
+      <Message v-if="isHistoricalStub" severity="info" :closable="false">
+        Historical stub created during legacy import to anchor prior-term endorsement transactions.
+        Coverage details, policy changes, renewals, cancellations, and document generation do not
+        apply.
+      </Message>
       <template v-if="snapshot && revision">
         <Tabs v-model:value="activeTab">
           <TabList class="overflow-x-auto">
             <Tab value="policy-information">Policy Information</Tab>
-            <Tab value="drivers">Drivers ({{ snapshot.contract_data.drivers.length }})</Tab>
-            <Tab value="vehicles"
+            <Tab v-if="!isHistoricalStub" value="drivers"
+              >Drivers ({{ snapshot.contract_data.drivers.length }})</Tab
+            >
+            <Tab v-if="!isHistoricalStub" value="vehicles"
               >Vehicles &amp; Coverages ({{ snapshot.contract_data.vehicles.length }})</Tab
             >
-            <Tab v-if="detail.status === 'issued'" value="financials">
+            <Tab v-if="detail.status === 'issued' && !isHistoricalStub" value="financials">
               <span class="inline-flex items-center gap-1.5">
                 Financials
                 <span
@@ -684,15 +731,17 @@ onActivated(() => {
                 />
               </span>
             </Tab>
-            <Tab value="application-remarks">Application Remarks</Tab>
-            <Tab v-if="detail.status === 'issued'" value="documents">Documents</Tab>
+            <Tab v-if="!isHistoricalStub" value="application-remarks">Application Remarks</Tab>
+            <Tab v-if="detail.status === 'issued' && !isHistoricalStub" value="documents"
+              >Documents</Tab
+            >
           </TabList>
           <TabPanels>
             <TabPanel value="policy-information" class="pt-4">
               <RewritePolicyInformationSnapshot
                 :snapshot="snapshot"
                 :current-policy-number="detail.policy_number"
-                show-missing-address-warning
+                :show-missing-address-warning="!isHistoricalStub"
               />
             </TabPanel>
 
@@ -1015,7 +1064,7 @@ onActivated(() => {
         </Tabs>
       </template>
       <section
-        v-if="activeTab === 'policy-information' && detail.status === 'issued'"
+        v-if="activeTab === 'policy-information' && detail.status === 'issued' && !isHistoricalStub"
         aria-label="Change Drafts"
         class="im-panel overflow-hidden"
       >
