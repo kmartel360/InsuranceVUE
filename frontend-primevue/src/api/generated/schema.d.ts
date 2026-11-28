@@ -10026,7 +10026,7 @@ export interface components {
             /** Cancellation Notice Days */
             cancellation_notice_days?: string | number | null;
             /** Certificate Holder Id */
-            certificate_holder_id: number;
+            certificate_holder_id?: number | null;
             /** Custom Coverages */
             custom_coverages?: components["schemas"]["RewriteCommercialLiabilityCustomCoverage"][];
             /** Description Line1 */

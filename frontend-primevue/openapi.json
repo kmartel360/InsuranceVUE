@@ -18565,9 +18565,16 @@
             "title": "Cancellation Notice Days"
           },
           "certificate_holder_id": {
-            "minimum": 1.0,
-            "title": "Certificate Holder Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Certificate Holder Id"
           },
           "custom_coverages": {
             "items": {
@@ -18631,9 +18638,6 @@
             "title": "Version"
           }
         },
-        "required": [
-          "certificate_holder_id"
-        ],
         "title": "RewriteCommercialLiabilityCertGenerateRequest",
         "type": "object"
       },
