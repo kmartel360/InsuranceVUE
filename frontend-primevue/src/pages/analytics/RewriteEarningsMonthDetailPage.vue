@@ -10,7 +10,7 @@
           severity="secondary"
           class="h-8! w-8!"
           aria-label="Back to earnings"
-          @click="router.back()"
+          @click="router.push('/rewrite-earnings')"
         />
         <div>
           <h2 class="m-0 text-xl font-semibold tracking-tight text-surface-900">

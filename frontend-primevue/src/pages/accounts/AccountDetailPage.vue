@@ -38,7 +38,7 @@
           :client-address="clientAddress"
           :client-notes="clientNotes"
           @update:active-tab="activeTab = $event"
-          @back="router.back()"
+          @back="goBackOr(router, '/rewrite-book-of-business')"
           @edit-account="showClientDrawer = true"
           @send-email="sendEmail"
           @reuse-email="onReuseEmail"
@@ -258,6 +258,7 @@ import {
 import { useTabStore } from "@/stores/tabs";
 import { saveRecentClient, removeRecentClient } from "@/utils/recentClients";
 import { usePageTab } from "@/composables/usePageTab";
+import { goBackOr } from "@/utils/navigation";
 import { useAuthStore } from "@/stores/auth";
 
 // Page state

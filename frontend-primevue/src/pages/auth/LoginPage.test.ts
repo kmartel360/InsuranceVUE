@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount } from "@vue/test-utils";
 import LoginPage from "./LoginPage.vue";
 
-const routerPush = vi.fn();
+const routerReplace = vi.fn();
 const authLogin = vi.fn();
 
 vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: routerPush }),
+  useRouter: () => ({ push: vi.fn(), replace: routerReplace }),
   useRoute: () => ({ query: {} }),
   RouterLink: { props: ["to"], template: "<a :href='to'><slot /></a>" },
 }));
@@ -63,7 +63,7 @@ const stubs = {
 describe("LoginPage", () => {
   beforeEach(() => {
     localStorage.clear();
-    routerPush.mockReset();
+    routerReplace.mockReset();
     authLogin.mockReset().mockResolvedValue(undefined);
   });
 
@@ -100,7 +100,7 @@ describe("LoginPage", () => {
       expect(authLogin).toHaveBeenCalledWith("broker@example.com", "SuperSecret123!", true);
       expect(localStorage.getItem("icm_remember_me")).toBe("true");
       expect(localStorage.getItem("icm_remembered_email")).toBe("broker@example.com");
-      expect(routerPush).toHaveBeenCalledWith("/dashboard");
+      expect(routerReplace).toHaveBeenCalledWith("/dashboard");
     } finally {
       wrapper.unmount();
     }

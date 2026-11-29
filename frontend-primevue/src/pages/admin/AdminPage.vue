@@ -121,9 +121,12 @@ const sections: AdminSection[] = [
   },
   {
     title: "Insurance Companies",
-    description: "Manage insurers and configure commission agreements per company.",
+    description: "Manage insurers, commission agreements, and underwriting manuals.",
     icon: "pi-building",
-    links: [{ label: "Manage Companies", to: "/admin/insurance-companies", icon: "pi-building" }],
+    links: [
+      { label: "Manage Companies", to: "/admin/insurance-companies", icon: "pi-building" },
+      { label: "Underwriting Manuals (AI)", to: "/admin/underwriting-manuals", icon: "pi-book" },
+    ],
   },
   {
     title: "Templates & Documents",

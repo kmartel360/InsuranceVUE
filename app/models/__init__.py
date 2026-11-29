@@ -72,6 +72,7 @@ from .policies import (
     LineOfBusiness,
     Policy_Type,
     ShortRateCancellationTable,
+    UnderwritingManual,
 )
 from .policy_rewrite import (
     PolicyRewriteCancellation,
@@ -114,6 +115,7 @@ __all__ = [
     "ShortRateCancellationTable",
     "AutoCarrierOffering",
     "AdditionalInterest",
+    "UnderwritingManual",
     "PolicyRewriteQuote",
     "PolicyRewriteCancellation",
     "PolicyRewriteCertificate",

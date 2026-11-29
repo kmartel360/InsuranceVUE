@@ -17,7 +17,7 @@
             outlined
             size="small"
             aria-label="Back"
-            @click="router.back()"
+            @click="goBack"
           />
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
@@ -513,6 +513,7 @@ import { googleContactsApi, type GoogleContact } from "@/services/googleContacts
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 import { useAuthStore } from "@/stores/auth";
 import { usePageTab } from "@/composables/usePageTab";
+import { goBackOr } from "@/utils/navigation";
 
 const route = useRoute();
 const router = useRouter();
@@ -552,6 +553,13 @@ const memberPrimaryCustomerCode = computed(() => {
   const activeAccounts = (member.value?.accounts ?? []).filter((a) => !a.end_date);
   return activeAccounts[0]?.customer_code ?? member.value?.accounts?.[0]?.customer_code ?? null;
 });
+
+function goBack() {
+  const fallback = memberPrimaryCustomerCode.value
+    ? `/accounts/${memberPrimaryCustomerCode.value}`
+    : "/dashboard";
+  goBackOr(router, fallback);
+}
 
 const memberEmailSuggestions = computed(() =>
   (member.value?.emails ?? [])

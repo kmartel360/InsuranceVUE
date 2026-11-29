@@ -257,6 +257,12 @@ const router = createRouter({
           meta: { title: "Insurance Company Detail", icon: "pi-building", requiresAdmin: true },
         },
         {
+          path: "admin/underwriting-manuals",
+          name: "admin-underwriting-manuals",
+          component: () => import("@/pages/admin/UnderwritingManualsPage.vue"),
+          meta: { title: "Underwriting Manuals", icon: "pi-book", requiresAdmin: true },
+        },
+        {
           path: "admin/members",
           name: "admin-members",
           component: () => import("@/pages/admin/MemberCleanupPage.vue"),

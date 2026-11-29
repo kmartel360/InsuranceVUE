@@ -33,11 +33,13 @@ from app.services.gemini.social_generation_service import (
     resolve_gemini_api_key,
 )
 from app.services.gemini.uw_manual_index import (
+    LINE_CATEGORY_LABELS,
     ManualSearchHit,
     detect_carriers_in_query,
     list_uw_manuals,
     search_uw_manuals,
 )
+from app.services.gemini.uw_manual_service import load_manual_overrides
 from app.services.policy import rewrite_lines
 
 logger = structlog.get_logger(__name__)
@@ -495,6 +497,22 @@ def _should_search_uw_manuals(
     return True
 
 
+def _infer_active_line_category(detail: dict[str, Any] | None) -> str | None:
+    if not isinstance(detail, dict):
+        return None
+    ctype = str(detail.get("contract_type") or "").lower()
+    segment = str(detail.get("line_segment") or "").lower()
+    if ctype == "home":
+        return "property"
+    if ctype == "garage_auto":
+        return "commercial_auto"
+    if ctype == "auto":
+        return "commercial_auto" if segment == "commercial" else "personal_auto"
+    if ctype == "commercial":
+        return "commercial_property"
+    return None
+
+
 def _format_context_block(
     page_context: dict[str, Any] | None,
     uw_hits: list[ManualSearchHit],
@@ -515,11 +533,12 @@ def _format_context_block(
     if uw_hits:
         lines = [
             "### ONTARIO UNDERWRITING MANUAL EXCERPTS",
-            "Use these exact excerpts to answer carrier underwriting questions and cite `[Carrier, p. X]`:",
+            "Use these exact excerpts to answer carrier underwriting questions and cite `[Carrier, p. X]` (noting Auto vs Property when multiple lines appear):",
         ]
         for idx, hit in enumerate(uw_hits, start=1):
+            line_label = LINE_CATEGORY_LABELS.get(hit.line_category, hit.line_category)
             lines.append(
-                f"\n[Source {idx}: {hit.carrier} — {hit.filename}, Page {hit.page}]\n"
+                f"\n[Source {idx}: {hit.carrier} ({line_label}) — {hit.title or hit.filename}, Page {hit.page}]\n"
                 f"{hit.excerpt}"
             )
         sections.append("\n".join(lines))
@@ -527,17 +546,23 @@ def _format_context_block(
     return "\n\n".join(sections)
 
 
-def get_assistant_status(user: Any) -> dict[str, Any]:
+def get_assistant_status(user: Any, session: Session | None = None) -> dict[str, Any]:
     """Return Gemini connection status, active model, and indexed UW manual catalog."""
     api_key, key_source = resolve_gemini_api_key(user)
-    manuals = list_uw_manuals()
+    overrides = load_manual_overrides(session) if session is not None else None
+    manuals = list_uw_manuals(overrides=overrides)
     return {
         "configured": bool(api_key),
         "key_source": key_source,
         "model": get_text_model(),
         "manuals": [
             {
+                "manual_id": m.manual_id,
                 "carrier": m.carrier,
+                "line_category": m.line_category,
+                "line_category_label": LINE_CATEGORY_LABELS.get(m.line_category, m.line_category),
+                "title": m.title or m.filename,
+                "edition": m.edition,
                 "filename": m.filename,
                 "page_count": m.page_count,
             }
@@ -553,6 +578,7 @@ def run_broker_assistant_chat(
     messages: list[dict[str, str]],
     mode: str = "auto",
     carriers: list[str] | None = None,
+    line_categories: list[str] | None = None,
     include_page_context: bool = True,
     page_context_input: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -574,6 +600,7 @@ def run_broker_assistant_chat(
     page_ctx_payload: dict[str, Any] | None = None
     page_ctx_summary: dict[str, Any] | None = None
     active_insurer: str | None = None
+    active_line_category: str | None = None
 
     if include_page_context and isinstance(page_context_input, dict):
         page_ctx_payload, page_ctx_summary, active_insurer = build_redacted_page_context(
@@ -584,12 +611,16 @@ def run_broker_assistant_chat(
             route_name=page_context_input.get("route_name"),
             route_path=page_context_input.get("route_path"),
         )
+        if page_ctx_payload is not None:
+            active_line_category = _infer_active_line_category(page_ctx_payload.get("active_policy"))
 
     uw_hits: list[ManualSearchHit] = []
     manuals_searched = False
-    if _should_search_uw_manuals(latest_user_text, mode=mode, carriers=carriers):
+    should_search = bool(line_categories) or _should_search_uw_manuals(
+        latest_user_text, mode=mode, carriers=carriers
+    )
+    if should_search:
         manuals_searched = True
-        # Combine latest question with a brief hint from active policy line/insurer if short follow-up
         search_query = latest_user_text
         if len(search_query.split()) <= 5 and len(trimmed_messages) >= 3:
             prev_user = next(
@@ -599,21 +630,28 @@ def run_broker_assistant_chat(
             if prev_user:
                 search_query = f"{prev_user[:160]} {search_query}"
 
+        overrides = load_manual_overrides(session)
         raw_hits = search_uw_manuals(
             search_query,
             carriers=carriers,
+            line_categories=line_categories,
             boost_carrier=active_insurer,
+            boost_line_category=active_line_category,
             top_k=8,
+            overrides=overrides,
         )
-        # In pure "auto" mode without explicit carrier mentions/filters, filter out weak noise hits.
-        if mode == "auto" and not carriers and not detect_carriers_in_query(latest_user_text):
+        if (
+            mode == "auto"
+            and not carriers
+            and not line_categories
+            and not detect_carriers_in_query(latest_user_text)
+        ):
             uw_hits = [h for h in raw_hits if h.score >= 2.5]
         else:
             uw_hits = raw_hits
 
     context_block = _format_context_block(page_ctx_payload, uw_hits)
 
-    # Convert conversation turns to Gemini's `contents` format (`user` / `model`).
     gemini_contents: list[dict[str, Any]] = []
     for idx, msg in enumerate(trimmed_messages):
         gemini_role = "model" if msg["role"] == "assistant" else "user"
@@ -657,7 +695,11 @@ def run_broker_assistant_chat(
 
     citations = [
         {
+            "manual_id": hit.manual_id,
             "carrier": hit.carrier,
+            "line_category": hit.line_category,
+            "line_category_label": LINE_CATEGORY_LABELS.get(hit.line_category, hit.line_category),
+            "title": hit.title or hit.filename,
             "filename": hit.filename,
             "page": hit.page,
             "excerpt": (

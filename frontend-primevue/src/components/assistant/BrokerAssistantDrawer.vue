@@ -133,22 +133,35 @@
           </div>
         </div>
 
-        <!-- Carrier Filter -->
-        <div class="flex items-center gap-2">
-          <i class="pi pi-book text-xs text-surface-500 shrink-0" aria-hidden="true" />
-          <MultiSelect
-            v-model="selectedCarriers"
-            :options="carrierOptions"
-            option-label="label"
-            option-value="value"
-            :placeholder="carrierPlaceholder"
-            :max-selected-labels="3"
-            size="small"
-            class="w-full text-xs"
-            display="chip"
-            :disabled="mode === 'page_context'"
-            data-testid="assistant-carrier-select"
-          />
+        <!-- Line & Carrier Filters -->
+        <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-5">
+          <div class="sm:col-span-2">
+            <Select
+              v-model="selectedLine"
+              :options="lineFilterOptions"
+              option-label="label"
+              option-value="value"
+              size="small"
+              class="w-full text-xs"
+              :disabled="mode === 'page_context'"
+              data-testid="assistant-line-select"
+            />
+          </div>
+          <div class="sm:col-span-3 flex items-center gap-1.5">
+            <MultiSelect
+              v-model="selectedCarriers"
+              :options="carrierOptions"
+              option-label="label"
+              option-value="value"
+              :placeholder="carrierPlaceholder"
+              :max-selected-labels="2"
+              size="small"
+              class="w-full text-xs"
+              display="chip"
+              :disabled="mode === 'page_context'"
+              data-testid="assistant-carrier-select"
+            />
+          </div>
         </div>
       </div>
 
@@ -360,11 +373,30 @@
                   >
                     <div class="flex items-center justify-between gap-2 mb-1">
                       <span class="font-semibold text-surface-900">
-                        {{ cite.carrier }} · Page {{ cite.page }}
+                        {{ cite.carrier }}
+                        <template v-if="cite.line_category_label">
+                          · {{ cite.line_category_label }}
+                        </template>
+                        · Page {{ cite.page }}
                       </span>
-                      <span class="text-[10px] text-surface-500 truncate max-w-[200px]">
-                        {{ cite.filename }}
-                      </span>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          v-if="cite.manual_id"
+                          label="Open PDF"
+                          icon="pi pi-file-pdf"
+                          text
+                          size="small"
+                          class="h-5! px-1.5! text-[10px]!"
+                          data-testid="assistant-citation-open-pdf"
+                          @click="openManualPdf(cite)"
+                        />
+                        <span
+                          v-else
+                          class="text-[10px] text-surface-500 truncate max-w-[160px]"
+                        >
+                          {{ cite.filename }}
+                        </span>
+                      </div>
                     </div>
                     <p class="m-0 text-surface-600 leading-snug">{{ cite.excerpt }}</p>
                   </div>
@@ -433,17 +465,21 @@ import { useRoute, useRouter, type RouteLocationNormalizedLoaded } from "vue-rou
 import Button from "primevue/button";
 import Drawer from "primevue/drawer";
 import MultiSelect from "primevue/multiselect";
+import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import {
   getBrokerAssistantStatus,
   sendBrokerAssistantChat,
+  viewBrokerAssistantManualPdf,
   type BrokerAssistantCitation,
   type BrokerAssistantMode,
   type BrokerAssistantPageContextInput,
   type BrokerAssistantPageContextSummary,
   type BrokerAssistantStatus,
 } from "@/services/brokerAssistantApi";
+import { UNDERWRITING_LINE_OPTIONS } from "@/services/underwritingManualsApi";
 import { parseAssistantMarkdown } from "@/utils/assistantMarkdown";
+import { viewNative } from "@/utils/native";
 
 interface ThreadEntry {
   id: number;
@@ -469,8 +505,14 @@ const statusLoading = ref(false);
 const statusError = ref<string | null>(null);
 
 const mode = ref<BrokerAssistantMode>("auto");
+const selectedLine = ref<string>("all");
 const selectedCarriers = ref<string[]>([]);
 const includePageContext = ref(true);
+
+const lineFilterOptions: Array<{ label: string; value: string }> = [
+  { label: "All Lines", value: "all" },
+  ...UNDERWRITING_LINE_OPTIONS.map((opt) => ({ label: opt.label, value: opt.value })),
+];
 
 const thread = ref<ThreadEntry[]>([]);
 const draftInput = ref("");
@@ -533,18 +575,19 @@ const pageContextBadgeLabel = computed(() => {
 });
 
 const carrierOptions = computed<Array<{ label: string; value: string }>>(() => {
-  const manuals = status.value?.manuals ?? [];
-  const seen = new Set<string>();
-  const opts: Array<{ label: string; value: string }> = [];
+  const manuals = (status.value?.manuals ?? []).filter(
+    (m) => selectedLine.value === "all" || m.line_category === selectedLine.value,
+  );
+  const byCarrier = new Map<string, number>();
   for (const m of manuals) {
-    if (seen.has(m.carrier)) continue;
-    seen.add(m.carrier);
-    opts.push({
-      label: `${m.carrier} (${m.page_count}p)`,
-      value: m.carrier,
-    });
+    byCarrier.set(m.carrier, (byCarrier.get(m.carrier) ?? 0) + 1);
   }
-  return opts;
+  return Array.from(byCarrier.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([carrier, count]) => ({
+      label: count > 1 ? `${carrier} (${count} manuals)` : carrier,
+      value: carrier,
+    }));
 });
 
 const carrierPlaceholder = computed(() => {
@@ -645,6 +688,7 @@ async function handleSend() {
       messages: thread.value.map((m) => ({ role: m.role, content: m.content })),
       mode: mode.value,
       carriers: selectedCarriers.value,
+      line_categories: selectedLine.value !== "all" ? [selectedLine.value] : [],
       include_page_context: includePageContext.value && hasPageEntity.value,
       page_context: includePageContext.value ? activePageContext.value : null,
     });
@@ -695,6 +739,16 @@ function clearConversation() {
   thread.value = [];
   chatError.value = null;
   expandedCitations.value = new Set();
+}
+
+async function openManualPdf(cite: BrokerAssistantCitation) {
+  if (!cite.manual_id) return;
+  try {
+    const blob = await viewBrokerAssistantManualPdf(cite.manual_id);
+    await viewNative(cite.filename || `${cite.carrier}_manual.pdf`, blob);
+  } catch {
+    chatError.value = "Could not open the underwriting manual PDF.";
+  }
 }
 
 function goToAccountSettings() {

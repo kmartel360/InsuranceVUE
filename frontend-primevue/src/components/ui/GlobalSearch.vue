@@ -229,7 +229,7 @@ import AutoComplete from "primevue/autocomplete";
 import Tag from "primevue/tag";
 import { useDebounceFn } from "@vueuse/core";
 import { api } from "@/services/api";
-import { useTabStore } from "@/stores/tabs";
+import { useTabStore, NEW_TAB_PATH } from "@/stores/tabs";
 import { getRecentClients } from "@/utils/recentClients";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -427,6 +427,12 @@ function onSelect(event: { value: AnyResult; originalEvent?: Event }) {
     } catch {
       // Pinia unavailable in isolated unit tests
     }
+    void router.push(target);
+    return;
+  }
+  if (router.currentRoute?.value?.path === NEW_TAB_PATH) {
+    void router.replace(target);
+    return;
   }
   void router.push(target);
 }

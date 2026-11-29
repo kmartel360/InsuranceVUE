@@ -1238,6 +1238,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/underwriting-manuals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Underwriting Manuals Route */
+        get: operations["list_underwriting_manuals_route_api_admin_underwriting_manuals_get"];
+        put?: never;
+        /** Upload Underwriting Manual Route */
+        post: operations["upload_underwriting_manual_route_api_admin_underwriting_manuals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/underwriting-manuals/reindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reindex Underwriting Manuals Route */
+        post: operations["reindex_underwriting_manuals_route_api_admin_underwriting_manuals_reindex_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/underwriting-manuals/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan Underwriting Manuals Route */
+        post: operations["scan_underwriting_manuals_route_api_admin_underwriting_manuals_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/underwriting-manuals/{manual_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Underwriting Manual Route */
+        delete: operations["delete_underwriting_manual_route_api_admin_underwriting_manuals__manual_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Underwriting Manual Route */
+        patch: operations["update_underwriting_manual_route_api_admin_underwriting_manuals__manual_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/underwriting-manuals/{manual_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** View Admin Underwriting Manual File Route */
+        get: operations["view_admin_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/underwriting-manuals/{manual_id}/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace Underwriting Manual File Route */
+        post: operations["replace_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__replace_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assistant/chat": {
         parameters: {
             query?: never;
@@ -1252,6 +1356,26 @@ export interface paths {
          * @description Answer an underwriting or page-context broker question with Gemini.
          */
         post: operations["assistant_chat_route_api_assistant_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/manuals/{manual_id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assistant View Manual Route
+         * @description Allow authenticated brokers to view/open an active underwriting manual PDF.
+         */
+        get: operations["assistant_view_manual_route_api_assistant_manuals__manual_id__view_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5923,6 +6047,15 @@ export interface components {
             /** File */
             file?: string | null;
         };
+        /** Body_replace_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__replace_post */
+        Body_replace_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__replace_post: {
+            /** Edition */
+            edition?: string | null;
+            /** Effective Date */
+            effective_date?: string | null;
+            /** File */
+            file?: string | null;
+        };
         /** Body_upload_asset_route_api_social_content_assets_post */
         Body_upload_asset_route_api_social_content_assets_post: {
             /** Alt Text */
@@ -5980,6 +6113,13 @@ export interface components {
         };
         /** Body_upload_document_template_route_api_policy_rewrite_document_templates_post */
         Body_upload_document_template_route_api_policy_rewrite_document_templates_post: {
+            /** File */
+            file?: string | null;
+            /** Metadata */
+            metadata?: string | null;
+        };
+        /** Body_upload_underwriting_manual_route_api_admin_underwriting_manuals_post */
+        Body_upload_underwriting_manual_route_api_admin_underwriting_manuals_post: {
             /** File */
             file?: string | null;
             /** Metadata */
@@ -6296,6 +6436,8 @@ export interface components {
              * @default true
              */
             include_page_context: boolean;
+            /** Line Categories */
+            line_categories?: string[];
             /** Messages */
             messages: components["schemas"]["BrokerAssistantMessage"][];
             /**
@@ -6314,19 +6456,55 @@ export interface components {
             excerpt: string;
             /** Filename */
             filename: string;
+            /**
+             * Line Category
+             * @default personal_auto
+             */
+            line_category: string;
+            /**
+             * Line Category Label
+             * @default Personal Auto
+             */
+            line_category_label: string;
+            /** Manual Id */
+            manual_id?: number | null;
             /** Page */
             page: number;
             /** Score */
             score: number;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
         };
         /** BrokerAssistantManualInfo */
         BrokerAssistantManualInfo: {
             /** Carrier */
             carrier: string;
+            /** Edition */
+            edition?: string | null;
             /** Filename */
             filename: string;
+            /**
+             * Line Category
+             * @default personal_auto
+             */
+            line_category: string;
+            /**
+             * Line Category Label
+             * @default Personal Auto
+             */
+            line_category_label: string;
+            /** Manual Id */
+            manual_id?: number | null;
             /** Page Count */
             page_count: number;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
         };
         /** BrokerAssistantMessage */
         BrokerAssistantMessage: {
@@ -12838,6 +13016,181 @@ export interface components {
             /** Users */
             users: components["schemas"]["UnassignedUserSummary"][];
         };
+        /** UnderwritingManualDeleteEnvelope */
+        UnderwritingManualDeleteEnvelope: {
+            /**
+             * Message
+             * @default Underwriting manual deleted.
+             */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** UnderwritingManualEnvelope */
+        UnderwritingManualEnvelope: {
+            data: components["schemas"]["UnderwritingManualResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** UnderwritingManualListData */
+        UnderwritingManualListData: {
+            /** Manuals */
+            manuals: components["schemas"]["UnderwritingManualResponse"][];
+            summary: components["schemas"]["UnderwritingManualSummaryResponse"];
+            /** Untracked Files */
+            untracked_files: components["schemas"]["UnderwritingUntrackedFileResponse"][];
+        };
+        /** UnderwritingManualListEnvelope */
+        UnderwritingManualListEnvelope: {
+            data: components["schemas"]["UnderwritingManualListData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** UnderwritingManualReindexEnvelope */
+        UnderwritingManualReindexEnvelope: {
+            /** Data */
+            data: {
+                [key: string]: number;
+            };
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** UnderwritingManualResponse */
+        UnderwritingManualResponse: {
+            /** Admin File Url */
+            admin_file_url: string;
+            /** Carrier Name */
+            carrier_name: string;
+            /** Chunk Count */
+            chunk_count: number;
+            /** Created At */
+            created_at?: string | null;
+            /** Edition */
+            edition?: string | null;
+            /** Effective Date */
+            effective_date?: string | null;
+            /** File Exists */
+            file_exists: boolean;
+            /** File Size */
+            file_size?: number | null;
+            /** Id */
+            id: number;
+            /** Insurance Company Id */
+            insurance_company_id?: number | null;
+            /** Insurance Company Name */
+            insurance_company_name?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Last Indexed At */
+            last_indexed_at?: string | null;
+            /**
+             * Line Category
+             * @enum {string}
+             */
+            line_category: "personal_auto" | "property" | "commercial_auto" | "commercial_property" | "other";
+            /** Line Category Label */
+            line_category_label: string;
+            /** Notes */
+            notes?: string | null;
+            /** Original Filename */
+            original_filename: string;
+            /** Page Count */
+            page_count: number;
+            /** Stored Filename */
+            stored_filename: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Uploaded By */
+            uploaded_by?: string | null;
+            /** View Url */
+            view_url: string;
+        };
+        /** UnderwritingManualScanData */
+        UnderwritingManualScanData: {
+            /** Errors */
+            errors: string[];
+            /** Imported Count */
+            imported_count: number;
+            /** Index Stats */
+            index_stats: {
+                [key: string]: number;
+            };
+            /** Manuals */
+            manuals: components["schemas"]["UnderwritingManualResponse"][];
+        };
+        /** UnderwritingManualScanEnvelope */
+        UnderwritingManualScanEnvelope: {
+            data: components["schemas"]["UnderwritingManualScanData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** UnderwritingManualSummaryResponse */
+        UnderwritingManualSummaryResponse: {
+            /** Active Manuals */
+            active_manuals: number;
+            /** Manuals Dir */
+            manuals_dir: string;
+            /** Total Chunks */
+            total_chunks: number;
+            /** Total Manuals */
+            total_manuals: number;
+            /** Total Pages */
+            total_pages: number;
+            /** Untracked Count */
+            untracked_count: number;
+        };
+        /** UnderwritingManualUpdateRequest */
+        UnderwritingManualUpdateRequest: {
+            /** Carrier Name */
+            carrier_name?: string | null;
+            /** Edition */
+            edition?: string | null;
+            /** Effective Date */
+            effective_date?: string | null;
+            /** Insurance Company Id */
+            insurance_company_id?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Line Category */
+            line_category?: ("personal_auto" | "property" | "commercial_auto" | "commercial_property" | "other") | null;
+            /** Notes */
+            notes?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** UnderwritingUntrackedFileResponse */
+        UnderwritingUntrackedFileResponse: {
+            /** File Size */
+            file_size: number;
+            /** Filename */
+            filename: string;
+            /** Inferred Carrier */
+            inferred_carrier: string;
+            /**
+             * Inferred Line Category
+             * @enum {string}
+             */
+            inferred_line_category: "personal_auto" | "property" | "commercial_auto" | "commercial_property" | "other";
+            /** Inferred Title */
+            inferred_title: string;
+        };
         /** UnscopedUserAlert */
         UnscopedUserAlert: {
             /** Email */
@@ -16463,6 +16816,233 @@ export interface operations {
             };
         };
     };
+    list_underwriting_manuals_route_api_admin_underwriting_manuals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnderwritingManualListEnvelope"];
+                };
+            };
+        };
+    };
+    upload_underwriting_manual_route_api_admin_underwriting_manuals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_underwriting_manual_route_api_admin_underwriting_manuals_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnderwritingManualEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reindex_underwriting_manuals_route_api_admin_underwriting_manuals_reindex_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnderwritingManualReindexEnvelope"];
+                };
+            };
+        };
+    };
+    scan_underwriting_manuals_route_api_admin_underwriting_manuals_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnderwritingManualScanEnvelope"];
+                };
+            };
+        };
+    };
+    delete_underwriting_manual_route_api_admin_underwriting_manuals__manual_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manual_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnderwritingManualDeleteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_underwriting_manual_route_api_admin_underwriting_manuals__manual_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manual_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnderwritingManualUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnderwritingManualEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_admin_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__file_get: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                manual_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__replace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manual_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_replace_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__replace_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnderwritingManualEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     assistant_chat_route_api_assistant_chat_post: {
         parameters: {
             query?: never;
@@ -16483,6 +17063,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrokerAssistantChatEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_view_manual_route_api_assistant_manuals__manual_id__view_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manual_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

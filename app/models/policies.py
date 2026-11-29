@@ -193,3 +193,66 @@ class AdditionalInterest(db.Model):
 
     def __repr__(self):
         return f"<AdditionalInterest {self.name} ({self.id})>"
+
+
+class UnderwritingManual(db.Model):
+    """Managed insurer underwriting manual PDF used by the Broker AI Assistant."""
+    __tablename__ = "underwriting_manuals"
+    __table_args__ = (
+        CheckConstraint(
+            "line_category IN ('personal_auto', 'property', 'commercial_auto', 'commercial_property', 'other')",
+            name="ck_underwriting_manuals_line_category",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    insurance_company_id = db.Column(
+        db.Integer,
+        db.ForeignKey("insurance_company.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    carrier_name = db.Column(db.String(128), nullable=False, index=True)
+    line_category = db.Column(
+        db.String(32),
+        nullable=False,
+        default="personal_auto",
+        server_default="personal_auto",
+        index=True,
+    )
+    title = db.Column(db.String(200), nullable=False)
+    edition = db.Column(db.String(64), nullable=True)
+    effective_date = db.Column(db.Date, nullable=True)
+    original_filename = db.Column(db.String(255), nullable=False)
+    stored_filename = db.Column(db.String(255), nullable=False, unique=True)
+    file_size = db.Column(db.Integer, nullable=True)
+    page_count = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    chunk_count = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    is_active = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=sa.true(),
+        index=True,
+    )
+    notes = db.Column(db.Text, nullable=True)
+    uploaded_by = db.Column(db.String(128), nullable=True)
+    last_indexed_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=utc_now,
+        server_default=sa.func.now(),
+    )
+    updated_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+        server_default=sa.func.now(),
+    )
+
+    insurance_company = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
+
+    def __repr__(self):
+        return f"<UnderwritingManual {self.carrier_name} ({self.line_category}): {self.title}>"

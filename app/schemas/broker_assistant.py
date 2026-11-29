@@ -8,7 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class BrokerAssistantManualInfo(BaseModel):
+    manual_id: int | None = None
     carrier: str
+    line_category: str = "personal_auto"
+    line_category_label: str = "Personal Auto"
+    title: str = ""
+    edition: str | None = None
     filename: str
     page_count: int
 
@@ -47,12 +52,17 @@ class BrokerAssistantChatRequest(BaseModel):
     messages: list[BrokerAssistantMessage] = Field(..., min_length=1, max_length=24)
     mode: Literal["auto", "underwriting", "page_context", "general"] = "auto"
     carriers: list[str] = Field(default_factory=list, max_length=20)
+    line_categories: list[str] = Field(default_factory=list, max_length=10)
     include_page_context: bool = True
     page_context: BrokerAssistantPageContextInput | None = None
 
 
 class BrokerAssistantCitation(BaseModel):
+    manual_id: int | None = None
     carrier: str
+    line_category: str = "personal_auto"
+    line_category_label: str = "Personal Auto"
+    title: str = ""
     filename: str
     page: int
     excerpt: str

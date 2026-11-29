@@ -199,9 +199,9 @@
 
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
-import { useTabStore } from "@/stores/tabs";
+import { useTabStore, NEW_TAB_PATH } from "@/stores/tabs";
 import { prospectsApi } from "@/services/prospectsApi";
 import {
   workQueueApi,
@@ -211,6 +211,8 @@ import {
 
 defineProps<{ collapsed: boolean; mobileOpen?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
+
+const route = useRoute();
 
 function openPathInNewTab(path: string) {
   try {
@@ -225,6 +227,11 @@ function onNavClick(event: MouseEvent, path: string, navigate: (e?: MouseEvent) 
   if (event.ctrlKey || event.metaKey) {
     event.preventDefault();
     openPathInNewTab(path);
+    return;
+  }
+  if (route?.path === NEW_TAB_PATH) {
+    event.preventDefault();
+    void router.replace(path);
     return;
   }
   navigate(event);

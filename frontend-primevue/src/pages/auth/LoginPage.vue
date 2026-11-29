@@ -249,7 +249,7 @@ async function handleLogin() {
     }
 
     await hapticSuccess();
-    await router.push(safeRedirect(route.query.redirect));
+    await router.replace(safeRedirect(route.query.redirect));
   } catch (err: any) {
     await hapticError();
     loginError.value =
@@ -296,7 +296,7 @@ async function handleBiometricLogin() {
       return;
     }
     await hapticSuccess();
-    await router.push(safeRedirect(route.query.redirect));
+    await router.replace(safeRedirect(route.query.redirect));
   } catch (err: any) {
     await hapticError();
     disableBiometricUnlock();

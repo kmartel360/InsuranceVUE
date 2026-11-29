@@ -3929,6 +3929,46 @@
         "title": "Body_parse_home_quote_route_api_policy_rewrite_home_parse_quote_post",
         "type": "object"
       },
+      "Body_replace_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__replace_post": {
+        "properties": {
+          "edition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          }
+        },
+        "title": "Body_replace_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__replace_post",
+        "type": "object"
+      },
       "Body_upload_asset_route_api_social_content_assets_post": {
         "properties": {
           "alt_text": {
@@ -4140,6 +4180,35 @@
           }
         },
         "title": "Body_upload_document_template_route_api_policy_rewrite_document_templates_post",
+        "type": "object"
+      },
+      "Body_upload_underwriting_manual_route_api_admin_underwriting_manuals_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata"
+          }
+        },
+        "title": "Body_upload_underwriting_manual_route_api_admin_underwriting_manuals_post",
         "type": "object"
       },
       "BranchAccessResponse": {
@@ -5248,6 +5317,14 @@
             "title": "Include Page Context",
             "type": "boolean"
           },
+          "line_categories": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Line Categories",
+            "type": "array"
+          },
           "messages": {
             "items": {
               "$ref": "#/components/schemas/BrokerAssistantMessage"
@@ -5299,6 +5376,27 @@
             "title": "Filename",
             "type": "string"
           },
+          "line_category": {
+            "default": "personal_auto",
+            "title": "Line Category",
+            "type": "string"
+          },
+          "line_category_label": {
+            "default": "Personal Auto",
+            "title": "Line Category Label",
+            "type": "string"
+          },
+          "manual_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Id"
+          },
           "page": {
             "title": "Page",
             "type": "integer"
@@ -5306,6 +5404,11 @@
           "score": {
             "title": "Score",
             "type": "number"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
           }
         },
         "required": [
@@ -5324,13 +5427,50 @@
             "title": "Carrier",
             "type": "string"
           },
+          "edition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
           "filename": {
             "title": "Filename",
             "type": "string"
           },
+          "line_category": {
+            "default": "personal_auto",
+            "title": "Line Category",
+            "type": "string"
+          },
+          "line_category_label": {
+            "default": "Personal Auto",
+            "title": "Line Category Label",
+            "type": "string"
+          },
+          "manual_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Id"
+          },
           "page_count": {
             "title": "Page Count",
             "type": "integer"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
           }
         },
         "required": [
@@ -26568,6 +26708,537 @@
         "title": "UnassignedUsersResponse",
         "type": "object"
       },
+      "UnderwritingManualDeleteEnvelope": {
+        "properties": {
+          "message": {
+            "default": "Underwriting manual deleted.",
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "title": "UnderwritingManualDeleteEnvelope",
+        "type": "object"
+      },
+      "UnderwritingManualEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UnderwritingManualResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "UnderwritingManualEnvelope",
+        "type": "object"
+      },
+      "UnderwritingManualListData": {
+        "properties": {
+          "manuals": {
+            "items": {
+              "$ref": "#/components/schemas/UnderwritingManualResponse"
+            },
+            "title": "Manuals",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/UnderwritingManualSummaryResponse"
+          },
+          "untracked_files": {
+            "items": {
+              "$ref": "#/components/schemas/UnderwritingUntrackedFileResponse"
+            },
+            "title": "Untracked Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "manuals",
+          "untracked_files",
+          "summary"
+        ],
+        "title": "UnderwritingManualListData",
+        "type": "object"
+      },
+      "UnderwritingManualListEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UnderwritingManualListData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "UnderwritingManualListEnvelope",
+        "type": "object"
+      },
+      "UnderwritingManualReindexEnvelope": {
+        "properties": {
+          "data": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Data",
+            "type": "object"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "UnderwritingManualReindexEnvelope",
+        "type": "object"
+      },
+      "UnderwritingManualResponse": {
+        "properties": {
+          "admin_file_url": {
+            "title": "Admin File Url",
+            "type": "string"
+          },
+          "carrier_name": {
+            "title": "Carrier Name",
+            "type": "string"
+          },
+          "chunk_count": {
+            "title": "Chunk Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "edition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "file_exists": {
+            "title": "File Exists",
+            "type": "boolean"
+          },
+          "file_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "insurance_company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Company Id"
+          },
+          "insurance_company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Company Name"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "last_indexed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Indexed At"
+          },
+          "line_category": {
+            "enum": [
+              "personal_auto",
+              "property",
+              "commercial_auto",
+              "commercial_property",
+              "other"
+            ],
+            "title": "Line Category",
+            "type": "string"
+          },
+          "line_category_label": {
+            "title": "Line Category Label",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "stored_filename": {
+            "title": "Stored Filename",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          },
+          "view_url": {
+            "title": "View Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "carrier_name",
+          "line_category",
+          "line_category_label",
+          "title",
+          "original_filename",
+          "stored_filename",
+          "file_exists",
+          "page_count",
+          "chunk_count",
+          "is_active",
+          "view_url",
+          "admin_file_url"
+        ],
+        "title": "UnderwritingManualResponse",
+        "type": "object"
+      },
+      "UnderwritingManualScanData": {
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "imported_count": {
+            "title": "Imported Count",
+            "type": "integer"
+          },
+          "index_stats": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Index Stats",
+            "type": "object"
+          },
+          "manuals": {
+            "items": {
+              "$ref": "#/components/schemas/UnderwritingManualResponse"
+            },
+            "title": "Manuals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "imported_count",
+          "manuals",
+          "errors",
+          "index_stats"
+        ],
+        "title": "UnderwritingManualScanData",
+        "type": "object"
+      },
+      "UnderwritingManualScanEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UnderwritingManualScanData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "UnderwritingManualScanEnvelope",
+        "type": "object"
+      },
+      "UnderwritingManualSummaryResponse": {
+        "properties": {
+          "active_manuals": {
+            "title": "Active Manuals",
+            "type": "integer"
+          },
+          "manuals_dir": {
+            "title": "Manuals Dir",
+            "type": "string"
+          },
+          "total_chunks": {
+            "title": "Total Chunks",
+            "type": "integer"
+          },
+          "total_manuals": {
+            "title": "Total Manuals",
+            "type": "integer"
+          },
+          "total_pages": {
+            "title": "Total Pages",
+            "type": "integer"
+          },
+          "untracked_count": {
+            "title": "Untracked Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_manuals",
+          "active_manuals",
+          "total_pages",
+          "total_chunks",
+          "untracked_count",
+          "manuals_dir"
+        ],
+        "title": "UnderwritingManualSummaryResponse",
+        "type": "object"
+      },
+      "UnderwritingManualUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "carrier_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Name"
+          },
+          "edition": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "insurance_company_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Company Id"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "line_category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "personal_auto",
+                  "property",
+                  "commercial_auto",
+                  "commercial_property",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Category"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "UnderwritingManualUpdateRequest",
+        "type": "object"
+      },
+      "UnderwritingUntrackedFileResponse": {
+        "properties": {
+          "file_size": {
+            "title": "File Size",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "inferred_carrier": {
+            "title": "Inferred Carrier",
+            "type": "string"
+          },
+          "inferred_line_category": {
+            "enum": [
+              "personal_auto",
+              "property",
+              "commercial_auto",
+              "commercial_property",
+              "other"
+            ],
+            "title": "Inferred Line Category",
+            "type": "string"
+          },
+          "inferred_title": {
+            "title": "Inferred Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "file_size",
+          "inferred_carrier",
+          "inferred_line_category",
+          "inferred_title"
+        ],
+        "title": "UnderwritingUntrackedFileResponse",
+        "type": "object"
+      },
       "UnscopedUserAlert": {
         "properties": {
           "email": {
@@ -33773,6 +34444,302 @@
         ]
       }
     },
+    "/api/admin/underwriting-manuals": {
+      "get": {
+        "operationId": "list_underwriting_manuals_route_api_admin_underwriting_manuals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnderwritingManualListEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Underwriting Manuals Route",
+        "tags": [
+          "Underwriting Manuals"
+        ]
+      },
+      "post": {
+        "operationId": "upload_underwriting_manual_route_api_admin_underwriting_manuals_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_underwriting_manual_route_api_admin_underwriting_manuals_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnderwritingManualEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Underwriting Manual Route",
+        "tags": [
+          "Underwriting Manuals"
+        ]
+      }
+    },
+    "/api/admin/underwriting-manuals/reindex": {
+      "post": {
+        "operationId": "reindex_underwriting_manuals_route_api_admin_underwriting_manuals_reindex_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnderwritingManualReindexEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reindex Underwriting Manuals Route",
+        "tags": [
+          "Underwriting Manuals"
+        ]
+      }
+    },
+    "/api/admin/underwriting-manuals/scan": {
+      "post": {
+        "operationId": "scan_underwriting_manuals_route_api_admin_underwriting_manuals_scan_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnderwritingManualScanEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Scan Underwriting Manuals Route",
+        "tags": [
+          "Underwriting Manuals"
+        ]
+      }
+    },
+    "/api/admin/underwriting-manuals/{manual_id}": {
+      "delete": {
+        "operationId": "delete_underwriting_manual_route_api_admin_underwriting_manuals__manual_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "manual_id",
+            "required": true,
+            "schema": {
+              "title": "Manual Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnderwritingManualDeleteEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Underwriting Manual Route",
+        "tags": [
+          "Underwriting Manuals"
+        ]
+      },
+      "patch": {
+        "operationId": "update_underwriting_manual_route_api_admin_underwriting_manuals__manual_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "manual_id",
+            "required": true,
+            "schema": {
+              "title": "Manual Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnderwritingManualUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnderwritingManualEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Underwriting Manual Route",
+        "tags": [
+          "Underwriting Manuals"
+        ]
+      }
+    },
+    "/api/admin/underwriting-manuals/{manual_id}/file": {
+      "get": {
+        "operationId": "view_admin_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "manual_id",
+            "required": true,
+            "schema": {
+              "title": "Manual Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Download",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response View Admin Underwriting Manual File Route Api Admin Underwriting Manuals  Manual Id  File Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "View Admin Underwriting Manual File Route",
+        "tags": [
+          "Underwriting Manuals"
+        ]
+      }
+    },
+    "/api/admin/underwriting-manuals/{manual_id}/replace": {
+      "post": {
+        "operationId": "replace_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__replace_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "manual_id",
+            "required": true,
+            "schema": {
+              "title": "Manual Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_replace_underwriting_manual_file_route_api_admin_underwriting_manuals__manual_id__replace_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnderwritingManualEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replace Underwriting Manual File Route",
+        "tags": [
+          "Underwriting Manuals"
+        ]
+      }
+    },
     "/api/assistant/chat": {
       "post": {
         "description": "Answer an underwriting or page-context broker question with Gemini.",
@@ -33810,6 +34777,49 @@
           }
         },
         "summary": "Assistant Chat Route",
+        "tags": [
+          "Broker Assistant"
+        ]
+      }
+    },
+    "/api/assistant/manuals/{manual_id}/view": {
+      "get": {
+        "description": "Allow authenticated brokers to view/open an active underwriting manual PDF.",
+        "operationId": "assistant_view_manual_route_api_assistant_manuals__manual_id__view_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "manual_id",
+            "required": true,
+            "schema": {
+              "title": "Manual Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Assistant View Manual Route Api Assistant Manuals  Manual Id  View Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assistant View Manual Route",
         "tags": [
           "Broker Assistant"
         ]

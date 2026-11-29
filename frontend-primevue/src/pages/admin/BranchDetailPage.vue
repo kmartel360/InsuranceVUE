@@ -15,7 +15,7 @@
             outlined
             size="small"
             aria-label="Back to branches"
-            @click="router.back()"
+            @click="router.push('/admin/branches')"
           />
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">

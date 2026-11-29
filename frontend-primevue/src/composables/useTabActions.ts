@@ -30,7 +30,13 @@ export function useTabActions() {
     if (!tab.closable) return;
     const navigatePath = tabStore.close(tab.key);
     if (navigatePath !== null) {
-      void router.replace(navigatePath);
+      const prevEntry =
+        typeof window !== "undefined" ? (window.history.state?.back as string | null) : null;
+      if (prevEntry === navigatePath) {
+        router.back();
+      } else {
+        void router.replace(navigatePath);
+      }
     }
   }
 

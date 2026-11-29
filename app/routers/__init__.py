@@ -30,6 +30,7 @@ from .policy_rewrite_work_queue import router as policy_rewrite_work_queue_route
 from .prospects import router as prospects_router
 from .social_content import router as social_content_router
 from .system_settings import router as system_settings_router
+from .underwriting_manuals import router as underwriting_manuals_router
 
 __all__ = [
     "accounts_router",
@@ -61,6 +62,7 @@ __all__ = [
     "prospects_router",
     "social_content_router",
     "system_settings_router",
+    "underwriting_manuals_router",
 ]
 
 
@@ -95,4 +97,5 @@ def all_routers() -> list[APIRouter]:
         prospects_router,
         social_content_router,
         system_settings_router,
+        underwriting_manuals_router,
     ]

@@ -1,7 +1,12 @@
 import { api } from "@/services/api";
 
 export interface BrokerAssistantManualInfo {
+  manual_id?: number | null;
   carrier: string;
+  line_category?: string;
+  line_category_label?: string;
+  title?: string;
+  edition?: string | null;
   filename: string;
   page_count: number;
 }
@@ -31,12 +36,17 @@ export interface BrokerAssistantChatRequest {
   messages: BrokerAssistantMessage[];
   mode?: BrokerAssistantMode;
   carriers?: string[];
+  line_categories?: string[];
   include_page_context?: boolean;
   page_context?: BrokerAssistantPageContextInput | null;
 }
 
 export interface BrokerAssistantCitation {
+  manual_id?: number | null;
   carrier: string;
+  line_category?: string;
+  line_category_label?: string;
+  title?: string;
   filename: string;
   page: number;
   excerpt: string;
@@ -88,4 +98,11 @@ export async function sendBrokerAssistantChat(
     payload,
   );
   return data.data;
+}
+
+export async function viewBrokerAssistantManualPdf(manualId: number): Promise<Blob> {
+  const { data } = await api.get<Blob>(`/assistant/manuals/${manualId}/view`, {
+    responseType: "blob",
+  });
+  return data;
 }
