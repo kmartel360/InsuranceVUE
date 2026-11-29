@@ -1894,6 +1894,16 @@ export interface RewriteCancellation {
   affected_change_ids: number[];
   invalidated_draft_ids: number[];
 }
+export interface RewriteCancellationActiveCertificate {
+  id: number;
+  holder_name: string;
+  additional_insured_name?: string | null;
+  cancellation_notice_days?: string | null;
+  description_line1?: string | null;
+  delivery_email?: string | null;
+  sent_at?: string | null;
+  issued_at?: string | null;
+}
 export interface RewriteCancellationHistory {
   quote_id: number;
   version: number;
@@ -1905,6 +1915,7 @@ export interface RewriteCancellationHistory {
   pending_transactions: number;
   cancellations: RewriteCancellation[];
   transactions: RewriteLifecycleTransaction[];
+  active_certificates?: RewriteCancellationActiveCertificate[];
 }
 export interface RewriteCancellationPreview {
   version: number;
@@ -1913,6 +1924,7 @@ export interface RewriteCancellationPreview {
   opening_transaction?: PolicyRewriteTransaction;
   affected_change_ids: number[];
   financial_impacts: Array<{ change_id: number; transaction: PolicyRewriteChangeTransaction }>;
+  active_certificates?: RewriteCancellationActiveCertificate[];
 }
 export interface RewriteCancellationInput {
   version: number;

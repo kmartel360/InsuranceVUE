@@ -206,7 +206,112 @@ export type RewriteCommercialLiabilityCertPayload = {
   cancellation_notice_days?: string | number | null;
   custom_coverages?: RewriteCommercialLiabilityCustomCoverage[];
   broker_fax?: string | null;
+  reissued_from_id?: number | null;
+  supersede_previous?: boolean;
+  delivery_email?: string | null;
+  notes?: string | null;
 } & ({ saved_quote: true; version: number } | { revision_id: number });
+
+export type RewriteCertificateStatus = "active" | "superseded" | "cancelled" | "inactive";
+export type RewriteCertificateDeliveryMethod = "smtp" | "outlook_eml" | "external";
+
+export interface RewriteCertificateContactSnapshot {
+  name?: string | null;
+  address1?: string | null;
+  address2?: string | null;
+  city?: string | null;
+  province?: string | null;
+  postal_code?: string | null;
+}
+
+export interface RewriteCertificate {
+  id: number;
+  client_customer_code: string;
+  quote_id: number;
+  document_id: number | null;
+  document_filename: string | null;
+  download_url: string | null;
+  certificate_kind: string;
+  status: RewriteCertificateStatus;
+  certificate_holder_id: number | null;
+  certificate_holder: RewriteCertificateContactSnapshot | null;
+  additional_insured_id: number | null;
+  additional_insured_same_as_holder: boolean;
+  additional_insured: RewriteCertificateContactSnapshot | null;
+  description_line1: string | null;
+  description_line2: string | null;
+  cancellation_notice_days: string | null;
+  custom_coverages: RewriteCommercialLiabilityCustomCoverage[];
+  broker_fax: string | null;
+  reissued_from_id: number | null;
+  superseded_by_id: number | null;
+  delivery_email: string | null;
+  delivery_method: string | null;
+  sent_at: string | null;
+  sent_by_email: string | null;
+  issued_at: string | null;
+  issued_by_email: string | null;
+  notes: string | null;
+  policy_number: string | null;
+  policy_start_date: string | null;
+  policy_expiry_date: string | null;
+  insurer_name: string | null;
+}
+
+export interface RewriteQuoteCertificatesResult {
+  quote_id: number;
+  renewal_of_id: number | null;
+  smtp_configured: boolean;
+  certificates: RewriteCertificate[];
+  prior_term_certificates: RewriteCertificate[];
+}
+
+export interface RewriteCertificateUpdatePayload {
+  status?: "active" | "inactive";
+  delivery_email?: string | null;
+  notes?: string | null;
+}
+
+export interface RewriteCertificateBatchReissueItem {
+  source_certificate_id: number;
+  description_line1?: string | null;
+  description_line2?: string | null;
+  cancellation_notice_days?: string | number | null;
+  delivery_email?: string | null;
+  notes?: string | null;
+  supersede_previous?: boolean;
+}
+
+export interface RewriteCertificateBatchReissuePayload {
+  items: RewriteCertificateBatchReissueItem[];
+  saved_quote?: boolean;
+  revision_id?: number | null;
+  version?: number | null;
+}
+
+export interface RewriteCertificateBatchReissueResult {
+  created: Array<{
+    certificate: RewriteCertificate;
+    document: RewriteGeneratedDocument;
+    download_url: string;
+  }>;
+  count: number;
+}
+
+export interface RewriteCertificateDeliverPayload {
+  method: RewriteCertificateDeliveryMethod;
+  to_email: string;
+  cc_emails?: string[];
+  subject?: string | null;
+  body?: string | null;
+  use_branded_html?: boolean;
+}
+
+export interface RewriteCertificateDeliverResult {
+  certificate: RewriteCertificate;
+  email_log_id: number | null;
+  activity_id: number | null;
+}
 export interface RewriteDocumentGeneratePayload {
   template_id: number;
   inputs: RewriteDocumentInputValues;
@@ -238,6 +343,7 @@ export interface RewriteGeneratedDocument {
 export interface RewriteGenerateDocumentResult {
   document: RewriteGeneratedDocument;
   download_url: string;
+  certificate?: RewriteCertificate;
 }
 
 export interface RewritePolicyUntrackedFile {
@@ -526,6 +632,83 @@ export const policyRewriteDocumentsApi = {
         payload,
       )
     ).data.data;
+  },
+
+  async listQuoteCertificates(
+    customerCode: string,
+    quoteId: number,
+  ): Promise<RewriteQuoteCertificatesResult> {
+    return (
+      await api.get<ApiEnvelope<RewriteQuoteCertificatesResult>>(
+        `${quoteBase(customerCode, quoteId)}/certificates`,
+      )
+    ).data.data;
+  },
+
+  async listAccountCertificates(customerCode: string): Promise<RewriteCertificate[]> {
+    return (
+      await api.get<ApiEnvelope<RewriteCertificate[]>>(
+        `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite/certificates`,
+      )
+    ).data.data;
+  },
+
+  async batchReissueCertificates(
+    customerCode: string,
+    quoteId: number,
+    payload: RewriteCertificateBatchReissuePayload,
+  ): Promise<RewriteCertificateBatchReissueResult> {
+    return (
+      await api.post<ApiEnvelope<RewriteCertificateBatchReissueResult>>(
+        `${quoteBase(customerCode, quoteId)}/certificates/batch-reissue`,
+        payload,
+      )
+    ).data.data;
+  },
+
+  async updateCertificate(
+    customerCode: string,
+    quoteId: number,
+    certificateId: number,
+    payload: RewriteCertificateUpdatePayload,
+  ): Promise<RewriteCertificate> {
+    return (
+      await api.patch<ApiEnvelope<RewriteCertificate>>(
+        `${quoteBase(customerCode, quoteId)}/certificates/${certificateId}`,
+        payload,
+      )
+    ).data.data;
+  },
+
+  async deliverCertificate(
+    customerCode: string,
+    quoteId: number,
+    certificateId: number,
+    payload: RewriteCertificateDeliverPayload,
+  ): Promise<RewriteCertificateDeliverResult> {
+    return (
+      await api.post<ApiEnvelope<RewriteCertificateDeliverResult>>(
+        `${quoteBase(customerCode, quoteId)}/certificates/${certificateId}/deliver`,
+        payload,
+      )
+    ).data.data;
+  },
+
+  async exportCertificateEml(
+    customerCode: string,
+    quoteId: number,
+    certificateId: number,
+    payload: Omit<RewriteCertificateDeliverPayload, "method">,
+  ): Promise<{ blob: Blob; filename: string }> {
+    const response = await api.post<Blob>(
+      `${quoteBase(customerCode, quoteId)}/certificates/${certificateId}/deliver`,
+      { ...payload, method: "outlook_eml" },
+      { responseType: "blob" },
+    );
+    const disposition = String(response.headers["content-disposition"] ?? "");
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    const filename = match?.[1] ?? `Certificate_${certificateId}.eml`;
+    return { blob: response.data, filename };
   },
 
   async generateCommercialVehicleSupplement(

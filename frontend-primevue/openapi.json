@@ -18393,6 +18393,27 @@
         "title": "RevokeSessionsResponse",
         "type": "object"
       },
+      "RewriteAccountCertificatesListEnvelope": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteCertificateResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteAccountCertificatesListEnvelope",
+        "type": "object"
+      },
       "RewriteAutoBinderGenerateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -18735,6 +18756,760 @@
         "title": "RewriteBookSummary",
         "type": "object"
       },
+      "RewriteCertificateBatchReissueCreatedItem": {
+        "properties": {
+          "certificate": {
+            "$ref": "#/components/schemas/RewriteCertificateResponse"
+          },
+          "document": {
+            "additionalProperties": true,
+            "title": "Document",
+            "type": "object"
+          },
+          "download_url": {
+            "title": "Download Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "certificate",
+          "document",
+          "download_url"
+        ],
+        "title": "RewriteCertificateBatchReissueCreatedItem",
+        "type": "object"
+      },
+      "RewriteCertificateBatchReissueData": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "created": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteCertificateBatchReissueCreatedItem"
+            },
+            "title": "Created",
+            "type": "array"
+          }
+        },
+        "required": [
+          "created",
+          "count"
+        ],
+        "title": "RewriteCertificateBatchReissueData",
+        "type": "object"
+      },
+      "RewriteCertificateBatchReissueEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteCertificateBatchReissueData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteCertificateBatchReissueEnvelope",
+        "type": "object"
+      },
+      "RewriteCertificateBatchReissueItem": {
+        "additionalProperties": false,
+        "properties": {
+          "cancellation_notice_days": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellation Notice Days"
+          },
+          "delivery_email": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Email"
+          },
+          "description_line1": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description Line1"
+          },
+          "description_line2": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description Line2"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "source_certificate_id": {
+            "minimum": 1.0,
+            "title": "Source Certificate Id",
+            "type": "integer"
+          },
+          "supersede_previous": {
+            "default": true,
+            "title": "Supersede Previous",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_certificate_id"
+        ],
+        "title": "RewriteCertificateBatchReissueItem",
+        "type": "object"
+      },
+      "RewriteCertificateBatchReissueRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteCertificateBatchReissueItem"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "saved_quote": {
+            "default": true,
+            "title": "Saved Quote",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RewriteCertificateBatchReissueRequest",
+        "type": "object"
+      },
+      "RewriteCertificateContactSnapshot": {
+        "properties": {
+          "address1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address1"
+          },
+          "address2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address2"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          }
+        },
+        "title": "RewriteCertificateContactSnapshot",
+        "type": "object"
+      },
+      "RewriteCertificateDeliverData": {
+        "properties": {
+          "activity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Id"
+          },
+          "certificate": {
+            "$ref": "#/components/schemas/RewriteCertificateResponse"
+          },
+          "email_log_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Log Id"
+          }
+        },
+        "required": [
+          "certificate"
+        ],
+        "title": "RewriteCertificateDeliverData",
+        "type": "object"
+      },
+      "RewriteCertificateDeliverEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteCertificateDeliverData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteCertificateDeliverEnvelope",
+        "type": "object"
+      },
+      "RewriteCertificateDeliverRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "cc_emails": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Cc Emails",
+            "type": "array"
+          },
+          "method": {
+            "default": "smtp",
+            "enum": [
+              "smtp",
+              "outlook_eml",
+              "external"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 250,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "to_email": {
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "To Email",
+            "type": "string"
+          },
+          "use_branded_html": {
+            "default": true,
+            "title": "Use Branded Html",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "to_email"
+        ],
+        "title": "RewriteCertificateDeliverRequest",
+        "type": "object"
+      },
+      "RewriteCertificateEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteCertificateResponse"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteCertificateEnvelope",
+        "type": "object"
+      },
+      "RewriteCertificateResponse": {
+        "properties": {
+          "additional_insured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RewriteCertificateContactSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "additional_insured_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Additional Insured Id"
+          },
+          "additional_insured_same_as_holder": {
+            "default": false,
+            "title": "Additional Insured Same As Holder",
+            "type": "boolean"
+          },
+          "broker_fax": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broker Fax"
+          },
+          "cancellation_notice_days": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellation Notice Days"
+          },
+          "certificate_holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RewriteCertificateContactSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "certificate_holder_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Certificate Holder Id"
+          },
+          "certificate_kind": {
+            "title": "Certificate Kind",
+            "type": "string"
+          },
+          "client_customer_code": {
+            "title": "Client Customer Code",
+            "type": "string"
+          },
+          "custom_coverages": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Custom Coverages",
+            "type": "array"
+          },
+          "delivery_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Email"
+          },
+          "delivery_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Method"
+          },
+          "description_line1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description Line1"
+          },
+          "description_line2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description Line2"
+          },
+          "document_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Filename"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "download_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Url"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "insurer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurer Name"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
+          },
+          "issued_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By Email"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "policy_expiry_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Expiry Date"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          },
+          "policy_start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Start Date"
+          },
+          "quote_id": {
+            "title": "Quote Id",
+            "type": "integer"
+          },
+          "reissued_from_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reissued From Id"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "sent_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent By Email"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "superseded",
+              "cancelled",
+              "inactive"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "superseded_by_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By Id"
+          }
+        },
+        "required": [
+          "id",
+          "client_customer_code",
+          "quote_id",
+          "certificate_kind",
+          "status"
+        ],
+        "title": "RewriteCertificateResponse",
+        "type": "object"
+      },
+      "RewriteCertificateUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "delivery_email": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Email"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "inactive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "RewriteCertificateUpdateRequest",
+        "type": "object"
+      },
       "RewriteCommercialLiabilityCertGenerateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -18801,6 +19576,18 @@
             "title": "Custom Coverages",
             "type": "array"
           },
+          "delivery_email": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Email"
+          },
           "description_line1": {
             "anyOf": [
               {
@@ -18825,6 +19612,30 @@
             ],
             "title": "Description Line2"
           },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "reissued_from_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reissued From Id"
+          },
           "revision_id": {
             "anyOf": [
               {
@@ -18840,6 +19651,11 @@
           "saved_quote": {
             "default": false,
             "title": "Saved Quote",
+            "type": "boolean"
+          },
+          "supersede_previous": {
+            "default": true,
+            "title": "Supersede Previous",
             "type": "boolean"
           },
           "version": {
@@ -21440,6 +22256,68 @@
           "mime_type"
         ],
         "title": "RewritePolicyUntrackedFileResponse",
+        "type": "object"
+      },
+      "RewriteQuoteCertificatesData": {
+        "properties": {
+          "certificates": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteCertificateResponse"
+            },
+            "title": "Certificates",
+            "type": "array"
+          },
+          "prior_term_certificates": {
+            "items": {
+              "$ref": "#/components/schemas/RewriteCertificateResponse"
+            },
+            "title": "Prior Term Certificates",
+            "type": "array"
+          },
+          "quote_id": {
+            "title": "Quote Id",
+            "type": "integer"
+          },
+          "renewal_of_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renewal Of Id"
+          },
+          "smtp_configured": {
+            "default": false,
+            "title": "Smtp Configured",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quote_id",
+          "certificates",
+          "prior_term_certificates"
+        ],
+        "title": "RewriteQuoteCertificatesData",
+        "type": "object"
+      },
+      "RewriteQuoteCertificatesListEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RewriteQuoteCertificatesData"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "RewriteQuoteCertificatesListEnvelope",
         "type": "object"
       },
       "RewriteQuoteDocumentFieldsData": {
@@ -28295,6 +29173,48 @@
         ]
       }
     },
+    "/api/accounts/{customer_code}/policy-rewrite/certificates": {
+      "get": {
+        "operationId": "list_account_certificates_route_api_accounts__customer_code__policy_rewrite_certificates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteAccountCertificatesListEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Account Certificates Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
     "/api/accounts/{customer_code}/policy-rewrite/lines/{line_id}/coverage-form": {
       "get": {
         "operationId": "get_line_coverage_form_route_api_accounts__customer_code__policy_rewrite_lines__line_id__coverage_form_get",
@@ -29513,6 +30433,259 @@
         "summary": "Restore Cancellation Route",
         "tags": [
           "policy-rewrite-cancellations"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/certificates": {
+      "get": {
+        "operationId": "list_quote_certificates_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteQuoteCertificatesListEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Quote Certificates Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/certificates/batch-reissue": {
+      "post": {
+        "operationId": "batch_reissue_certificates_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates_batch_reissue_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteCertificateBatchReissueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteCertificateBatchReissueEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Batch Reissue Certificates Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/certificates/{certificate_id}": {
+      "patch": {
+        "operationId": "update_quote_certificate_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates__certificate_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "certificate_id",
+            "required": true,
+            "schema": {
+              "title": "Certificate Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteCertificateUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteCertificateEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Quote Certificate Route",
+        "tags": [
+          "Policy Rewrite Documents"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/certificates/{certificate_id}/deliver": {
+      "post": {
+        "operationId": "deliver_quote_certificate_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates__certificate_id__deliver_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "certificate_id",
+            "required": true,
+            "schema": {
+              "title": "Certificate Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewriteCertificateDeliverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteCertificateDeliverEnvelope"
+                }
+              },
+              "message/rfc822": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deliver Quote Certificate Route",
+        "tags": [
+          "Policy Rewrite Documents"
         ]
       }
     },

@@ -288,6 +288,10 @@ class RewriteCommercialLiabilityCertGenerateRequest(StrictModel):
         default_factory=list, max_length=2
     )
     broker_fax: str | None = Field(default=None, max_length=64)
+    reissued_from_id: PositiveStrictInt | None = None
+    supersede_previous: bool = True
+    delivery_email: str | None = Field(default=None, max_length=255)
+    notes: str | None = Field(default=None, max_length=2000)
     saved_quote: bool = False
     revision_id: PositiveStrictInt | None = None
     version: PositiveStrictInt | None = None
@@ -604,3 +608,144 @@ class RewritePolicyMergeDocumentsRequest(LenientModel):
     output_filename: str = Field(default="Merged_Document.pdf", min_length=1, max_length=255)
     category_id: PositiveStrictInt | None = None
     notes: str = ""
+
+
+# ---------------------------------------------------------------------------
+# Certificate of Insurance (COI) Tracking, Batch Reissue & Delivery
+# ---------------------------------------------------------------------------
+
+
+RewriteCertificateStatusLiteral = Literal["active", "superseded", "cancelled", "inactive"]
+RewriteCertificateDeliveryMethodLiteral = Literal["smtp", "outlook_eml", "external"]
+
+
+class RewriteCertificateContactSnapshot(LenientModel):
+    name: str | None = None
+    address1: str | None = None
+    address2: str | None = None
+    city: str | None = None
+    province: str | None = None
+    postal_code: str | None = None
+
+
+class RewriteCertificateResponse(LenientModel):
+    id: int
+    client_customer_code: str
+    quote_id: int
+    document_id: int | None = None
+    document_filename: str | None = None
+    download_url: str | None = None
+    certificate_kind: str
+    status: RewriteCertificateStatusLiteral
+    certificate_holder_id: int | None = None
+    certificate_holder: RewriteCertificateContactSnapshot | None = None
+    additional_insured_id: int | None = None
+    additional_insured_same_as_holder: bool = False
+    additional_insured: RewriteCertificateContactSnapshot | None = None
+    description_line1: str | None = None
+    description_line2: str | None = None
+    cancellation_notice_days: str | None = None
+    custom_coverages: list[dict[str, Any]] = Field(default_factory=list)
+    broker_fax: str | None = None
+    reissued_from_id: int | None = None
+    superseded_by_id: int | None = None
+    delivery_email: str | None = None
+    delivery_method: str | None = None
+    sent_at: str | None = None
+    sent_by_email: str | None = None
+    issued_at: str | None = None
+    issued_by_email: str | None = None
+    notes: str | None = None
+    policy_number: str | None = None
+    policy_start_date: str | None = None
+    policy_expiry_date: str | None = None
+    insurer_name: str | None = None
+
+
+class RewriteQuoteCertificatesData(LenientModel):
+    quote_id: int
+    renewal_of_id: int | None = None
+    smtp_configured: bool = False
+    certificates: list[RewriteCertificateResponse]
+    prior_term_certificates: list[RewriteCertificateResponse]
+
+
+class RewriteQuoteCertificatesListEnvelope(LenientModel):
+    success: bool = True
+    data: RewriteQuoteCertificatesData
+
+
+class RewriteAccountCertificatesListEnvelope(LenientModel):
+    success: bool = True
+    data: list[RewriteCertificateResponse]
+
+
+class RewriteCertificateEnvelope(LenientModel):
+    success: bool = True
+    data: RewriteCertificateResponse
+
+
+class RewriteCertificateUpdateRequest(StrictModel):
+    status: Literal["active", "inactive"] | None = None
+    delivery_email: str | None = Field(default=None, max_length=255)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class RewriteCertificateBatchReissueItem(StrictModel):
+    source_certificate_id: PositiveStrictInt
+    description_line1: str | None = Field(default=None, max_length=500)
+    description_line2: str | None = Field(default=None, max_length=500)
+    cancellation_notice_days: str | int | None = None
+    delivery_email: str | None = Field(default=None, max_length=255)
+    notes: str | None = Field(default=None, max_length=2000)
+    supersede_previous: bool = True
+
+
+class RewriteCertificateBatchReissueRequest(StrictModel):
+    items: list[RewriteCertificateBatchReissueItem] = Field(min_length=1, max_length=50)
+    saved_quote: bool = True
+    revision_id: PositiveStrictInt | None = None
+    version: PositiveStrictInt | None = None
+
+    @model_validator(mode="after")
+    def _validate_source(self) -> RewriteCertificateBatchReissueRequest:
+        has_revision = self.revision_id is not None
+        if int(self.saved_quote) + int(has_revision) != 1:
+            raise ValueError("Select exactly one saved quote or issued revision.")
+        return self
+
+
+class RewriteCertificateBatchReissueCreatedItem(LenientModel):
+    certificate: RewriteCertificateResponse
+    document: dict[str, Any]
+    download_url: str
+
+
+class RewriteCertificateBatchReissueData(LenientModel):
+    created: list[RewriteCertificateBatchReissueCreatedItem]
+    count: int
+
+
+class RewriteCertificateBatchReissueEnvelope(LenientModel):
+    success: bool = True
+    data: RewriteCertificateBatchReissueData
+
+
+class RewriteCertificateDeliverRequest(StrictModel):
+    method: RewriteCertificateDeliveryMethodLiteral = "smtp"
+    to_email: str = Field(min_length=3, max_length=255)
+    cc_emails: list[str] = Field(default_factory=list, max_length=10)
+    subject: str | None = Field(default=None, max_length=250)
+    body: str | None = Field(default=None, max_length=10000)
+    use_branded_html: bool = True
+
+
+class RewriteCertificateDeliverData(LenientModel):
+    certificate: RewriteCertificateResponse
+    email_log_id: int | None = None
+    activity_id: int | None = None
+
+
+class RewriteCertificateDeliverEnvelope(LenientModel):
+    success: bool = True
+    data: RewriteCertificateDeliverData

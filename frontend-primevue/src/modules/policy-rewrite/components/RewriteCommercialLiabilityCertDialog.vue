@@ -13,6 +13,7 @@ import { policyRewriteApi } from "@/services/policyRewriteApi";
 import {
   policyRewriteDocumentsApi,
   rewriteDocumentDisplayName,
+  type RewriteCertificate,
   type RewriteCommercialLiabilityCustomCoverage,
   type RewriteGeneratedDocument,
 } from "@/services/policyRewriteDocumentsApi";
@@ -29,6 +30,7 @@ const props = defineProps<{
   customerCode: string;
   quoteId: number;
   initialSourceKey?: string | undefined;
+  reissueSource?: RewriteCertificate | null | undefined;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
@@ -52,6 +54,8 @@ const additionalInsured = ref<AdditionalInterest | null>(null);
 const descriptionLine1 = ref("");
 const descriptionLine2 = ref("");
 const cancellationNoticeDays = ref("");
+const deliveryEmail = ref("");
+const supersedePrevious = ref(true);
 const showCustomCoverages = ref(false);
 const custom1 = ref<{ description: string; deductible: string; limit: string }>({
   description: "",
@@ -75,13 +79,58 @@ const ready = computed(
     (source.value?.kind !== "quote" || quoteVersion.value !== null),
 );
 
+function toAdditionalInterest(
+  id: number | null | undefined,
+  snapshot: RewriteCertificate["certificate_holder"],
+): AdditionalInterest | null {
+  if (!id || !snapshot?.name) return null;
+  return {
+    id,
+    name: snapshot.name,
+    address1: snapshot.address1 ?? "",
+    address2: snapshot.address2 ?? "",
+    city: snapshot.city ?? "",
+    province: snapshot.province ?? "",
+    postal_code: snapshot.postal_code ?? "",
+    created_at: null,
+  };
+}
+
 function resetForm() {
+  const src = props.reissueSource;
+  if (src) {
+    certificateHolder.value = toAdditionalInterest(src.certificate_holder_id, src.certificate_holder);
+    additionalInsuredSame.value = Boolean(src.additional_insured_same_as_holder);
+    additionalInsured.value = src.additional_insured_same_as_holder
+      ? null
+      : toAdditionalInterest(src.additional_insured_id, src.additional_insured);
+    descriptionLine1.value = src.description_line1 ?? "";
+    descriptionLine2.value = src.description_line2 ?? "";
+    cancellationNoticeDays.value = src.cancellation_notice_days ?? "";
+    deliveryEmail.value = src.delivery_email ?? "";
+    supersedePrevious.value = true;
+    const customs = src.custom_coverages ?? [];
+    custom1.value = {
+      description: String(customs[0]?.description ?? ""),
+      deductible: customs[0]?.deductible != null ? String(customs[0].deductible) : "",
+      limit: customs[0]?.limit != null ? String(customs[0].limit) : "",
+    };
+    custom2.value = {
+      description: String(customs[1]?.description ?? ""),
+      deductible: customs[1]?.deductible != null ? String(customs[1].deductible) : "",
+      limit: customs[1]?.limit != null ? String(customs[1].limit) : "",
+    };
+    showCustomCoverages.value = customs.length > 0;
+    return;
+  }
   certificateHolder.value = null;
   additionalInsuredSame.value = false;
   additionalInsured.value = null;
   descriptionLine1.value = "";
   descriptionLine2.value = "";
   cancellationNoticeDays.value = "";
+  deliveryEmail.value = "";
+  supersedePrevious.value = true;
   showCustomCoverages.value = false;
   custom1.value = { description: "", deductible: "", limit: "" };
   custom2.value = { description: "", deductible: "", limit: "" };
@@ -188,6 +237,13 @@ async function generate() {
       description_line2: descriptionLine2.value.trim() || null,
       cancellation_notice_days: cancellationNoticeDays.value.trim() || null,
       custom_coverages: buildCustomCoverages(),
+      ...(deliveryEmail.value.trim() ? { delivery_email: deliveryEmail.value.trim() } : {}),
+      ...(props.reissueSource
+        ? {
+            reissued_from_id: props.reissueSource.id,
+            supersede_previous: supersedePrevious.value,
+          }
+        : {}),
     };
     const result = await policyRewriteDocumentsApi.generateCommercialLiabilityCertificate(
       props.customerCode,
@@ -360,6 +416,38 @@ async function generate() {
               size="small"
               :disabled="submitting"
             />
+          </div>
+          <div class="md:col-span-6">
+            <label
+              :for="`${id}-delivery-email`"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+            >
+              Delivery Email (Optional — saved for COI tracking &amp; renewal carryover)
+            </label>
+            <InputText
+              :id="`${id}-delivery-email`"
+              v-model="deliveryEmail"
+              type="email"
+              placeholder="certificates@holder.com"
+              class="w-full"
+              size="small"
+              :disabled="submitting"
+            />
+          </div>
+          <div
+            v-if="reissueSource"
+            class="md:col-span-6 flex items-center gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2"
+          >
+            <Checkbox
+              v-model="supersedePrevious"
+              binary
+              :input-id="`${id}-supersede`"
+              :disabled="submitting"
+            />
+            <label :for="`${id}-supersede`" class="text-xs text-surface-700">
+              Mark previous certificate (#{{ reissueSource.id }}) as superseded once this reissue is
+              generated
+            </label>
           </div>
         </div>
 

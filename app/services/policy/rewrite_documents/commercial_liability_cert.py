@@ -541,12 +541,14 @@ def _load_additional_interest(contact_id: int | None, label: str) -> dict[str, A
     }
 
 
-def generate_commercial_liability_cert(
+def generate_and_track_commercial_liability_cert(
     quote,
     *,
     certificate_holder_id: int | None = None,
     additional_insured_id: int | None = None,
     additional_insured_same_as_holder: bool = False,
+    holder_snapshot_fallback: dict[str, Any] | None = None,
+    additional_insured_snapshot_fallback: dict[str, Any] | None = None,
     description_line1: str | None = None,
     description_line2: str | None = None,
     cancellation_notice_days: str | int | None = None,
@@ -555,8 +557,17 @@ def generate_commercial_liability_cert(
     revision=None,
     saved_quote: bool = False,
     version: int | None = None,
+    actor: models.User | None = None,
+    reissued_from_id: int | None = None,
+    supersede_previous: bool = True,
+    delivery_email: str | None = None,
+    notes: str | None = None,
 ):
-    """Generate and persist a flattened Certificate of Liability Insurance PDF."""
+    """Generate a Commercial Liability COI PDF and record a tracked certificate entry."""
+    from app.services.policy.rewrite_documents.certificate_service import (
+        record_commercial_liability_certificate,
+    )
+
     if saved_quote and version != quote.version:
         raise PolicyRewriteQuoteError(
             "The saved policy or quote changed. Reload the source and try again.", 409,
@@ -567,11 +578,19 @@ def generate_commercial_liability_cert(
             "Certificates of Liability Insurance are only available for Commercial contracts.", 422,
         )
 
-    holder = _load_additional_interest(certificate_holder_id, "Certificate Holder")
+    holder = (
+        _load_additional_interest(certificate_holder_id, "Certificate Holder")
+        if certificate_holder_id is not None
+        else (dict(holder_snapshot_fallback) if isinstance(holder_snapshot_fallback, dict) else None)
+    )
     if additional_insured_same_as_holder:
         add_insured = holder
-    else:
+    elif additional_insured_id is not None:
         add_insured = _load_additional_interest(additional_insured_id, "Additional Insured")
+    elif isinstance(additional_insured_snapshot_fallback, dict):
+        add_insured = dict(additional_insured_snapshot_fallback)
+    else:
+        add_insured = None
 
     category = _resolve_cert_category()
     fields = build_commercial_liability_cert_payload(
@@ -589,7 +608,7 @@ def generate_commercial_liability_cert(
         stream = render_commercial_liability_cert(fields)
         Path(output_path).write_bytes(stream.getvalue())
 
-    return service.store_document(
+    document = service.store_document(
         quote,
         context,
         name="Certificate of Liability Insurance",
@@ -599,5 +618,62 @@ def generate_commercial_liability_cert(
             "document_kind": "commercial_liability_certificate",
             "certificate_holder_id": certificate_holder_id,
             "additional_insured_id": certificate_holder_id if additional_insured_same_as_holder else additional_insured_id,
+            "reissued_from_id": reissued_from_id,
         },
     )
+
+    cert = record_commercial_liability_certificate(
+        db.session,
+        quote=quote,
+        document=document,
+        certificate_holder_id=certificate_holder_id,
+        certificate_holder_snapshot=holder,
+        additional_insured_id=additional_insured_id,
+        additional_insured_same_as_holder=additional_insured_same_as_holder,
+        additional_insured_snapshot=add_insured,
+        description_line1=description_line1,
+        description_line2=description_line2,
+        cancellation_notice_days=cancellation_notice_days,
+        custom_coverages=custom_coverages,
+        broker_fax=broker_fax,
+        actor=actor,
+        reissued_from_id=reissued_from_id,
+        supersede_previous=supersede_previous,
+        delivery_email=delivery_email,
+        notes=notes,
+    )
+    db.session.commit()
+    return document, cert
+
+
+def generate_commercial_liability_cert(
+    quote,
+    *,
+    certificate_holder_id: int | None = None,
+    additional_insured_id: int | None = None,
+    additional_insured_same_as_holder: bool = False,
+    description_line1: str | None = None,
+    description_line2: str | None = None,
+    cancellation_notice_days: str | int | None = None,
+    custom_coverages: list[dict[str, Any]] | None = None,
+    broker_fax: str | None = None,
+    revision=None,
+    saved_quote: bool = False,
+    version: int | None = None,
+):
+    """Generate and persist a flattened Certificate of Liability Insurance PDF."""
+    document, _cert = generate_and_track_commercial_liability_cert(
+        quote,
+        certificate_holder_id=certificate_holder_id,
+        additional_insured_id=additional_insured_id,
+        additional_insured_same_as_holder=additional_insured_same_as_holder,
+        description_line1=description_line1,
+        description_line2=description_line2,
+        cancellation_notice_days=cancellation_notice_days,
+        custom_coverages=custom_coverages,
+        broker_fax=broker_fax,
+        revision=revision,
+        saved_quote=saved_quote,
+        version=version,
+    )
+    return document

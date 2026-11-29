@@ -611,6 +611,31 @@ async function submit() {
           <p class="text-sm text-surface-700 m-0">
             {{ impact.affected_change_ids.length }} later change(s) will be separately voided.
           </p>
+          <Message
+            v-if="impact.active_certificates && impact.active_certificates.length > 0"
+            severity="warn"
+            :closable="false"
+            data-testid="cancel-active-coi-warning"
+          >
+            <div class="space-y-1 text-xs">
+              <div class="font-semibold">
+                Active Certificate of Insurance Notice Alert ({{ impact.active_certificates.length }}
+                {{ impact.active_certificates.length === 1 ? "holder" : "holders" }})
+              </div>
+              <p class="m-0">
+                Cancelling this policy will mark these tracked COIs as cancelled. Review notice-of-cancellation obligations before proceeding:
+              </p>
+              <ul class="m-0 pl-4 list-disc space-y-0.5">
+                <li v-for="coi in impact.active_certificates" :key="coi.id">
+                  <strong>{{ coi.holder_name }}</strong>
+                  <span v-if="coi.cancellation_notice_days">
+                    — <strong>{{ coi.cancellation_notice_days }}-day notice required</strong>
+                  </span>
+                  <span v-if="coi.delivery_email"> ({{ coi.delivery_email }})</span>
+                </li>
+              </ul>
+            </div>
+          </Message>
           <p
             v-for="row in impact.financial_impacts"
             :key="row.change_id"

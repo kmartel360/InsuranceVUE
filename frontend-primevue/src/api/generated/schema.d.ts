@@ -209,6 +209,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/policy-rewrite/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Account Certificates Route */
+        get: operations["list_account_certificates_route_api_accounts__customer_code__policy_rewrite_certificates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/policy-rewrite/lines/{line_id}/coverage-form": {
         parameters: {
             query?: never;
@@ -461,6 +478,74 @@ export interface paths {
         put?: never;
         /** Restore Cancellation Route */
         post: operations["restore_cancellation_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__cancellations__cancellation_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Quote Certificates Route */
+        get: operations["list_quote_certificates_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/certificates/batch-reissue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Reissue Certificates Route */
+        post: operations["batch_reissue_certificates_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates_batch_reissue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/certificates/{certificate_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Quote Certificate Route */
+        patch: operations["update_quote_certificate_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates__certificate_id__patch"];
+        trace?: never;
+    };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/certificates/{certificate_id}/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deliver Quote Certificate Route */
+        post: operations["deliver_quote_certificate_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates__certificate_id__deliver_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10151,6 +10236,16 @@ export interface components {
             /** User Id */
             user_id: number;
         };
+        /** RewriteAccountCertificatesListEnvelope */
+        RewriteAccountCertificatesListEnvelope: {
+            /** Data */
+            data: components["schemas"]["RewriteCertificateResponse"][];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** RewriteAutoBinderGenerateRequest */
         RewriteAutoBinderGenerateRequest: {
             /** Revision Id */
@@ -10277,6 +10372,209 @@ export interface components {
              */
             unique_accounts: number;
         };
+        /** RewriteCertificateBatchReissueCreatedItem */
+        RewriteCertificateBatchReissueCreatedItem: {
+            certificate: components["schemas"]["RewriteCertificateResponse"];
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /** Download Url */
+            download_url: string;
+        };
+        /** RewriteCertificateBatchReissueData */
+        RewriteCertificateBatchReissueData: {
+            /** Count */
+            count: number;
+            /** Created */
+            created: components["schemas"]["RewriteCertificateBatchReissueCreatedItem"][];
+        };
+        /** RewriteCertificateBatchReissueEnvelope */
+        RewriteCertificateBatchReissueEnvelope: {
+            data: components["schemas"]["RewriteCertificateBatchReissueData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewriteCertificateBatchReissueItem */
+        RewriteCertificateBatchReissueItem: {
+            /** Cancellation Notice Days */
+            cancellation_notice_days?: string | number | null;
+            /** Delivery Email */
+            delivery_email?: string | null;
+            /** Description Line1 */
+            description_line1?: string | null;
+            /** Description Line2 */
+            description_line2?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Source Certificate Id */
+            source_certificate_id: number;
+            /**
+             * Supersede Previous
+             * @default true
+             */
+            supersede_previous: boolean;
+        };
+        /** RewriteCertificateBatchReissueRequest */
+        RewriteCertificateBatchReissueRequest: {
+            /** Items */
+            items: components["schemas"]["RewriteCertificateBatchReissueItem"][];
+            /** Revision Id */
+            revision_id?: number | null;
+            /**
+             * Saved Quote
+             * @default true
+             */
+            saved_quote: boolean;
+            /** Version */
+            version?: number | null;
+        };
+        /** RewriteCertificateContactSnapshot */
+        RewriteCertificateContactSnapshot: {
+            /** Address1 */
+            address1?: string | null;
+            /** Address2 */
+            address2?: string | null;
+            /** City */
+            city?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
+            /** Province */
+            province?: string | null;
+        };
+        /** RewriteCertificateDeliverData */
+        RewriteCertificateDeliverData: {
+            /** Activity Id */
+            activity_id?: number | null;
+            certificate: components["schemas"]["RewriteCertificateResponse"];
+            /** Email Log Id */
+            email_log_id?: number | null;
+        };
+        /** RewriteCertificateDeliverEnvelope */
+        RewriteCertificateDeliverEnvelope: {
+            data: components["schemas"]["RewriteCertificateDeliverData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewriteCertificateDeliverRequest */
+        RewriteCertificateDeliverRequest: {
+            /** Body */
+            body?: string | null;
+            /** Cc Emails */
+            cc_emails?: string[];
+            /**
+             * Method
+             * @default smtp
+             * @enum {string}
+             */
+            method: "smtp" | "outlook_eml" | "external";
+            /** Subject */
+            subject?: string | null;
+            /** To Email */
+            to_email: string;
+            /**
+             * Use Branded Html
+             * @default true
+             */
+            use_branded_html: boolean;
+        };
+        /** RewriteCertificateEnvelope */
+        RewriteCertificateEnvelope: {
+            data: components["schemas"]["RewriteCertificateResponse"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** RewriteCertificateResponse */
+        RewriteCertificateResponse: {
+            additional_insured?: components["schemas"]["RewriteCertificateContactSnapshot"] | null;
+            /** Additional Insured Id */
+            additional_insured_id?: number | null;
+            /**
+             * Additional Insured Same As Holder
+             * @default false
+             */
+            additional_insured_same_as_holder: boolean;
+            /** Broker Fax */
+            broker_fax?: string | null;
+            /** Cancellation Notice Days */
+            cancellation_notice_days?: string | null;
+            certificate_holder?: components["schemas"]["RewriteCertificateContactSnapshot"] | null;
+            /** Certificate Holder Id */
+            certificate_holder_id?: number | null;
+            /** Certificate Kind */
+            certificate_kind: string;
+            /** Client Customer Code */
+            client_customer_code: string;
+            /** Custom Coverages */
+            custom_coverages?: {
+                [key: string]: unknown;
+            }[];
+            /** Delivery Email */
+            delivery_email?: string | null;
+            /** Delivery Method */
+            delivery_method?: string | null;
+            /** Description Line1 */
+            description_line1?: string | null;
+            /** Description Line2 */
+            description_line2?: string | null;
+            /** Document Filename */
+            document_filename?: string | null;
+            /** Document Id */
+            document_id?: number | null;
+            /** Download Url */
+            download_url?: string | null;
+            /** Id */
+            id: number;
+            /** Insurer Name */
+            insurer_name?: string | null;
+            /** Issued At */
+            issued_at?: string | null;
+            /** Issued By Email */
+            issued_by_email?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Policy Expiry Date */
+            policy_expiry_date?: string | null;
+            /** Policy Number */
+            policy_number?: string | null;
+            /** Policy Start Date */
+            policy_start_date?: string | null;
+            /** Quote Id */
+            quote_id: number;
+            /** Reissued From Id */
+            reissued_from_id?: number | null;
+            /** Sent At */
+            sent_at?: string | null;
+            /** Sent By Email */
+            sent_by_email?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "superseded" | "cancelled" | "inactive";
+            /** Superseded By Id */
+            superseded_by_id?: number | null;
+        };
+        /** RewriteCertificateUpdateRequest */
+        RewriteCertificateUpdateRequest: {
+            /** Delivery Email */
+            delivery_email?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Status */
+            status?: ("active" | "inactive") | null;
+        };
         /** RewriteCommercialLiabilityCertGenerateRequest */
         RewriteCommercialLiabilityCertGenerateRequest: {
             /** Additional Insured Id */
@@ -10294,10 +10592,16 @@ export interface components {
             certificate_holder_id?: number | null;
             /** Custom Coverages */
             custom_coverages?: components["schemas"]["RewriteCommercialLiabilityCustomCoverage"][];
+            /** Delivery Email */
+            delivery_email?: string | null;
             /** Description Line1 */
             description_line1?: string | null;
             /** Description Line2 */
             description_line2?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Reissued From Id */
+            reissued_from_id?: number | null;
             /** Revision Id */
             revision_id?: number | null;
             /**
@@ -10305,6 +10609,11 @@ export interface components {
              * @default false
              */
             saved_quote: boolean;
+            /**
+             * Supersede Previous
+             * @default true
+             */
+            supersede_previous: boolean;
             /** Version */
             version?: number | null;
         };
@@ -11112,6 +11421,31 @@ export interface components {
             filename: string;
             /** Mime Type */
             mime_type: string;
+        };
+        /** RewriteQuoteCertificatesData */
+        RewriteQuoteCertificatesData: {
+            /** Certificates */
+            certificates: components["schemas"]["RewriteCertificateResponse"][];
+            /** Prior Term Certificates */
+            prior_term_certificates: components["schemas"]["RewriteCertificateResponse"][];
+            /** Quote Id */
+            quote_id: number;
+            /** Renewal Of Id */
+            renewal_of_id?: number | null;
+            /**
+             * Smtp Configured
+             * @default false
+             */
+            smtp_configured: boolean;
+        };
+        /** RewriteQuoteCertificatesListEnvelope */
+        RewriteQuoteCertificatesListEnvelope: {
+            data: components["schemas"]["RewriteQuoteCertificatesData"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
         };
         /** RewriteQuoteDocumentFieldsData */
         RewriteQuoteDocumentFieldsData: {
@@ -13574,6 +13908,37 @@ export interface operations {
             };
         };
     };
+    list_account_certificates_route_api_accounts__customer_code__policy_rewrite_certificates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteAccountCertificatesListEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_line_coverage_form_route_api_accounts__customer_code__policy_rewrite_lines__line_id__coverage_form_get: {
         parameters: {
             query?: never;
@@ -14199,6 +14564,149 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_quote_certificates_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteQuoteCertificatesListEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batch_reissue_certificates_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates_batch_reissue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteCertificateBatchReissueRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteCertificateBatchReissueEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_quote_certificate_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates__certificate_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+                certificate_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteCertificateUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteCertificateEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deliver_quote_certificate_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__certificates__certificate_id__deliver_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+                certificate_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteCertificateDeliverRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteCertificateDeliverEnvelope"];
+                    "message/rfc822": unknown;
                 };
             };
             /** @description Validation Error */

@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 
+import sqlalchemy as sa
 from sqlalchemy import CheckConstraint
 
 from app.db import utc_now
@@ -441,3 +442,125 @@ class PolicyRewriteTransaction(ReconciliationMixin, db.Model):
     agent_amount = db.Column(db.Numeric(12, 2))
     agreement_snapshot = db.Column(db.JSON, nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+
+class PolicyRewriteCertificate(db.Model):
+    """Tracked Certificate of Insurance (COI) issued for a rewrite policy term."""
+    __tablename__ = "policy_rewrite_certificates"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('active', 'superseded', 'cancelled', 'inactive')",
+            name="ck_policy_rewrite_certificates_status",
+        ),
+        CheckConstraint(
+            "certificate_kind IN ('commercial_liability')",
+            name="ck_policy_rewrite_certificates_kind",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    client_customer_code = db.Column(
+        db.String(6),
+        db.ForeignKey("account.customer_code", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    quote_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_rewrite_quotes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    document_id = db.Column(
+        db.Integer,
+        db.ForeignKey("documents.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    certificate_kind = db.Column(
+        db.String(32),
+        nullable=False,
+        default="commercial_liability",
+        server_default="commercial_liability",
+    )
+    status = db.Column(
+        db.String(16),
+        nullable=False,
+        default="active",
+        server_default="active",
+        index=True,
+    )
+    certificate_holder_id = db.Column(
+        db.Integer,
+        db.ForeignKey("additional_interests.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    certificate_holder_snapshot = db.Column(db.JSON, nullable=True)
+    additional_insured_id = db.Column(
+        db.Integer,
+        db.ForeignKey("additional_interests.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    additional_insured_same_as_holder = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False,
+        server_default=sa.false(),
+    )
+    additional_insured_snapshot = db.Column(db.JSON, nullable=True)
+    description_line1 = db.Column(db.String(500), nullable=True)
+    description_line2 = db.Column(db.String(500), nullable=True)
+    cancellation_notice_days = db.Column(db.String(16), nullable=True)
+    custom_coverages = db.Column(
+        db.JSON,
+        nullable=False,
+        default=list,
+        server_default=sa.text("'[]'"),
+    )
+    broker_fax = db.Column(db.String(64), nullable=True)
+    reissued_from_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_rewrite_certificates.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    superseded_by_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_rewrite_certificates.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    delivery_email = db.Column(db.String(255), nullable=True)
+    delivery_method = db.Column(db.String(32), nullable=True)
+    sent_at = db.Column(db.DateTime, nullable=True)
+    sent_by_user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    issued_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=utc_now,
+        server_default=sa.func.now(),
+    )
+    issued_by_user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    notes = db.Column(db.Text, nullable=True)
+    updated_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+        server_default=sa.func.now(),
+    )
+
+    quote = db.relationship("PolicyRewriteQuote", foreign_keys=[quote_id])
+    document = db.relationship("Document", foreign_keys=[document_id])
+    certificate_holder = db.relationship("AdditionalInterest", foreign_keys=[certificate_holder_id])
+    additional_insured = db.relationship("AdditionalInterest", foreign_keys=[additional_insured_id])
+    issued_by = db.relationship("User", foreign_keys=[issued_by_user_id])
+    sent_by = db.relationship("User", foreign_keys=[sent_by_user_id])

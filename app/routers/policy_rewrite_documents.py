@@ -27,8 +27,15 @@ from app.fastapi_deps import get_db, require_admin, require_permission
 from app.observability import error_location, get_logger
 from app.routers.base import create_router
 from app.schemas.policy_rewrite_documents import (
+    RewriteAccountCertificatesListEnvelope,
     RewriteAutoBinderGenerateRequest,
     RewriteAutoRemarksPrintQuery,
+    RewriteCertificateBatchReissueEnvelope,
+    RewriteCertificateBatchReissueRequest,
+    RewriteCertificateDeliverEnvelope,
+    RewriteCertificateDeliverRequest,
+    RewriteCertificateEnvelope,
+    RewriteCertificateUpdateRequest,
     RewriteCommercialLiabilityCertGenerateRequest,
     RewriteCommercialVehicleSupplementGenerateRequest,
     RewriteDocumentFieldCatalogueEnvelope,
@@ -48,6 +55,7 @@ from app.schemas.policy_rewrite_documents import (
     RewritePolicyDocumentImportRequest,
     RewritePolicyDocumentScanEnvelope,
     RewritePolicyMergeDocumentsRequest,
+    RewriteQuoteCertificatesListEnvelope,
     RewriteQuoteDocumentFieldsEnvelope,
     RewriteQuoteDocumentsListEnvelope,
     RewriteQuoteEmailDraftEnvelope,
@@ -56,9 +64,10 @@ from app.schemas.policy_rewrite_documents import (
     RewriteTemplateTestSourcesEnvelope,
     RewriteTemplateTestSourcesQuery,
 )
+from app.services.auth.rate_limit import rate_limit
 from app.services.auth.rbac import account_in_scope, user_is_admin
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
-from app.services.policy.rewrite_documents import service
+from app.services.policy.rewrite_documents import certificate_service, service
 from app.services.policy.rewrite_documents.auto_binder import generate_auto_binder
 from app.services.policy.rewrite_documents.auto_quote_proposal import (
     get_auto_quote_proposal_email_draft,
@@ -66,7 +75,7 @@ from app.services.policy.rewrite_documents.auto_quote_proposal import (
 )
 from app.services.policy.rewrite_documents.auto_remarks import print_auto_remarks
 from app.services.policy.rewrite_documents.commercial_liability_cert import (
-    generate_commercial_liability_cert,
+    generate_and_track_commercial_liability_cert,
 )
 from app.services.policy.rewrite_documents.commercial_vehicle_supplement import (
     generate_commercial_vehicle_supplement,
@@ -1558,7 +1567,7 @@ def generate_quote_commercial_liability_cert_route(
             return err
 
     try:
-        document = generate_commercial_liability_cert(
+        document, certificate = generate_and_track_commercial_liability_cert(
             quote,
             certificate_holder_id=payload.certificate_holder_id,
             additional_insured_id=payload.additional_insured_id,
@@ -1571,6 +1580,11 @@ def generate_quote_commercial_liability_cert_route(
             revision=revision,
             saved_quote=payload.saved_quote,
             version=payload.version,
+            actor=actor,
+            reissued_from_id=payload.reissued_from_id,
+            supersede_previous=payload.supersede_previous,
+            delivery_email=payload.delivery_email,
+            notes=payload.notes,
         )
     except PolicyRewriteQuoteError as error:
         session.rollback()
@@ -1590,6 +1604,197 @@ def generate_quote_commercial_liability_cert_route(
         "data": {
             "document": document.to_dict(),
             "download_url": f"/api/documents/{document.id}/download",
+            "certificate": certificate_service.serialize_certificate(session, certificate, quote=quote),
+        },
+    }
+
+
+_coi_deliver_rate_limit = rate_limit(
+    "rewrite.certificate.deliver",
+    limits=((20, 60), (150, 3600)),
+)
+
+
+@router.get(
+    _QUOTE_BASE + "/certificates",
+    response_model=RewriteQuoteCertificatesListEnvelope,
+)
+def list_quote_certificates_route(
+    customer_code: str,
+    quote_id: int,
+    user: models.User = Depends(require_permission("documents.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=user, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+    return {
+        "success": True,
+        "data": certificate_service.list_quote_certificates(session, quote),
+    }
+
+
+@router.get(
+    "/accounts/{customer_code}/policy-rewrite/certificates",
+    response_model=RewriteAccountCertificatesListEnvelope,
+)
+def list_account_certificates_route(
+    customer_code: str,
+    user: models.User = Depends(require_permission("documents.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account = session.get(models.Account, customer_code)
+    if account is None or not account_in_scope(user, account):
+        return _error_response("Account not found.", 404)
+    return {
+        "success": True,
+        "data": certificate_service.list_account_certificates(session, customer_code),
+    }
+
+
+@router.post(
+    _QUOTE_BASE + "/certificates/batch-reissue",
+    response_model=RewriteCertificateBatchReissueEnvelope,
+    status_code=status.HTTP_201_CREATED,
+)
+def batch_reissue_certificates_route(
+    customer_code: str,
+    quote_id: int,
+    payload: RewriteCertificateBatchReissueRequest,
+    actor: models.User = Depends(require_permission("documents.generate")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+
+    revision = None
+    if not payload.saved_quote:
+        revision, _cancellation, err = _resolve_revision_or_cancellation(
+            session, quote=quote, revision_id=payload.revision_id, cancellation_id=None
+        )
+        if err is not None:
+            return err
+
+    try:
+        created = certificate_service.batch_reissue_certificates(
+            session,
+            quote,
+            actor,
+            [item.model_dump(exclude_unset=True) for item in payload.items],
+            revision=revision,
+            saved_quote=payload.saved_quote,
+            version=payload.version,
+        )
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
+    except Exception as error:
+        session.rollback()
+        logger.error(
+            "rewrite.certificates.batch_reissue_failed",
+            quote_id=quote_id,
+            error_type=type(error).__name__,
+            error_site=error_location(error),
+        )
+        return _error_response("Certificates could not be reissued.", 500)
+    return {
+        "success": True,
+        "data": {"created": created, "count": len(created)},
+    }
+
+
+@router.patch(
+    _QUOTE_BASE + "/certificates/{certificate_id}",
+    response_model=RewriteCertificateEnvelope,
+)
+def update_quote_certificate_route(
+    customer_code: str,
+    quote_id: int,
+    certificate_id: int,
+    payload: RewriteCertificateUpdateRequest,
+    actor: models.User = Depends(require_permission("documents.generate")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+    try:
+        updated = certificate_service.update_certificate(
+            session,
+            quote=quote,
+            certificate_id=certificate_id,
+            status_value=payload.status,
+            delivery_email=payload.delivery_email,
+            notes=payload.notes,
+            fields_set=set(payload.model_fields_set),
+        )
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
+    return {"success": True, "data": updated}
+
+
+@router.post(
+    _QUOTE_BASE + "/certificates/{certificate_id}/deliver",
+    response_model=RewriteCertificateDeliverEnvelope,
+    responses={200: {"content": {"message/rfc822": {}}}},
+    dependencies=[Depends(_coi_deliver_rate_limit)],
+)
+def deliver_quote_certificate_route(
+    customer_code: str,
+    quote_id: int,
+    certificate_id: int,
+    payload: RewriteCertificateDeliverRequest,
+    actor: models.User = Depends(require_permission("documents.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+    try:
+        result = certificate_service.deliver_certificate(
+            session,
+            quote=quote,
+            certificate_id=certificate_id,
+            actor=actor,
+            method=payload.method,
+            to_email=payload.to_email,
+            cc_emails=payload.cc_emails,
+            subject=payload.subject,
+            body=payload.body,
+            use_branded_html=payload.use_branded_html,
+        )
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
+
+    if payload.method == "outlook_eml" and result.get("eml_bytes") is not None:
+        safe_name = (result.get("eml_filename") or f"Certificate_{certificate_id}.eml").replace('"', "")
+        return Response(
+            content=result["eml_bytes"],
+            media_type="message/rfc822",
+            headers={
+                "Content-Disposition": f'attachment; filename="{safe_name}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+                "Cache-Control": "no-store",
+            },
+        )
+
+    return {
+        "success": True,
+        "data": {
+            "certificate": result["certificate"],
+            "email_log_id": result["email_log_id"],
+            "activity_id": result["activity_id"],
         },
     }
 

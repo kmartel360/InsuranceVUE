@@ -28,6 +28,7 @@ import { useTabStore } from "@/stores/tabs";
 import { formatCurrency, formatDate } from "@/utils/formatters";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
+import RewritePolicyCertificatesPanel from "../components/RewritePolicyCertificatesPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
 import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
 import RewritePolicyRenewButton from "../components/RewritePolicyRenewButton.vue";
@@ -487,6 +488,7 @@ onActivated(() => {
               <Tab value="liability">Liability</Tab>
             </template>
             <Tab v-else value="coverage">Coverage</Tab>
+            <Tab v-if="commercial" value="certificates">Certificates (COIs)</Tab>
             <Tab value="documents">Documents</Tab>
           </template>
         </TabList>
@@ -557,6 +559,19 @@ onActivated(() => {
               :model-value="bundle.contract_data"
               :source-context="bundle.source_context"
               readonly
+            />
+          </TabPanel>
+          <TabPanel v-if="commercialContract" value="certificates" class="pt-4">
+            <RewritePolicyCertificatesPanel
+              v-if="activeTab === 'certificates'"
+              :refresh-key="documentsRefresh"
+              :customer-code="customerCode"
+              :quote-id="quote.id"
+              :quote-version="quote.version"
+              :policy-number="quote.policy_number"
+              :policy-start-date="quote.start_date"
+              :policy-expiry-date="quote.expiry_date"
+              @changed="documentsRefresh++"
             />
           </TabPanel>
           <TabPanel value="documents" class="pt-4">

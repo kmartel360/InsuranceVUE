@@ -75,6 +75,7 @@ from .policies import (
 )
 from .policy_rewrite import (
     PolicyRewriteCancellation,
+    PolicyRewriteCertificate,
     PolicyRewriteChange,
     PolicyRewriteDocumentTemplate,
     PolicyRewriteLifecycleTransaction,
@@ -115,6 +116,7 @@ __all__ = [
     "AdditionalInterest",
     "PolicyRewriteQuote",
     "PolicyRewriteCancellation",
+    "PolicyRewriteCertificate",
     "PolicyRewriteLifecycleTransaction",
     "PolicyRewriteChange",
     "PolicyRewriteRevision",

@@ -287,6 +287,7 @@ it("shows the latest coded commercial snapshot without using builder definitions
     "location-coverage",
     "non-location-coverages",
     "liability",
+    "certificates",
     "documents",
   ]);
   await wrapper

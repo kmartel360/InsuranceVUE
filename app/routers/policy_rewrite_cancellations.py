@@ -32,6 +32,11 @@ from app.schemas.policy_rewrite_lifecycle import (
 )
 from app.services.auth.permissions import user_can_manage_owned
 from app.services.policy import rewrite_cancellation_service as service
+from app.services.policy.rewrite_documents.certificate_service import (
+    list_active_certificates_for_quote,
+    mark_quote_certificates_cancelled,
+    restore_quote_certificates,
+)
 from app.services.policy.rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
     financial_summary,
@@ -119,6 +124,7 @@ def _cancellation_history_payload(session: Session, quote: Any) -> dict[str, Any
     return {
         "quote_id": quote.id,
         "version": quote.version,
+        "active_certificates": list_active_certificates_for_quote(session, quote.id),
         **service.coverage_state(quote),
         **financial_summary(
             policy_txs + ledger,
@@ -181,6 +187,7 @@ def _run_preview(
         if renewal and opening is not None:
             response_data["opening_transaction"] = serialize_transaction(opening)
             response_data["premium"] = float(-opening.premium)
+        response_data["active_certificates"] = list_active_certificates_for_quote(session, quote.id)
         return {"success": True, "data": response_data}
     except VersionMismatchError:
         session.rollback()
@@ -234,6 +241,7 @@ def _run_mutation(
         before = _cancellation_history_payload(session, quote)
         if operation == "cancel":
             service.cancel(quote, data, actor, renewal=renewal)
+            mark_quote_certificates_cancelled(session, quote.id)
         elif operation == "restore":
             cancellation = session.execute(
                 sa.select(models.PolicyRewriteCancellation).where(
@@ -244,6 +252,7 @@ def _run_mutation(
             if cancellation is None:
                 raise PolicyRewriteQuoteError("Cancellation not found.", 404)
             service.restore(quote, cancellation, data, actor)
+            restore_quote_certificates(session, quote.id)
         else:
             row = session.execute(
                 sa.select(models.PolicyRewriteLifecycleTransaction).where(
