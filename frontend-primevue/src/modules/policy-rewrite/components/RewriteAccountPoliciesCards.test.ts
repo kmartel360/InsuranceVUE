@@ -240,3 +240,58 @@ it("opens ShortRateCalculatorDialog pre-filled with the selected policy from the
     expiry_date: "2027-03-01",
   });
 });
+
+it("sorts renewed policies with the newest expiry and effective dates to the top of the list", () => {
+  const homeCurrent = makePolicy(11, {
+    policy_number: "P96166388HAB-OLD",
+    start_date: "2025-12-14",
+    expiry_date: "2026-12-14",
+  });
+  const homeRenewal = makePolicy(12, {
+    policy_number: "P96166388HAB-NEW",
+    start_date: "2026-12-14",
+    expiry_date: "2027-12-14",
+  });
+  const autoCurrent = makePolicy(21, {
+    policy_number: "A96165233PLA-OLD",
+    start_date: "2025-12-14",
+    expiry_date: "2026-12-14",
+  });
+  const autoRenewal = makePolicy(22, {
+    policy_number: "A96165233PLA-NEW",
+    start_date: "2026-12-14",
+    expiry_date: "2027-12-14",
+  });
+
+  wrapper = mount(RewriteAccountPoliciesCards, {
+    props: {
+      policies: [homeRenewal, homeCurrent, autoRenewal, autoCurrent],
+      customerCode: "482910",
+      accountOwnerId: 8,
+      loading: false,
+      error: "",
+    },
+    global: {
+      plugins: [PrimeVue],
+      stubs: {
+        RewriteDocumentActions: true,
+        RewritePolicyActionDialog: true,
+        RewritePolicyServicing: true,
+        ShortRateCalculatorDialog: true,
+      },
+    },
+  });
+
+  const text = wrapper.text();
+  const autoNewIdx = text.indexOf("A96165233PLA-NEW");
+  const homeNewIdx = text.indexOf("P96166388HAB-NEW");
+  const autoOldIdx = text.indexOf("A96165233PLA-OLD");
+  const homeOldIdx = text.indexOf("P96166388HAB-OLD");
+
+  // Both 2026-2027 renewals appear before both 2025-2026 policies
+  expect(autoNewIdx).toBeGreaterThan(-1);
+  expect(homeNewIdx).toBeGreaterThan(-1);
+  expect(autoNewIdx).toBeLessThan(autoOldIdx);
+  expect(homeNewIdx).toBeLessThan(autoOldIdx);
+  expect(homeNewIdx).toBeLessThan(homeOldIdx);
+});

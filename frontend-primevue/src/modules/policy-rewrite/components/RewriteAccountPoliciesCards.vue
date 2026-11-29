@@ -66,6 +66,22 @@ const canWriteAccountPolicies = computed(() => canForOwner("policies.write"));
 const expanded = ref<Record<number, boolean>>({});
 const historical = ref(false);
 
+function dateSortValue(value: string | null | undefined): number {
+  if (!value) return -Infinity;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? -Infinity : parsed;
+}
+
+function sortPoliciesByTerm(list: PolicyRewriteLineQuote[]): PolicyRewriteLineQuote[] {
+  return [...list].sort((a, b) => {
+    const expiryDiff = dateSortValue(b.expiry_date) - dateSortValue(a.expiry_date);
+    if (expiryDiff !== 0) return expiryDiff;
+    const startDiff = dateSortValue(b.start_date) - dateSortValue(a.start_date);
+    if (startDiff !== 0) return startDiff;
+    return b.id - a.id;
+  });
+}
+
 const activePolicies = computed(() =>
   props.policies.filter((p) => !p.is_historical_stub && p.term_state !== "expired"),
 );
@@ -73,7 +89,9 @@ const expiredCount = computed(
   () => props.policies.filter((p) => p.is_historical_stub || p.term_state === "expired").length,
 );
 const displayed = computed(() =>
-  historical.value || activePolicies.value.length === 0 ? props.policies : activePolicies.value,
+  sortPoliciesByTerm(
+    historical.value || activePolicies.value.length === 0 ? props.policies : activePolicies.value,
+  ),
 );
 
 interface HistoryState {

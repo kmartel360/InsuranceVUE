@@ -293,3 +293,54 @@ it("saves inline account notes using optimistic version concurrency", async () =
   });
   expect(view.emitted("client-changed")).toBeTruthy();
 });
+
+it("omits address from header, renders customer code as a square pill, orders Mailing Address above Follow-Ups, and supports collapsing Follow-Ups & Notes", async () => {
+  const view = mountClassicV2();
+  await flushPromises();
+
+  const header = view.find("header");
+  expect(header.text()).not.toContain("412 Meadowbrook Cres");
+  expect(header.text()).toContain("Client since 2019");
+
+  const codePill = header.findAll("button").find((b) => b.text().trim() === "#482910");
+  expect(codePill).toBeDefined();
+  expect(codePill!.classes()).toContain("rounded-[2px]");
+  expect(codePill!.classes()).toContain("border-surface-200");
+  expect(codePill!.classes()).toContain("bg-surface-50");
+
+  // Right rail ordering: Mailing Address before Open Follow-Ups before Account Notes
+  const asideText = view.find("aside").text();
+  const mailingIdx = asideText.indexOf("Mailing Address");
+  const followUpsIdx = asideText.indexOf("Open Follow-Ups (0)");
+  const notesIdx = asideText.indexOf("Account Notes");
+  expect(mailingIdx).toBeGreaterThan(-1);
+  expect(mailingIdx).toBeLessThan(followUpsIdx);
+  expect(followUpsIdx).toBeLessThan(notesIdx);
+
+  // Collapse and expand Open Follow-Ups
+  const toggleFollowUps = view.find('button[aria-label="Toggle Open Follow-Ups"]');
+  expect(toggleFollowUps.attributes("aria-expanded")).toBe("true");
+  expect(view.find("aside").text()).toContain("No open follow-ups.");
+  await toggleFollowUps.trigger("click");
+  expect(toggleFollowUps.attributes("aria-expanded")).toBe("false");
+  expect(view.find("aside").text()).not.toContain("No open follow-ups.");
+
+  // Collapse Account Notes, then clicking Edit expands and opens the editor
+  const toggleNotes = view.find('button[aria-label="Toggle Account Notes"]');
+  expect(toggleNotes.attributes("aria-expanded")).toBe("true");
+  expect(view.find("aside").text()).toContain("Prefers email for renewal packages.");
+  await toggleNotes.trigger("click");
+  expect(toggleNotes.attributes("aria-expanded")).toBe("false");
+  expect(view.find("aside").text()).not.toContain("Prefers email for renewal packages.");
+
+  const editNoteBtn = view
+    .findAll("button")
+    .find(
+      (b) =>
+        b.text().trim() === "Edit" &&
+        b.element.closest("section")?.textContent?.includes("Account Notes"),
+    );
+  await editNoteBtn!.trigger("click");
+  expect(toggleNotes.attributes("aria-expanded")).toBe("true");
+  expect(view.find("textarea").exists()).toBe(true);
+});

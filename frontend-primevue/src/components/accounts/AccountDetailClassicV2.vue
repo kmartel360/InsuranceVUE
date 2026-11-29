@@ -358,14 +358,17 @@ function onRailActivityClosed() {
   activitiesTabRef.value?.load?.();
 }
 
-// ── Inline Account Notes Editor ──────────────────────────────────────────────
+// ── Inline Account Notes Editor & Collapsible Rail Cards ─────────────────────
 
+const followUpsExpanded = ref(true);
+const notesExpanded = ref(true);
 const editingNotes = ref(false);
 const notesDraft = ref("");
 const savingNotes = ref(false);
 
 function startEditingNotes() {
   notesDraft.value = props.clientNotes ?? "";
+  notesExpanded.value = true;
   editingNotes.value = true;
 }
 
@@ -568,34 +571,25 @@ defineExpose({
               <button
                 v-if="canWriteClient"
                 type="button"
-                class="cursor-pointer rounded-[2px] border border-transparent bg-transparent px-1 py-0.5 tabular-nums text-xs text-surface-500 transition-colors hover:border-surface-200 hover:text-surface-900"
+                class="cursor-pointer rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-surface-600 transition-colors hover:border-surface-300 hover:bg-surface-100 hover:text-surface-900"
                 v-tooltip.top="'Change customer code'"
                 @click="emit('open-change-code')"
               >
                 #{{ client.customer_code }}
               </button>
-              <span v-else class="px-1 py-0.5 tabular-nums text-xs text-surface-500">
+              <span
+                v-else
+                class="rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-surface-600"
+              >
                 #{{ client.customer_code }}
               </span>
             </div>
 
-            <!-- Inline primary address, phone, client since -->
-            <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-surface-500">
-              <span v-if="formattedFullAddress" class="inline-flex items-center gap-1.5">
-                <span class="font-medium text-surface-700">{{ formattedFullAddress }}</span>
-                <button
-                  type="button"
-                  class="cursor-pointer border-none bg-transparent p-0 text-[11px] font-medium text-surface-400 hover:text-surface-800 hover:underline"
-                  title="Copy address"
-                  aria-label="Copy address"
-                  @click="copyAddress"
-                >
-                  Copy
-                </button>
-              </span>
-              <span v-if="formattedFullAddress && primaryPhone" class="text-surface-300">
-                &middot;
-              </span>
+            <!-- Inline primary phone & client since -->
+            <div
+              v-if="primaryPhone || clientSinceYear"
+              class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-surface-500"
+            >
               <a
                 v-if="primaryPhone"
                 :href="'tel:' + primaryPhone"
@@ -603,10 +597,8 @@ defineExpose({
               >
                 {{ primaryPhone }}
               </a>
-              <template v-if="clientSinceYear">
-                <span class="text-surface-300">&middot;</span>
-                <span>Client since {{ clientSinceYear }}</span>
-              </template>
+              <span v-if="primaryPhone && clientSinceYear" class="text-surface-300">&middot;</span>
+              <span v-if="clientSinceYear">Client since {{ clientSinceYear }}</span>
             </div>
           </div>
         </div>
@@ -927,97 +919,149 @@ defineExpose({
           />
         </div>
 
-        <!-- 2. Open Follow-Ups -->
+        <!-- 2. Compact Mailing Address -->
         <section class="im-panel overflow-hidden">
           <div class="im-panel-header">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-              Open Follow-Ups ({{ openActivities.length }})
+              Mailing Address
             </span>
             <button
+              v-if="formattedFullAddress"
               type="button"
               class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
-              @click="jumpToOpenActivities"
+              @click="copyAddress"
+            >
+              Copy
+            </button>
+          </div>
+          <div class="p-3.5">
+            <div v-if="addressStreet || cityLine" class="text-xs leading-relaxed">
+              <p v-if="addressStreet" class="m-0 font-semibold text-surface-900">
+                {{ addressStreet }}
+              </p>
+              <p v-if="cityLine" class="m-0 text-surface-500">{{ cityLine }}</p>
+            </div>
+            <p v-else class="m-0 text-xs text-surface-400">No address on file</p>
+          </div>
+        </section>
+
+        <!-- 3. Open Follow-Ups (Collapsible) -->
+        <section class="im-panel overflow-hidden">
+          <div class="im-panel-header" :class="{ 'border-b-0!': !followUpsExpanded }">
+            <button
+              type="button"
+              class="flex flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-left"
+              :aria-expanded="followUpsExpanded"
+              aria-label="Toggle Open Follow-Ups"
+              @click="followUpsExpanded = !followUpsExpanded"
+            >
+              <i
+                class="pi text-[10px] text-surface-400"
+                :class="followUpsExpanded ? 'pi-chevron-down' : 'pi-chevron-right'"
+              />
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                Open Follow-Ups ({{ openActivities.length }})
+              </span>
+            </button>
+            <button
+              type="button"
+              class="shrink-0 cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
+              @click.stop="jumpToOpenActivities"
             >
               View all
             </button>
           </div>
 
-          <div v-if="openActivitiesLoading" class="flex justify-center py-4">
-            <i class="pi pi-spin pi-spinner text-surface-400" />
-          </div>
+          <template v-if="followUpsExpanded">
+            <div v-if="openActivitiesLoading" class="flex justify-center py-4">
+              <i class="pi pi-spin pi-spinner text-surface-400" />
+            </div>
 
-          <div v-else-if="railFollowUps.length" class="divide-y divide-surface-200">
-            <div
-              v-for="act in railFollowUps"
-              :key="act.id"
-              class="flex items-start justify-between gap-2.5 p-3.5"
-            >
-              <div class="min-w-0">
-                <p class="m-0 text-xs font-semibold leading-snug text-surface-900">
-                  {{ act.title }}
-                </p>
-                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-surface-500">
-                  <span
-                    class="font-semibold capitalize"
-                    :class="
-                      act.priority === 'urgent'
-                        ? 'text-red-600'
-                        : act.priority === 'high'
-                          ? 'text-amber-700 dark:text-amber-400'
-                          : 'text-surface-500'
-                    "
-                  >
-                    {{ act.priority }}
-                  </span>
-                  <span v-if="act.follow_up_date">
-                    &middot; Due {{ formatDate(act.follow_up_date) }}
-                  </span>
-                  <span v-else>&middot; {{ formatDate(act.created_at) }}</span>
+            <div v-else-if="railFollowUps.length" class="divide-y divide-surface-200">
+              <div
+                v-for="act in railFollowUps"
+                :key="act.id"
+                class="flex items-start justify-between gap-2.5 p-3.5"
+              >
+                <div class="min-w-0">
+                  <p class="m-0 text-xs font-semibold leading-snug text-surface-900">
+                    {{ act.title }}
+                  </p>
+                  <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-surface-500">
+                    <span
+                      class="font-semibold capitalize"
+                      :class="
+                        act.priority === 'urgent'
+                          ? 'text-red-600'
+                          : act.priority === 'high'
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-surface-500'
+                      "
+                    >
+                      {{ act.priority }}
+                    </span>
+                    <span v-if="act.follow_up_date">
+                      &middot; Due {{ formatDate(act.follow_up_date) }}
+                    </span>
+                    <span v-else>&middot; {{ formatDate(act.created_at) }}</span>
+                  </div>
                 </div>
+                <Button
+                  v-if="canWriteClient"
+                  label="Close"
+                  size="small"
+                  severity="secondary"
+                  outlined
+                  class="h-7! shrink-0 px-2! text-xs!"
+                  @click="promptCloseFollowUp(act)"
+                />
               </div>
+            </div>
+
+            <div v-else class="flex items-center justify-between gap-2 p-3.5">
+              <p class="m-0 text-xs text-surface-500">No open follow-ups.</p>
               <Button
                 v-if="canWriteClient"
-                label="Close"
+                label="Log Activity"
+                icon="pi pi-plus"
                 size="small"
                 severity="secondary"
-                outlined
-                class="h-7! shrink-0 px-2! text-xs!"
-                @click="promptCloseFollowUp(act)"
+                text
+                class="h-7! text-xs!"
+                @click="showActivityDialog = true"
               />
             </div>
-          </div>
-
-          <div v-else class="flex items-center justify-between gap-2 p-3.5">
-            <p class="m-0 text-xs text-surface-500">No open follow-ups.</p>
-            <Button
-              v-if="canWriteClient"
-              label="Log Activity"
-              icon="pi pi-plus"
-              size="small"
-              severity="secondary"
-              text
-              class="h-7! text-xs!"
-              @click="showActivityDialog = true"
-            />
-          </div>
+          </template>
         </section>
 
-        <!-- 3. Inline Account Notes -->
+        <!-- 4. Inline Account Notes (Collapsible) -->
         <section class="im-panel overflow-hidden">
-          <div class="im-panel-header">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-              Account Notes
-            </span>
+          <div class="im-panel-header" :class="{ 'border-b-0!': !notesExpanded }">
+            <button
+              type="button"
+              class="flex flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-left"
+              :aria-expanded="notesExpanded"
+              aria-label="Toggle Account Notes"
+              @click="notesExpanded = !notesExpanded"
+            >
+              <i
+                class="pi text-[10px] text-surface-400"
+                :class="notesExpanded ? 'pi-chevron-down' : 'pi-chevron-right'"
+              />
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+                Account Notes
+              </span>
+            </button>
             <button
               v-if="canWriteClient && !editingNotes"
               type="button"
-              class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
-              @click="startEditingNotes"
+              class="shrink-0 cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
+              @click.stop="startEditingNotes"
             >
               {{ clientNotes ? "Edit" : "Add note" }}
             </button>
           </div>
-          <div class="p-3.5">
+          <div v-if="notesExpanded" class="p-3.5">
             <template v-if="!editingNotes">
               <p
                 v-if="clientNotes"
@@ -1053,32 +1097,6 @@ defineExpose({
                 />
               </div>
             </div>
-          </div>
-        </section>
-
-        <!-- 4. Compact Mailing Address -->
-        <section class="im-panel overflow-hidden">
-          <div class="im-panel-header">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-              Mailing Address
-            </span>
-            <button
-              v-if="formattedFullAddress"
-              type="button"
-              class="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
-              @click="copyAddress"
-            >
-              Copy
-            </button>
-          </div>
-          <div class="p-3.5">
-            <div v-if="addressStreet || cityLine" class="text-xs leading-relaxed">
-              <p v-if="addressStreet" class="m-0 font-semibold text-surface-900">
-                {{ addressStreet }}
-              </p>
-              <p v-if="cityLine" class="m-0 text-surface-500">{{ cityLine }}</p>
-            </div>
-            <p v-else class="m-0 text-xs text-surface-400">No address on file</p>
           </div>
         </section>
       </aside>
