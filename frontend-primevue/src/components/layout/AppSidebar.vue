@@ -48,7 +48,8 @@
               type="button"
               :title="collapsed ? item.label : undefined"
               :aria-current="isActive ? 'page' : undefined"
-              @click="navigate"
+              @click="onNavClick($event, item.to, navigate)"
+              @auxclick.middle.prevent="openPathInNewTab(item.to)"
               :class="[
                 'relative w-full flex items-center rounded-[2px] text-[13px] transition-colors cursor-pointer border-none text-left',
                 collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-2',
@@ -124,7 +125,8 @@
                 type="button"
                 :title="collapsed ? adminItem.label : undefined"
                 :aria-current="isActive ? 'page' : undefined"
-                @click="navigate"
+                @click="onNavClick($event, adminItem.to, navigate)"
+                @auxclick.middle.prevent="openPathInNewTab(adminItem.to)"
                 :class="[
                   'relative w-full flex items-center rounded-[2px] text-[13px] transition-colors cursor-pointer border-none text-left',
                   collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-2',
@@ -149,7 +151,8 @@
                 type="button"
                 :title="collapsed ? sub.label : undefined"
                 :aria-current="isActive ? 'page' : undefined"
-                @click="navigate"
+                @click="onNavClick($event, sub.to, navigate)"
+                @auxclick.middle.prevent="openPathInNewTab(sub.to)"
                 :class="[
                   'relative w-full flex items-center rounded-[2px] text-[13px] transition-colors cursor-pointer border-none text-left',
                   collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 pl-8 pr-2.5 py-1.5',
@@ -198,6 +201,7 @@
 import { computed, ref, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
+import { useTabStore } from "@/stores/tabs";
 import { prospectsApi } from "@/services/prospectsApi";
 import {
   workQueueApi,
@@ -207,6 +211,24 @@ import {
 
 defineProps<{ collapsed: boolean; mobileOpen?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
+
+function openPathInNewTab(path: string) {
+  try {
+    useTabStore().pendingNewTab = true;
+  } catch {
+    // Pinia unavailable in isolated unit tests
+  }
+  void router.push(path);
+}
+
+function onNavClick(event: MouseEvent, path: string, navigate: (e?: MouseEvent) => void) {
+  if (event.ctrlKey || event.metaKey) {
+    event.preventDefault();
+    openPathInNewTab(path);
+    return;
+  }
+  navigate(event);
+}
 
 const router = useRouter();
 const auth = useAuthStore();

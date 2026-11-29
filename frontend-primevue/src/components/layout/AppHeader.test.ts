@@ -126,8 +126,6 @@ describe("AppHeader mobile tab switcher", () => {
     expect(newTabBtn).toBeDefined();
     await newTabBtn!.trigger("click");
     expect(tabStore.pendingNewTab).toBe(true);
-    expect(routerMock.push).toHaveBeenCalledWith(
-      expect.objectContaining({ path: "/new-tab" }),
-    );
+    expect(routerMock.push).toHaveBeenCalledWith("/new-tab");
   });
 });

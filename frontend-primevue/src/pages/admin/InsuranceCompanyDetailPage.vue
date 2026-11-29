@@ -732,6 +732,8 @@ import { googleContactsApi, type GoogleContact } from "@/services/googleContacts
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 import { fmtDateShort } from "@/utils/datetime";
 
+import { usePageTab } from "@/composables/usePageTab";
+
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
 const route = useRoute();
@@ -739,6 +741,7 @@ const router = useRouter();
 const toast = useToast();
 const confirm = useConfirm();
 const authStore = useAuthStore();
+const { setTabTitle } = usePageTab();
 
 const isAdmin = computed(() => authStore.user?.is_admin ?? false);
 const companyId = computed(() => Number(route.params.id));
@@ -836,6 +839,7 @@ async function load() {
   try {
     const data = await insuranceCompaniesApi.get(companyId.value);
     company.value = data;
+    setTabTitle(data.name);
     setEditForm(data);
   } catch {
     toast.add({

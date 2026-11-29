@@ -56,7 +56,7 @@
 
         <RouterView v-slot="{ Component, route }">
           <keep-alive :max="15">
-            <component :is="Component" :key="route.fullPath" />
+            <component :is="Component" :key="tabStore.activeInstanceKey || route.path" />
           </keep-alive>
         </RouterView>
       </main>
@@ -86,7 +86,7 @@ import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppHeader from "@/components/layout/AppHeader.vue";
 import AppTabBar from "@/components/layout/AppTabBar.vue";
 import BrokerAssistantDrawer from "@/components/assistant/BrokerAssistantDrawer.vue";
-import { useTabStore, DASHBOARD_KEY } from "@/stores/tabs";
+import { useTabStore } from "@/stores/tabs";
 import { usePullToRefresh } from "@/composables/usePullToRefresh";
 
 const sidebarCollapsed = ref(false);
@@ -105,47 +105,11 @@ function handleToggleSidebar() {
   }
 }
 
-// Register every navigation — reuse current tab unless a new tab was requested
+// Register every navigation — reuse canonical tab unless a new tab was requested
 watch(
   () => route.fullPath,
   () => {
-    if (!route.name) return; // skip non-named routes (404, etc.)
-    const name = String(route.name);
-    const isDashboard = name === "dashboard";
-
-    // 1. Dashboard: always activate the pinned tab — never replace or open a new one
-    if (isDashboard) {
-      tabStore.activeKey = DASHBOARD_KEY;
-      tabStore.pendingNewTab = false;
-      return;
-    }
-
-    const tab = {
-      key: route.fullPath,
-      path: route.fullPath,
-      title: String(route.meta.title ?? "Page"),
-      icon: String(route.meta.icon ?? "pi-file"),
-      closable: true,
-    };
-
-    // 2. Path already has an open tab — just activate it
-    const existing = tabStore.tabs.find((t) => t.key === route.fullPath);
-    if (existing) {
-      tabStore.activeKey = route.fullPath;
-      tabStore.pendingNewTab = false;
-      return;
-    }
-
-    // 3. New tab explicitly requested, OR current active tab is the pinned dashboard
-    //    (first navigation from dashboard always opens a new tab)
-    if (tabStore.pendingNewTab || tabStore.activeKey === DASHBOARD_KEY) {
-      tabStore.openInNewTab(tab);
-      tabStore.pendingNewTab = false;
-      return;
-    }
-
-    // 4. Normal navigation — replace the current focused tab in-place
-    tabStore.replaceCurrentTab(tab);
+    tabStore.syncRoute(route);
   },
   { immediate: true },
 );

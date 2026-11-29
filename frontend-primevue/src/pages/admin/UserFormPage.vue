@@ -28,10 +28,12 @@ import userManagementApi from "@/services/userManagementApi";
 import iamApi, { type UserSession } from "@/services/iamApi";
 import { brokeragesApi, branchesApi, userAgreementsApi } from "@/services/organizationsApi";
 import { fmtDateShort, fmtDateTime } from "@/utils/datetime";
+import { usePageTab } from "@/composables/usePageTab";
 
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const { setTabTitle } = usePageTab();
 
 // ─── Page state ───────────────────────────────────────────────────────────────
 
@@ -288,6 +290,14 @@ const loadUser = async () => {
     const mobilePhone = pi.mobile_phone || "";
     const primaryType: "office" | "mobile" =
       pi.primary_phone_type === "mobile" || (!officePhone && mobilePhone) ? "mobile" : "office";
+    const fullName = [
+      (user as any).first_name || pi.first_name,
+      (user as any).last_name || pi.last_name,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    setTabTitle(fullName || user.username || user.email);
     form.value = {
       id: user.id ?? null,
       email: user.email,

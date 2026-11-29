@@ -171,25 +171,33 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import Button from "primevue/button";
 import Drawer from "primevue/drawer";
 import { useAuthStore } from "@/stores/auth";
-import { useTabStore, type AppTab } from "@/stores/tabs";
+import type { AppTab } from "@/stores/tabs";
+import { useTabActions } from "@/composables/useTabActions";
 import { useTheme } from "@/composables/useTheme";
 import GlobalSearch from "@/components/ui/GlobalSearch.vue";
 
 const emit = defineEmits<{ "toggle-sidebar": []; "toggle-assistant": [] }>();
 
 const route = useRoute();
-const router = useRouter();
 const auth = useAuthStore();
-const tabStore = useTabStore();
+const {
+  tabStore,
+  openNewTab,
+  switchToTab,
+  closeTab,
+  closeAllTabs: closeAllWorkspaceTabs,
+} = useTabActions();
 const { isDark, toggle } = useTheme();
 
 const tabSheetOpen = ref(false);
 
-const pageTitle = computed(() => (route.meta.title as string) ?? "Dashboard");
+const pageTitle = computed(
+  () => tabStore.activeTab?.title ?? (route.meta.title as string) ?? "Dashboard",
+);
 const avatarLabel = computed(() => {
   const name = auth.user?.username ?? "?";
   return name.charAt(0).toUpperCase();
@@ -197,29 +205,22 @@ const avatarLabel = computed(() => {
 const hasClosableTabs = computed(() => tabStore.tabs.some((t) => t.closable));
 
 function navigateToTab(tab: AppTab) {
-  tabStore.activeKey = tab.key;
   tabSheetOpen.value = false;
-  router.replace(tab.path);
+  switchToTab(tab);
 }
 
 function tryCloseTab(tab: AppTab) {
-  if (!tab.closable) return;
-  const navigatePath = tabStore.close(tab.key);
-  if (navigatePath !== null) {
-    router.replace(navigatePath);
-  }
+  closeTab(tab);
 }
 
 function addNewTab() {
   tabSheetOpen.value = false;
-  tabStore.pendingNewTab = true;
-  router.push({ path: "/new-tab", query: { t: Date.now() } });
+  openNewTab();
 }
 
 function closeAllTabs() {
   tabSheetOpen.value = false;
-  tabStore.closeAll();
-  router.replace("/dashboard");
+  closeAllWorkspaceTabs();
 }
 
 watch(

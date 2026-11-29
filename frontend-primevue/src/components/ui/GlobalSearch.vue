@@ -229,6 +229,7 @@ import AutoComplete from "primevue/autocomplete";
 import Tag from "primevue/tag";
 import { useDebounceFn } from "@vueuse/core";
 import { api } from "@/services/api";
+import { useTabStore } from "@/stores/tabs";
 import { getRecentClients } from "@/utils/recentClients";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -399,17 +400,35 @@ async function onSearch(event: { query: string }) {
 
 // ── Navigation on selection ────────────────────────────────────────────────
 
-function onSelect(event: { value: AnyResult }) {
+function resolveResultPath(item: AnyResult): string | null {
+  if (item._type === "client" || item._type === "recent") {
+    return `/accounts/${item.customer_code}`;
+  }
+  if (item._type === "member") {
+    return `/members/${item.id}`;
+  }
+  if (item._type === "policy") {
+    return `/accounts/${item.customer_code}?tab=policies`;
+  }
+  return null;
+}
+
+function onSelect(event: { value: AnyResult; originalEvent?: Event }) {
   const item = event.value;
+  const orig = event.originalEvent as MouseEvent | KeyboardEvent | undefined;
+  const wantsNewTab = Boolean(orig && ("ctrlKey" in orig ? orig.ctrlKey || orig.metaKey : false));
   clear();
 
-  if (item._type === "client" || item._type === "recent") {
-    void router.push(`/accounts/${item.customer_code}`);
-  } else if (item._type === "member") {
-    void router.push(`/members/${item.id}`);
-  } else if (item._type === "policy") {
-    void router.push(`/accounts/${item.customer_code}?tab=policies`);
+  const target = resolveResultPath(item);
+  if (!target) return;
+  if (wantsNewTab) {
+    try {
+      useTabStore().pendingNewTab = true;
+    } catch {
+      // Pinia unavailable in isolated unit tests
+    }
   }
+  void router.push(target);
 }
 
 // ── Global Ctrl+K / Cmd+K ─────────────────────────────────────────────────

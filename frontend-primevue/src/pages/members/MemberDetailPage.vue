@@ -486,7 +486,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -512,12 +512,14 @@ import {
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 import { useAuthStore } from "@/stores/auth";
+import { usePageTab } from "@/composables/usePageTab";
 
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const confirm = useConfirm();
 const auth = useAuthStore();
+const { setTabTitle } = usePageTab();
 
 const member = ref<MemberDetail | null>(null);
 const loading = ref(false);
@@ -537,6 +539,10 @@ const displayName = computed(() => {
   if (member.value.member_type === "entity") return member.value.company_name ?? "(entity)";
   const parts = [member.value.first_name, member.value.last_name].filter(Boolean);
   return parts.join(" ") || "(unnamed)";
+});
+
+watch(displayName, (name) => {
+  if (name) setTabTitle(name);
 });
 
 const showMemberEmailDialog = ref(false);

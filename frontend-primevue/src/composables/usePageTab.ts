@@ -1,44 +1,34 @@
-import { computed, watch } from "vue";
 import { useRoute } from "vue-router";
-import { useTabStore } from "@/stores/tabs";
+import { useTabStore, normalizeTabKey } from "@/stores/tabs";
 
 /**
- * Call inside a page component's setup() to register the page as a tab
- * and optionally upgrade the tab title after async data loads.
+ * Call inside a page component's setup() to upgrade its own workspace tab title
+ * after async data loads.
+ *
+ * Captures the page's own canonical tab key once at setup time so cached
+ * `<keep-alive>` instances NEVER overwrite another tab's title when the user
+ * switches routes.
  *
  * @example
- * const { setTabTitle } = usePageTab()
- * // After loading client data:
- * setTabTitle(`Smith, John`)
+ * const { setTabTitle } = usePageTab();
+ * setTabTitle("Smith, John");
  */
 export function usePageTab() {
   const route = useRoute();
   const tabStore = useTabStore();
-  const currentTabKey = computed(() => route.fullPath);
-  const defaultTabTitle = computed(() => String(route.meta.title ?? "Page"));
 
-  function syncTabTitle(title: string) {
-    tabStore.setTitle(currentTabKey.value, title);
-  }
+  // Captured once per mounted page instance — immune to global route changes while cached.
+  const ownTabKey = normalizeTabKey(route.path);
+  const defaultTabTitle = String(route.meta?.title ?? "Page");
 
   function setTabTitle(title: string | null | undefined) {
     const normalizedTitle = title?.trim();
-    syncTabTitle(normalizedTitle || defaultTabTitle.value);
+    tabStore.setTitle(ownTabKey, normalizedTitle || defaultTabTitle);
   }
 
   function resetTabTitle() {
-    syncTabTitle(defaultTabTitle.value);
+    tabStore.setTitle(ownTabKey, defaultTabTitle);
   }
 
-  // When the route key changes, re-apply the route meta title until the page
-  // upgrades it with real loaded data.
-  watch(
-    [currentTabKey, defaultTabTitle],
-    () => {
-      resetTabTitle();
-    },
-    { immediate: true },
-  );
-
-  return { setTabTitle, resetTabTitle };
+  return { setTabTitle, resetTabTitle, ownTabKey };
 }

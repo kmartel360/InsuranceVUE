@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { api, storeNativeTokens, clearNativeTokens, getNativeRefreshToken } from "@/services/api";
 import { disableBiometricUnlock } from "@/composables/useCapacitor";
+import { useTabStore } from "@/stores/tabs";
 import { loadAppTimezone } from "@/utils/datetime";
 import { Capacitor } from "@capacitor/core";
 
@@ -86,6 +87,11 @@ export const useAuthStore = defineStore("auth", {
       // so cross-origin JS can store it for the double-submit pattern.
       if (data.csrf_token) localStorage.setItem("csrf_token", data.csrf_token);
       if (data.user?.email) localStorage.setItem("operator", data.user.email);
+      try {
+        useTabStore().pruneAdminTabs(this.isAdmin);
+      } catch {
+        // Pinia store unavailable in isolated unit tests
+      }
       void loadAppTimezone(); // fire-and-forget — non-blocking
     },
 
@@ -149,6 +155,11 @@ export const useAuthStore = defineStore("auth", {
       this._initPromise = null;
       clearNativeTokens();
       disableBiometricUnlock();
+      try {
+        useTabStore().reset(true);
+      } catch {
+        // Pinia store unavailable in isolated unit tests
+      }
       localStorage.removeItem("operator");
       localStorage.removeItem("csrf_token");
     },

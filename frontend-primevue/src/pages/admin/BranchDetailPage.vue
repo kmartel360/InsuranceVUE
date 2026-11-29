@@ -491,6 +491,7 @@ import { ref, computed, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
+import { usePageTab } from "@/composables/usePageTab";
 import {
   branchesApi,
   type Branch,
@@ -519,6 +520,7 @@ const router = useRouter();
 const route = useRoute();
 const toast = useToast();
 const confirm = useConfirm();
+const { setTabTitle } = usePageTab();
 
 // ─── IDs ──────────────────────────────────────────────────────────────────────
 
@@ -631,6 +633,7 @@ async function loadData() {
     const res = await branchesApi.get(branchId.value);
     if (res.success) {
       branch.value = res.branch;
+      if (res.branch?.name) setTabTitle(res.branch.name);
       brokerage.value = res.brokerage;
       users.value = res.users ?? [];
       stats.value = res.stats ?? null;
