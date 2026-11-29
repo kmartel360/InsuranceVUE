@@ -86,6 +86,7 @@ class User(db.Model):
     buffer_connected_at = db.Column(db.DateTime, nullable=True)
     gemini_api_key = db.Column(db.Text, nullable=True)
     gemini_connected_at = db.Column(db.DateTime, nullable=True)
+    email_signature = db.Column(db.Text, nullable=True)
 
     # One-to-one relationship to PersonalInfo and HomeOfficeSettings
     personal_info = db.relationship(

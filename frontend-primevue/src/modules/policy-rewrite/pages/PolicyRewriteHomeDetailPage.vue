@@ -27,6 +27,8 @@ import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPan
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
 import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
 import RewritePolicyRenewButton from "../components/RewritePolicyRenewButton.vue";
+import EmailComposerDialog from "@/components/email/EmailComposerDialog.vue";
+import { accountsApi } from "@/services/accountsApi";
 import { documentContextForQuote } from "../services/documentGeneration";
 import {
   normalizeRewriteHomeContract,
@@ -46,6 +48,22 @@ const documentsRefresh = ref(0);
 const renewRef = ref<InstanceType<typeof RewritePolicyRenewButton>>();
 const servicingRef = ref<InstanceType<typeof RewritePolicyServicing>>();
 const moreMenuRef = ref();
+const showPolicyEmailDialog = ref(false);
+const policyEmailTo = ref("");
+const policyEmailClientName = ref("");
+
+async function openPolicyEmail() {
+  policyEmailTo.value = "";
+  policyEmailClientName.value = `Account ${props.customerCode}`;
+  try {
+    const account = await accountsApi.get(props.customerCode);
+    policyEmailTo.value = account.primary_email ?? account.emails?.[0]?.email ?? "";
+    policyEmailClientName.value = account.name || `Account ${props.customerCode}`;
+  } catch {
+    // Non-fatal
+  }
+  showPolicyEmailDialog.value = true;
+}
 
 function canPolicy(permissionKey: string): boolean {
   const ownerId = quote.value?.writing_user_id ?? null;
@@ -282,6 +300,16 @@ onActivated(() => {
 
           <!-- Compact Header Controls -->
           <div class="flex flex-wrap items-center gap-2">
+            <Button
+              v-if="!isHistoricalStub"
+              icon="pi pi-envelope"
+              label="Email"
+              severity="secondary"
+              outlined
+              size="small"
+              aria-label="Email client about this policy"
+              @click="openPolicyEmail"
+            />
             <RewriteDocumentActions
               v-if="!isHistoricalStub"
               :customer-code="customerCode"
@@ -424,5 +452,16 @@ onActivated(() => {
         </Tabs>
       </template>
     </template>
+
+    <EmailComposerDialog
+      v-if="showPolicyEmailDialog && quote"
+      v-model:visible="showPolicyEmailDialog"
+      :customer-code="customerCode"
+      :client-name="policyEmailClientName"
+      :initial-to="policyEmailTo"
+      :policy-id="quote.id"
+      default-category="policy_servicing"
+      :header-title="`Email Client — ${quote.policy_number || 'Home Policy'}`"
+    />
   </div>
 </template>

@@ -398,12 +398,13 @@ class Referral(db.Model):
 
 
 class EmailTemplate(db.Model):
-    """Email templates for marketing and communication."""
+    """Email templates for brokerage communication and workflows."""
     __tablename__ = "email_template"
     
     id = db.Column(db.Integer, primary_key=True)
     key = db.Column(db.String(64), unique=True, nullable=False, index=True)  # e.g., 'renewal', 'crossSellAuto'
     name = db.Column(db.String(128), nullable=False)  # Display name
+    category = db.Column(db.String(32), nullable=False, default="general", server_default="general", index=True)
     subject = db.Column(db.String(256), nullable=False)
     body = db.Column(db.Text, nullable=False)
     is_system = db.Column(db.Boolean, default=False, nullable=False)  # System templates can't be deleted
@@ -418,11 +419,70 @@ class EmailTemplate(db.Model):
             "id": self.id,
             "key": self.key,
             "name": self.name,
+            "category": self.category or "general",
             "subject": self.subject,
             "body": self.body,
             "is_system": self.is_system,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class EmailLog(db.Model):
+    """History of outbound client/prospect emails sent or exported from InsureManager."""
+    __tablename__ = "email_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    customer_code = db.Column(
+        db.String(6),
+        db.ForeignKey("account.customer_code", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    policy_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy_rewrite_quotes.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    activity_id = db.Column(
+        db.Integer,
+        db.ForeignKey("client_activities.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    template_key = db.Column(db.String(64), nullable=True)
+    delivery_method = db.Column(db.String(32), nullable=False, default="smtp")
+    status = db.Column(db.String(24), nullable=False, default="sent")
+    to_email = db.Column(db.String(256), nullable=False)
+    cc_emails = db.Column(db.JSON, nullable=True)
+    bcc_emails = db.Column(db.JSON, nullable=True)
+    subject = db.Column(db.String(500), nullable=False)
+    body_text = db.Column(db.Text, nullable=False, default="")
+    attachments = db.Column(db.JSON, nullable=True)
+    error_message = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now, index=True)
+
+    user = db.relationship("User", foreign_keys=[user_id])
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "customer_code": self.customer_code,
+            "policy_id": self.policy_id,
+            "activity_id": self.activity_id,
+            "template_key": self.template_key,
+            "delivery_method": self.delivery_method,
+            "status": self.status,
+            "to_email": self.to_email,
+            "cc_emails": list(self.cc_emails or []),
+            "bcc_emails": list(self.bcc_emails or []),
+            "subject": self.subject,
+            "body_text": self.body_text or "",
+            "attachments": list(self.attachments or []),
+            "error_message": self.error_message,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
 

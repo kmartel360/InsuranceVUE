@@ -1,34 +1,34 @@
-"""FastAPI router for Email Templates & Client Email Delivery (Track C, Slice C1).
-
-Replaces ``app/api/email_template.py`` with native FastAPI routes, Pydantic v2
-validation, IAM RBAC (``settings.manage`` for template mutations, ``clients.read`` /
-``clients.write`` for previews & email delivery), branch/account scoping on
-``preview``, HTML-escaped SMTP email rendering, structlog, and AuditLog.
-"""
+"""FastAPI router for Email Templates, Unified Email Delivery, Outlook .eml Export, Signatures & AI Assist."""
 
 from __future__ import annotations
 
-import html
 import os
 import smtplib
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
 from typing import Any
 
 import sqlalchemy as sa
 import structlog
 from fastapi import Depends, Query, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 
 import models
 from app.extensions import db
-from app.fastapi_deps import get_db, require_permission
+from app.fastapi_deps import get_current_user, get_db, require_permission
 from app.routers.base import create_router
 from app.schemas.email_templates import (
     AvailableVariablesEnvelope,
+    EmailAdHocRenderRequest,
+    EmailAiAssistRequest,
+    EmailAiAssistResponse,
+    EmailDeliveryCapabilitiesResponse,
+    EmailExportEmlRequest,
+    EmailLogExternalRequest,
+    EmailLogListResponse,
     EmailMessageResponse,
     EmailSendRequest,
+    EmailSignatureResponse,
+    EmailSignatureUpdateRequest,
     EmailTemplateCreateRequest,
     EmailTemplateListResponse,
     EmailTemplatePreviewRequest,
@@ -37,66 +37,39 @@ from app.schemas.email_templates import (
     EmailTemplateUpdateRequest,
 )
 from app.services.auth.rate_limit import rate_limit
-from app.services.auth.rbac import account_in_scope
+from app.services.auth.rbac import account_in_scope, apply_account_visibility
+from app.services.email.email_delivery_service import (
+    EmailAttachment,
+    EmailDeliveryError,
+    build_eml_draft,
+    build_mime_message,
+    build_quote_proposal_attachment,
+    draft_or_polish_email,
+    is_smtp_configured,
+    load_authorized_documents,
+    record_email_log_and_activity,
+    resolve_brand_profile,
+)
+from app.services.gemini.social_generation_service import (
+    GeminiIntegrationError,
+    resolve_gemini_api_key,
+)
 from app.utils.core.audit import create_audit_log
-from app.utils.documents.email_renderer import get_preview_context, render_email_template
+from app.utils.documents.email_renderer import (
+    AVAILABLE_VARIABLES,
+    TEMPLATE_CATEGORIES,
+    VALID_TEMPLATE_CATEGORIES,
+    build_broker_context,
+    build_default_signature,
+    find_unresolved_variables,
+    get_preview_context,
+    render_branded_email_html,
+    render_email_template,
+)
 
 logger = structlog.get_logger(__name__)
 
 router = create_router(prefix="/api/email-templates", tags=["email-templates"])
-
-_FIELD_DESCRIPTIONS: dict[str, str] = {
-    "customer_code": "Client customer code (6 digits)",
-    "customer_type": "Client type (personal or commercial)",
-    "name": "Full name",
-    "first_name": "First name",
-    "last_name": "Last name",
-    "first_name_2": "Second person first name (spouse)",
-    "last_name_2": "Second person last name (spouse)",
-    "company_name": "Company name (for commercial clients)",
-    "contact": "Contact person",
-    "phone": "Phone number",
-    "email": "Email address",
-    "address": "Full address",
-    "address1": "Address line 1",
-    "address2": "Address line 2",
-    "city": "City",
-    "province": "Province/State",
-    "postal_code": "Postal/ZIP code",
-    "active": "Active status",
-    "created_at": "Date created",
-    "updated_at": "Date updated",
-    "policy_number": "Policy number",
-    "line_of_business_id": "Line of business ID",
-    "start_date": "Policy start date",
-    "expiry_date": "Policy expiry date",
-    "is_renewal": "Is renewal policy",
-    "premium": "Original premium amount",
-    "latest_premium": "Current premium amount",
-    "is_active": "Policy active status",
-    "commission_rate": "Commission rate",
-    "statement_month": "Statement month",
-    "actual_commission": "Actual commission amount",
-    "insurance_company_name": "Insurance company name",
-    "insurance_company_phone": "Insurance company phone",
-    "insurance_company_address1": "Insurance company address line 1",
-    "insurance_company_address2": "Insurance company address line 2",
-    "insurance_company_city": "Insurance company city",
-    "insurance_company_province": "Insurance company province",
-    "insurance_company_postal_code": "Insurance company postal code",
-}
-
-_EXCLUDED_FIELDS: frozenset[str] = frozenset(
-    {
-        "id",
-        "_version",
-        "version",
-        "events_json",
-        "emails",
-        "client_customer_code",
-        "insurance_company_id",
-    }
-)
 
 
 def get_default_templates() -> dict[str, dict[str, str]]:
@@ -104,139 +77,87 @@ def get_default_templates() -> dict[str, dict[str, str]]:
     return {
         "renewal": {
             "name": "Renewal Reminder",
-            "subject": "Your Policy Renewal - Action Required",
-            "body": """Dear {client_name},
+            "category": "renewal",
+            "subject": "Your {line_of_business} Renewal ({policy_number}) — Action Requested",
+            "body": """Hi {first_name},
 
-I hope this message finds you well. I wanted to reach out to you regarding your upcoming policy renewal.
+I hope you are doing well. I am reaching out ahead of your upcoming {line_of_business} renewal with {insurer_name} (Policy #{policy_number}), scheduled to renew on {expiry_date}.
 
-Your policy is scheduled to expire soon, and I want to ensure you have continuous coverage without any gaps. I've been reviewing your account and would like to discuss:
+I have been reviewing your account and would like to connect briefly to go over:
+• Any changes to your household, vehicles, property, or coverage needs
+• Available discounts or bundling opportunities
+• Confirming your coverage limits and deductibles are still the right fit
 
-• Your current coverage and any changes in your needs
-• Potential discounts or savings opportunities
-• Updates to your policy details if needed
+Would a quick 10-minute call this week work for you? Simply reply to this email with a good time or give me a call directly.
 
-Could we schedule a brief call this week to go over your renewal? I'm available at your convenience and want to make sure you have the best coverage at the best rate.
-
-Please reply to this email or give me a call at your earliest convenience.
-
-Thank you for your continued trust in our services.
+Thank you for your continued trust.
 
 Best regards,
-[Your Name]
-[Your Company]
-[Your Phone Number]""",
+{broker_signature}""",
         },
         "crossSellAuto": {
             "name": "Cross-Sell Auto Insurance",
-            "subject": "Save More by Bundling Your Auto Insurance",
-            "body": """Dear {client_name},
+            "category": "cross_sell",
+            "subject": "Save by Bundling Your Auto Insurance",
+            "body": """Hi {first_name},
 
-I hope you're enjoying your current home insurance coverage with us. I wanted to reach out with an opportunity that could save you money.
+Thank you for trusting us with your property coverage. Because you already insure your home with us, you may qualify for a multi-policy discount by bundling your auto insurance as well.
 
-Did you know that by bundling your auto insurance with your existing home policy, you could save up to 20% on your premiums?
+Benefits of bundling:
+• Multi-policy savings on eligible home and auto policies
+• One broker and single point of contact for all your coverage
+• Coordinated renewal reviews so nothing slips through the cracks
 
-Benefits of bundling with us:
-• Multi-policy discount (typically 15-20% savings)
-• Single renewal date for easier management
-• One point of contact for all your insurance needs
-• Streamlined claims process
-
-I'd love to provide you with a no-obligation quote to show you exactly how much you could save. It only takes a few minutes, and there's no pressure to switch.
-
-Would you be interested in a quick quote comparison? Just reply to this email or give me a call.
-
-Thank you for being a valued client!
+I would be happy to put together a quick, no-obligation comparison quote whenever you are ready. Just reply to this email or give me a call.
 
 Best regards,
-[Your Name]
-[Your Company]
-[Your Phone Number]""",
+{broker_signature}""",
         },
         "crossSellHome": {
             "name": "Cross-Sell Home Insurance",
-            "subject": "Protect Your Home - Special Bundle Discount Available",
-            "body": """Dear {client_name},
+            "category": "cross_sell",
+            "subject": "Protect Your Home — Bundle Discount Opportunity",
+            "body": """Hi {first_name},
 
-Thank you for trusting us with your auto insurance. I wanted to reach out about an important coverage opportunity for your home.
+Thank you for trusting us with your auto insurance. I wanted to let you know that bundling your home, condo, or tenant insurance with your auto policy can unlock multi-policy savings while keeping all of your protection under one roof.
 
-As one of our valued auto insurance clients, you're eligible for a special bundle discount on home insurance:
-
-• Save up to 20% when you add home insurance
-• Comprehensive coverage for your most valuable asset
-• One convenient payment and renewal date
-• Priority service for bundled clients
-
-Home insurance protects you from:
-✓ Fire, theft, and natural disasters
-✓ Liability claims from injuries on your property
-✓ Additional living expenses if your home becomes uninhabitable
-✓ Personal property coverage
-
-I'd be happy to prepare a personalized quote based on your specific needs. There's no obligation, and it typically takes just 10 minutes.
-
-Would you like me to put together some options for you?
+I would be happy to prepare a no-obligation comparison tailored to your home and coverage needs. Reply to this email or give me a call if you would like to see some options.
 
 Best regards,
-[Your Name]
-[Your Company]
-[Your Phone Number]""",
+{broker_signature}""",
         },
         "commercial": {
             "name": "Commercial Insurance Review",
-            "subject": "Time for Your Annual Commercial Insurance Review",
-            "body": """Dear {client_name},
+            "category": "renewal",
+            "subject": "Annual Commercial Insurance Review — {company_name}",
+            "body": """Hi {first_name},
 
-I hope your business at {company_name} is thriving. As we approach your policy renewal period, I'd like to schedule a comprehensive review of your commercial insurance coverage.
+I hope business at {company_name} is going well. Ahead of your upcoming renewal ({expiry_date}), I would like to schedule a brief commercial coverage review to make sure your protection still matches your operations.
 
-Business needs change, and it's important to ensure your coverage keeps pace:
+During our review we can check:
+• Current coverage limits, locations, and revenue projections
+• Any new equipment, vehicles, or contract requirements
+• Opportunities to optimize deductibles or consolidate policies
 
-What we'll review:
-• Current coverage adequacy for your business operations
-• Any new assets or equipment that need protection
-• Changes in your business activities or locations
-• Risk management strategies
-• Potential cost-saving opportunities
-
-I've reserved some time this week for policy reviews. A brief 15-20 minute conversation can help ensure your business is properly protected and you're getting the best value.
-
-Would Tuesday or Thursday work better for a quick call?
-
-Thank you for trusting us with your business insurance needs.
+Would Tuesday or Thursday work for a quick 15-minute call?
 
 Best regards,
-[Your Name]
-[Your Company]
-[Your Phone Number]""",
+{broker_signature}""",
         },
         "referralRequest": {
             "name": "Referral Request",
-            "subject": "Could You Help Someone You Know?",
-            "body": """Dear {client_name},
+            "category": "cross_sell",
+            "subject": "Thank You — Know Anyone Looking for an Insurance Review?",
+            "body": """Hi {first_name},
 
-I hope you're happy with the service and coverage we've provided for your insurance needs. Your satisfaction means everything to us.
+Thank you for being a valued client. My goal is always to make sure you feel well looked after and confident in your coverage.
 
-If you know someone who might benefit from the same level of service and competitive rates you receive, I would truly appreciate the opportunity to help them as well.
+If a friend, family member, or colleague ever mentions needing an insurance quote or second opinion, I would be grateful if you passed along my contact details — I promise to give them the same level of care and attention.
 
-Many of my best client relationships started with referrals from satisfied clients like you. Whether it's:
-• A friend or family member
-• A colleague or business associate
-• Someone who mentioned needing better insurance coverage
+Thank you again for your trust and support!
 
-I promise to provide them with the same attention and care that you receive.
-
-If someone comes to mind, you can:
-• Reply to this email with their contact information
-• Have them mention your name when they reach out
-• Forward this email to them directly
-
-As a thank you, I'd like to offer you [gift card/discount/other incentive] for each referral that results in a policy.
-
-Thank you for your continued trust and support!
-
-Best regards,
-[Your Name]
-[Your Company]
-[Your Phone Number]""",
+Warm regards,
+{broker_signature}""",
         },
     }
 
@@ -246,6 +167,7 @@ def _serialize_template(template: Any) -> dict[str, Any]:
         "id": template.id,
         "key": template.key,
         "name": template.name,
+        "category": getattr(template, "category", None) or "general",
         "subject": template.subject or "",
         "body": template.body or "",
         "is_system": bool(template.is_system),
@@ -254,52 +176,122 @@ def _serialize_template(template: Any) -> dict[str, Any]:
     }
 
 
-def _send_client_email(to_email: str, subject: str, body: str) -> None:
-    """Send a plain-text + escaped-HTML email via Gmail SMTP."""
+def _send_client_email(
+    to_email: str,
+    subject: str,
+    body: str,
+    *,
+    cc_emails: list[str] | None = None,
+    bcc_emails: list[str] | None = None,
+    reply_to: str | None = None,
+    from_name: str | None = None,
+    html_body: str | None = None,
+    attachments: list[EmailAttachment] | None = None,
+) -> None:
+    """Send a plain-text + escaped-HTML email (with optional attachments) via SMTP."""
     gmail_user = os.environ.get("GMAIL_USER", "").strip()
     gmail_password = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
 
     if not gmail_user or not gmail_password:
         raise RuntimeError(
-            "Gmail is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD environment variables."
+            "SMTP email delivery is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD environment variables."
         )
 
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = subject
-    msg["From"] = f"InsureManager <{gmail_user}>"
-    msg["To"] = to_email
-
-    msg.attach(MIMEText(body, "plain"))
-    escaped_html = html.escape(body).replace("\n", "<br>")
-    html_body = (
-        '<html><body style="font-family:sans-serif;color:#333;max-width:600px;line-height:1.6">'
-        + escaped_html
-        + "</body></html>"
+    display_from = f"{from_name} <{gmail_user}>" if from_name else f"InsureManager <{gmail_user}>"
+    msg, recipients = build_mime_message(
+        to_email=to_email,
+        subject=subject,
+        body=body,
+        from_header=display_from,
+        cc_emails=cc_emails,
+        bcc_emails=bcc_emails,
+        reply_to=reply_to if (reply_to and reply_to.lower() != gmail_user.lower()) else None,
+        html_body=html_body,
+        attachments=attachments,
+        for_eml_draft=False,
     )
-    msg.attach(MIMEText(html_body, "html"))
 
-    with smtplib.SMTP("smtp.gmail.com", 587, timeout=15) as server:
+    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
+    smtp_port = int(os.environ.get("SMTP_PORT", "587") or "587")
+
+    with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
         server.ehlo()
         server.starttls()
         server.ehlo()
         server.login(gmail_user, gmail_password)
-        server.sendmail(gmail_user, [to_email], msg.as_string())
+        server.sendmail(gmail_user, recipients, msg.as_string())
+
+
+def _load_scoped_context(
+    session: Session,
+    actor: models.User,
+    *,
+    customer_code: str | None = None,
+    policy_id: int | None = None,
+) -> tuple[Any, Any, Any, JSONResponse | None]:
+    """Load branch-scoped ``(client, policy, insurance_company)`` or return a 404 response."""
+    client: Any = None
+    policy: Any = None
+    insurance_company: Any = None
+
+    if customer_code:
+        loaded_client = session.get(models.Account, customer_code)
+        if loaded_client is None or not account_in_scope(actor, loaded_client):
+            return None, None, None, JSONResponse(status_code=404, content={"error": "Account not found"})
+        client = loaded_client
+
+    if policy_id is not None:
+        loaded_policy = session.get(models.PolicyRewriteQuote, policy_id)
+        if loaded_policy is None:
+            return None, None, None, JSONResponse(status_code=404, content={"error": "Policy not found"})
+        policy_account = session.get(models.Account, loaded_policy.client_customer_code)
+        if policy_account is None or not account_in_scope(actor, policy_account):
+            return None, None, None, JSONResponse(status_code=404, content={"error": "Policy not found"})
+        policy = loaded_policy
+        if client is None:
+            client = policy_account
+        if loaded_policy.insurance_company_id is not None:
+            insurance_company = session.get(
+                models.InsuranceCompany, loaded_policy.insurance_company_id
+            )
+
+    return client, policy, insurance_company, None
+
+
+def _collect_attachments(
+    session: Session,
+    actor: models.User,
+    *,
+    document_ids: list[int],
+    quote_proposal: Any | None,
+) -> list[EmailAttachment]:
+    attachments: list[EmailAttachment] = []
+    if quote_proposal is not None:
+        attachments.append(build_quote_proposal_attachment(session, actor, quote_proposal))
+    if document_ids:
+        attachments.extend(load_authorized_documents(session, actor, document_ids))
+    return attachments
 
 
 @router.get("", response_model=EmailTemplateListResponse)
 def list_email_templates_route(
     page: int = Query(default=1, ge=1),
-    per_page: int = Query(default=25, ge=1, le=500),
+    per_page: int = Query(default=100, ge=1, le=500),
+    category: str | None = Query(default=None),
     _actor: models.User = Depends(require_permission("clients.read")),
     session: Session = Depends(get_db),
 ) -> Any:
-    total = int(
-        session.execute(sa.select(sa.func.count()).select_from(models.EmailTemplate)).scalar_one()
-    )
+    stmt = sa.select(models.EmailTemplate)
+    count_stmt = sa.select(sa.func.count()).select_from(models.EmailTemplate)
+
+    if category and category in VALID_TEMPLATE_CATEGORIES:
+        stmt = stmt.where(models.EmailTemplate.category == category)
+        count_stmt = count_stmt.where(models.EmailTemplate.category == category)
+
+    total = int(session.execute(count_stmt).scalar_one())
     rows = list(
         session.execute(
-            sa.select(models.EmailTemplate)
-            .order_by(models.EmailTemplate.is_system.desc(), models.EmailTemplate.name)
+            stmt.order_by(models.EmailTemplate.is_system.desc(), models.EmailTemplate.name)
             .limit(per_page)
             .offset((page - 1) * per_page)
         )
@@ -318,36 +310,131 @@ def list_email_templates_route(
 def get_available_variables_route(
     _actor: models.User = Depends(require_permission("clients.read")),
 ) -> Any:
-    def _model_fields(model: Any, model_name: str) -> list[dict[str, str]]:
-        inspector = sa.inspect(model)
-        assert inspector is not None
-        items: list[dict[str, str]] = []
-        for column in inspector.columns:
-            if column.name in _EXCLUDED_FIELDS:
-                continue
-            field_name = (
-                f"insurance_company_{column.name}"
-                if model_name == "InsuranceCompany"
-                else column.name
-            )
-            items.append(
-                {
-                    "variable": f"{{{field_name}}}",
-                    "field_name": field_name,
-                    "description": _FIELD_DESCRIPTIONS.get(
-                        field_name, field_name.replace("_", " ").title()
-                    ),
-                    "type": str(column.type),
-                }
-            )
-        return items
+    return {"data": AVAILABLE_VARIABLES}
 
+
+@router.get("/delivery-capabilities", response_model=EmailDeliveryCapabilitiesResponse)
+def get_delivery_capabilities_route(
+    actor: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    broker = build_broker_context(session, actor)
+    gemini_key, _source = resolve_gemini_api_key(actor)
     return {
-        "data": {
-            "Client": _model_fields(models.Account, "Client"),
-            "Policy": _model_fields(models.PolicyRewriteQuote, "Policy"),
-            "InsuranceCompany": _model_fields(models.InsuranceCompany, "InsuranceCompany"),
-        }
+        "smtp_configured": is_smtp_configured(),
+        "gemini_connected": bool(gemini_key),
+        "broker_name": broker.get("broker_name") or "",
+        "broker_email": broker.get("broker_email") or "",
+        "brokerage_name": broker.get("brokerage_name") or "",
+        "has_custom_signature": bool((actor.email_signature or "").strip()),
+        "categories": list(TEMPLATE_CATEGORIES),
+    }
+
+
+@router.get("/signature", response_model=EmailSignatureResponse)
+def get_email_signature_route(
+    actor: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    broker = build_broker_context(session, actor)
+    default_sig = build_default_signature(broker)
+    custom_sig = (actor.email_signature or "").strip()
+    return {
+        "signature": custom_sig or default_sig,
+        "is_custom": bool(custom_sig),
+        "default_signature": default_sig,
+        "broker_name": broker.get("broker_name") or "",
+        "broker_email": broker.get("broker_email") or "",
+    }
+
+
+@router.put("/signature", response_model=EmailSignatureResponse)
+def update_email_signature_route(
+    payload: EmailSignatureUpdateRequest,
+    actor: models.User = Depends(get_current_user),
+    session: Session = Depends(get_db),
+) -> Any:
+    cleaned = (payload.signature or "").strip()
+    actor.email_signature = cleaned or None
+    create_audit_log(
+        db,
+        operation="update",
+        entity_type="user_email_signature",
+        entity_id=str(actor.id),
+        changes={"has_custom_signature": bool(cleaned)},
+        note="Updated personal email signature.",
+    )
+    session.commit()
+    broker = build_broker_context(session, actor)
+    default_sig = build_default_signature(broker)
+    return {
+        "signature": cleaned or default_sig,
+        "is_custom": bool(cleaned),
+        "default_signature": default_sig,
+        "broker_name": broker.get("broker_name") or "",
+        "broker_email": broker.get("broker_email") or "",
+    }
+
+
+@router.post("/render-ad-hoc", response_model=EmailTemplatePreviewResponse)
+def render_ad_hoc_email_route(
+    payload: EmailAdHocRenderRequest,
+    actor: models.User = Depends(require_permission("clients.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    client, policy, insurance_company, err = _load_scoped_context(
+        session, actor, customer_code=payload.customer_code, policy_id=payload.policy_id
+    )
+    if err is not None:
+        return err
+
+    broker = build_broker_context(session, actor)
+    extra_context = dict(payload.extra_context or {})
+    using_sample = False
+
+    if payload.use_sample_data and not (client or policy or insurance_company):
+        sample = get_preview_context(broker=broker)
+        client = sample["client"]
+        policy = sample["policy"]
+        insurance_company = sample["insurance_company"]
+        merged_extra = dict(sample["extra_context"])
+        merged_extra.update(extra_context)
+        extra_context = merged_extra
+        using_sample = True
+
+    rendered_subject = render_email_template(
+        payload.subject,
+        client,
+        policy,
+        insurance_company,
+        broker=broker,
+        extra_context=extra_context,
+        session=session if not using_sample else None,
+    )
+    rendered_body = render_email_template(
+        payload.body,
+        client,
+        policy,
+        insurance_company,
+        broker=broker,
+        extra_context=extra_context,
+        session=session if not using_sample else None,
+    )
+    brand = resolve_brand_profile(session, actor)
+    html_body = render_branded_email_html(
+        rendered_subject,
+        rendered_body,
+        brand=brand,
+        broker=broker,
+        use_branded_wrapper=payload.use_branded_html,
+    )
+    unresolved = find_unresolved_variables(rendered_subject, rendered_body)
+    return {
+        "subject": rendered_subject,
+        "body": rendered_body,
+        "html_body": html_body,
+        "unresolved_variables": unresolved,
+        "using_sample_data": using_sample,
     }
 
 
@@ -361,13 +448,44 @@ def send_email_route(
     actor: models.User = Depends(require_permission("clients.write")),
     session: Session = Depends(get_db),
 ) -> Any:
-    if payload.customer_code:
-        account = session.get(models.Account, payload.customer_code)
-        if account is None or not account_in_scope(actor, account):
-            return JSONResponse(status_code=404, content={"error": "Account not found"})
+    client, policy, _insurer, err = _load_scoped_context(
+        session, actor, customer_code=payload.customer_code, policy_id=payload.policy_id
+    )
+    if err is not None:
+        return err
 
     try:
-        _send_client_email(payload.to_email, payload.subject, payload.body)
+        attachments = _collect_attachments(
+            session,
+            actor,
+            document_ids=payload.document_ids,
+            quote_proposal=payload.quote_proposal,
+        )
+    except EmailDeliveryError as exc:
+        return JSONResponse(status_code=exc.status_code, content={"error": str(exc)})
+
+    broker = build_broker_context(session, actor)
+    brand = resolve_brand_profile(session, actor)
+    html_body = render_branded_email_html(
+        payload.subject,
+        payload.body,
+        brand=brand,
+        broker=broker,
+        use_branded_wrapper=payload.use_branded_html,
+    )
+
+    try:
+        _send_client_email(
+            payload.to_email,
+            payload.subject,
+            payload.body,
+            cc_emails=payload.cc_emails,
+            bcc_emails=payload.bcc_emails,
+            reply_to=broker.get("broker_email") or None,
+            from_name=broker.get("broker_name") or broker.get("brokerage_name") or None,
+            html_body=html_body,
+            attachments=attachments,
+        )
     except RuntimeError:
         return JSONResponse(status_code=503, content={"error": "Email delivery is not configured"})
     except smtplib.SMTPException:
@@ -383,21 +501,255 @@ def send_email_route(
             content={"error": "Unexpected error while sending email"},
         )
 
+    effective_customer_code = (
+        payload.customer_code or (client.customer_code if client is not None else None)
+    )
+    email_log, activity = record_email_log_and_activity(
+        session,
+        actor,
+        delivery_method="smtp",
+        to_email=payload.to_email,
+        cc_emails=payload.cc_emails,
+        bcc_emails=payload.bcc_emails,
+        subject=payload.subject,
+        body=payload.body,
+        customer_code=effective_customer_code,
+        policy_id=policy.id if policy is not None else payload.policy_id,
+        template_key=payload.template_key,
+        attachments=attachments,
+        status_value="sent",
+        log_activity=payload.log_activity,
+    )
+
     create_audit_log(
         db,
         operation="create",
         entity_type="client_email",
-        entity_id=payload.customer_code or payload.to_email,
-        changes={"to_email": payload.to_email, "subject": payload.subject},
+        entity_id=effective_customer_code or payload.to_email,
+        changes={
+            "to_email": payload.to_email,
+            "subject": payload.subject,
+            "attachment_count": len(attachments),
+            "delivery_method": "smtp",
+        },
         note="Client email sent.",
     )
     session.commit()
     logger.info(
         "email_template.sent",
         actor_id=actor.id,
-        customer_code=payload.customer_code,
+        customer_code=effective_customer_code,
+        email_log_id=email_log.id,
+        attachment_count=len(attachments),
     )
-    return {"message": f"Email sent to {payload.to_email}"}
+    return {
+        "message": f"Email sent to {payload.to_email}",
+        "email_log_id": email_log.id,
+        "activity_id": activity.id if activity is not None else None,
+    }
+
+
+@router.post("/export-eml")
+def export_eml_draft_route(
+    payload: EmailExportEmlRequest,
+    actor: models.User = Depends(require_permission("clients.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    client, policy, _insurer, err = _load_scoped_context(
+        session, actor, customer_code=payload.customer_code, policy_id=payload.policy_id
+    )
+    if err is not None:
+        return err
+
+    try:
+        attachments = _collect_attachments(
+            session,
+            actor,
+            document_ids=payload.document_ids,
+            quote_proposal=payload.quote_proposal,
+        )
+    except EmailDeliveryError as exc:
+        return JSONResponse(status_code=exc.status_code, content={"error": str(exc)})
+
+    eml_bytes, filename = build_eml_draft(
+        session=session,
+        actor=actor,
+        to_email=payload.to_email,
+        subject=payload.subject,
+        body=payload.body,
+        cc_emails=payload.cc_emails,
+        bcc_emails=payload.bcc_emails,
+        attachments=attachments,
+        use_branded_html=payload.use_branded_html,
+    )
+
+    effective_customer_code = (
+        payload.customer_code or (client.customer_code if client is not None else None)
+    )
+    if payload.log_activity:
+        record_email_log_and_activity(
+            session,
+            actor,
+            delivery_method="outlook_eml",
+            to_email=payload.to_email or "(draft)",
+            cc_emails=payload.cc_emails,
+            bcc_emails=payload.bcc_emails,
+            subject=payload.subject,
+            body=payload.body,
+            customer_code=effective_customer_code,
+            policy_id=policy.id if policy is not None else payload.policy_id,
+            template_key=payload.template_key,
+            attachments=attachments,
+            status_value="exported",
+            log_activity=True,
+        )
+        session.commit()
+
+    return Response(
+        content=eml_bytes,
+        media_type="message/rfc822",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.post("/log-external", response_model=EmailMessageResponse)
+def log_external_email_route(
+    payload: EmailLogExternalRequest,
+    actor: models.User = Depends(require_permission("clients.write")),
+    session: Session = Depends(get_db),
+) -> Any:
+    client, policy, _insurer, err = _load_scoped_context(
+        session, actor, customer_code=payload.customer_code, policy_id=payload.policy_id
+    )
+    if err is not None:
+        return err
+
+    effective_customer_code = (
+        payload.customer_code or (client.customer_code if client is not None else None)
+    )
+    email_log, activity = record_email_log_and_activity(
+        session,
+        actor,
+        delivery_method=payload.delivery_method,
+        to_email=payload.to_email or "(external)",
+        cc_emails=payload.cc_emails,
+        bcc_emails=payload.bcc_emails,
+        subject=payload.subject,
+        body=payload.body,
+        customer_code=effective_customer_code,
+        policy_id=policy.id if policy is not None else payload.policy_id,
+        template_key=payload.template_key,
+        attachments=payload.attachments,
+        status_value="logged",
+        log_activity=payload.log_activity,
+    )
+    create_audit_log(
+        db,
+        operation="create",
+        entity_type="client_email",
+        entity_id=effective_customer_code or payload.to_email or str(email_log.id),
+        changes={
+            "to_email": payload.to_email,
+            "subject": payload.subject,
+            "delivery_method": payload.delivery_method,
+        },
+        note=f"External email logged ({payload.delivery_method}).",
+    )
+    session.commit()
+    return {
+        "message": "Email logged to history",
+        "email_log_id": email_log.id,
+        "activity_id": activity.id if activity is not None else None,
+    }
+
+
+@router.get("/history", response_model=EmailLogListResponse)
+def list_email_history_route(
+    customer_code: str | None = Query(default=None),
+    policy_id: int | None = Query(default=None, ge=1),
+    limit: int = Query(default=50, ge=1, le=200),
+    actor: models.User = Depends(require_permission("clients.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    if customer_code:
+        account = session.get(models.Account, customer_code)
+        if account is None or not account_in_scope(actor, account):
+            return JSONResponse(status_code=404, content={"error": "Account not found"})
+
+    stmt = sa.select(models.EmailLog)
+    if customer_code:
+        stmt = stmt.where(models.EmailLog.customer_code == customer_code)
+    else:
+        # Restrict non-admin users to their own logs or logs belonging to visible accounts.
+        visible_codes = apply_account_visibility(
+            sa.select(models.Account.customer_code), actor
+        )
+        stmt = stmt.where(
+            sa.or_(
+                models.EmailLog.user_id == actor.id,
+                models.EmailLog.customer_code.in_(visible_codes),
+            )
+        )
+    if policy_id is not None:
+        stmt = stmt.where(models.EmailLog.policy_id == policy_id)
+
+    rows = list(
+        session.execute(
+            stmt.order_by(models.EmailLog.created_at.desc(), models.EmailLog.id.desc()).limit(limit)
+        )
+        .scalars()
+        .all()
+    )
+    return {"data": [row.to_dict() for row in rows], "total": len(rows)}
+
+
+@router.post(
+    "/ai-assist",
+    response_model=EmailAiAssistResponse,
+    dependencies=[Depends(rate_limit("email_templates.ai_assist", limits=((15, 60), (60, 3600))))],
+)
+def email_ai_assist_route(
+    payload: EmailAiAssistRequest,
+    actor: models.User = Depends(require_permission("clients.read")),
+    session: Session = Depends(get_db),
+) -> Any:
+    client, policy, insurance_company, err = _load_scoped_context(
+        session, actor, customer_code=payload.customer_code, policy_id=payload.policy_id
+    )
+    if err is not None:
+        return err
+
+    context_bits: list[str] = []
+    if client is not None:
+        context_bits.append(f"Client: {client.name} ({client.customer_type or 'personal'})")
+    if policy is not None:
+        if getattr(policy, "policy_number", None):
+            context_bits.append(f"Policy #: {policy.policy_number}")
+        if getattr(policy, "expiry_date", None):
+            context_bits.append(f"Expiry Date: {policy.expiry_date}")
+    if insurance_company is not None and getattr(insurance_company, "name", None):
+        context_bits.append(f"Insurer: {insurance_company.name}")
+
+    try:
+        result = draft_or_polish_email(
+            actor,
+            mode=payload.mode,
+            instruction=payload.instruction,
+            subject=payload.subject,
+            body=payload.body,
+            category=payload.category,
+            tone=payload.tone,
+            context_summary="; ".join(context_bits),
+            preserve_variables=payload.preserve_variables,
+        )
+    except GeminiIntegrationError as exc:
+        return JSONResponse(status_code=exc.status_code, content={"error": str(exc)})
+
+    return result
 
 
 @router.get("/{key}", response_model=EmailTemplateResponse)
@@ -432,6 +784,7 @@ def create_email_template_route(
     template: Any = models.EmailTemplate()
     template.key = payload.key
     template.name = payload.name
+    template.category = payload.category
     template.subject = payload.subject
     template.body = payload.body
     template.is_system = False
@@ -442,7 +795,7 @@ def create_email_template_route(
         operation="create",
         entity_type="email_template",
         entity_id=template.key,
-        changes={"name": template.name},
+        changes={"name": template.name, "category": template.category},
         note="Email template created.",
     )
     session.commit()
@@ -467,6 +820,9 @@ def update_email_template_route(
     if payload.name is not None and payload.name != template.name:
         template.name = payload.name
         changed.append("name")
+    if payload.category is not None and payload.category != template.category:
+        template.category = payload.category
+        changed.append("category")
     if payload.subject is not None and payload.subject != template.subject:
         template.subject = payload.subject
         changed.append("subject")
@@ -535,6 +891,7 @@ def reset_email_template_route(
 
     default = defaults[key]
     template.name = default["name"]
+    template.category = default.get("category", "general")
     template.subject = default["subject"]
     template.body = default["body"]
     create_audit_log(
@@ -564,38 +921,58 @@ def preview_email_template_route(
         return JSONResponse(status_code=404, content={"error": "Template not found"})
 
     body = payload or EmailTemplatePreviewRequest()
-    client: Any = None
-    policy: Any = None
-    insurance_company: Any = None
+    client, policy, insurance_company, err = _load_scoped_context(
+        session, actor, customer_code=body.customer_code, policy_id=body.policy_id
+    )
+    if err is not None:
+        return err
 
-    if body.customer_code:
-        loaded_client = session.get(models.Account, body.customer_code)
-        if loaded_client is None or not account_in_scope(actor, loaded_client):
-            return JSONResponse(status_code=404, content={"error": "Account not found"})
-        client = loaded_client
-
-    if body.policy_id is not None:
-        loaded_policy = session.get(models.PolicyRewriteQuote, body.policy_id)
-        if loaded_policy is not None:
-            policy_account = session.get(models.Account, loaded_policy.client_customer_code)
-            if policy_account is None or not account_in_scope(actor, policy_account):
-                return JSONResponse(status_code=404, content={"error": "Policy not found"})
-            policy = loaded_policy
-            if loaded_policy.insurance_company_id is not None:
-                insurance_company = session.get(
-                    models.InsuranceCompany, loaded_policy.insurance_company_id
-                )
+    broker = build_broker_context(session, actor)
+    extra_context = dict(body.extra_context or {})
+    using_sample = False
 
     if body.use_sample_data and not (client or policy or insurance_company):
-        preview_context = get_preview_context()
-        client = preview_context["client"]
-        policy = preview_context["policy"]
-        insurance_company = preview_context["insurance_company"]
+        sample = get_preview_context(broker=broker)
+        client = sample["client"]
+        policy = sample["policy"]
+        insurance_company = sample["insurance_company"]
+        merged_extra = dict(sample["extra_context"])
+        merged_extra.update(extra_context)
+        extra_context = merged_extra
+        using_sample = True
 
-    rendered_subject = render_email_template(template.subject, client, policy, insurance_company)
-    rendered_body = render_email_template(template.body, client, policy, insurance_company)
+    rendered_subject = render_email_template(
+        template.subject,
+        client,
+        policy,
+        insurance_company,
+        broker=broker,
+        extra_context=extra_context,
+        session=session if not using_sample else None,
+    )
+    rendered_body = render_email_template(
+        template.body,
+        client,
+        policy,
+        insurance_company,
+        broker=broker,
+        extra_context=extra_context,
+        session=session if not using_sample else None,
+    )
+    brand = resolve_brand_profile(session, actor)
+    html_body = render_branded_email_html(
+        rendered_subject,
+        rendered_body,
+        brand=brand,
+        broker=broker,
+        use_branded_wrapper=body.use_branded_html,
+    )
+    unresolved = find_unresolved_variables(rendered_subject, rendered_body)
+
     return {
         "subject": rendered_subject,
         "body": rendered_body,
-        "using_sample_data": body.use_sample_data and not (body.customer_code or body.policy_id),
+        "html_body": html_body,
+        "unresolved_variables": unresolved,
+        "using_sample_data": using_sample,
     }

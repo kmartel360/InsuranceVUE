@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { api, storeNativeTokens, clearNativeTokens, getNativeRefreshToken } from "@/services/api";
+import { disableBiometricUnlock } from "@/composables/useCapacitor";
 import { loadAppTimezone } from "@/utils/datetime";
 import { Capacitor } from "@capacitor/core";
 
@@ -147,6 +148,7 @@ export const useAuthStore = defineStore("auth", {
       this.user = null;
       this._initPromise = null;
       clearNativeTokens();
+      disableBiometricUnlock();
       localStorage.removeItem("operator");
       localStorage.removeItem("csrf_token");
     },

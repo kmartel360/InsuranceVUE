@@ -1,18 +1,25 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import Button from "primevue/button";
+import Checkbox from "primevue/checkbox";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
-import Textarea from "primevue/textarea";
-import Button from "primevue/button";
 import Message from "primevue/message";
 import Skeleton from "primevue/skeleton";
+import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
+import {
+  buildOutlookWebComposeUrl,
+  emailTemplatesApi,
+  type EmailDeliveryCapabilities,
+  type EmailQuoteProposalAttachment,
+} from "@/services/emailTemplatesApi";
 import {
   policyRewriteApi,
   type RewriteAutoQuoteProposalSource,
 } from "@/services/policyRewriteApi";
 import { downloadNative } from "@/utils/native";
-import { isTauri, openEmailCompose, blobToBase64 } from "@/utils/tauri";
+import { blobToBase64, isTauri, openEmailCompose } from "@/utils/tauri";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -42,7 +49,13 @@ const isInTauri = isTauri();
 const loading = ref(false);
 const loadError = ref("");
 const sending = ref(false);
+const exportingEml = ref(false);
+const sendingSmtp = ref(false);
 const downloadingPdf = ref(false);
+const polishing = ref(false);
+const logToActivity = ref(true);
+const capabilities = ref<EmailDeliveryCapabilities | null>(null);
+
 const form = ref({
   to: "",
   subject: "",
@@ -62,9 +75,40 @@ function proposalSource(): RewriteAutoQuoteProposalSource {
   return { saved_quote: true };
 }
 
+function buildQuoteProposalAttachment(): EmailQuoteProposalAttachment {
+  const src = proposalSource();
+  if ("revision_id" in src) {
+    return {
+      quote_id: props.quoteId,
+      kind: isHome.value ? "home" : "auto",
+      revision_id: src.revision_id,
+      saved_quote: false,
+      version: null,
+    };
+  }
+  return {
+    quote_id: props.quoteId,
+    kind: isHome.value ? "home" : "auto",
+    revision_id: null,
+    saved_quote: Boolean(src.saved_quote ?? true),
+    version: src.version ?? null,
+  };
+}
+
+async function loadCapabilities() {
+  if (capabilities.value) return;
+  try {
+    const res = await emailTemplatesApi.getDeliveryCapabilities();
+    capabilities.value = res.data;
+  } catch {
+    // Non-fatal
+  }
+}
+
 async function loadDraft() {
   loading.value = true;
   loadError.value = "";
+  void loadCapabilities();
   try {
     const draft = isHome.value
       ? await policyRewriteApi.getHomeQuoteProposalEmailDraft(
@@ -109,6 +153,29 @@ watch(
   },
   { immediate: true },
 );
+
+async function logExternalIfChecked(deliveryMethod: "outlook_web" | "outlook_desktop" | "mailto") {
+  if (!logToActivity.value) return;
+  try {
+    await emailTemplatesApi.logExternal({
+      delivery_method: deliveryMethod,
+      to_email: form.value.to.trim(),
+      subject: form.value.subject.trim() || `${lineLabel.value} Quote Proposal`,
+      body: form.value.body,
+      customer_code: props.customerCode,
+      policy_id: props.quoteId,
+      attachments: [
+        {
+          filename: form.value.filename || `${lineLabel.value} Quote Proposal.pdf`,
+          source: isHome.value ? "home_quote_proposal" : "auto_quote_proposal",
+        },
+      ],
+      log_activity: true,
+    });
+  } catch {
+    // Non-fatal
+  }
+}
 
 async function copyBody() {
   try {
@@ -164,6 +231,141 @@ async function downloadAttachment() {
   }
 }
 
+async function downloadOutlookEml() {
+  if (exportingEml.value || !form.value.subject.trim()) return;
+  exportingEml.value = true;
+  try {
+    const res = await emailTemplatesApi.exportEml({
+      to_email: form.value.to.trim(),
+      subject: form.value.subject.trim(),
+      body: form.value.body,
+      customer_code: props.customerCode,
+      policy_id: props.quoteId,
+      quote_proposal: buildQuoteProposalAttachment(),
+      use_branded_html: true,
+      log_activity: logToActivity.value,
+    });
+    const blob = new Blob([res.data], { type: "message/rfc822" });
+    const disposition = String(res.headers?.["content-disposition"] ?? "");
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const filename = match?.[1] || `${lineLabel.value}_Quote_Draft.eml`;
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    toast?.add({
+      severity: "success",
+      summary: "Outlook draft downloaded",
+      detail: `Double-click ${filename} to open in Outlook with the Quote Proposal PDF already attached.`,
+      life: 5500,
+    });
+    visible.value = false;
+  } catch (err: unknown) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast?.add({
+      severity: "error",
+      summary: "Export failed",
+      detail: e.response?.data?.error ?? e.message ?? "Could not build Outlook .eml draft.",
+      life: 5000,
+    });
+  } finally {
+    exportingEml.value = false;
+  }
+}
+
+async function sendInApp() {
+  if (sendingSmtp.value || !form.value.to.trim() || !form.value.subject.trim()) return;
+  sendingSmtp.value = true;
+  try {
+    const res = await emailTemplatesApi.send({
+      to_email: form.value.to.trim(),
+      subject: form.value.subject.trim(),
+      body: form.value.body.trim(),
+      customer_code: props.customerCode,
+      policy_id: props.quoteId,
+      quote_proposal: buildQuoteProposalAttachment(),
+      use_branded_html: true,
+      log_activity: logToActivity.value,
+    });
+    toast?.add({
+      severity: "success",
+      summary: "Quote email sent",
+      detail: res.data.message || `Sent quote proposal to ${form.value.to.trim()}.`,
+      life: 4000,
+    });
+    visible.value = false;
+  } catch (err: unknown) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast?.add({
+      severity: "error",
+      summary: "Send failed",
+      detail: e.response?.data?.error ?? e.message ?? "Could not send quote email.",
+      life: 5000,
+    });
+  } finally {
+    sendingSmtp.value = false;
+  }
+}
+
+async function openOutlookWeb() {
+  const url = buildOutlookWebComposeUrl({
+    to: form.value.to.trim(),
+    subject: form.value.subject.trim(),
+    body: form.value.body.trim(),
+  });
+  window.open(url, "_blank", "noopener,noreferrer");
+  await logExternalIfChecked("outlook_web");
+  toast?.add({
+    severity: "info",
+    summary: "Opened in Outlook Web",
+    detail: "Attach the downloaded PDF manually, or use Outlook Draft (.eml) to embed the PDF automatically.",
+    life: 5000,
+  });
+  visible.value = false;
+}
+
+async function polishWithGemini() {
+  if (polishing.value || !form.value.body.trim()) return;
+  polishing.value = true;
+  try {
+    const res = await emailTemplatesApi.aiAssist({
+      mode: "polish",
+      instruction: "",
+      subject: form.value.subject,
+      body: form.value.body,
+      category: "quote_proposal",
+      tone: "professional",
+      customer_code: props.customerCode,
+      policy_id: props.quoteId,
+      preserve_variables: false,
+    });
+    if (res.data.subject) form.value.subject = res.data.subject;
+    if (res.data.body) form.value.body = res.data.body;
+    toast?.add({
+      severity: "success",
+      summary: "Polished with Gemini",
+      detail: "Review numbers and coverage details before sending.",
+      life: 3000,
+    });
+  } catch (err: unknown) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast?.add({
+      severity: "error",
+      summary: "Gemini Polish failed",
+      detail: e.response?.data?.error ?? e.message ?? "Could not polish email.",
+      life: 4500,
+    });
+  } finally {
+    polishing.value = false;
+  }
+}
+
 async function openMailApp() {
   if (sending.value || !form.value.to.trim()) return;
   if (isInTauri) {
@@ -189,6 +391,7 @@ async function openMailApp() {
         fileData,
       });
       visible.value = false;
+      void logExternalIfChecked("outlook_desktop");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes("saved to:")) {
@@ -213,11 +416,14 @@ async function openMailApp() {
   const body = encodeURIComponent(form.value.body.trim());
   window.location.href = `mailto:${to}?subject=${subject}&body=${body}`;
   visible.value = false;
+  void logExternalIfChecked("mailto");
 }
 
 function reset() {
   loadError.value = "";
   sending.value = false;
+  exportingEml.value = false;
+  sendingSmtp.value = false;
   downloadingPdf.value = false;
 }
 </script>
@@ -230,10 +436,10 @@ function reset() {
         ? `Email ${lineLabel} Quote — ${form.insuredName}`
         : `Email ${lineLabel} Quote Proposal`
     "
-    :style="{ width: '700px', maxWidth: '96vw' }"
+    :style="{ width: '760px', maxWidth: '96vw' }"
     modal
-    :closable="!sending"
-    :close-on-escape="!sending"
+    :closable="!sending && !sendingSmtp && !exportingEml"
+    :close-on-escape="!sending && !sendingSmtp && !exportingEml"
     @hide="reset"
   >
     <div v-if="loading" class="space-y-3 py-2" role="status" aria-label="Loading quote email draft">
@@ -247,66 +453,81 @@ function reset() {
       <Button label="Retry" icon="pi pi-refresh" severity="secondary" @click="loadDraft" />
     </div>
 
-    <div v-else class="flex flex-col gap-4">
+    <div v-else class="flex flex-col gap-3.5">
       <div>
         <label
           for="quote-email-to"
-          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+          class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
         >
           To
         </label>
         <InputText
           id="quote-email-to"
           v-model="form.to"
+          size="small"
           class="w-full"
           placeholder="client@example.com"
-          :disabled="sending"
+          :disabled="sending || sendingSmtp"
         />
       </div>
 
       <div>
         <label
           for="quote-email-subject"
-          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+          class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
         >
           Subject
         </label>
         <InputText
           id="quote-email-subject"
           v-model="form.subject"
+          size="small"
           class="w-full"
           placeholder="Email subject"
-          :disabled="sending"
+          :disabled="sending || sendingSmtp"
         />
       </div>
 
       <div>
-        <label
-          for="quote-email-body"
-          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-        >
-          Message
-        </label>
+        <div class="flex items-center justify-between mb-1">
+          <label
+            for="quote-email-body"
+            class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider block"
+          >
+            Message
+          </label>
+          <Button
+            v-if="capabilities?.gemini_connected"
+            label="Polish with Gemini"
+            icon="pi pi-sparkles"
+            severity="secondary"
+            text
+            size="small"
+            :loading="polishing"
+            :disabled="polishing || !form.body.trim()"
+            @click="polishWithGemini"
+          />
+        </div>
         <Textarea
           id="quote-email-body"
           v-model="form.body"
-          rows="15"
-          class="w-full text-sm"
+          rows="13"
+          class="w-full text-sm leading-relaxed"
           placeholder="Compose your quote email…"
           auto-resize
-          :disabled="sending"
+          :disabled="sending || sendingSmtp"
         />
       </div>
 
       <div
         class="flex flex-wrap items-center gap-2 rounded-[2px] border border-surface-200 bg-surface-50 px-3 py-2"
       >
-        <i class="pi pi-paperclip text-surface-400 shrink-0" />
+        <i class="pi pi-file-pdf text-primary-600 shrink-0" />
         <span class="text-sm font-semibold text-surface-900 flex-1 truncate">
           {{ form.filename || `${lineLabel} Quote Proposal - Quote ${quoteId}.pdf` }}
         </span>
-        <span v-if="!isInTauri" class="text-xs text-amber-700">
-          <i class="pi pi-info-circle mr-1" />Download &amp; attach manually in browser
+        <span v-if="!isInTauri" class="text-xs text-surface-500">
+          Embedded automatically in Outlook Draft (.eml) &amp; In-App Send
         </span>
         <Button
           label="Download PDF"
@@ -322,23 +543,69 @@ function reset() {
     </div>
 
     <template #footer>
-      <div class="flex items-center justify-between w-full gap-2">
-        <Button
-          label="Copy email"
-          icon="pi pi-copy"
-          severity="secondary"
-          text
-          :disabled="loading || !!loadError || !form.body"
-          @click="copyBody"
-        />
-        <div class="flex items-center gap-2">
-          <Button label="Cancel" severity="secondary" :disabled="sending" @click="visible = false" />
+      <div class="flex flex-wrap items-center justify-between w-full gap-2">
+        <div class="flex items-center gap-3">
+          <Button
+            label="Copy email"
+            icon="pi pi-copy"
+            severity="secondary"
+            size="small"
+            text
+            :disabled="loading || !!loadError || !form.body"
+            @click="copyBody"
+          />
+          <label class="inline-flex items-center gap-1.5 text-xs text-surface-600 cursor-pointer">
+            <Checkbox v-model="logToActivity" binary input-id="quote-email-log-activity" />
+            <span>Log to Activity</span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <Button
+            label="Cancel"
+            severity="secondary"
+            text
+            size="small"
+            :disabled="sending || sendingSmtp || exportingEml"
+            @click="visible = false"
+          />
+          <Button
+            label="Outlook Web"
+            icon="pi pi-external-link"
+            severity="secondary"
+            outlined
+            size="small"
+            :disabled="loading || !!loadError || !form.body || sending"
+            @click="openOutlookWeb"
+          />
+          <Button
+            label="Outlook Draft (.eml)"
+            icon="pi pi-download"
+            severity="secondary"
+            outlined
+            size="small"
+            :loading="exportingEml"
+            :disabled="loading || !!loadError || !form.subject.trim() || exportingEml"
+            @click="downloadOutlookEml"
+          />
           <Button
             :label="isInTauri ? 'Open in Outlook' : 'Open in Mail App'"
             :icon="isInTauri ? 'pi pi-envelope' : 'pi pi-external-link'"
+            :severity="capabilities?.smtp_configured ? 'secondary' : undefined"
+            :outlined="Boolean(capabilities?.smtp_configured)"
+            size="small"
             :disabled="loading || !!loadError || !form.to.trim() || sending"
             :loading="sending"
             @click="openMailApp"
+          />
+          <Button
+            v-if="capabilities?.smtp_configured"
+            label="Send In-App"
+            icon="pi pi-send"
+            size="small"
+            :loading="sendingSmtp"
+            :disabled="loading || !!loadError || !form.to.trim() || !form.subject.trim() || sendingSmtp"
+            @click="sendInApp"
           />
         </div>
       </div>

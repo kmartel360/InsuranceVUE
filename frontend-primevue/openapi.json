@@ -10197,6 +10197,239 @@
         "title": "EffectiveAccessResponse",
         "type": "object"
       },
+      "EmailAdHocRenderRequest": {
+        "properties": {
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "customer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Code"
+          },
+          "extra_context": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra Context"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "subject": {
+            "default": "",
+            "title": "Subject",
+            "type": "string"
+          },
+          "use_branded_html": {
+            "default": true,
+            "title": "Use Branded Html",
+            "type": "boolean"
+          },
+          "use_sample_data": {
+            "default": false,
+            "title": "Use Sample Data",
+            "type": "boolean"
+          }
+        },
+        "title": "EmailAdHocRenderRequest",
+        "type": "object"
+      },
+      "EmailAiAssistRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "default": "general",
+            "enum": [
+              "general",
+              "renewal",
+              "quote_proposal",
+              "prospect_xdate",
+              "policy_servicing",
+              "cross_sell"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "customer_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Code"
+          },
+          "instruction": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Instruction",
+            "type": "string"
+          },
+          "mode": {
+            "default": "polish",
+            "enum": [
+              "draft",
+              "polish",
+              "shorten",
+              "friendlier",
+              "template"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "preserve_variables": {
+            "default": false,
+            "title": "Preserve Variables",
+            "type": "boolean"
+          },
+          "subject": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Subject",
+            "type": "string"
+          },
+          "tone": {
+            "default": "professional",
+            "enum": [
+              "professional",
+              "warm",
+              "concise",
+              "urgent"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "title": "EmailAiAssistRequest",
+        "type": "object"
+      },
+      "EmailAiAssistResponse": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "body"
+        ],
+        "title": "EmailAiAssistResponse",
+        "type": "object"
+      },
+      "EmailCategoryOption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "EmailCategoryOption",
+        "type": "object"
+      },
+      "EmailDeliveryCapabilitiesResponse": {
+        "properties": {
+          "broker_email": {
+            "title": "Broker Email",
+            "type": "string"
+          },
+          "broker_name": {
+            "title": "Broker Name",
+            "type": "string"
+          },
+          "brokerage_name": {
+            "title": "Brokerage Name",
+            "type": "string"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/EmailCategoryOption"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "gemini_connected": {
+            "title": "Gemini Connected",
+            "type": "boolean"
+          },
+          "has_custom_signature": {
+            "title": "Has Custom Signature",
+            "type": "boolean"
+          },
+          "smtp_configured": {
+            "title": "Smtp Configured",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "smtp_configured",
+          "gemini_connected",
+          "broker_name",
+          "broker_email",
+          "brokerage_name",
+          "has_custom_signature",
+          "categories"
+        ],
+        "title": "EmailDeliveryCapabilitiesResponse",
+        "type": "object"
+      },
       "EmailEntry": {
         "properties": {
           "email": {
@@ -10219,26 +10452,27 @@
         "title": "EmailEntry",
         "type": "object"
       },
-      "EmailMessageResponse": {
-        "properties": {
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message"
-        ],
-        "title": "EmailMessageResponse",
-        "type": "object"
-      },
-      "EmailSendRequest": {
+      "EmailExportEmlRequest": {
         "additionalProperties": false,
         "properties": {
+          "bcc_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Bcc Emails",
+            "type": "array"
+          },
           "body": {
-            "minLength": 1,
+            "default": "",
             "title": "Body",
             "type": "string"
+          },
+          "cc_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cc Emails",
+            "type": "array"
           },
           "customer_code": {
             "anyOf": [
@@ -10252,17 +10486,528 @@
             ],
             "title": "Customer Code"
           },
+          "document_ids": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "title": "Document Ids",
+            "type": "array"
+          },
+          "log_activity": {
+            "default": false,
+            "title": "Log Activity",
+            "type": "boolean"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "quote_proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailQuoteProposalAttachment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "subject": {
             "maxLength": 500,
             "minLength": 1,
             "title": "Subject",
             "type": "string"
           },
+          "template_key": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Key"
+          },
+          "to_email": {
+            "default": "",
+            "maxLength": 254,
+            "title": "To Email",
+            "type": "string"
+          },
+          "use_branded_html": {
+            "default": true,
+            "title": "Use Branded Html",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "subject"
+        ],
+        "title": "EmailExportEmlRequest",
+        "type": "object"
+      },
+      "EmailLogExternalRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "bcc_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Bcc Emails",
+            "type": "array"
+          },
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "cc_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cc Emails",
+            "type": "array"
+          },
+          "customer_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Code"
+          },
+          "delivery_method": {
+            "enum": [
+              "outlook_web",
+              "outlook_desktop",
+              "outlook_eml",
+              "mailto",
+              "copied"
+            ],
+            "title": "Delivery Method",
+            "type": "string"
+          },
+          "log_activity": {
+            "default": true,
+            "title": "Log Activity",
+            "type": "boolean"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "subject": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Subject",
+            "type": "string"
+          },
+          "template_key": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Key"
+          },
+          "to_email": {
+            "default": "",
+            "maxLength": 254,
+            "title": "To Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_method",
+          "subject"
+        ],
+        "title": "EmailLogExternalRequest",
+        "type": "object"
+      },
+      "EmailLogItemResponse": {
+        "properties": {
+          "activity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Id"
+          },
+          "attachments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "bcc_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Bcc Emails",
+            "type": "array"
+          },
+          "body_text": {
+            "title": "Body Text",
+            "type": "string"
+          },
+          "cc_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cc Emails",
+            "type": "array"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "customer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Code"
+          },
+          "delivery_method": {
+            "title": "Delivery Method",
+            "type": "string"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "template_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Key"
+          },
+          "to_email": {
+            "title": "To Email",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "id",
+          "delivery_method",
+          "status",
+          "to_email",
+          "subject",
+          "body_text"
+        ],
+        "title": "EmailLogItemResponse",
+        "type": "object"
+      },
+      "EmailLogListResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/EmailLogItemResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ],
+        "title": "EmailLogListResponse",
+        "type": "object"
+      },
+      "EmailMessageResponse": {
+        "properties": {
+          "activity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Id"
+          },
+          "email_log_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Log Id"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "EmailMessageResponse",
+        "type": "object"
+      },
+      "EmailQuoteProposalAttachment": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "home"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "quote_id": {
+            "minimum": 1.0,
+            "title": "Quote Id",
+            "type": "integer"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "saved_quote": {
+            "default": true,
+            "title": "Saved Quote",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "quote_id"
+        ],
+        "title": "EmailQuoteProposalAttachment",
+        "type": "object"
+      },
+      "EmailSendRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "bcc_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Bcc Emails",
+            "type": "array"
+          },
+          "body": {
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "cc_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cc Emails",
+            "type": "array"
+          },
+          "customer_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Code"
+          },
+          "document_ids": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "title": "Document Ids",
+            "type": "array"
+          },
+          "log_activity": {
+            "default": true,
+            "title": "Log Activity",
+            "type": "boolean"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "quote_proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailQuoteProposalAttachment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Subject",
+            "type": "string"
+          },
+          "template_key": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Key"
+          },
           "to_email": {
             "maxLength": 254,
             "minLength": 1,
             "title": "To Email",
             "type": "string"
+          },
+          "use_branded_html": {
+            "default": true,
+            "title": "Use Branded Html",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10273,12 +11018,77 @@
         "title": "EmailSendRequest",
         "type": "object"
       },
+      "EmailSignatureResponse": {
+        "properties": {
+          "broker_email": {
+            "title": "Broker Email",
+            "type": "string"
+          },
+          "broker_name": {
+            "title": "Broker Name",
+            "type": "string"
+          },
+          "default_signature": {
+            "title": "Default Signature",
+            "type": "string"
+          },
+          "is_custom": {
+            "title": "Is Custom",
+            "type": "boolean"
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signature",
+          "is_custom",
+          "default_signature",
+          "broker_name",
+          "broker_email"
+        ],
+        "title": "EmailSignatureResponse",
+        "type": "object"
+      },
+      "EmailSignatureUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "signature": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature"
+          }
+        },
+        "title": "EmailSignatureUpdateRequest",
+        "type": "object"
+      },
       "EmailTemplateCreateRequest": {
         "additionalProperties": false,
         "properties": {
           "body": {
             "default": "",
             "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "default": "general",
+            "enum": [
+              "general",
+              "renewal",
+              "quote_proposal",
+              "prospect_xdate",
+              "policy_servicing",
+              "cross_sell"
+            ],
+            "title": "Category",
             "type": "string"
           },
           "key": {
@@ -10350,6 +11160,18 @@
             ],
             "title": "Customer Code"
           },
+          "extra_context": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra Context"
+          },
           "policy_id": {
             "anyOf": [
               {
@@ -10361,6 +11183,11 @@
               }
             ],
             "title": "Policy Id"
+          },
+          "use_branded_html": {
+            "default": true,
+            "title": "Use Branded Html",
+            "type": "boolean"
           },
           "use_sample_data": {
             "default": true,
@@ -10377,9 +11204,21 @@
             "title": "Body",
             "type": "string"
           },
+          "html_body": {
+            "default": "",
+            "title": "Html Body",
+            "type": "string"
+          },
           "subject": {
             "title": "Subject",
             "type": "string"
+          },
+          "unresolved_variables": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unresolved Variables",
+            "type": "array"
           },
           "using_sample_data": {
             "title": "Using Sample Data",
@@ -10398,6 +11237,11 @@
         "properties": {
           "body": {
             "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "default": "general",
+            "title": "Category",
             "type": "string"
           },
           "created_at": {
@@ -10467,6 +11311,25 @@
               }
             ],
             "title": "Body"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "general",
+                  "renewal",
+                  "quote_proposal",
+                  "prospect_xdate",
+                  "policy_servicing",
+                  "cross_sell"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
           },
           "name": {
             "anyOf": [
@@ -35242,11 +36105,27 @@
             "name": "per_page",
             "required": false,
             "schema": {
-              "default": 25,
+              "default": 100,
               "maximum": 500,
               "minimum": 1,
               "title": "Per Page",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
             }
           }
         ],
@@ -35317,6 +36196,47 @@
         ]
       }
     },
+    "/api/email-templates/ai-assist": {
+      "post": {
+        "operationId": "email_ai_assist_route_api_email_templates_ai_assist_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAiAssistRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailAiAssistResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Email Ai Assist Route",
+        "tags": [
+          "email-templates"
+        ]
+      }
+    },
     "/api/email-templates/available-variables": {
       "get": {
         "operationId": "get_available_variables_route_api_email_templates_available_variables_get",
@@ -35333,6 +36253,228 @@
           }
         },
         "summary": "Get Available Variables Route",
+        "tags": [
+          "email-templates"
+        ]
+      }
+    },
+    "/api/email-templates/delivery-capabilities": {
+      "get": {
+        "operationId": "get_delivery_capabilities_route_api_email_templates_delivery_capabilities_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailDeliveryCapabilitiesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Delivery Capabilities Route",
+        "tags": [
+          "email-templates"
+        ]
+      }
+    },
+    "/api/email-templates/export-eml": {
+      "post": {
+        "operationId": "export_eml_draft_route_api_email_templates_export_eml_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailExportEmlRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Export Eml Draft Route Api Email Templates Export Eml Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Eml Draft Route",
+        "tags": [
+          "email-templates"
+        ]
+      }
+    },
+    "/api/email-templates/history": {
+      "get": {
+        "operationId": "list_email_history_route_api_email_templates_history_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "customer_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "policy_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Policy Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailLogListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Email History Route",
+        "tags": [
+          "email-templates"
+        ]
+      }
+    },
+    "/api/email-templates/log-external": {
+      "post": {
+        "operationId": "log_external_email_route_api_email_templates_log_external_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailLogExternalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailMessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Log External Email Route",
+        "tags": [
+          "email-templates"
+        ]
+      }
+    },
+    "/api/email-templates/render-ad-hoc": {
+      "post": {
+        "operationId": "render_ad_hoc_email_route_api_email_templates_render_ad_hoc_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAdHocRenderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailTemplatePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Render Ad Hoc Email Route",
         "tags": [
           "email-templates"
         ]
@@ -35374,6 +36516,66 @@
           }
         },
         "summary": "Send Email Route",
+        "tags": [
+          "email-templates"
+        ]
+      }
+    },
+    "/api/email-templates/signature": {
+      "get": {
+        "operationId": "get_email_signature_route_api_email_templates_signature_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSignatureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Email Signature Route",
+        "tags": [
+          "email-templates"
+        ]
+      },
+      "put": {
+        "operationId": "update_email_signature_route_api_email_templates_signature_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSignatureUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSignatureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Email Signature Route",
         "tags": [
           "email-templates"
         ]

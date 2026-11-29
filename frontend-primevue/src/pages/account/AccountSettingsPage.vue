@@ -19,8 +19,10 @@ import TabPanel from "primevue/tabpanel";
 import TabPanels from "primevue/tabpanels";
 import Tabs from "primevue/tabs";
 import Tag from "primevue/tag";
+import Textarea from "primevue/textarea";
 
 import { api } from "@/services/api";
+import { emailTemplatesApi, type EmailSignatureData } from "@/services/emailTemplatesApi";
 import iamApi, { type IamUser, type UserSession } from "@/services/iamApi";
 import { googleAuthApi, type GoogleSignInStatus } from "@/services/googleAuthApi";
 import {
@@ -723,8 +725,91 @@ const disconnectGemini = async () => {
   }
 };
 
+// ─── Email Signature state ────────────────────────────────────────────────────
+
+const signatureData = ref<EmailSignatureData | null>(null);
+const signatureLoading = ref(false);
+const editingSignature = ref(false);
+const savingSignature = ref(false);
+const signatureDraft = ref("");
+
+const loadEmailSignature = async () => {
+  signatureLoading.value = true;
+  try {
+    const res = await emailTemplatesApi.getSignature();
+    signatureData.value = res.data;
+    signatureDraft.value = res.data.signature;
+  } catch {
+    // Non-fatal
+  } finally {
+    signatureLoading.value = false;
+  }
+};
+
+const startEditSignature = () => {
+  signatureDraft.value = signatureData.value?.signature ?? "";
+  editingSignature.value = true;
+};
+
+const cancelEditSignature = () => {
+  signatureDraft.value = signatureData.value?.signature ?? "";
+  editingSignature.value = false;
+};
+
+const saveEmailSignature = async () => {
+  savingSignature.value = true;
+  try {
+    const res = await emailTemplatesApi.updateSignature(signatureDraft.value.trim() || null);
+    signatureData.value = res.data;
+    signatureDraft.value = res.data.signature;
+    editingSignature.value = false;
+    toast.add({
+      severity: "success",
+      summary: "Email signature saved",
+      detail: "Templates using {broker_signature} will now include your signature.",
+      life: 3000,
+    });
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Save failed",
+      detail: e.response?.data?.error ?? e.message ?? "Could not update email signature.",
+      life: 4500,
+    });
+  } finally {
+    savingSignature.value = false;
+  }
+};
+
+const resetEmailSignature = async () => {
+  savingSignature.value = true;
+  try {
+    const res = await emailTemplatesApi.updateSignature(null);
+    signatureData.value = res.data;
+    signatureDraft.value = res.data.signature;
+    editingSignature.value = false;
+    toast.add({
+      severity: "info",
+      summary: "Default signature restored",
+      detail: "Using your auto-generated brokerage signature.",
+      life: 3000,
+    });
+  } catch {
+    toast.add({
+      severity: "error",
+      summary: "Reset failed",
+      detail: "Could not reset email signature.",
+      life: 4000,
+    });
+  } finally {
+    savingSignature.value = false;
+  }
+};
+
 onMounted(() => {
   loadProfile();
+  loadEmailSignature();
   loadMySessions();
   loadGoogleStatus();
   loadSignInStatus();
@@ -966,6 +1051,88 @@ onMounted(() => {
                         :allow-empty="false"
                       />
                     </div>
+                  </template>
+                </div>
+              </section>
+
+              <!-- Personal Email Signature Panel (Self-Service) -->
+              <section class="im-panel overflow-hidden">
+                <div class="im-panel-header">
+                  <div class="flex items-center gap-2">
+                    <i class="pi pi-envelope text-xs text-surface-500" />
+                    <h3
+                      class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Email Signature
+                    </h3>
+                    <Tag
+                      :value="signatureData?.is_custom ? 'Custom' : 'Auto-Generated'"
+                      :severity="signatureData?.is_custom ? 'info' : 'secondary'"
+                    />
+                  </div>
+                  <div v-if="!editingSignature">
+                    <Button
+                      label="Edit Signature"
+                      icon="pi pi-pencil"
+                      severity="secondary"
+                      outlined
+                      size="small"
+                      @click="startEditSignature"
+                    />
+                  </div>
+                  <div v-else class="flex items-center gap-2">
+                    <Button
+                      v-if="signatureData?.is_custom"
+                      label="Use Default"
+                      severity="secondary"
+                      text
+                      size="small"
+                      :disabled="savingSignature"
+                      @click="resetEmailSignature"
+                    />
+                    <Button
+                      label="Cancel"
+                      severity="secondary"
+                      outlined
+                      size="small"
+                      :disabled="savingSignature"
+                      @click="cancelEditSignature"
+                    />
+                    <Button
+                      label="Save"
+                      icon="pi pi-check"
+                      size="small"
+                      :loading="savingSignature"
+                      @click="saveEmailSignature"
+                    />
+                  </div>
+                </div>
+
+                <div class="p-4">
+                  <div v-if="signatureLoading">
+                    <Skeleton height="72px" border-radius="2px" />
+                  </div>
+                  <template v-else-if="!editingSignature">
+                    <pre
+                      class="m-0 rounded-[2px] border border-surface-200 bg-surface-50 p-3.5 text-sm text-surface-800 whitespace-pre-wrap font-sans leading-relaxed"
+                    >{{ signatureData?.signature || "No signature configured yet." }}</pre>
+                    <p class="m-0 mt-2.5 text-xs text-surface-500">
+                      Automatically inserted wherever email templates include
+                      <code>{broker_signature}</code> and in exported Outlook <code>.eml</code>
+                      drafts.
+                    </p>
+                  </template>
+                  <template v-else>
+                    <Textarea
+                      v-model="signatureDraft"
+                      rows="5"
+                      class="w-full text-sm leading-relaxed"
+                      placeholder="Your Name&#10;RIBO Licensed Insurance Broker&#10;Brokerage Name&#10;(555) 123-4567 | you@brokerage.ca"
+                      auto-resize
+                    />
+                    <p class="m-0 mt-2 text-xs text-surface-500">
+                      Leave blank and save to revert to your auto-generated brokerage signature.
+                    </p>
                   </template>
                 </div>
               </section>

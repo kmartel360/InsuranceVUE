@@ -2207,6 +2207,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/email-templates/ai-assist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email Ai Assist Route */
+        post: operations["email_ai_assist_route_api_email_templates_ai_assist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/email-templates/available-variables": {
         parameters: {
             query?: never;
@@ -2224,6 +2241,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/email-templates/delivery-capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Delivery Capabilities Route */
+        get: operations["get_delivery_capabilities_route_api_email_templates_delivery_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email-templates/export-eml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export Eml Draft Route */
+        post: operations["export_eml_draft_route_api_email_templates_export_eml_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email-templates/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Email History Route */
+        get: operations["list_email_history_route_api_email_templates_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email-templates/log-external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log External Email Route */
+        post: operations["log_external_email_route_api_email_templates_log_external_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email-templates/render-ad-hoc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Render Ad Hoc Email Route */
+        post: operations["render_ad_hoc_email_route_api_email_templates_render_ad_hoc_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/email-templates/send": {
         parameters: {
             query?: never;
@@ -2235,6 +2337,24 @@ export interface paths {
         put?: never;
         /** Send Email Route */
         post: operations["send_email_route_api_email_templates_send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email-templates/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Email Signature Route */
+        get: operations["get_email_signature_route_api_email_templates_signature_get"];
+        /** Update Email Signature Route */
+        put: operations["update_email_signature_route_api_email_templates_signature_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7537,6 +7657,113 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** EmailAdHocRenderRequest */
+        EmailAdHocRenderRequest: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /** Customer Code */
+            customer_code?: string | null;
+            /** Extra Context */
+            extra_context?: {
+                [key: string]: unknown;
+            } | null;
+            /** Policy Id */
+            policy_id?: number | null;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /**
+             * Use Branded Html
+             * @default true
+             */
+            use_branded_html: boolean;
+            /**
+             * Use Sample Data
+             * @default false
+             */
+            use_sample_data: boolean;
+        };
+        /** EmailAiAssistRequest */
+        EmailAiAssistRequest: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Category
+             * @default general
+             * @enum {string}
+             */
+            category: "general" | "renewal" | "quote_proposal" | "prospect_xdate" | "policy_servicing" | "cross_sell";
+            /** Customer Code */
+            customer_code?: string | null;
+            /**
+             * Instruction
+             * @default
+             */
+            instruction: string;
+            /**
+             * Mode
+             * @default polish
+             * @enum {string}
+             */
+            mode: "draft" | "polish" | "shorten" | "friendlier" | "template";
+            /** Policy Id */
+            policy_id?: number | null;
+            /**
+             * Preserve Variables
+             * @default false
+             */
+            preserve_variables: boolean;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /**
+             * Tone
+             * @default professional
+             * @enum {string}
+             */
+            tone: "professional" | "warm" | "concise" | "urgent";
+        };
+        /** EmailAiAssistResponse */
+        EmailAiAssistResponse: {
+            /** Body */
+            body: string;
+            /** Subject */
+            subject: string;
+        };
+        /** EmailCategoryOption */
+        EmailCategoryOption: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** EmailDeliveryCapabilitiesResponse */
+        EmailDeliveryCapabilitiesResponse: {
+            /** Broker Email */
+            broker_email: string;
+            /** Broker Name */
+            broker_name: string;
+            /** Brokerage Name */
+            brokerage_name: string;
+            /** Categories */
+            categories: components["schemas"]["EmailCategoryOption"][];
+            /** Gemini Connected */
+            gemini_connected: boolean;
+            /** Has Custom Signature */
+            has_custom_signature: boolean;
+            /** Smtp Configured */
+            smtp_configured: boolean;
+        };
         /** EmailEntry */
         EmailEntry: {
             /** Email */
@@ -7544,21 +7771,201 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** EmailExportEmlRequest */
+        EmailExportEmlRequest: {
+            /** Bcc Emails */
+            bcc_emails?: string[];
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /** Cc Emails */
+            cc_emails?: string[];
+            /** Customer Code */
+            customer_code?: string | null;
+            /** Document Ids */
+            document_ids?: number[];
+            /**
+             * Log Activity
+             * @default false
+             */
+            log_activity: boolean;
+            /** Policy Id */
+            policy_id?: number | null;
+            quote_proposal?: components["schemas"]["EmailQuoteProposalAttachment"] | null;
+            /** Subject */
+            subject: string;
+            /** Template Key */
+            template_key?: string | null;
+            /**
+             * To Email
+             * @default
+             */
+            to_email: string;
+            /**
+             * Use Branded Html
+             * @default true
+             */
+            use_branded_html: boolean;
+        };
+        /** EmailLogExternalRequest */
+        EmailLogExternalRequest: {
+            /** Attachments */
+            attachments?: {
+                [key: string]: unknown;
+            }[];
+            /** Bcc Emails */
+            bcc_emails?: string[];
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /** Cc Emails */
+            cc_emails?: string[];
+            /** Customer Code */
+            customer_code?: string | null;
+            /**
+             * Delivery Method
+             * @enum {string}
+             */
+            delivery_method: "outlook_web" | "outlook_desktop" | "outlook_eml" | "mailto" | "copied";
+            /**
+             * Log Activity
+             * @default true
+             */
+            log_activity: boolean;
+            /** Policy Id */
+            policy_id?: number | null;
+            /** Subject */
+            subject: string;
+            /** Template Key */
+            template_key?: string | null;
+            /**
+             * To Email
+             * @default
+             */
+            to_email: string;
+        };
+        /** EmailLogItemResponse */
+        EmailLogItemResponse: {
+            /** Activity Id */
+            activity_id?: number | null;
+            /** Attachments */
+            attachments?: {
+                [key: string]: unknown;
+            }[];
+            /** Bcc Emails */
+            bcc_emails?: string[];
+            /** Body Text */
+            body_text: string;
+            /** Cc Emails */
+            cc_emails?: string[];
+            /** Created At */
+            created_at?: string | null;
+            /** Customer Code */
+            customer_code?: string | null;
+            /** Delivery Method */
+            delivery_method: string;
+            /** Error Message */
+            error_message?: string | null;
+            /** Id */
+            id: number;
+            /** Policy Id */
+            policy_id?: number | null;
+            /** Status */
+            status: string;
+            /** Subject */
+            subject: string;
+            /** Template Key */
+            template_key?: string | null;
+            /** To Email */
+            to_email: string;
+            /** User Id */
+            user_id?: number | null;
+        };
+        /** EmailLogListResponse */
+        EmailLogListResponse: {
+            /** Data */
+            data: components["schemas"]["EmailLogItemResponse"][];
+            /** Total */
+            total: number;
+        };
         /** EmailMessageResponse */
         EmailMessageResponse: {
+            /** Activity Id */
+            activity_id?: number | null;
+            /** Email Log Id */
+            email_log_id?: number | null;
             /** Message */
             message: string;
         };
+        /** EmailQuoteProposalAttachment */
+        EmailQuoteProposalAttachment: {
+            /** Kind */
+            kind?: ("auto" | "home") | null;
+            /** Quote Id */
+            quote_id: number;
+            /** Revision Id */
+            revision_id?: number | null;
+            /**
+             * Saved Quote
+             * @default true
+             */
+            saved_quote: boolean;
+            /** Version */
+            version?: number | null;
+        };
         /** EmailSendRequest */
         EmailSendRequest: {
+            /** Bcc Emails */
+            bcc_emails?: string[];
             /** Body */
             body: string;
+            /** Cc Emails */
+            cc_emails?: string[];
             /** Customer Code */
             customer_code?: string | null;
+            /** Document Ids */
+            document_ids?: number[];
+            /**
+             * Log Activity
+             * @default true
+             */
+            log_activity: boolean;
+            /** Policy Id */
+            policy_id?: number | null;
+            quote_proposal?: components["schemas"]["EmailQuoteProposalAttachment"] | null;
             /** Subject */
             subject: string;
+            /** Template Key */
+            template_key?: string | null;
             /** To Email */
             to_email: string;
+            /**
+             * Use Branded Html
+             * @default true
+             */
+            use_branded_html: boolean;
+        };
+        /** EmailSignatureResponse */
+        EmailSignatureResponse: {
+            /** Broker Email */
+            broker_email: string;
+            /** Broker Name */
+            broker_name: string;
+            /** Default Signature */
+            default_signature: string;
+            /** Is Custom */
+            is_custom: boolean;
+            /** Signature */
+            signature: string;
+        };
+        /** EmailSignatureUpdateRequest */
+        EmailSignatureUpdateRequest: {
+            /** Signature */
+            signature?: string | null;
         };
         /** EmailTemplateCreateRequest */
         EmailTemplateCreateRequest: {
@@ -7567,6 +7974,12 @@ export interface components {
              * @default
              */
             body: string;
+            /**
+             * Category
+             * @default general
+             * @enum {string}
+             */
+            category: "general" | "renewal" | "quote_proposal" | "prospect_xdate" | "policy_servicing" | "cross_sell";
             /** Key */
             key: string;
             /** Name */
@@ -7592,8 +8005,17 @@ export interface components {
         EmailTemplatePreviewRequest: {
             /** Customer Code */
             customer_code?: string | null;
+            /** Extra Context */
+            extra_context?: {
+                [key: string]: unknown;
+            } | null;
             /** Policy Id */
             policy_id?: number | null;
+            /**
+             * Use Branded Html
+             * @default true
+             */
+            use_branded_html: boolean;
             /**
              * Use Sample Data
              * @default true
@@ -7604,8 +8026,15 @@ export interface components {
         EmailTemplatePreviewResponse: {
             /** Body */
             body: string;
+            /**
+             * Html Body
+             * @default
+             */
+            html_body: string;
             /** Subject */
             subject: string;
+            /** Unresolved Variables */
+            unresolved_variables?: string[];
             /** Using Sample Data */
             using_sample_data: boolean;
         };
@@ -7613,6 +8042,11 @@ export interface components {
         EmailTemplateResponse: {
             /** Body */
             body: string;
+            /**
+             * Category
+             * @default general
+             */
+            category: string;
             /** Created At */
             created_at?: string | null;
             /** Id */
@@ -7635,6 +8069,8 @@ export interface components {
         EmailTemplateUpdateRequest: {
             /** Body */
             body?: string | null;
+            /** Category */
+            category?: ("general" | "renewal" | "quote_proposal" | "prospect_xdate" | "policy_servicing" | "cross_sell") | null;
             /** Name */
             name?: string | null;
             /** Subject */
@@ -17901,6 +18337,7 @@ export interface operations {
             query?: {
                 page?: number;
                 per_page?: number;
+                category?: string | null;
             };
             header?: never;
             path?: never;
@@ -17961,6 +18398,39 @@ export interface operations {
             };
         };
     };
+    email_ai_assist_route_api_email_templates_ai_assist_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailAiAssistRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAiAssistResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_available_variables_route_api_email_templates_available_variables_get: {
         parameters: {
             query?: never;
@@ -17977,6 +18447,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailableVariablesEnvelope"];
+                };
+            };
+        };
+    };
+    get_delivery_capabilities_route_api_email_templates_delivery_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDeliveryCapabilitiesResponse"];
+                };
+            };
+        };
+    };
+    export_eml_draft_route_api_email_templates_export_eml_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailExportEmlRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_email_history_route_api_email_templates_history_get: {
+        parameters: {
+            query?: {
+                customer_code?: string | null;
+                policy_id?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailLogListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_external_email_route_api_email_templates_log_external_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailLogExternalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailMessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    render_ad_hoc_email_route_api_email_templates_render_ad_hoc_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailAdHocRenderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplatePreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -18001,6 +18623,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmailMessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_email_signature_route_api_email_templates_signature_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSignatureResponse"];
+                };
+            };
+        };
+    };
+    update_email_signature_route_api_email_templates_signature_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSignatureUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSignatureResponse"];
                 };
             };
             /** @description Validation Error */

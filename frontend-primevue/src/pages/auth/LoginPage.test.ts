@@ -21,8 +21,9 @@ vi.mock("@/composables/useCapacitor", () => ({
   isNative: false,
   isBiometricsAvailable: vi.fn().mockResolvedValue(false),
   authenticateWithBiometrics: vi.fn(),
-  saveBiometricCredentials: vi.fn(),
-  loadBiometricCredentials: vi.fn().mockReturnValue(null),
+  isBiometricUnlockEnabled: vi.fn().mockReturnValue(false),
+  enableBiometricUnlock: vi.fn(),
+  disableBiometricUnlock: vi.fn(),
   hapticSuccess: vi.fn(),
   hapticError: vi.fn(),
 }));

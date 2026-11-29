@@ -17,6 +17,7 @@ const emit = defineEmits<{
   (e: "edit-member", member: AccountMember): void;
   (e: "edit-link", member: AccountMember): void;
   (e: "add-member"): void;
+  (e: "email-member", email: string): void;
 }>();
 
 const confirm = useConfirm();
@@ -244,12 +245,14 @@ defineExpose({ accountMembers, loadMembers });
 
           <div v-if="m.emails?.length" class="flex items-center gap-1.5 min-w-0">
             <i class="pi pi-envelope text-xs text-surface-400 shrink-0" />
-            <a
-              :href="'mailto:' + m.emails[0]!.email"
-              class="text-xs text-primary hover:underline truncate"
+            <button
+              type="button"
+              class="border-none bg-transparent p-0 text-left text-xs text-primary hover:underline truncate cursor-pointer"
+              title="Compose email"
+              @click="emit('email-member', m.emails[0]!.email)"
             >
               {{ m.emails[0]!.email }}
-            </a>
+            </button>
             <button
               type="button"
               class="ml-auto border-none bg-transparent p-0.5 text-surface-400 hover:text-surface-700 cursor-pointer"
@@ -303,12 +306,14 @@ defineExpose({ accountMembers, loadMembers });
               class="flex items-center justify-between gap-2 min-w-0"
             >
               <span class="text-surface-500 capitalize shrink-0">{{ em.type || "Alt Email" }}</span>
-              <a
-                :href="'mailto:' + em.email"
-                class="truncate text-primary hover:underline"
+              <button
+                type="button"
+                class="border-none bg-transparent p-0 text-right truncate text-xs text-primary hover:underline cursor-pointer"
+                title="Compose email"
+                @click="emit('email-member', em.email)"
               >
                 {{ em.email }}
-              </a>
+              </button>
             </div>
           </template>
 

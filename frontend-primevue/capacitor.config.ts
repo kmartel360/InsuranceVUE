@@ -1,41 +1,38 @@
 import type { CapacitorConfig } from "@capacitor/cli";
+import { KeyboardResize } from "@capacitor/keyboard";
+
+const isDebug = process.env.CAP_DEBUG === "true";
 
 const config: CapacitorConfig = {
   appId: "com.insurancemanager.app",
-  appName: "Insurance Manager",
+  appName: "InsureManager",
   webDir: "dist",
   server: {
-    // During live-reload development point to your dev server
-    // Remove or comment out for production builds
-    // url: 'http://192.168.x.x:5174',
+    androidScheme: "https",
+    // For live-reload against a local dev server, uncomment and set your LAN IP:
+    // url: "http://192.168.x.x:5174",
     // cleartext: true,
   },
   android: {
-    buildOptions: {
-      keystorePath: undefined,
-      keystorePassword: undefined,
-      keystoreAlias: undefined,
-      keystoreAliasPassword: undefined,
-    },
-    // Allow mixed content for dev; production uses HTTPS only
     allowMixedContent: false,
     captureInput: true,
-    webContentsDebuggingEnabled: true, // flip to false for release
+    webContentsDebuggingEnabled: isDebug,
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 0, // we call hide() manually from main.ts
+      launchShowDuration: 0,
       launchAutoHide: false,
-      backgroundColor: "#ffffff",
+      backgroundColor: "#1b2430",
       showSpinner: false,
-      androidSpinnerStyle: "small",
-      iosSpinnerStyle: "small",
-      spinnerColor: "#6366f1",
     },
     StatusBar: {
-      style: "DEFAULT",
+      style: "LIGHT",
       backgroundColor: "#ffffff",
       overlaysWebView: false,
+    },
+    Keyboard: {
+      resize: KeyboardResize.Body,
+      resizeOnFullScreen: true,
     },
   },
 };

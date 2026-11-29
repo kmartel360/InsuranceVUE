@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Insurance Manager</string>
-    <string name="title_activity_main">Insurance Manager</string>
+    <string name="app_name">InsureManager</string>
+    <string name="title_activity_main">InsureManager</string>
     <string name="package_name">com.insurancemanager.app</string>
     <string name="custom_url_scheme">com.insurancemanager.app</string>
 </resources>

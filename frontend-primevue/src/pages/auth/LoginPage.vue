@@ -126,8 +126,9 @@ import {
   isNative,
   isBiometricsAvailable,
   authenticateWithBiometrics,
-  saveBiometricCredentials,
-  loadBiometricCredentials,
+  isBiometricUnlockEnabled,
+  enableBiometricUnlock,
+  disableBiometricUnlock,
   hapticSuccess,
   hapticError,
 } from "@/composables/useCapacitor";
@@ -195,7 +196,7 @@ onMounted(async () => {
   // Check biometry availability silently — never auto-prompt, never block the form
   try {
     biometricsAvailable.value = await isBiometricsAvailable();
-    hasSavedCredentials.value = !!loadBiometricCredentials();
+    hasSavedCredentials.value = isBiometricUnlockEnabled();
   } catch {
     // Plugin unavailable or error — biometrics simply stay disabled
   }
@@ -233,15 +234,15 @@ async function handleLogin() {
     await auth.login(form.email.trim(), form.password, rememberMe.value);
     persistRememberPreference(form.email, rememberMe.value);
 
-    // On native: save credentials for biometric login and notify user the first time
+    // On native: opt into refresh-token-backed biometric unlock (never stores plaintext password)
     if (isNative) {
-      const isFirstTime = !loadBiometricCredentials();
-      saveBiometricCredentials(form.email, form.password);
+      const isFirstTime = !isBiometricUnlockEnabled();
+      enableBiometricUnlock();
       if (biometricsAvailable.value && isFirstTime) {
         toast.add({
           severity: "success",
-          summary: "Biometric login enabled",
-          detail: "Next time you can sign in with fingerprint or face unlock.",
+          summary: "Biometric unlock enabled",
+          detail: "Next time you can unlock your session with fingerprint or face unlock.",
           life: 4000,
         });
       }
@@ -275,24 +276,33 @@ async function handleBiometricLogin() {
   biometricLoading.value = true;
   loginError.value = "";
   try {
-    const ok = await authenticateWithBiometrics("Sign in to InsureManager");
+    const ok = await authenticateWithBiometrics("Unlock InsureManager");
     if (!ok) {
       // User cancelled — not an error, just dismiss silently
       return;
     }
-    const creds = loadBiometricCredentials();
-    if (!creds) {
-      loginError.value = "Please sign in with your password first to enable biometric login.";
+    if (!isBiometricUnlockEnabled()) {
+      hasSavedCredentials.value = false;
+      loginError.value = "Please sign in with your password to enable biometric unlock.";
       return;
     }
-    await auth.login(creds.email, creds.password);
+    await auth.refreshAccessToken();
+    auth._initPromise = null;
+    await auth.init();
+    if (!auth.isAuthenticated) {
+      disableBiometricUnlock();
+      hasSavedCredentials.value = false;
+      loginError.value = "Session expired — please sign in with your password.";
+      return;
+    }
     await hapticSuccess();
     await router.push(safeRedirect(route.query.redirect));
   } catch (err: any) {
     await hapticError();
-    // Only show error for actual auth failures, not user cancellations
+    disableBiometricUnlock();
+    hasSavedCredentials.value = false;
     const message = err?.response?.data?.error ?? err?.response?.data?.message;
-    if (message) loginError.value = message;
+    loginError.value = message ?? "Session expired — please sign in with your password.";
   } finally {
     biometricLoading.value = false;
   }

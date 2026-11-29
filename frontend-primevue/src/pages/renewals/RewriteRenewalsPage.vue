@@ -505,7 +505,7 @@
             </template>
           </Column>
 
-          <Column header="Actions" style="width: 11.5rem">
+          <Column header="Actions" style="width: 13.5rem">
             <template #body="{ data }: { data: RewriteRenewalTerm }">
               <div class="flex items-center justify-end gap-1">
                 <Button
@@ -516,6 +516,16 @@
                   :loading="loadingRenewalId === data.id"
                   :disabled="loadingRenewalId !== null"
                   @click="openRenewalDialog(data)"
+                />
+                <Button
+                  icon="pi pi-envelope"
+                  size="small"
+                  severity="secondary"
+                  text
+                  class="h-7! w-7!"
+                  aria-label="Email renewal reminder"
+                  v-tooltip.top="'Email renewal reminder'"
+                  @click="openRenewalEmail(data)"
                 />
                 <Button
                   icon="pi pi-ban"
@@ -554,6 +564,19 @@
       @saved="onRenewalSaved"
       @close="closeRenewalDialog"
     />
+
+    <EmailComposerDialog
+      v-if="showRenewalEmailDialog && emailRenewalTerm"
+      v-model:visible="showRenewalEmailDialog"
+      :customer-code="emailRenewalTerm.customer_code"
+      :client-name="emailRenewalTerm.client_name || emailRenewalTerm.customer_code"
+      :initial-to="emailRenewalTo"
+      :policy-id="emailRenewalTerm.id"
+      default-category="renewal"
+      initial-template-key="renewal"
+      :header-title="`Email Renewal — ${emailRenewalTerm.client_name || emailRenewalTerm.customer_code}`"
+      @sent="onRenewalEmailSent"
+    />
   </div>
 </template>
 
@@ -569,7 +592,9 @@ import InputIcon from "primevue/inputicon";
 import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Skeleton from "primevue/skeleton";
+import EmailComposerDialog from "@/components/email/EmailComposerDialog.vue";
 import RewritePolicyActionDialog from "@/modules/policy-rewrite/components/RewritePolicyActionDialog.vue";
+import { accountsApi } from "@/services/accountsApi";
 import { rewritePolicyRoute } from "@/modules/policy-rewrite/services/navigation";
 import { canRenewPolicy, canWritePolicy } from "@/modules/policy-rewrite/services/renewalEligibility";
 import {
@@ -1000,6 +1025,29 @@ async function openRenewalDialog(term: RewriteRenewalTerm) {
     });
   } finally {
     loadingRenewalId.value = null;
+  }
+}
+
+const showRenewalEmailDialog = ref(false);
+const emailRenewalTerm = ref<RewriteRenewalTerm | null>(null);
+const emailRenewalTo = ref("");
+
+async function openRenewalEmail(term: RewriteRenewalTerm) {
+  emailRenewalTerm.value = term;
+  emailRenewalTo.value = "";
+  try {
+    const account = await accountsApi.get(term.customer_code);
+    emailRenewalTo.value = account.primary_email ?? account.emails?.[0]?.email ?? "";
+  } catch {
+    // Non-fatal — broker can enter recipient manually
+  }
+  showRenewalEmailDialog.value = true;
+}
+
+async function onRenewalEmailSent() {
+  const term = emailRenewalTerm.value;
+  if (term && term.renewal_status === "pending") {
+    await updateStatus(term, "contacted");
   }
 }
 

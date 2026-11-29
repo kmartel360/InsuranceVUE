@@ -102,9 +102,14 @@
           v-model:visible="showEmailDialog"
           :customer-code="customerCode"
           :client-name="client.name"
-          :client-email="clientPrimaryEmail"
+          :client-email="emailTarget || clientPrimaryEmail"
+          :recipient-suggestions="emailRecipientSuggestions"
           :document="emailDoc"
-          @hide="emailDoc = null"
+          @sent="onEmailSent"
+          @hide="
+            emailDoc = null;
+            emailTarget = null;
+          "
         />
 
         <!-- Change Customer Code dialog -->
@@ -356,6 +361,34 @@ const relationshipTypes = ref<MemberRelationshipType[]>([]);
 const relationshipTypesError = ref<string | null>(null);
 const showEmailDialog = ref(false);
 const emailDoc = ref<{ id: number; filename: string } | null>(null);
+const emailTarget = ref<string | null>(null);
+
+const emailRecipientSuggestions = computed(() => {
+  const list: Array<{ label: string; email: string }> = [];
+  const seen = new Set<string>();
+  const add = (label: string, email?: string | null) => {
+    const cleaned = (email || "").trim();
+    if (!cleaned || seen.has(cleaned.toLowerCase())) return;
+    seen.add(cleaned.toLowerCase());
+    list.push({ label, email: cleaned });
+  };
+  if (client.value?.primary_email) {
+    add(client.value.name || "Primary", client.value.primary_email);
+  }
+  for (const em of client.value?.emails ?? []) {
+    add(client.value?.name || em.type || "Account", em.email);
+  }
+  for (const m of accountMembers.value) {
+    const mName =
+      m.member_type === "entity"
+        ? (m.company_name ?? "Entity")
+        : [m.first_name, m.last_name].filter(Boolean).join(" ") || "Contact";
+    for (const em of m.emails ?? []) {
+      add(mName, em.email);
+    }
+  }
+  return list;
+});
 const showChangeCodeDialog = ref(false);
 const changeCodeLoading = ref(false);
 const newCode = ref("");
@@ -569,14 +602,22 @@ function onQuotesReload(switchTo?: string) {
   load();
 }
 
-function sendEmail() {
+function sendEmail(targetEmail?: string) {
   emailDoc.value = null;
+  emailTarget.value = typeof targetEmail === "string" && targetEmail.trim() ? targetEmail.trim() : null;
   showEmailDialog.value = true;
 }
 
 function onDocumentSendEmail(doc: { id: number; filename: string }) {
   emailDoc.value = doc;
+  emailTarget.value = null;
   showEmailDialog.value = true;
+}
+
+function onEmailSent() {
+  emailDoc.value = null;
+  emailTarget.value = null;
+  detailRef.value?.refreshActivities?.();
 }
 
 function openChangeCodeDialog() {

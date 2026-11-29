@@ -51,7 +51,7 @@ const emit = defineEmits<{
   (e: "update:activeTab", tab: string): void;
   (e: "back"): void;
   (e: "edit-account"): void;
-  (e: "send-email"): void;
+  (e: "send-email", email?: string): void;
   (e: "open-change-code"): void;
   (e: "add-member"): void;
   (e: "edit-member", member: AccountMember): void;
@@ -442,6 +442,10 @@ defineExpose({
   accountMembers,
   loadMembers: () => membersRailRef.value?.loadMembers?.(),
   openUploadDocument: () => documentsTabRef.value?.openUpload?.(),
+  refreshActivities: () => {
+    void loadOpenActivities();
+    activitiesTabRef.value?.load?.();
+  },
 });
 </script>
 
@@ -898,6 +902,7 @@ defineExpose({
             @add-member="emit('add-member')"
             @edit-member="emit('edit-member', $event)"
             @edit-link="emit('edit-link', $event)"
+            @email-member="emit('send-email', $event)"
             @client-changed="emit('client-changed')"
           />
         </div>
