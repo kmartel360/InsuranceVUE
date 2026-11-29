@@ -113,11 +113,14 @@
                 :key="i"
                 class="m-0 mt-0.5 text-sm text-surface-900"
               >
-                <a
-                  :href="'mailto:' + e.email"
-                  class="text-surface-900 no-underline hover:text-primary hover:underline"
-                  >{{ e.email }}</a
+                <button
+                  type="button"
+                  class="border-none bg-transparent p-0 text-left text-sm text-surface-900 hover:text-primary hover:underline cursor-pointer"
+                  title="Compose email"
+                  @click="openMemberEmail(e.email)"
                 >
+                  {{ e.email }}
+                </button>
                 <span class="ml-1 capitalize text-surface-400">({{ e.type }})</span>
               </p>
             </div>
@@ -469,6 +472,15 @@
           </Column>
         </DataTable>
       </section>
+
+      <EmailComposerDialog
+        v-if="showMemberEmailDialog"
+        v-model:visible="showMemberEmailDialog"
+        :customer-code="memberPrimaryCustomerCode"
+        :client-name="displayName"
+        :initial-to="memberEmailTarget"
+        :recipient-suggestions="memberEmailSuggestions"
+      />
     </template>
   </div>
 </template>
@@ -483,6 +495,7 @@ import Button from "primevue/button";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Dialog from "primevue/dialog";
+import EmailComposerDialog from "@/components/email/EmailComposerDialog.vue";
 import Avatar from "primevue/avatar";
 import InputText from "primevue/inputtext";
 import ProgressSpinner from "primevue/progressspinner";
@@ -525,6 +538,25 @@ const displayName = computed(() => {
   const parts = [member.value.first_name, member.value.last_name].filter(Boolean);
   return parts.join(" ") || "(unnamed)";
 });
+
+const showMemberEmailDialog = ref(false);
+const memberEmailTarget = ref("");
+
+const memberPrimaryCustomerCode = computed(() => {
+  const activeAccounts = (member.value?.accounts ?? []).filter((a) => !a.end_date);
+  return activeAccounts[0]?.customer_code ?? member.value?.accounts?.[0]?.customer_code ?? null;
+});
+
+const memberEmailSuggestions = computed(() =>
+  (member.value?.emails ?? [])
+    .filter((e) => Boolean(e.email))
+    .map((e) => ({ label: displayName.value || e.type || "Email", email: e.email })),
+);
+
+function openMemberEmail(email: string) {
+  memberEmailTarget.value = email;
+  showMemberEmailDialog.value = true;
+}
 
 function confirmDeleteMember() {
   if (!member.value) return;

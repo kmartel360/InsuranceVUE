@@ -391,19 +391,21 @@
         <div class="flex flex-wrap items-center justify-end gap-1.5">
           <Button label="Cancel" severity="secondary" text size="small" @click="visible = false" />
           <Button
-            label="Copy"
+            label="Copy Formatted"
             icon="pi pi-copy"
             severity="secondary"
             outlined
             size="small"
+            :loading="copyingFormatted"
             :disabled="!form.subject.trim() && !form.body.trim()"
+            v-tooltip.top="'Copies branded HTML + plain text for pasting into Outlook Web or New Outlook'"
             @click="copyDraft"
           />
           <Button
             label="Outlook Web"
             icon="pi pi-external-link"
-            severity="secondary"
-            outlined
+            :severity="primaryMethod === 'outlook_web' ? undefined : 'secondary'"
+            :outlined="primaryMethod !== 'outlook_web'"
             size="small"
             :disabled="!form.subject.trim() && !form.body.trim()"
             @click="openInOutlookWeb"
@@ -411,18 +413,18 @@
           <Button
             :label="isInTauri && primaryDesktopAttachment ? 'Open in Outlook' : 'Mail App'"
             icon="pi pi-envelope"
-            severity="secondary"
-            outlined
+            :severity="primaryMethod === 'mailto' ? undefined : 'secondary'"
+            :outlined="primaryMethod !== 'mailto'"
             size="small"
             :loading="desktopBusy"
             :disabled="!form.to.trim() || desktopBusy"
             @click="openInMailApp"
           />
           <Button
-            label="Outlook Draft (.eml)"
-            icon="pi pi-download"
-            :severity="capabilities?.smtp_configured ? 'secondary' : undefined"
-            :outlined="Boolean(capabilities?.smtp_configured)"
+            :label="isInTauri ? 'Open Outlook Draft' : 'Outlook Draft (.eml)'"
+            :icon="isInTauri ? 'pi pi-external-link' : 'pi pi-download'"
+            :severity="primaryMethod === 'outlook_eml' ? undefined : 'secondary'"
+            :outlined="primaryMethod !== 'outlook_eml'"
             size="small"
             :loading="exportingEml"
             :disabled="!form.subject.trim() || exportingEml"
@@ -432,6 +434,8 @@
             v-if="capabilities?.smtp_configured"
             label="Send In-App"
             icon="pi pi-send"
+            :severity="primaryMethod === 'smtp' ? undefined : 'secondary'"
+            :outlined="primaryMethod !== 'smtp'"
             size="small"
             :loading="sendingSmtp"
             :disabled="!form.to.trim() || !form.subject.trim() || !form.body.trim() || sendingSmtp"
@@ -466,6 +470,12 @@ import {
   type EmailQuoteProposalAttachment,
   type EmailTemplate,
 } from "@/services/emailTemplatesApi";
+import {
+  copyFormattedEmail,
+  deliverEmlBlob,
+  getPreferredEmailMethod,
+  type PreferredEmailMethod,
+} from "@/utils/emailDelivery";
 import { blobToBase64, isTauri, openEmailCompose, openMailto } from "@/utils/tauri";
 
 export interface RecipientSuggestion {
@@ -574,6 +584,15 @@ const extraKnownDocs = ref<Record<number, { id: number; filename: string }>>({})
 const sendingSmtp = ref(false);
 const exportingEml = ref(false);
 const desktopBusy = ref(false);
+const copyingFormatted = ref(false);
+const preferredMethod = ref<PreferredEmailMethod>(getPreferredEmailMethod());
+
+const primaryMethod = computed<PreferredEmailMethod>(() => {
+  if (preferredMethod.value === "smtp" && !capabilities.value?.smtp_configured) {
+    return "outlook_eml";
+  }
+  return preferredMethod.value;
+});
 
 const resolvedHeader = computed(() => {
   if (props.headerTitle) return props.headerTitle;
@@ -730,6 +749,7 @@ watch(visible, async (open) => {
   showDocPicker.value = false;
   showCcBcc.value = false;
   logToActivity.value = Boolean(props.customerCode);
+  preferredMethod.value = getPreferredEmailMethod();
 
   form.value = {
     to: props.initialTo || resolvedSuggestions.value[0]?.email || "",
@@ -946,19 +966,15 @@ async function downloadOutlookEml() {
     const match = disposition.match(/filename="?([^"]+)"?/i);
     const filename = match?.[1] || "email_draft.eml";
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const mode = await deliverEmlBlob(filename, blob);
 
     toast?.add({
       severity: "success",
-      summary: "Outlook draft downloaded",
-      detail: `Double-click ${filename} to open it in Outlook with formatting and attachments ready to send.`,
+      summary: mode === "opened" ? "Opened Outlook draft" : "Outlook draft downloaded",
+      detail:
+        mode === "opened"
+          ? "Outlook draft opened with formatting and attachments ready to send."
+          : `Double-click ${filename} to open it in Outlook with formatting and attachments ready to send.`,
       life: 5000,
     });
     emit("sent", { deliveryMethod: "outlook_eml" });
@@ -1059,15 +1075,36 @@ async function openInMailApp() {
 }
 
 async function copyDraft() {
-  const fullText = `To: ${form.value.to.trim()}\nSubject: ${form.value.subject.trim()}\n\n${form.value.body}`;
+  copyingFormatted.value = true;
   try {
-    await navigator.clipboard.writeText(fullText);
+    let htmlBody = renderedHtmlPreview.value;
+    if (!htmlBody && form.value.body.trim()) {
+      try {
+        const res = await emailTemplatesApi.renderAdHoc({
+          subject: form.value.subject,
+          body: form.value.body,
+          customer_code: props.customerCode ?? null,
+          policy_id: props.policyId ?? null,
+          use_sample_data: false,
+          extra_context: props.extraContext ?? null,
+          use_branded_html: useBrandedHtml.value,
+        });
+        htmlBody = res.data.html_body || "";
+        renderedHtmlPreview.value = htmlBody;
+      } catch {
+        htmlBody = "";
+      }
+    }
+    const mode = await copyFormattedEmail(form.value.body, htmlBody || null);
     const logged = await logExternalIfChecked("copied");
     toast?.add({
       severity: "success",
-      summary: "Copied to clipboard",
-      detail: "Subject and email body copied.",
-      life: 2500,
+      summary: mode === "rich" ? "Formatted email copied" : "Copied to clipboard",
+      detail:
+        mode === "rich"
+          ? "Press Ctrl+V in Outlook Web or New Outlook to paste with full formatting."
+          : "Email body copied as plain text.",
+      life: 3000,
     });
     emit("sent", {
       deliveryMethod: "copied",
@@ -1081,6 +1118,8 @@ async function copyDraft() {
       detail: "Clipboard access was blocked by the browser.",
       life: 3500,
     });
+  } finally {
+    copyingFormatted.value = false;
   }
 }
 

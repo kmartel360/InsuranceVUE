@@ -19,6 +19,7 @@ import {
   type RewriteAutoQuoteProposalSource,
 } from "@/services/policyRewriteApi";
 import { downloadNative } from "@/utils/native";
+import { deliverEmlBlob } from "@/utils/emailDelivery";
 import { blobToBase64, isTauri, openEmailCompose } from "@/utils/tauri";
 
 const props = defineProps<{
@@ -250,19 +251,15 @@ async function downloadOutlookEml() {
     const match = disposition.match(/filename="?([^"]+)"?/i);
     const filename = match?.[1] || `${lineLabel.value}_Quote_Draft.eml`;
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const mode = await deliverEmlBlob(filename, blob);
 
     toast?.add({
       severity: "success",
-      summary: "Outlook draft downloaded",
-      detail: `Double-click ${filename} to open in Outlook with the Quote Proposal PDF already attached.`,
+      summary: mode === "opened" ? "Opened Outlook draft" : "Outlook draft downloaded",
+      detail:
+        mode === "opened"
+          ? "Outlook opened with the Quote Proposal PDF already attached."
+          : `Double-click ${filename} to open in Outlook with the Quote Proposal PDF already attached.`,
       life: 5500,
     });
     visible.value = false;

@@ -25,6 +25,9 @@ import { useTabStore } from "@/stores/tabs";
 import { useAuthStore } from "@/stores/auth";
 import { formatCurrency, formatDate } from "@/utils/formatters";
 import AccountMembersRail from "@/components/accounts/AccountMembersRail.vue";
+import AccountEmailsTab, {
+  type ReuseEmailDraft,
+} from "@/components/accounts/AccountEmailsTab.vue";
 import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
 import ClientActivitiesTab from "@/components/accounts/ClientActivitiesTab.vue";
 import ClientDocumentsTab from "@/components/accounts/ClientDocumentsTab.vue";
@@ -52,6 +55,7 @@ const emit = defineEmits<{
   (e: "back"): void;
   (e: "edit-account"): void;
   (e: "send-email", email?: string): void;
+  (e: "reuse-email", draft: ReuseEmailDraft): void;
   (e: "open-change-code"): void;
   (e: "add-member"): void;
   (e: "edit-member", member: AccountMember): void;
@@ -83,6 +87,7 @@ const canWritePolicies = computed(() => can("policies.write"));
 const membersRailRef = ref<InstanceType<typeof AccountMembersRail>>();
 const documentsTabRef = ref<InstanceType<typeof ClientDocumentsTab>>();
 const activitiesTabRef = ref<InstanceType<typeof ClientActivitiesTab>>();
+const emailsTabRef = ref<InstanceType<typeof AccountEmailsTab>>();
 const newQuoteMenuRef = ref<InstanceType<typeof Menu>>();
 const overflowMenuRef = ref<InstanceType<typeof Menu>>();
 
@@ -420,7 +425,7 @@ async function copyAddress() {
 }
 
 const currentTabValue = computed(() =>
-  ["policies", "quotes", "activities", "documents"].includes(props.activeTab)
+  ["policies", "quotes", "activities", "documents", "emails"].includes(props.activeTab)
     ? props.activeTab
     : "policies",
 );
@@ -445,6 +450,7 @@ defineExpose({
   refreshActivities: () => {
     void loadOpenActivities();
     activitiesTabRef.value?.load?.();
+    emailsTabRef.value?.load?.();
   },
 });
 </script>
@@ -838,6 +844,9 @@ defineExpose({
             <Tab value="documents">
               <i class="pi pi-folder mr-1.5 text-xs" />Documents
             </Tab>
+            <Tab value="emails">
+              <i class="pi pi-envelope mr-1.5 text-xs" />Emails
+            </Tab>
           </TabList>
 
           <TabPanels>
@@ -883,6 +892,17 @@ defineExpose({
                 :customer-code="customerCode"
                 :account-owner-id="client.writing_user_id"
                 @send-email="emit('document-send-email', $event)"
+              />
+            </TabPanel>
+
+            <TabPanel value="emails">
+              <AccountEmailsTab
+                ref="emailsTabRef"
+                :key="customerCode"
+                :customer-code="customerCode"
+                :can-write="canWriteClient"
+                @compose="emit('send-email')"
+                @reuse="emit('reuse-email', $event)"
               />
             </TabPanel>
           </TabPanels>

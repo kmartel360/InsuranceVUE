@@ -159,6 +159,104 @@ Thank you again for your trust and support!
 Warm regards,
 {broker_signature}""",
         },
+        "quote_proposal_auto": {
+            "name": "Auto Quote Proposal Cover",
+            "category": "quote_proposal",
+            "subject": "Your Auto Insurance Quote Proposal — {insurer_name}",
+            "body": """Hi {first_name},
+
+Thank you for the opportunity to quote your auto insurance. I have attached your quote proposal with {insurer_name} for your review.
+
+Key details to review in the attached proposal:
+• Vehicles, drivers, and usage details
+• Liability, collision, and comprehensive deductibles
+• Estimated term premium and payment options
+
+Please let me know if you have any questions or would like to adjust deductibles or coverage options. Note that coverage is not bound until we confirm all underwriting details and complete the signed application.
+
+Best regards,
+{broker_signature}""",
+        },
+        "quote_proposal_home": {
+            "name": "Home Quote Proposal Cover",
+            "category": "quote_proposal",
+            "subject": "Your Property Insurance Quote Proposal — {insurer_name}",
+            "body": """Hi {first_name},
+
+Thank you for the opportunity to quote your property insurance. Please find your attached quote proposal with {insurer_name}.
+
+When reviewing the attached summary, please confirm:
+• Property details, updates (roof, heating, plumbing, electrical), and occupancy
+• Dwelling, contents, and liability limits
+• Optional water coverages and deductibles
+
+Reply to this email or call me whenever you would like to walk through the options. Coverage is not bound until confirmed in writing.
+
+Best regards,
+{broker_signature}""",
+        },
+        "policy_documents": {
+            "name": "Policy Documents Attached",
+            "category": "policy_servicing",
+            "subject": "Your {line_of_business} Policy Documents — #{policy_number}",
+            "body": """Hi {first_name},
+
+Please find your updated {line_of_business} policy documents attached for Policy #{policy_number} with {insurer_name} (effective {start_date} to {expiry_date}).
+
+Please review the attached documents carefully to confirm all names, addresses, coverage limits, and deductibles are accurate, and keep a copy for your records.
+
+If anything needs to be updated or if you have any questions, just reply to this email or give me a call.
+
+Best regards,
+{broker_signature}""",
+        },
+        "pink_slip_delivery": {
+            "name": "Auto Liability Card (Pink Slip)",
+            "category": "policy_servicing",
+            "subject": "Your Auto Insurance Pink Slip — Policy #{policy_number}",
+            "body": """Hi {first_name},
+
+Attached is your Motor Vehicle Liability Card (pink slip) for Policy #{policy_number} with {insurer_name}, valid from {start_date} to {expiry_date}.
+
+Please print a copy for your glovebox or save the digital copy to your phone so you always have proof of insurance on hand.
+
+Let me know if you need anything else!
+
+Best regards,
+{broker_signature}""",
+        },
+        "billing_payment_followup": {
+            "name": "Billing / Payment Follow-Up",
+            "category": "policy_servicing",
+            "subject": "Action Needed: Billing Update for Policy #{policy_number}",
+            "body": """Hi {first_name},
+
+I am reaching out regarding a billing/payment notice on your {line_of_business} policy (#{policy_number}) with {insurer_name}.
+
+To avoid any interruption in your coverage or late fees, please give me a call or reply to this email at your earliest convenience so we can get your payment details updated right away.
+
+Thank you for taking care of this promptly.
+
+Best regards,
+{broker_signature}""",
+        },
+        "documents_needed": {
+            "name": "Documents / Information Needed",
+            "category": "general",
+            "subject": "Quick Follow-Up: Documents Needed for Your {line_of_business} Policy",
+            "body": """Hi {first_name},
+
+To finalize your {line_of_business} file with {insurer_name}, could you please send over the following item(s) when you have a moment?
+
+• [List required document, signed form, or photo here]
+
+You can simply reply directly to this email with the files attached, or call me if you have any questions.
+
+Thank you!
+
+Best regards,
+{broker_signature}""",
+        },
     }
 
 

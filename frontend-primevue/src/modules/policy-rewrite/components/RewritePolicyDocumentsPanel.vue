@@ -17,6 +17,8 @@ import {
 import { useAuthStore } from "@/stores/auth";
 import { downloadNative, viewNative } from "@/utils/native";
 import { formatDate } from "@/utils/formatters";
+import { accountsApi } from "@/services/accountsApi";
+import EmailComposerDialog from "@/components/email/EmailComposerDialog.vue";
 import ImportDocumentsDialog from "@/components/documents/ImportDocumentsDialog.vue";
 import MergeDocumentsDialog from "@/components/documents/MergeDocumentsDialog.vue";
 import { documentErrorMessage, documentFileIcon } from "../services/documentGeneration";
@@ -76,6 +78,24 @@ const loadError = ref("");
 const showDialog = ref(false);
 const showImportDialog = ref(false);
 const showMergeDialog = ref(false);
+const showDocEmailDialog = ref(false);
+const emailDocTarget = ref<{ id: number; filename: string } | null>(null);
+const emailDocRecipient = ref("");
+const emailDocClientName = ref("");
+
+async function openEmailDocument(document: RewriteGeneratedDocument) {
+  emailDocTarget.value = { id: document.id, filename: displayName(document) };
+  emailDocRecipient.value = "";
+  emailDocClientName.value = `Account ${props.customerCode}`;
+  try {
+    const account = await accountsApi.get(props.customerCode);
+    emailDocRecipient.value = account.primary_email ?? account.emails?.[0]?.email ?? "";
+    emailDocClientName.value = account.name || `Account ${props.customerCode}`;
+  } catch {
+    // Non-fatal
+  }
+  showDocEmailDialog.value = true;
+}
 
 let latestRequest = 0;
 async function load() {
@@ -303,7 +323,7 @@ function generated(document: RewriteGeneratedDocument) {
           <span v-else class="text-surface-300">—</span>
         </template>
       </Column>
-      <Column header="" style="width: 115px" body-class="text-right">
+      <Column header="" style="width: 145px" body-class="text-right">
         <template #body="{ data }">
           <div class="flex items-center justify-end gap-0.5">
             <Button
@@ -325,6 +345,16 @@ function generated(document: RewriteGeneratedDocument) {
               v-tooltip.left="'Download'"
               :aria-label="`Download ${displayName(data)}`"
               @click="download(data)"
+            />
+            <Button
+              icon="pi pi-envelope"
+              text
+              size="small"
+              class="h-7! w-7!"
+              severity="secondary"
+              v-tooltip.left="'Email document'"
+              :aria-label="`Email ${displayName(data)}`"
+              @click="openEmailDocument(data)"
             />
             <Button
               v-if="canDeleteDocuments"
@@ -364,6 +394,18 @@ function generated(document: RewriteGeneratedDocument) {
       :client-code="customerCode"
       :quote-id="quoteId"
       @merged="load"
+    />
+    <EmailComposerDialog
+      v-if="showDocEmailDialog && emailDocTarget"
+      v-model:visible="showDocEmailDialog"
+      :customer-code="customerCode"
+      :client-name="emailDocClientName"
+      :initial-to="emailDocRecipient"
+      :policy-id="quoteId"
+      :initial-document="emailDocTarget"
+      default-category="policy_servicing"
+      initial-template-key="policy_documents"
+      :header-title="`Email Document — ${emailDocTarget.filename}`"
     />
   </section>
 </template>

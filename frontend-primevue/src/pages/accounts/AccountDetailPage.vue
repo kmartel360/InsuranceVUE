@@ -41,6 +41,7 @@
           @back="router.back()"
           @edit-account="showClientDrawer = true"
           @send-email="sendEmail"
+          @reuse-email="onReuseEmail"
           @open-change-code="openChangeCodeDialog"
           @add-member="openAddMember"
           @edit-member="openEditMember"
@@ -104,12 +105,12 @@
           :client-name="client.name"
           :client-email="emailTarget || clientPrimaryEmail"
           :recipient-suggestions="emailRecipientSuggestions"
+          :policy-id="emailPolicyId"
+          :initial-subject="emailInitialSubject"
+          :initial-body="emailInitialBody"
           :document="emailDoc"
           @sent="onEmailSent"
-          @hide="
-            emailDoc = null;
-            emailTarget = null;
-          "
+          @hide="resetEmailState"
         />
 
         <!-- Change Customer Code dialog -->
@@ -244,6 +245,7 @@ import MemberEditDrawer from "@/components/accounts/MemberEditDrawer.vue";
 import MemberLinkEditDialog from "@/components/accounts/MemberLinkEditDialog.vue";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
+import type { ReuseEmailDraft } from "@/components/accounts/AccountEmailsTab.vue";
 import AccountDetailClassicV2 from "@/components/accounts/AccountDetailClassicV2.vue";
 import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculatorDialog.vue";
 import { policyRewriteApi, type PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
@@ -362,6 +364,9 @@ const relationshipTypesError = ref<string | null>(null);
 const showEmailDialog = ref(false);
 const emailDoc = ref<{ id: number; filename: string } | null>(null);
 const emailTarget = ref<string | null>(null);
+const emailPolicyId = ref<number | null>(null);
+const emailInitialSubject = ref("");
+const emailInitialBody = ref("");
 
 const emailRecipientSuggestions = computed(() => {
   const list: Array<{ label: string; email: string }> = [];
@@ -602,21 +607,37 @@ function onQuotesReload(switchTo?: string) {
   load();
 }
 
-function sendEmail(targetEmail?: string) {
+function resetEmailState() {
   emailDoc.value = null;
+  emailTarget.value = null;
+  emailPolicyId.value = null;
+  emailInitialSubject.value = "";
+  emailInitialBody.value = "";
+}
+
+function sendEmail(targetEmail?: string) {
+  resetEmailState();
   emailTarget.value = typeof targetEmail === "string" && targetEmail.trim() ? targetEmail.trim() : null;
   showEmailDialog.value = true;
 }
 
+function onReuseEmail(draft: ReuseEmailDraft) {
+  resetEmailState();
+  emailTarget.value = draft.to || null;
+  emailPolicyId.value = draft.policyId ?? null;
+  emailInitialSubject.value = draft.subject;
+  emailInitialBody.value = draft.body;
+  showEmailDialog.value = true;
+}
+
 function onDocumentSendEmail(doc: { id: number; filename: string }) {
+  resetEmailState();
   emailDoc.value = doc;
-  emailTarget.value = null;
   showEmailDialog.value = true;
 }
 
 function onEmailSent() {
-  emailDoc.value = null;
-  emailTarget.value = null;
+  resetEmailState();
   detailRef.value?.refreshActivities?.();
 }
 

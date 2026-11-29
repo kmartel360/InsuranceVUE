@@ -23,6 +23,12 @@ import Textarea from "primevue/textarea";
 
 import { api } from "@/services/api";
 import { emailTemplatesApi, type EmailSignatureData } from "@/services/emailTemplatesApi";
+import {
+  PREFERRED_EMAIL_OPTIONS,
+  getPreferredEmailMethod,
+  setPreferredEmailMethod,
+  type PreferredEmailMethod,
+} from "@/utils/emailDelivery";
 import iamApi, { type IamUser, type UserSession } from "@/services/iamApi";
 import { googleAuthApi, type GoogleSignInStatus } from "@/services/googleAuthApi";
 import {
@@ -732,6 +738,19 @@ const signatureLoading = ref(false);
 const editingSignature = ref(false);
 const savingSignature = ref(false);
 const signatureDraft = ref("");
+const preferredEmailMethod = ref<PreferredEmailMethod>(getPreferredEmailMethod());
+
+const onPreferredEmailMethodChange = (method: PreferredEmailMethod) => {
+  preferredEmailMethod.value = method;
+  setPreferredEmailMethod(method);
+  const label = PREFERRED_EMAIL_OPTIONS.find((o) => o.value === method)?.label ?? method;
+  toast.add({
+    severity: "success",
+    summary: "Default email method saved",
+    detail: `${label} is now highlighted as your primary send action.`,
+    life: 2500,
+  });
+};
 
 const loadEmailSignature = async () => {
   signatureLoading.value = true;
@@ -1134,6 +1153,29 @@ onMounted(() => {
                       Leave blank and save to revert to your auto-generated brokerage signature.
                     </p>
                   </template>
+
+                  <!-- Preferred Email Delivery Method -->
+                  <div class="mt-4 pt-3.5 border-t border-surface-200">
+                    <label
+                      class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+                    >
+                      Preferred Email Delivery Method
+                    </label>
+                    <SelectButton
+                      :model-value="preferredEmailMethod"
+                      :options="PREFERRED_EMAIL_OPTIONS"
+                      option-label="label"
+                      option-value="value"
+                      size="small"
+                      :allow-empty="false"
+                      @update:model-value="onPreferredEmailMethodChange"
+                    />
+                    <p class="m-0 mt-1.5 text-xs text-surface-500">
+                      {{
+                        PREFERRED_EMAIL_OPTIONS.find((o) => o.value === preferredEmailMethod)?.hint
+                      }}
+                    </p>
+                  </div>
                 </div>
               </section>
 
