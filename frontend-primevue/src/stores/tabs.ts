@@ -97,6 +97,36 @@ export const useTabStore = defineStore("tabs", () => {
   const tabs = ref<AppTab[]>(persisted.tabs);
   const activeKey = ref<string>(persisted.activeKey);
 
+  // Per-canonical-path instance ids used to build <keep-alive> keys from the rendered
+  // `route` itself (never from `activeKey`, which can briefly diverge from `route` during
+  // async navigation or tab switching and cause Vue KeepAlive `ctx.deactivate` crashes).
+  const instanceIdByKey = new Map<string, number>();
+  const closedKeys = new Set<string>();
+  for (const tab of persisted.tabs) {
+    instanceIdByKey.set(tab.key, tab.instanceId);
+  }
+
+  function resolveInstanceIdForOpen(key: string, explicitId?: number): number {
+    if (explicitId !== undefined) {
+      closedKeys.delete(key);
+      instanceIdByKey.set(key, explicitId);
+      return explicitId;
+    }
+    if (closedKeys.has(key)) {
+      closedKeys.delete(key);
+      const fresh = nextInstanceId();
+      instanceIdByKey.set(key, fresh);
+      return fresh;
+    }
+    const existing = instanceIdByKey.get(key);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const created = nextInstanceId();
+    instanceIdByKey.set(key, created);
+    return created;
+  }
+
   /**
    * Set to true before navigating to open the next route in a new tab
    * rather than replacing the currently focused tab.
@@ -107,13 +137,33 @@ export const useTabStore = defineStore("tabs", () => {
   const activeTab = computed(() => tabs.value.find((t) => t.key === activeKey.value) ?? null);
 
   /**
-   * Key for `<component :is="Component" :key="tabStore.activeInstanceKey" />` inside `<keep-alive>`.
-   * Because closing a tab drops its `instanceId`, reopening the same route later gets a fresh mount.
+   * Key for the currently active tab (useful for diagnostics/tests).
+   * For `<keep-alive>` inside `<RouterView>`, always prefer `instanceKeyForRoute(route)`
+   * so the VNode key is strictly bound to the rendered `route`/`Component`.
    */
   const activeInstanceKey = computed(() => {
     const tab = activeTab.value;
     return tab ? `${tab.key}#${tab.instanceId}` : "";
   });
+
+  /**
+   * Compute a `<keep-alive>` key strictly from the rendered Vue Router `route`.
+   * Including `route.name` + canonical `route.path` guarantees two different route
+   * components can never collide on the same KeepAlive cache key while navigation
+   * or tab switching is in flight.
+   */
+  function instanceKeyForRoute(
+    route: Pick<RouteLocationNormalizedLoaded, "name" | "path">,
+  ): string {
+    const key = normalizeTabKey(route.path);
+    const routeName = route.name ? String(route.name) : "";
+    let instanceId = instanceIdByKey.get(key);
+    if (instanceId === undefined) {
+      instanceId = nextInstanceId();
+      instanceIdByKey.set(key, instanceId);
+    }
+    return routeName ? `${routeName}:${key}#${instanceId}` : `${key}#${instanceId}`;
+  }
 
   function findTabIndex(key: string): number {
     const exact = tabs.value.findIndex((t) => t.key === key);
@@ -136,14 +186,17 @@ export const useTabStore = defineStore("tabs", () => {
       // Evict the oldest closable non-active tab first
       const evictIdx = tabs.value.findIndex((t) => t.closable && t.key !== activeKey.value);
       if (evictIdx !== -1) {
+        const evicted = tabs.value[evictIdx]!;
+        closedKeys.add(evicted.key);
         tabs.value.splice(evictIdx, 1);
       }
     }
 
+    const instanceId = resolveInstanceIdForOpen(key, tab.instanceId);
     tabs.value.push({
       ...tab,
       key,
-      instanceId: tab.instanceId ?? nextInstanceId(),
+      instanceId,
     });
     activeKey.value = key;
   }
@@ -159,10 +212,15 @@ export const useTabStore = defineStore("tabs", () => {
       openInNewTab(tab);
       return;
     }
+    const previous = tabs.value[idx]!;
+    if (previous.key !== key) {
+      closedKeys.add(previous.key);
+    }
+    const instanceId = resolveInstanceIdForOpen(key, tab.instanceId);
     tabs.value[idx] = {
       ...tab,
       key,
-      instanceId: tab.instanceId ?? nextInstanceId(),
+      instanceId,
     };
     activeKey.value = key;
   }
@@ -224,6 +282,7 @@ export const useTabStore = defineStore("tabs", () => {
     if (idx === -1) return null;
     const tab = tabs.value[idx]!;
     if (!tab.closable) return null; // guard: dashboard can never be closed
+    closedKeys.add(tab.key);
     const wasActive = activeKey.value === tab.key;
     tabs.value.splice(idx, 1);
     if (!wasActive) return null;
@@ -237,6 +296,11 @@ export const useTabStore = defineStore("tabs", () => {
   /** Close all closable tabs except `keepKey` (keeps Dashboard + the target tab). */
   function closeOthers(keepKey: string): string | null {
     const keepNormalized = normalizeTabKey(keepKey);
+    for (const tab of tabs.value) {
+      if (tab.closable && tab.key !== keepNormalized) {
+        closedKeys.add(tab.key);
+      }
+    }
     const target = tabs.value.find((t) => t.key === keepNormalized);
     tabs.value = tabs.value.filter((t) => !t.closable || t.key === keepNormalized);
     if (target) {
@@ -249,14 +313,30 @@ export const useTabStore = defineStore("tabs", () => {
 
   /** Close all closable tabs and return to the pinned Dashboard tab. */
   function closeAll() {
-    tabs.value = [createDashboardTab()];
+    for (const tab of tabs.value) {
+      if (tab.closable) {
+        closedKeys.add(tab.key);
+      }
+    }
+    const existingDashboard = tabs.value.find((t) => t.key === DASHBOARD_KEY);
+    const dashboardTab = existingDashboard ?? createDashboardTab();
+    instanceIdByKey.set(DASHBOARD_KEY, dashboardTab.instanceId);
+    tabs.value = [dashboardTab];
     activeKey.value = DASHBOARD_KEY;
     pendingNewTab.value = false;
   }
 
   /** Reset tabs and optionally clear localStorage (used on logout / clearAuth). */
   function reset(clearStorage = true) {
-    closeAll();
+    for (const tab of tabs.value) {
+      closedKeys.add(tab.key);
+    }
+    const dashboardTab = createDashboardTab();
+    closedKeys.delete(DASHBOARD_KEY);
+    instanceIdByKey.set(DASHBOARD_KEY, dashboardTab.instanceId);
+    tabs.value = [dashboardTab];
+    activeKey.value = DASHBOARD_KEY;
+    pendingNewTab.value = false;
     if (clearStorage) {
       try {
         localStorage.removeItem(STORAGE_KEY);
@@ -313,6 +393,7 @@ export const useTabStore = defineStore("tabs", () => {
     activeKey,
     activeTab,
     activeInstanceKey,
+    instanceKeyForRoute,
     pendingNewTab,
     openInNewTab,
     replaceCurrentTab,

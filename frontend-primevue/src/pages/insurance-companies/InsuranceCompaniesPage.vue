@@ -167,9 +167,11 @@
             >
               <div class="flex min-w-0 items-center gap-2">
                 <span
-                  class="w-20 shrink-0 truncate rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-center text-[10px] font-semibold capitalize text-surface-600"
+                  class="w-32 shrink-0 truncate rounded-[2px] border border-surface-200 bg-surface-50 px-2 py-0.5 text-left text-[11px] font-semibold text-surface-600 sm:w-36"
+                  :title="formatCategoryLabel(ph.type)"
+                  v-tooltip.top="formatCategoryLabel(ph.type)"
                 >
-                  {{ ph.type }}
+                  {{ formatCategoryLabel(ph.type) }}
                 </span>
                 <a
                   :href="`tel:${ph.number}`"
@@ -199,14 +201,17 @@
             >
               <div class="flex min-w-0 items-center gap-2">
                 <span
-                  class="w-20 shrink-0 truncate rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-center text-[10px] font-semibold capitalize text-surface-600"
+                  class="w-32 shrink-0 truncate rounded-[2px] border border-surface-200 bg-surface-50 px-2 py-0.5 text-left text-[11px] font-semibold text-surface-600 sm:w-36"
+                  :title="formatCategoryLabel(em.type)"
+                  v-tooltip.top="formatCategoryLabel(em.type)"
                 >
-                  {{ em.type }}
+                  {{ formatCategoryLabel(em.type) }}
                 </span>
                 <a
                   :href="`mailto:${em.email}`"
                   class="truncate text-surface-700 no-underline hover:text-primary hover:underline"
                   :title="em.email"
+                  v-tooltip.top="em.email"
                 >
                   {{ em.email }}
                 </a>
@@ -312,7 +317,13 @@
                     :key="idx"
                     class="flex items-center gap-1.5"
                   >
-                    <span class="capitalize text-surface-400">{{ ph.type }}:</span>
+                    <span
+                      class="max-w-36 shrink-0 truncate text-surface-400"
+                      :title="formatCategoryLabel(ph.type)"
+                      v-tooltip.top="formatCategoryLabel(ph.type)"
+                    >
+                      {{ formatCategoryLabel(ph.type) }}:
+                    </span>
                     <a
                       :href="`tel:${ph.number}`"
                       class="font-medium tabular-nums text-surface-800 no-underline hover:underline"
@@ -325,10 +336,22 @@
               </td>
               <td class="px-4 py-3" @click.stop>
                 <div v-if="company.emails && company.emails.length > 0" class="space-y-0.5 text-xs">
-                  <div v-for="(em, idx) in company.emails.slice(0, 2)" :key="idx">
+                  <div
+                    v-for="(em, idx) in company.emails.slice(0, 2)"
+                    :key="idx"
+                    class="flex items-center gap-1.5"
+                  >
+                    <span
+                      class="max-w-36 shrink-0 truncate text-surface-400"
+                      :title="formatCategoryLabel(em.type)"
+                      v-tooltip.top="formatCategoryLabel(em.type)"
+                    >
+                      {{ formatCategoryLabel(em.type) }}:
+                    </span>
                     <a
                       :href="`mailto:${em.email}`"
-                      class="text-surface-700 no-underline hover:text-primary hover:underline"
+                      class="truncate text-surface-700 no-underline hover:text-primary hover:underline"
+                      :title="em.email"
                     >
                       {{ em.email }}
                     </a>
@@ -376,6 +399,10 @@ const companies = ref<InsuranceCompany[]>([]);
 const loading = ref(false);
 const searchText = ref("");
 const viewMode = ref<"cards" | "list">("cards");
+
+function formatCategoryLabel(type: string): string {
+  return type.trim().replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
 
 function allPhones(c: InsuranceCompany): PhoneEntry[] {
   if (c.phones && c.phones.length > 0) return c.phones;

@@ -56,7 +56,11 @@
 
         <RouterView v-slot="{ Component, route }">
           <keep-alive :max="15">
-            <component :is="Component" :key="tabStore.activeInstanceKey || route.path" />
+            <component
+              v-if="Component"
+              :is="Component"
+              :key="tabStore.instanceKeyForRoute(route)"
+            />
           </keep-alive>
         </RouterView>
       </main>
@@ -105,13 +109,14 @@ function handleToggleSidebar() {
   }
 }
 
-// Register every navigation — reuse canonical tab unless a new tab was requested
+// Register every navigation — reuse canonical tab unless a new tab was requested.
+// `flush: "sync"` ensures tab state updates before <RouterView> renders the next route.
 watch(
   () => route.fullPath,
   () => {
     tabStore.syncRoute(route);
   },
-  { immediate: true },
+  { immediate: true, flush: "sync" },
 );
 </script>
 

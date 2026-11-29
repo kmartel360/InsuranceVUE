@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { createPinia, setActivePinia } from "pinia";
-import { nextTick } from "vue";
+import { defineComponent, h, KeepAlive, nextTick, watch } from "vue";
+import { createMemoryHistory, createRouter, RouterView, useRoute } from "vue-router";
+import { flushPromises, mount } from "@vue/test-utils";
 import {
   useTabStore,
   DASHBOARD_KEY,
@@ -118,5 +120,121 @@ describe("useTabStore", () => {
     store.reset(true);
     expect(store.tabs.map((t) => t.key)).toEqual([DASHBOARD_KEY]);
     expect(localStorage.getItem("icm-tabs-state")).toBeNull();
+  });
+
+  it("never collides KeepAlive keys when navigating from /new-tab, switching tabs, or closing active tabs", async () => {
+    const DashboardStub = defineComponent({
+      name: "DashboardStub",
+      setup() {
+        return () => h("div", { "data-testid": "page" }, "Dashboard Page");
+      },
+    });
+    const NewTabStub = defineComponent({
+      name: "NewTabStub",
+      setup() {
+        return () => h("div", { "data-testid": "page" }, "New Tab Page");
+      },
+    });
+    const AccountStub = defineComponent({
+      name: "AccountStub",
+      setup() {
+        const r = useRoute();
+        return () => h("div", { "data-testid": "page" }, `Account ${String(r.params.id)}`);
+      },
+    });
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/dashboard", name: "dashboard", component: () => Promise.resolve(DashboardStub) },
+        { path: "/new-tab", name: "new-tab", component: () => Promise.resolve(NewTabStub) },
+        {
+          path: "/accounts/:id",
+          name: "account-detail",
+          component: () => Promise.resolve(AccountStub),
+        },
+      ],
+    });
+
+    const Shell = defineComponent({
+      setup() {
+        const route = useRoute();
+        const tabStore = useTabStore();
+        watch(
+          () => route.fullPath,
+          () => tabStore.syncRoute(route),
+          { immediate: true, flush: "sync" },
+        );
+        return () =>
+          h(RouterView, null, {
+            default: ({ Component, route: currentRoute }: { Component: unknown; route: typeof route }) =>
+              h(KeepAlive, { max: 15 }, () =>
+                Component
+                  ? h(Component as object, { key: tabStore.instanceKeyForRoute(currentRoute) })
+                  : null,
+              ),
+          });
+      },
+    });
+
+    const errors: unknown[] = [];
+    const pinia = createPinia();
+    setActivePinia(pinia);
+
+    await router.push("/dashboard");
+    await router.isReady();
+
+    const wrapper = mount(Shell, {
+      global: {
+        plugins: [pinia, router],
+        config: {
+          errorHandler(err) {
+            errors.push(err);
+          },
+        },
+      },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain("Dashboard Page");
+
+    const store = useTabStore();
+
+    // 1. Open New Tab, then navigate to /accounts/158317 (previously triggered ctx.deactivate crash)
+    store.pendingNewTab = true;
+    await router.push("/new-tab");
+    await flushPromises();
+    expect(wrapper.text()).toContain("New Tab Page");
+
+    await router.push("/accounts/158317");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Account 158317");
+
+    // 2. Simulate tab switch where activeKey changes BEFORE async router.replace resolves
+    store.activeKey = DASHBOARD_KEY;
+    await nextTick();
+    await router.replace(DASHBOARD_KEY);
+    await flushPromises();
+    expect(wrapper.text()).toContain("Dashboard Page");
+
+    // 3. Switch back to Account 158317, then close it (activeKey changes before router.replace)
+    store.activeKey = "/accounts/158317";
+    await nextTick();
+    await router.replace("/accounts/158317");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Account 158317");
+
+    const nextPath = store.close("/accounts/158317");
+    await nextTick();
+    await router.replace(nextPath ?? DASHBOARD_KEY);
+    await flushPromises();
+    expect(wrapper.text()).toContain("Dashboard Page");
+
+    // 4. Reopen Account 158317 — gets a fresh key without any Vue runtime errors
+    await router.push("/accounts/158317");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Account 158317");
+
+    expect(errors).toEqual([]);
+    wrapper.unmount();
   });
 });

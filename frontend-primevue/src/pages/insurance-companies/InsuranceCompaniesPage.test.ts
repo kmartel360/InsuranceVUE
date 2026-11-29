@@ -47,9 +47,9 @@ function makeCompanies(): InsuranceCompany[] {
       phone: null,
       phones: [
         { type: "claims", number: "1-866-464-2424" },
-        { type: "underwriting", number: "1-800-555-0100" },
+        { type: "commercial auto", number: "1-800-555-0100" },
       ],
-      emails: [{ type: "underwriting", email: "uw@intact.example" }],
+      emails: [{ type: "commercial auto underwriting", email: "uw@intact.example" }],
       created_at: "2024-01-01",
       google_contact_id: null,
       active_agreements_count: 4,
@@ -125,6 +125,23 @@ it("switches cleanly between Cards and List views and opens carrier detail on cl
 
   const rows = view.findAll("tbody tr");
   expect(rows).toHaveLength(2);
+  expect(rows[0]!.text()).toContain("Commercial Auto Underwriting:");
   await rows[1]!.trigger("click");
   expect(mocks.push).toHaveBeenCalledWith("/insurance-companies/2");
+});
+
+it("gives phone and email category badges wider layout and full-label hover titles", async () => {
+  mocks.list.mockResolvedValue(makeCompanies());
+  const view = mountPage();
+  await flushPromises();
+
+  const phoneBadge = view.find('span[title="Commercial Auto"]');
+  expect(phoneBadge.exists()).toBe(true);
+  expect(phoneBadge.text()).toBe("Commercial Auto");
+  expect(phoneBadge.classes()).toContain("sm:w-36");
+
+  const emailBadge = view.find('span[title="Commercial Auto Underwriting"]');
+  expect(emailBadge.exists()).toBe(true);
+  expect(emailBadge.text()).toBe("Commercial Auto Underwriting");
+  expect(emailBadge.classes()).toContain("sm:w-36");
 });

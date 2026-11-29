@@ -84,9 +84,11 @@
               >
                 <div class="flex min-w-0 items-center gap-2.5">
                   <span
-                    class="w-24 shrink-0 rounded-[2px] border border-surface-200 bg-surface-0 px-2 py-0.5 text-center text-[11px] font-semibold capitalize text-surface-600"
+                    class="w-36 shrink-0 truncate rounded-[2px] border border-surface-200 bg-surface-0 px-2 py-0.5 text-left text-[11px] font-semibold text-surface-600 sm:w-40"
+                    :title="formatCategoryLabel(ph.type)"
+                    v-tooltip.top="formatCategoryLabel(ph.type)"
                   >
-                    {{ ph.type }}
+                    {{ formatCategoryLabel(ph.type) }}
                   </span>
                   <a
                     :href="`tel:${ph.number}`"
@@ -156,14 +158,17 @@
               >
                 <div class="flex min-w-0 items-center gap-2.5">
                   <span
-                    class="w-24 shrink-0 truncate rounded-[2px] border border-surface-200 bg-surface-0 px-2 py-0.5 text-center text-[11px] font-semibold capitalize text-surface-600"
+                    class="w-36 shrink-0 truncate rounded-[2px] border border-surface-200 bg-surface-0 px-2 py-0.5 text-left text-[11px] font-semibold text-surface-600 sm:w-40"
+                    :title="formatCategoryLabel(em.type)"
+                    v-tooltip.top="formatCategoryLabel(em.type)"
                   >
-                    {{ em.type }}
+                    {{ formatCategoryLabel(em.type) }}
                   </span>
                   <a
                     :href="`mailto:${em.email}`"
                     class="truncate text-sm font-medium text-surface-900 no-underline hover:text-primary hover:underline"
                     :title="em.email"
+                    v-tooltip.top="em.email"
                   >
                     {{ em.email }}
                   </a>
@@ -223,6 +228,10 @@ const fullAddress = computed(() => {
   if (!c) return "";
   return [c.address1, c.address2, c.city, c.province, c.postal_code].filter(Boolean).join(", ");
 });
+
+function formatCategoryLabel(type: string): string {
+  return type.trim().replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
 
 function companyInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
