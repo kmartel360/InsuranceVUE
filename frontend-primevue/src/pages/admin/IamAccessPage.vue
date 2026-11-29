@@ -21,7 +21,6 @@ import TabPanel from "primevue/tabpanel";
 import TabPanels from "primevue/tabpanels";
 import Tabs from "primevue/tabs";
 import Tag from "primevue/tag";
-import Toast from "primevue/toast";
 
 import iamApi, {
   type IamAuditLogItem,
@@ -661,7 +660,6 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Toast />
   <div class="space-y-4">
     <!-- ── Header ──────────────────────────────────────────────────────────── -->
     <header class="flex flex-wrap items-center justify-between gap-3">

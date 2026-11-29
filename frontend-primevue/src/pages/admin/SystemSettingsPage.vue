@@ -8,7 +8,6 @@ import Message from "primevue/message";
 import Select from "primevue/select";
 import Skeleton from "primevue/skeleton";
 import Tag from "primevue/tag";
-import Toast from "primevue/toast";
 import ToggleSwitch from "primevue/toggleswitch";
 
 import {
@@ -152,7 +151,6 @@ onMounted(load);
 </script>
 
 <template>
-  <Toast />
   <div class="space-y-4">
     <!-- Header -->
     <header class="flex flex-wrap items-center justify-between gap-3">

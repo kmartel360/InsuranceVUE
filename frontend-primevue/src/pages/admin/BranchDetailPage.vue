@@ -481,8 +481,6 @@
         />
       </template>
     </Dialog>
-
-    <Toast />
   </div>
 </template>
 
@@ -513,7 +511,6 @@ import ProgressSpinner from "primevue/progressspinner";
 import Select from "primevue/select";
 import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
-import Toast from "primevue/toast";
 import ToggleSwitch from "primevue/toggleswitch";
 
 const router = useRouter();

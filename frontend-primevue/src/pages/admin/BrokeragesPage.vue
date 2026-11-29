@@ -261,9 +261,6 @@
         />
       </template>
     </Dialog>
-
-    <!-- Toast -->
-    <Toast />
   </div>
 </template>
 
@@ -283,7 +280,6 @@ import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import Select from "primevue/select";
 import Tag from "primevue/tag";
-import Toast from "primevue/toast";
 import ToggleSwitch from "primevue/toggleswitch";
 
 const router = useRouter();

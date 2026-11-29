@@ -10,7 +10,6 @@ import Message from "primevue/message";
 import Select from "primevue/select";
 import Skeleton from "primevue/skeleton";
 import Tag from "primevue/tag";
-import Toast from "primevue/toast";
 
 import { getAllCategories, type DocumentCategory } from "@/services/documentCategoriesApi";
 import { systemSettingsApi, type SystemSetting } from "@/services/systemSettingsApi";
@@ -182,7 +181,6 @@ onMounted(load);
 </script>
 
 <template>
-  <Toast />
   <div class="space-y-4">
     <!-- Header -->
     <header class="flex flex-wrap items-center justify-between gap-3">

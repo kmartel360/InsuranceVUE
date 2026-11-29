@@ -22,7 +22,6 @@ import TabPanels from "primevue/tabpanels";
 import Tabs from "primevue/tabs";
 import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
-import Toast from "primevue/toast";
 
 import userManagementApi from "@/services/userManagementApi";
 import iamApi, { type UserSession } from "@/services/iamApi";
@@ -620,8 +619,6 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Toast />
-
   <div class="space-y-4">
     <!-- ── Page Header ──────────────────────────────────────────────────────── -->
     <header class="flex flex-wrap items-center justify-between gap-3">
