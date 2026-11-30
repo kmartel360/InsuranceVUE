@@ -834,8 +834,70 @@ def validate_auto_driver_input(payload: Any) -> dict[str, Any]:
     return validate_payload(RewriteAutoDriverInputModel, payload).to_dict()
 
 
+class RewriteAutoAssetCorrectionVehicleInputModel(RewriteAutoVehicleInputModel):
+    """Lenient vehicle schema for admin asset corrections (partial vehicle details allowed)."""
+
+    year: NonBoolInt | None = Field(default=None, ge=1900, le=2100)
+    make: StrictStr = Field(default="", max_length=100)
+    model: StrictStr = Field(default="", max_length=100)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_null_make_model(cls, data: Any) -> Any:
+        if isinstance(data, Mapping):
+            updated = dict(data)
+            if updated.get("make") is None:
+                updated["make"] = ""
+            if updated.get("model") is None:
+                updated["model"] = ""
+            return updated
+        return data
+
+
+class RewriteAutoAssetCorrectionConvictionInputModel(RewriteAutoConvictionInputModel):
+    conviction_type: StrictStr = Field(default="", max_length=100)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_null_conviction_type(cls, data: Any) -> Any:
+        if isinstance(data, Mapping) and data.get("conviction_type") is None:
+            return {**data, "conviction_type": ""}
+        return data
+
+
+class RewriteAutoAssetCorrectionClaimInputModel(RewriteAutoClaimInputModel):
+    description: StrictStr = Field(default="", max_length=1000)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_null_description(cls, data: Any) -> Any:
+        if isinstance(data, Mapping) and data.get("description") is None:
+            return {**data, "description": ""}
+        return data
+
+
+class RewriteAutoAssetCorrectionDriverInputModel(RewriteAutoDriverInputModel):
+    convictions: list[RewriteAutoAssetCorrectionConvictionInputModel] = Field(default_factory=list)
+    claims: list[RewriteAutoAssetCorrectionClaimInputModel] = Field(default_factory=list)
+
+
+class RewriteAutoAssetCorrectionContractInputModel(RewriteAutoContractInputModel):
+    """Lenient Auto contract schema for admin asset corrections (0 vehicles & partial entries allowed)."""
+
+    vehicles: list[RewriteAutoAssetCorrectionVehicleInputModel] = Field(
+        default_factory=list, max_length=500
+    )
+    drivers: list[RewriteAutoAssetCorrectionDriverInputModel] = Field(
+        default_factory=list, max_length=500
+    )
+
+
 def validate_auto_contract_input(payload: Any) -> dict[str, Any]:
     return validate_payload(RewriteAutoContractInputModel, payload).to_dict()
+
+
+def validate_auto_asset_correction_input(payload: Any) -> dict[str, Any]:
+    return validate_payload(RewriteAutoAssetCorrectionContractInputModel, payload).to_dict()
 
 
 # ---------------------------------------------------------------------------
@@ -1049,10 +1111,25 @@ def _normalize_and_validate_home_location(location: dict[str, Any]) -> None:
         property_data["unit_owners_protection"] = True
 
 
+class PolicyRewriteHomeAssetCorrectionContractInputModel(PolicyRewriteHomeContractInputModel):
+    """Lenient Home contract schema for admin asset corrections (0 locations allowed)."""
+
+    locations: list[RewriteHomeLocationInputModel] = Field(default_factory=list)
+
+
 def validate_home_contract_input(payload: Any) -> dict[str, Any]:
     """Validate and normalize a Policy Rewrite Home contract (v1 or v2)."""
     model = validate_payload(PolicyRewriteHomeContractInputModel, payload)
-    result = model.model_dump()
+    return _finalize_home_contract(model.model_dump())
+
+
+def validate_home_asset_correction_input(payload: Any) -> dict[str, Any]:
+    """Validate and normalize a Policy Rewrite Home contract during admin asset correction."""
+    model = validate_payload(PolicyRewriteHomeAssetCorrectionContractInputModel, payload)
+    return _finalize_home_contract(model.model_dump())
+
+
+def _finalize_home_contract(result: dict[str, Any]) -> dict[str, Any]:
     locations: list[dict[str, Any]] = result["locations"]
     ids = [loc["location_id"] for loc in locations]
     if len(ids) != len(set(ids)):

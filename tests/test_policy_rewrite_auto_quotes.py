@@ -2309,3 +2309,80 @@ def test_rewrite_document_inputs_reject_non_object_payload():
     template = SimpleNamespace(input_fields=[])
     with pytest.raises(PolicyRewriteQuoteError, match="must be an object"):
         _validate_inputs(template, [])
+
+
+def test_asset_correction_validators_allow_empty_vehicles_and_partial_assets():
+    from app.schemas.policy_rewrite_contracts import (
+        validate_auto_asset_correction_input,
+        validate_home_asset_correction_input,
+    )
+
+    auto_drivers_only = validate_auto_asset_correction_input(
+        {
+            "vehicles": [],
+            "drivers": [
+                {
+                    "member_id": 12,
+                    "first_name": "Jane",
+                    "last_name": "Doe",
+                    "convictions": [{"conviction_type": ""}],
+                    "claims": [{"description": ""}],
+                }
+            ],
+        }
+    )
+    assert auto_drivers_only["vehicles"] == []
+    assert len(auto_drivers_only["drivers"]) == 1
+
+    auto_partial_vehicle = validate_auto_asset_correction_input(
+        {
+            "vehicles": [
+                {
+                    "vehicle_key": "veh-1",
+                    "year": None,
+                    "make": "",
+                    "model": "",
+                    "vin": "1HGCM82633A004352",
+                }
+            ],
+            "drivers": [],
+        }
+    )
+    assert auto_partial_vehicle["vehicles"][0]["year"] is None
+    assert auto_partial_vehicle["vehicles"][0]["vin"] == "1HGCM82633A004352"
+
+    home_empty = validate_home_asset_correction_input({"schema_version": 2, "locations": []})
+    assert home_empty["locations"] == []
+
+
+def test_auto_asset_correction_route_allows_drivers_without_vehicles(
+    app, db, make_user, admin_headers,
+):
+    client, path, issued, account, _ = _financial_policy(app, db, make_user, admin_headers)
+    member = models.AccountMember.query.first()
+    quote = db.session.get(models.PolicyRewriteQuote, issued["id"])
+    quote.assets_unrecorded = True
+    db.session.commit()
+
+    response = client.put(
+        path + "/assets",
+        headers=admin_headers,
+        json={
+            "version": issued["version"],
+            "contract_data": {
+                "vehicles": [],
+                "drivers": [
+                    {
+                        "member_id": member.id,
+                        "first_name": member.first_name,
+                        "last_name": member.last_name,
+                    }
+                ],
+            },
+        },
+    )
+    assert response.status_code == 200, response.json
+    updated = response.json["data"]
+    assert updated["contract_data"]["vehicles"] == []
+    assert len(updated["contract_data"]["drivers"]) == 1
+    assert updated["assets_unrecorded"] is False

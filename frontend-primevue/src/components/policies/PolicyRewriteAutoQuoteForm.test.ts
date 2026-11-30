@@ -1055,6 +1055,28 @@ describe("Rewrite Auto quote workspace", () => {
     });
   });
 
+  it("allows saving drivers with zero vehicles or partial vehicle details in asset-correction mode", async () => {
+    const saveAssets = vi.fn().mockResolvedValue(undefined);
+    const quote = existingQuote();
+    quote.contract_data.vehicles = [];
+    quote.contract_data.drivers[0]!.principal_vehicle_key = null;
+    await open(quote);
+    await wrapper.setProps({
+      assetCorrection: true,
+      changeDraft: { effectiveDate: quote.start_date, save: saveAssets },
+    });
+    await flushPromises();
+
+    await click("Save assets");
+    await flushPromises();
+
+    expect(saveAssets).toHaveBeenCalledTimes(1);
+    expect(saveAssets.mock.calls[0]![0].contract_data).toMatchObject({
+      vehicles: [],
+      drivers: [expect.objectContaining({ member_id: 2 })],
+    });
+  });
+
   it("applies per-vehicle PDF import only after preview without replacing quote identity or drivers", async () => {
     await open(existingQuote());
     mocks.parsePdf.mockResolvedValue(pdfResult());

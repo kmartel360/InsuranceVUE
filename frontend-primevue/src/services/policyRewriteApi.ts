@@ -784,7 +784,7 @@ export interface RewriteAutoEndorsementPackage {
 
 export interface RewriteAutoVehicle {
   vehicle_key: string;
-  year: number;
+  year: number | null;
   make: string;
   model: string;
   trim?: string | null;

@@ -28,6 +28,9 @@ class LineAdapter:
     term_policy: Callable[[Any, dict], TermPolicy]
     # (account, named_insureds, contract, for_review) -> None; raises PolicyRewriteQuoteError.
     validate_contract: Callable[..., None] = lambda account, insureds, contract, for_review: None
+    # Lenient contract loader/validator for admin asset corrections; defaults to load_contract/validate_contract.
+    load_asset_correction: Callable[[dict], dict] | None = None
+    validate_asset_correction: Callable[..., None] | None = None
     snapshot_contract: Callable[[Any, dict], dict] = lambda account, contract: contract
     # (account, contract) -> contract with source-backed values frozen for an issued snapshot.
     freeze_locked_values: Callable[[Any, dict], dict] = lambda account, contract: contract

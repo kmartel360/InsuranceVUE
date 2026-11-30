@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 
 from app.schemas.policy_rewrite_contracts import (
     PolicyRewriteHomeContractInputModel,
+    validate_home_asset_correction_input,
     validate_home_contract_input,
 )
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
@@ -38,6 +39,13 @@ def _document_money(value, label):
 def _load(contract):
     try:
         return validate_home_contract_input(contract)
+    except DomainValidationError as error:
+        raise PolicyRewriteQuoteError(f"Invalid Home contract data: {error.details}", 422) from error
+
+
+def _load_asset_correction(contract):
+    try:
+        return validate_home_asset_correction_input(contract)
     except DomainValidationError as error:
         raise PolicyRewriteQuoteError(f"Invalid Home contract data: {error.details}", 422) from error
 
@@ -167,6 +175,7 @@ HOME = register(LineAdapter(
     key="home",
     label="Home",
     load_contract=_load,
+    load_asset_correction=_load_asset_correction,
     term_policy=lambda line, contract: ANNUAL_OR_CUSTOM,
     validate_contract=_validate,
     list_identities={"locations": "location_id", "locations.coverages": "code"},

@@ -43,7 +43,9 @@ const vehicleGroups = computed<
     rows: [
       {
         label: "Year / Make / Model",
-        value: `${props.vehicle.year} ${props.vehicle.make} ${props.vehicle.model}`,
+        value:
+          [props.vehicle.year, props.vehicle.make, props.vehicle.model].filter(Boolean).join(" ") ||
+          "—",
         primary: true,
       },
       { label: "VIN", value: props.vehicle.vin || "—", primary: true },

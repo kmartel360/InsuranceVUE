@@ -343,7 +343,14 @@ def snapshot_auto_drivers(account, auto_contract):
     return auto_contract
 
 
-def validate_auto_contract(account, named_insureds, auto_contract, *, for_review=False):
+def validate_auto_contract(
+    account,
+    named_insureds,
+    auto_contract,
+    *,
+    for_review=False,
+    allowed_existing_driver_ids: set[int] | None = None,
+):
     from app.services.auto_policy.driver_contract import derive_driver_exclusions, validate_driver_assignments
 
     try:
@@ -365,13 +372,14 @@ def validate_auto_contract(account, named_insureds, auto_contract, *, for_review
             )
         ).scalars().all()
     )
+    permitted_member_ids = member_ids | (allowed_existing_driver_ids or set())
     insured_ids = {member["member_id"] for member in named_insureds}
     vehicles = auto_contract.get("vehicles") or []
     vehicle_keys = {vehicle["vehicle_key"] for vehicle in vehicles}
     drivers = auto_contract.get("drivers") or []
 
     for driver in drivers:
-        if driver["member_id"] not in member_ids:
+        if driver["member_id"] not in permitted_member_ids:
             raise PolicyRewriteQuoteError(
                 "Every Auto driver must be an active member linked to this account."
             )

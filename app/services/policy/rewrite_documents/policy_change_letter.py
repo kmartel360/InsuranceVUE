@@ -58,7 +58,7 @@ PAGE_W, PAGE_H = letter
 MARGIN_X = 36
 CONTENT_W = PAGE_W - 2 * MARGIN_X
 
-LOGO_REVERSE_PATH = Path(__file__).with_name("assets") / "all-risks-logo-reverse.png"
+LOGO_PATH = Path(__file__).with_name("assets") / "all-risks-logo.png"
 TORONTO = ZoneInfo("America/Toronto")
 DEFAULT_BROKERAGE_NAME = "All-Risks Insurance Brokers Limited"
 
@@ -599,9 +599,23 @@ def _analyze_auto_change(
                 f"{len(a_drv.get('claims') or [])} recorded",
             ))
 
-    # Choose crisp pill text
+    # Choose crisp pill text (ignore driver assignment churn caused purely by vehicle substitution)
     has_veh = bool(added_vehicles or removed_vehicles or updated_vehicles)
-    has_drv = bool(added_drivers or removed_drivers or updated_drivers)
+    has_driver_profile_change = any(
+        _driver_field(b_d, fk) != _driver_field(a_d, fk)
+        for b_d, a_d in updated_drivers
+        for fk in ("licence_number", "licence_class", "occupation", "convictions", "claims", "suspensions")
+    )
+    has_existing_veh_reassignment = any(
+        vk in b_vmap
+        and _principal_driver_for_vehicle(vk, b_drivers)
+        != _principal_driver_for_vehicle(vk, a_drivers)
+        for a_veh in a_vehicles
+        for vk in (_vehicle_identity(a_veh),)
+    )
+    has_drv = bool(
+        added_drivers or removed_drivers or has_driver_profile_change or has_existing_veh_reassignment
+    )
     if has_veh and has_drv:
         pill_text = "VEHICLE & DRIVER CHANGE"
     elif added_vehicles and removed_vehicles:
@@ -863,49 +877,36 @@ def _make_canvas(meta: dict[str, Any]):
 
         def _draw_chrome(self, page_num: int, total_pages: int):
             self.saveState()
-            hdr_h = 62
-            self.setFillColor(BRAND_NAVY)
-            self.rect(0, PAGE_H - hdr_h, PAGE_W, hdr_h, stroke=0, fill=1)
-            self.setFillColor(BRAND_BLUE)
-            self.rect(0, PAGE_H - hdr_h - 2.5, PAGE_W, 2.5, stroke=0, fill=1)
+            hdr_h = 60
+            rule_y = PAGE_H - hdr_h
 
-            if LOGO_REVERSE_PATH.is_file():
+            # Clean white header with crisp All-Risks blue bottom rule
+            self.setStrokeColor(BRAND_BLUE)
+            self.setLineWidth(1.8)
+            self.line(MARGIN_X, rule_y, PAGE_W - MARGIN_X, rule_y)
+
+            if LOGO_PATH.is_file():
                 logo_h = 30
                 logo_w = logo_h * 3.1
                 self.drawImage(
-                    str(LOGO_REVERSE_PATH),
+                    str(LOGO_PATH),
                     MARGIN_X,
-                    PAGE_H - hdr_h + (hdr_h - logo_h) / 2,
+                    rule_y + 13,
                     width=logo_w,
                     height=logo_h,
                     mask="auto",
                 )
 
-            self.setFont("Helvetica-Bold", 13.0)
-            self.setFillColor(WHITE)
-            self.drawRightString(PAGE_W - MARGIN_X, PAGE_H - 23, "POLICY CHANGE REQUEST")
-            self.setFont("Helvetica-Bold", 7.2)
-            self.setFillColor(colors.HexColor("#7DD3FC"))
-            self.drawRightString(PAGE_W - MARGIN_X, PAGE_H - 35, meta["subtitle"])
+            subtitle = _clean(meta.get("subtitle"))
+            title_y = rule_y + 27 if subtitle else rule_y + 22
+            self.setFont("Helvetica-Bold", 14.0)
+            self.setFillColor(BRAND_NAVY)
+            self.drawRightString(PAGE_W - MARGIN_X, title_y, "POLICY CHANGE REQUEST")
 
-            pill_txt = meta["pill_text"]
-            self.setFont("Helvetica-Bold", 6.5)
-            pill_w = max(78, self.stringWidth(pill_txt, "Helvetica-Bold", 6.5) + 14)
-            pill_h = 12
-            pill_x = PAGE_W - MARGIN_X - pill_w
-            pill_y = PAGE_H - 53
-            self.setFillColor(BG_BLUE_TINT)
-            self.roundRect(pill_x, pill_y, pill_w, pill_h, 2.5, stroke=0, fill=1)
-            self.setFillColor(BRAND_BLUE_DARK)
-            self.drawCentredString(pill_x + pill_w / 2, pill_y + 3.5, pill_txt)
-
-            self.setFont("Helvetica", 7.1)
-            self.setFillColor(colors.HexColor("#CBD5E1"))
-            self.drawRightString(
-                pill_x - 8,
-                pill_y + 3.5,
-                f"Issued: {meta['issue_date']}  ·  Ref #{meta['change_ref']}",
-            )
+            if subtitle:
+                self.setFont("Helvetica-Bold", 7.4)
+                self.setFillColor(BRAND_BLUE_DARK)
+                self.drawRightString(PAGE_W - MARGIN_X, rule_y + 15, subtitle)
 
             brk = meta["broker"]
             y = 20
@@ -1003,18 +1004,12 @@ def _build_common_top(meta: dict[str, Any], st: dict[str, ParagraphStyle]) -> li
                 Paragraph(_esc(meta["named_insured"]), st["val"]),
                 Paragraph(_esc(meta["insured_address"] or "—"), st["val_sm"]),
             ],
-            [
-                Paragraph("LINE OF BUSINESS / BILLING", st["lbl_blue"]),
-                Paragraph(f"<b>Line:</b> {_esc(meta['line_of_business'])}", st["val_sm"]),
-                Paragraph(f"<b>Premium:</b> {_esc(meta['premium_display'])}", st["val_sm"]),
-            ],
         ]],
-        colWidths=[CONTENT_W * 0.60, CONTENT_W * 0.40],
+        colWidths=[CONTENT_W],
     )
     insured_card.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), BG_LIGHT),
         ("BOX", (0, 0), (-1, -1), 0.6, BORDER_LIGHT),
-        ("LINEBEFORE", (1, 0), (1, 0), 0.5, BORDER_LIGHT),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 7),
         ("RIGHTPADDING", (0, 0), (-1, -1), 7),
@@ -1808,11 +1803,11 @@ def build_policy_change_letter_payload(
     )
 
     subtitle_map = {
-        "auto": "COMMERCIAL AUTOMOBILE ENDORSEMENT (OAP 1)" if is_commercial_auto else "ONTARIO AUTOMOBILE ENDORSEMENT (OAP 1)",
-        "commercial": "COMMERCIAL PROPERTY / PACKAGE ENDORSEMENT",
+        "auto": None if is_commercial_auto else "ONTARIO AUTOMOBILE ENDORSEMENT (OAP 1)",
+        "commercial": None,
         "home": "ONTARIO PROPERTY / HABITATIONAL ENDORSEMENT",
         "garage_auto": "GARAGE AUTOMOBILE ENDORSEMENT (OAP 4)",
-        "form": "POLICY ENDORSEMENT REQUEST",
+        "form": None,
     }
 
     document_details = after_snapshot.get("document_details") or {}
@@ -1959,7 +1954,7 @@ def render_policy_change_letter_pdf(payload: dict[str, Any]) -> BytesIO:
         rightMargin=MARGIN_X,
         topMargin=70,
         bottomMargin=32,
-        title=f"Policy Change Request - {payload['policy_number']} - {payload['change_ref']}",
+        title=f"Policy Change Request - {payload['policy_number']}",
     )
     doc.build(story, canvasmaker=_make_canvas(payload))
     buf.seek(0)
@@ -2082,7 +2077,7 @@ def generate_policy_change_letter(
     return service.store_document(
         quote,
         store_context,
-        name=f"Policy Change Request PCH-{change.id}",
+        name="Policy Change Request",
         category=category,
         render=_write_pdf,
         audit_changes={

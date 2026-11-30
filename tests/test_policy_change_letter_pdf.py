@@ -133,15 +133,20 @@ def test_commercial_vehicle_substitution_omits_unit_numbers():
     }
 
     analysis = _analyze_auto_change(before, after, is_commercial_auto=True)
+    assert analysis["pill_text"] == "COMMERCIAL VEHICLE CHANGE"
     payload = _base_payload(
         contract_type="auto",
-        subtitle="COMMERCIAL AUTOMOBILE ENDORSEMENT (OAP 1)",
+        subtitle="",
         analysis=analysis,
         note="Bill of sale on file.",
     )
     pages, text = _extract_pdf_text(render_policy_change_letter_pdf(payload))
 
     assert pages == 1
+    assert "COMMERCIAL AUTOMOBILE ENDORSEMENT" not in text
+    assert "LINE OF BUSINESS / BILLING" not in text
+    assert "Ref #" not in text
+    assert "PCH-" not in text
     assert "2025 Ford F-450 XLT Dump" in text
     assert "1FD0W4HT1SED88241" in text
     assert "2020 Ford F-350 XL" in text

@@ -688,7 +688,8 @@ def correct_quote_assets_route(
             require_active=False,
             contract=current_contract,
         )
-        corrected = adapter.load_contract(payload.contract_data)
+        loader = adapter.load_asset_correction or adapter.load_contract
+        corrected = loader(payload.contract_data)
         if adapter.key == "form" and (
             corrected.get("form_id") != current_contract.get("form_id")
             or corrected.get("form_version") != current_contract.get("form_version")
@@ -696,7 +697,12 @@ def correct_quote_assets_route(
             raise PolicyRewriteQuoteError(
                 "Asset correction must keep the policy's pinned form version.", 409
             )
-        adapter.validate_contract(account, quote.named_insureds, corrected, False)
+        if adapter.validate_asset_correction is not None:
+            adapter.validate_asset_correction(
+                account, quote.named_insureds, corrected, current_contract
+            )
+        else:
+            adapter.validate_contract(account, quote.named_insureds, corrected, False)
         corrected = adapter.snapshot_contract(account, corrected)
         corrected = rewrite_lines.freeze_locked_values(account, line, corrected)
 

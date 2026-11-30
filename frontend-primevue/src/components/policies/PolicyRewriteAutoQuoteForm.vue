@@ -1530,46 +1530,64 @@ function validateForm() {
     activeTab.value = "drivers";
     return "Link or create an account member for every imported driver before saving.";
   }
-  if (!agreementId.value || !selectedAgreement.value?.eligible) {
-    return "Select an eligible insurer agreement.";
+  if (!props.assetCorrection) {
+    if (!agreementId.value || !selectedAgreement.value?.eligible) {
+      return "Select an eligible insurer agreement.";
+    }
+    if (!form.namedInsuredIds.length) return "Select at least one named insured.";
+    if (!form.vehicles.length && !props.changeDraft) return "Add at least one vehicle.";
+    if (Number.isNaN(form.startDate.getTime()) || Number.isNaN(form.expiryDate.getTime()))
+      return "Enter valid effective and expiry dates.";
+    if (form.expiryDate <= form.startDate) return "Expiry must be after the effective date.";
+    if (
+      props.quote?.renewal_of_id &&
+      !props.changeDraft &&
+      (form.premium === null || !Number.isFinite(form.premium) || form.premium < 0)
+    ) {
+      activeTab.value = "policy-information";
+      return "A renewal requires a known nonnegative premium, including $0.";
+    }
   }
-  if (!form.namedInsuredIds.length) return "Select at least one named insured.";
-  if (!form.vehicles.length && !props.changeDraft) return "Add at least one vehicle.";
-  if (Number.isNaN(form.startDate.getTime()) || Number.isNaN(form.expiryDate.getTime()))
-    return "Enter valid effective and expiry dates.";
-  if (form.expiryDate <= form.startDate) return "Expiry must be after the effective date.";
-  if (
-    props.quote?.renewal_of_id &&
-    !props.changeDraft &&
-    (form.premium === null || !Number.isFinite(form.premium) || form.premium < 0)
-  ) {
-    activeTab.value = "policy-information";
-    return "A renewal requires a known nonnegative premium, including $0.";
-  }
+  const existingRecordedDriverIds = new Set(
+    (props.quote?.contract_data.drivers ?? []).map((driver) => driver.member_id),
+  );
   for (const driver of form.drivers) {
-    if (!localMembers.value.some((member) => member.id === driver.member_id)) {
+    const isLinked = localMembers.value.some((member) => member.id === driver.member_id);
+    const wasAlreadyRecorded =
+      Boolean(props.assetCorrection) && existingRecordedDriverIds.has(driver.member_id);
+    if (!isLinked && !wasAlreadyRecorded) {
       activeTab.value = "drivers";
       return "Every driver must be linked to an active account member. Reload members and review the driver selection.";
     }
     const identity = driverIdentity(driver);
-    if (!identity.first_name || !identity.last_name) {
+    if (!props.assetCorrection && (!identity.first_name || !identity.last_name)) {
       activeTab.value = "drivers";
       return "Enter the first and last names for every driver.";
     }
   }
   for (const vehicle of form.vehicles) {
-    if (
-      vehicle.year == null ||
-      !Number.isInteger(vehicle.year) ||
-      vehicle.year < 1900 ||
-      vehicle.year > 2100
-    ) {
-      activeTab.value = "vehicles";
-      return "Enter a valid year for every vehicle.";
-    }
-    if (!vehicle.make.trim() || !vehicle.model.trim()) {
-      activeTab.value = "vehicles";
-      return "Enter the make and model for every vehicle.";
+    if (props.assetCorrection) {
+      if (
+        vehicle.year != null &&
+        (!Number.isInteger(vehicle.year) || vehicle.year < 1900 || vehicle.year > 2100)
+      ) {
+        activeTab.value = "vehicles";
+        return "Enter a valid year (1900–2100) or leave it blank.";
+      }
+    } else {
+      if (
+        vehicle.year == null ||
+        !Number.isInteger(vehicle.year) ||
+        vehicle.year < 1900 ||
+        vehicle.year > 2100
+      ) {
+        activeTab.value = "vehicles";
+        return "Enter a valid year for every vehicle.";
+      }
+      if (!vehicle.make.trim() || !vehicle.model.trim()) {
+        activeTab.value = "vehicles";
+        return "Enter the make and model for every vehicle.";
+      }
     }
     const benefits = vehicle.coverages.find(
       (coverage) => coverage.coverage_code === "accident_benefits",
@@ -1589,11 +1607,16 @@ function validateForm() {
 }
 
 function quotePayload(): PolicyRewriteQuoteInput {
-  if (!selectedAgreement.value) throw new Error("Select an eligible insurer agreement.");
+  if (!selectedAgreement.value && !props.assetCorrection) {
+    throw new Error("Select an eligible insurer agreement.");
+  }
   return {
-    insurance_company_id: selectedAgreement.value.insurance_company_id,
-    line_of_business_id: selectedAgreement.value.line_of_business_id,
-    commission_agreement_id: selectedAgreement.value.id,
+    insurance_company_id:
+      selectedAgreement.value?.insurance_company_id ?? props.quote?.insurance_company_id ?? 0,
+    line_of_business_id:
+      selectedAgreement.value?.line_of_business_id ?? props.quote?.line_of_business_id ?? 0,
+    commission_agreement_id:
+      selectedAgreement.value?.id ?? props.quote?.commission_agreement_id ?? 0,
     start_date: dateToIso(form.startDate),
     expiry_date: dateToIso(form.expiryDate),
     named_insured_ids: [...form.namedInsuredIds],
@@ -1606,10 +1629,12 @@ function quotePayload(): PolicyRewriteQuoteInput {
         : {}),
       ...(Object.keys(form.fleetSchedule).length ? { fleet_schedule: form.fleetSchedule } : {}),
       vehicles: form.vehicles.map((vehicle) => {
-        if (vehicle.year == null) throw new Error("Enter a year for every vehicle.");
+        if (vehicle.year == null && !props.assetCorrection) {
+          throw new Error("Enter a year for every vehicle.");
+        }
         return {
           ...vehicle,
-          year: vehicle.year,
+          year: vehicle.year ?? null,
           make: vehicle.make.trim(),
           model: vehicle.model.trim(),
           purchase_date: vehicle.purchase_date || null,
@@ -1666,19 +1691,21 @@ async function save(action: "draft" | "issue" = "draft") {
     activeTab.value = "drivers";
     return;
   }
-  if (!catalogue.value || loadingOptions.value) {
+  if ((!props.assetCorrection || form.vehicles.length > 0) && (!catalogue.value || loadingOptions.value)) {
     formError.value = "Load the coverage catalogue before saving.";
     return;
   }
   formError.value = validateForm();
   if (formError.value) return;
-  const errors = form.vehicles.flatMap((vehicle, index) =>
-    catalogueCoverageErrors(
-      recordedRewriteCoveragesForEditor(vehicle.coverages),
-      catalogue.value!,
-      vehicle.ownership,
-    ).map((error) => `Vehicle ${index + 1}: ${error}`),
-  );
+  const errors = props.assetCorrection
+    ? []
+    : form.vehicles.flatMap((vehicle, index) =>
+        catalogueCoverageErrors(
+          recordedRewriteCoveragesForEditor(vehicle.coverages),
+          catalogue.value!,
+          vehicle.ownership,
+        ).map((error) => `Vehicle ${index + 1}: ${error}`),
+      );
   if (errors.length) {
     formError.value = errors.join(" ");
     activeTab.value = "coverages";
@@ -1860,7 +1887,7 @@ watch(
           :severity="changeDraft?.issue ? 'secondary' : undefined"
           :outlined="!!changeDraft?.issue"
           :loading="saving && saveAction === 'draft'"
-          :disabled="busy || loadingOptions || !selectedAgreement?.eligible"
+          :disabled="busy || loadingOptions || (!assetCorrection && !selectedAgreement?.eligible)"
           @click="save()"
         />
         <Button

@@ -6,6 +6,7 @@ from decimal import Decimal, InvalidOperation
 from app.schemas.policy_rewrite_contracts import (
     RewriteAutoContractInputModel,
     RewriteAutoVehicleRemarksModel,
+    validate_auto_asset_correction_input,
     validate_auto_contract_input,
 )
 from app.services.policy.rewrite_auto_quote_service import (
@@ -80,6 +81,28 @@ def _load(contract):
         return validate_auto_contract_input(contract)
     except DomainValidationError as error:
         raise PolicyRewriteQuoteError(f"Invalid Auto contract data: {error.details}", 422) from error
+
+
+def _load_asset_correction(contract):
+    try:
+        return validate_auto_asset_correction_input(contract)
+    except DomainValidationError as error:
+        raise PolicyRewriteQuoteError(f"Invalid Auto contract data: {error.details}", 422) from error
+
+
+def _validate_asset_correction(account, named_insureds, contract, current_contract):
+    existing_driver_ids = {
+        row["member_id"]
+        for row in (current_contract.get("drivers") or [])
+        if isinstance(row, dict) and isinstance(row.get("member_id"), int)
+    }
+    validate_auto_contract(
+        account,
+        named_insureds,
+        contract,
+        for_review=False,
+        allowed_existing_driver_ids=existing_driver_ids,
+    )
 
 
 def _term_policy(line, contract):
@@ -247,7 +270,14 @@ def _document_field_definitions(contract):
 
 
 def _prepare_change(account, named_insureds, baseline_contract, source_contract, submitted, line=None):
-    contract = _load(submitted)
+    baseline_has_partial = (
+        not (baseline_contract.get("vehicles") or [])
+        or any(
+            v.get("year") is None or not v.get("make") or not v.get("model")
+            for v in (baseline_contract.get("vehicles") or [])
+        )
+    )
+    contract = _load_asset_correction(submitted) if baseline_has_partial else _load(submitted)
     baseline_vehicles = {
         row["vehicle_key"]: row for row in (baseline_contract.get("vehicles") or [])
     }
@@ -303,10 +333,12 @@ AUTO = register(LineAdapter(
     key="auto",
     label="Auto",
     load_contract=_load,
+    load_asset_correction=_load_asset_correction,
     term_policy=_term_policy,
     validate_contract=lambda account, insureds, contract, for_review: validate_auto_contract(
         account, insureds, contract, for_review=for_review,
     ),
+    validate_asset_correction=_validate_asset_correction,
     snapshot_contract=snapshot_auto_drivers,
     prepare_change=_prepare_change,
     list_identities={
