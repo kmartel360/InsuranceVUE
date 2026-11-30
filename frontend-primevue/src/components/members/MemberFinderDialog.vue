@@ -162,7 +162,15 @@ async function runSearch() {
 }
 
 function confirmCreate() {
-  emit("create-new", { first_name: "", last_name: "", dob: null });
+  const trimmed = query.value.trim();
+  let first_name = "";
+  let last_name = "";
+  if (trimmed && !trimmed.includes("@") && !/\d/.test(trimmed)) {
+    const parts = trimmed.split(/\s+/);
+    first_name = parts[0] ?? "";
+    last_name = parts.slice(1).join(" ");
+  }
+  emit("create-new", { first_name, last_name, dob: null });
 }
 
 function onHide() {

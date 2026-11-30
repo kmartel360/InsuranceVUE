@@ -22007,6 +22007,48 @@
         "title": "RewritePdfMappingRule",
         "type": "object"
       },
+      "RewritePolicyChangeLetterGenerateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "driver_removal_reason": {
+            "anyOf": [
+              {
+                "maxLength": 250,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Removal Reason"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "opcf_28a_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opcf 28A Required"
+          }
+        },
+        "title": "RewritePolicyChangeLetterGenerateRequest",
+        "type": "object"
+      },
       "RewritePolicyCounts": {
         "properties": {
           "active": {
@@ -31607,6 +31649,75 @@
         "summary": "Update Change Route",
         "tags": [
           "policy-rewrite-changes"
+        ]
+      }
+    },
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes/{change_id}/change-letter": {
+      "post": {
+        "operationId": "generate_quote_policy_change_letter_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes__change_id__change_letter_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_code",
+            "required": true,
+            "schema": {
+              "title": "Customer Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quote_id",
+            "required": true,
+            "schema": {
+              "title": "Quote Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "title": "Change Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewritePolicyChangeLetterGenerateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewriteGeneratedDocumentEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Quote Policy Change Letter Route",
+        "tags": [
+          "Policy Rewrite Documents"
         ]
       }
     },

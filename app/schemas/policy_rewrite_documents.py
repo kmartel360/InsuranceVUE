@@ -325,6 +325,12 @@ class RewriteCommercialVehicleSupplementGenerateRequest(StrictModel):
         return self
 
 
+class RewritePolicyChangeLetterGenerateRequest(StrictModel):
+    note: str | None = Field(default=None, max_length=1000)
+    driver_removal_reason: str | None = Field(default=None, max_length=250)
+    opcf_28a_required: bool | None = None
+
+
 class RewriteAutoRemarksPrintQuery(_StrictQueryModel):
     saved_quote: bool = False
     revision_id: int | None = Field(default=None, ge=1)

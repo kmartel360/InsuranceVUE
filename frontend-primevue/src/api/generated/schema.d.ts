@@ -604,6 +604,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes/{change_id}/change-letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Quote Policy Change Letter Route */
+        post: operations["generate_quote_policy_change_letter_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes__change_id__change_letter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes/{change_id}/issue": {
         parameters: {
             query?: never;
@@ -11458,6 +11475,15 @@ export interface components {
             /** When Value */
             when_value?: string | null;
         };
+        /** RewritePolicyChangeLetterGenerateRequest */
+        RewritePolicyChangeLetterGenerateRequest: {
+            /** Driver Removal Reason */
+            driver_removal_reason?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Opcf 28A Required */
+            opcf_28a_required?: boolean | null;
+        };
         /** RewritePolicyCounts */
         RewritePolicyCounts: {
             /** Active */
@@ -15202,6 +15228,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewriteEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_quote_policy_change_letter_route_api_accounts__customer_code__policy_rewrite_quotes__quote_id__changes__change_id__change_letter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_code: string;
+                quote_id: number;
+                change_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RewritePolicyChangeLetterGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewriteGeneratedDocumentEnvelope"];
                 };
             };
             /** @description Validation Error */

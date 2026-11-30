@@ -699,8 +699,9 @@
   <MemberFinderDialog
     v-model="showMemberFinder"
     title="Link existing driver"
-    :allow-create="false"
+    :allow-create="Boolean(createMember)"
     @select="onMemberSelected"
+    @create-new="onCreateNewMember"
   />
 
   <Dialog
@@ -771,6 +772,7 @@ const props = withDefaults(
     licenceClasses?: string[];
     genders?: string[];
     selectMember?: (member: MemberSearchResult) => Promise<void>;
+    createMember?: (seed: { first_name: string; last_name: string; dob: string | null }) => void;
     compact?: boolean;
   }>(),
   { allowMemberLookup: true, compact: false },
@@ -843,6 +845,11 @@ const faultOptions = [
 
 function update<K extends keyof AutoDriver>(key: K, val: AutoDriver[K]) {
   emit("update:modelValue", { ...props.modelValue, [key]: val });
+}
+
+function onCreateNewMember(seed: { first_name: string; last_name: string; dob: string | null }) {
+  showMemberFinder.value = false;
+  props.createMember?.(seed);
 }
 
 /** Link this card to an existing AccountMember and pull their most recent

@@ -126,6 +126,7 @@ export interface RewriteCommercialLocationInformation {
   safe_class_rating: string | null;
   insured_square_feet: string | null;
   occupied_as: string | null;
+  annual_revenue?: string | null;
   others_square_feet: string | null;
   other_occupants: string | null;
   building_vacant: boolean | null;
@@ -204,6 +205,7 @@ export function defaultCommercialLocation(): RewriteCommercialLocation {
       safe_class_rating: null,
       insured_square_feet: null,
       occupied_as: null,
+      annual_revenue: null,
       others_square_feet: null,
       other_occupants: null,
       building_vacant: null,

@@ -112,6 +112,7 @@ const protectionFields: Field[] = [
 const occupancyFields: Field[] = [
   { key: "insured_square_feet", label: "Sq. Ft. Occupied by Insured", full: true },
   { key: "occupied_as", label: "Occupied As", full: true },
+  { key: "annual_revenue", label: "Annual Revenue (Location)", full: true },
   { key: "others_square_feet", label: "Sq. Ft. Occupied by Others", full: true },
   {
     key: "other_occupants",

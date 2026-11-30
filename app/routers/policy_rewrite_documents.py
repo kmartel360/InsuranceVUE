@@ -51,6 +51,7 @@ from app.schemas.policy_rewrite_documents import (
     RewriteGeneratedDocumentEnvelope,
     RewriteHomeBinderGenerateRequest,
     RewriteLiabilitySlipsGenerateRequest,
+    RewritePolicyChangeLetterGenerateRequest,
     RewritePolicyDocumentImportEnvelope,
     RewritePolicyDocumentImportRequest,
     RewritePolicyDocumentScanEnvelope,
@@ -86,6 +87,9 @@ from app.services.policy.rewrite_documents.home_quote_proposal import (
     print_home_quote_proposal,
 )
 from app.services.policy.rewrite_documents.liability_slips import generate_liability_slips
+from app.services.policy.rewrite_documents.policy_change_letter import (
+    generate_policy_change_letter,
+)
 from app.utils.core.audit import create_audit_log
 from app.utils.documents.document_service import DocumentService
 from app.utils.documents.pdf_conversion import convert_docx_to_pdf, convert_image_to_pdf
@@ -1475,6 +1479,67 @@ def generate_quote_commercial_vehicle_supplement_route(
             error_site=error_location(error),
         )
         return _error_response("The Commercial Vehicle Supplement could not be generated.", 500)
+    return {
+        "success": True,
+        "data": {
+            "document": document.to_dict(),
+            "download_url": f"/api/documents/{document.id}/download",
+        },
+    }
+
+
+@router.post(
+    _QUOTE_BASE + "/changes/{change_id}/change-letter",
+    response_model=RewriteGeneratedDocumentEnvelope,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_quote_policy_change_letter_route(
+    customer_code: str,
+    quote_id: int,
+    change_id: int,
+    payload: RewritePolicyChangeLetterGenerateRequest = Body(
+        default_factory=RewritePolicyChangeLetterGenerateRequest
+    ),
+    actor: models.User = Depends(require_permission("documents.generate")),
+    session: Session = Depends(get_db),
+) -> Any:
+    account, quote = _scoped_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id
+    )
+    if account is None or quote is None:
+        return _error_response("Account or policy not found.", 404)
+
+    change = session.execute(
+        sa.select(models.PolicyRewriteChange).where(
+            models.PolicyRewriteChange.id == change_id,
+            models.PolicyRewriteChange.quote_id == quote.id,
+        )
+    ).scalar_one_or_none()
+    if change is None:
+        return _error_response("Policy change not found.", 404)
+
+    try:
+        document = generate_policy_change_letter(
+            quote,
+            change,
+            note=payload.note,
+            driver_removal_reason=payload.driver_removal_reason,
+            opcf_28a_required=payload.opcf_28a_required,
+            actor=actor,
+        )
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
+    except Exception as error:
+        session.rollback()
+        logger.error(
+            "rewrite.documents.policy_change_letter_failed",
+            quote_id=quote_id,
+            change_id=change_id,
+            error_type=type(error).__name__,
+            error_site=error_location(error),
+        )
+        return _error_response("The policy change letter could not be generated.", 500)
     return {
         "success": True,
         "data": {

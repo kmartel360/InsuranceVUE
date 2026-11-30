@@ -545,6 +545,7 @@ class CommercialLocationInformationModel(StrictModel):
     safe_class_rating: LocationText | None = None
     insured_square_feet: LocationText | None = None
     occupied_as: LocationText | None = None
+    annual_revenue: LocationText | None = None
     others_square_feet: LocationText | None = None
     other_occupants: LocationText | None = None
     building_vacant: bool | None = None

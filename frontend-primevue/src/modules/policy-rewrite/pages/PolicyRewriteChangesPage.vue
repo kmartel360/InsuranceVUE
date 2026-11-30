@@ -47,7 +47,9 @@ import RewriteGarageAutoContractSnapshot from "../components/RewriteGarageAutoCo
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewriteContractDetails from "../components/RewriteContractDetails.vue";
 import RewriteChangeComparison from "../components/RewriteChangeComparison.vue";
+import RewritePolicyChangeLetterDialog from "../components/RewritePolicyChangeLetterDialog.vue";
 import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
+import type { RewriteGeneratedDocument } from "@/services/policyRewriteDocumentsApi";
 import {
   normalizeRewriteHomeContract,
   isUnrecordedRewriteHomeContract,
@@ -108,6 +110,7 @@ const financialChoice = ref<"" | "pending" | "finalize">("");
 const month = ref("");
 const boundAt = ref("");
 const generateLetter = ref(true);
+const showChangeLetterDialog = ref(false);
 const financialTarget = ref<PolicyRewriteChangeTransaction | null>(null);
 const finalPremium = ref<number | null>(null);
 const finalMonth = ref("");
@@ -295,6 +298,27 @@ const canFinalizeAtConfirmation = computed(() =>
 const reversalOriginal = computed(() =>
   selected.value?.transactions.find((row) => row.id === financialTarget.value?.reversal_of_id),
 );
+const canGenerateChangeLetter = computed(
+  () =>
+    !!selected.value &&
+    (selected.value.status === "draft" || selected.value.status === "issued"),
+);
+const selectedHasRemovedDriver = computed(() => {
+  const beforeData = baseSnapshot.value?.contract_data;
+  const afterData = selected.value?.contract_snapshot.contract_data;
+  if (!isAutoContract(beforeData) || !isAutoContract(afterData)) return false;
+  const driverKey = (driver: RewriteAutoContract["drivers"][number]) =>
+    driver.member_id != null
+      ? `m:${driver.member_id}`
+      : driver.licence_number
+        ? `l:${driver.licence_number.toUpperCase()}`
+        : `n:${driver.first_name ?? ""}|${driver.last_name ?? ""}`;
+  const afterKeys = new Set(afterData.drivers.map(driverKey));
+  return beforeData.drivers.some((driver) => !afterKeys.has(driverKey(driver)));
+});
+function onChangeLetterGenerated(doc: RewriteGeneratedDocument) {
+  setNotice(`Policy change letter "${doc.filename}" generated and saved to policy documents.`);
+}
 const quoteId = computed(() => Number(props.quoteId));
 
 function message(cause: unknown) {
@@ -864,6 +888,15 @@ onActivated(() => {
               icon="pi pi-check"
               :disabled="disabled || !currentSource"
               @click="issueSavedChange"
+            />
+            <Button
+              v-if="canGenerateChangeLetter"
+              label="Generate Change Letter"
+              icon="pi pi-file-pdf"
+              severity="secondary"
+              outlined
+              :disabled="disabled"
+              @click="showChangeLetterDialog = true"
             />
             <Button
               v-if="selected.status === 'issued' && selected.id === detail.latest_change_id"
@@ -1499,5 +1532,17 @@ onActivated(() => {
           @click="finalize"
       /></template>
     </Dialog>
+    <RewritePolicyChangeLetterDialog
+      v-if="selected && quote"
+      v-model:visible="showChangeLetterDialog"
+      :customer-code="customerCode"
+      :quote-id="quote.id"
+      :change-id="selected.id"
+      :change-status="selected.status"
+      :effective-at="selected.effective_at"
+      :initial-note="selected.notes"
+      :has-removed-driver="selectedHasRemovedDriver"
+      @generated="onChangeLetterGenerated"
+    />
   </div>
 </template>

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, toRaw, watch } from "vue";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
+import DatePicker from "primevue/datepicker";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
@@ -115,6 +116,7 @@ const busy = computed(
     refreshingMembers.value ||
     loadingDriverHistory.value ||
     showLinkMember.value ||
+    showCreateDriverMember.value ||
     showCandidateChooser.value ||
     showIdentityConfirmation.value,
 );
@@ -138,6 +140,29 @@ const companyId = ref<number | null>(null);
 const perVehicleImport = ref<number | null>(null);
 const sourceVehicleIndex = ref<number | null>(null);
 const showDriverFinder = ref(false);
+const showCreateDriverMember = ref(false);
+const createDriverMemberIndex = ref<number | null>(null);
+const createDriverMemberError = ref("");
+const createDriverMemberForm = reactive({
+  firstName: "",
+  lastName: "",
+  dob: null as Date | null,
+  memberType: "insured" as "insured" | "contact",
+});
+const driverMemberTypeOptions = computed(() =>
+  props.account?.customer_type === "commercial"
+    ? [
+        { label: "Contact (Person at company)", value: "contact" as const },
+        { label: "Insured (Named on policies)", value: "insured" as const },
+      ]
+    : [
+        { label: "Insured (Named on account & policies)", value: "insured" as const },
+        {
+          label: "Dependent / Contact (e.g. child, occasional driver)",
+          value: "contact" as const,
+        },
+      ],
+);
 const candidateDrivers = ref<AutoDriver[]>([]);
 const candidateTarget = ref<RewriteAutoDriver | null>(null);
 const selectedGlobalMember = ref<MemberSearchResult | null>(null);
@@ -1231,6 +1256,96 @@ function addDriver() {
   showDriverFinder.value = true;
 }
 
+function openCreateDriverMember(
+  seed: { first_name: string; last_name: string; dob: string | null },
+  index?: number,
+) {
+  showDriverFinder.value = false;
+  createDriverMemberIndex.value = index ?? null;
+  createDriverMemberForm.firstName = seed.first_name ?? "";
+  createDriverMemberForm.lastName = seed.last_name ?? "";
+  createDriverMemberForm.dob = seed.dob ? isoToDate(seed.dob) : null;
+  createDriverMemberForm.memberType =
+    props.account?.customer_type === "commercial" ? "contact" : "insured";
+  createDriverMemberError.value = "";
+  showCreateDriverMember.value = true;
+}
+
+async function confirmCreateDriverMember() {
+  if (linkingDriver.value) return;
+  const firstName = createDriverMemberForm.firstName.trim();
+  const lastName = createDriverMemberForm.lastName.trim();
+  if (!firstName || !lastName) {
+    createDriverMemberError.value = "Enter both first and last name to create the driver member.";
+    return;
+  }
+
+  linkingDriver.value = "create-driver-member";
+  createDriverMemberError.value = "";
+  memberConflict.value = false;
+
+  try {
+    let version = accountVersion.value;
+    if (!version) {
+      version = (await accountsApi.get(props.customerCode)).version;
+      accountVersion.value = version;
+    }
+    if (!version) {
+      createDriverMemberError.value = "Reload account members before creating a driver.";
+      return;
+    }
+
+    const dobIso = createDriverMemberForm.dob ? dateToIso(createDriverMemberForm.dob) || null : null;
+    const created = await membersApi.linkToAccount(props.customerCode, {
+      first_name: firstName,
+      last_name: lastName,
+      dob: dobIso,
+      member_type: createDriverMemberForm.memberType,
+      is_primary: false,
+      account_version: version,
+    });
+    localMembers.value.push(created);
+    accountVersion.value = created.account_version ?? null;
+    if (!accountVersion.value) {
+      accountVersion.value = (await accountsApi.get(props.customerCode)).version;
+    }
+
+    const targetIndex = createDriverMemberIndex.value ?? undefined;
+    const original = targetIndex == null ? undefined : form.drivers[targetIndex];
+    const base: AutoDriver = {
+      ...newDriver(),
+      ...(original ? driverEditor(original) : {}),
+      member_id: created.id,
+      first_name: created.first_name ?? firstName,
+      last_name: created.last_name ?? lastName,
+      date_of_birth: created.dob ?? dobIso,
+    };
+    applySelectedDriver(base, targetIndex);
+    showCreateDriverMember.value = false;
+    createDriverMemberIndex.value = null;
+    toast.add({
+      severity: "success",
+      summary: "Member created and added as driver",
+      detail: "The member is saved to this account. Complete their driver details and save when ready.",
+      life: 5000,
+    });
+  } catch (error: unknown) {
+    const response = error as { response?: { status?: number; data?: { message?: string } } };
+    const isConflict = response.response?.status === 409;
+    memberConflict.value = isConflict;
+    const message =
+      response.response?.data?.message ??
+      "Could not create and link the driver member. Review the account before retrying.";
+    createDriverMemberError.value = message;
+    if (isConflict) {
+      formError.value = message;
+      showCreateDriverMember.value = false;
+    }
+  } finally {
+    linkingDriver.value = null;
+  }
+}
+
 async function ensureLinkedMember(member: MemberSearchResult) {
   if (member.member_type === "entity") {
     formError.value = "Select a person, not a company, as the driver.";
@@ -2171,6 +2286,7 @@ watch(
                 :allow-member-lookup="true"
                 :licence-classes="[...REWRITE_LICENCE_CLASSES]"
                 :select-member="(member) => selectDriverMember(member, index)"
+                :create-member="(seed) => openCreateDriverMember(seed, index)"
                 compact
                 @update:model-value="updateDriver(index, $event)"
                 @remove="removeDriver(index)"
@@ -2197,9 +2313,119 @@ watch(
     <MemberFinderDialog
       v-model="showDriverFinder"
       title="Add driver"
-      :allow-create="false"
+      :allow-create="true"
       @select="selectDriverMember($event)"
+      @create-new="openCreateDriverMember($event)"
     />
+    <Dialog
+      v-model:visible="showCreateDriverMember"
+      :header="createDriverMemberIndex == null ? 'Create & add driver member' : 'Create & link driver member'"
+      modal
+      :closable="linkingDriver !== 'create-driver-member'"
+      :style="{ width: 'min(96vw, 480px)' }"
+    >
+      <div class="space-y-4">
+        <p class="m-0 text-xs text-surface-500">
+          Creating this member saves them to this account immediately, even if you later cancel the
+          quote or change draft.
+        </p>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="flex flex-col gap-1">
+            <label
+              for="create-driver-first-name"
+              class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >
+              First Name <span class="text-red-500">*</span>
+            </label>
+            <InputText
+              id="create-driver-first-name"
+              v-model="createDriverMemberForm.firstName"
+              class="w-full"
+              size="small"
+              autofocus
+              :disabled="linkingDriver === 'create-driver-member'"
+              @keyup.enter="confirmCreateDriverMember"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label
+              for="create-driver-last-name"
+              class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >
+              Last Name <span class="text-red-500">*</span>
+            </label>
+            <InputText
+              id="create-driver-last-name"
+              v-model="createDriverMemberForm.lastName"
+              class="w-full"
+              size="small"
+              :disabled="linkingDriver === 'create-driver-member'"
+              @keyup.enter="confirmCreateDriverMember"
+            />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="flex flex-col gap-1">
+            <label
+              for="create-driver-dob"
+              class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >
+              Date of Birth
+            </label>
+            <DatePicker
+              input-id="create-driver-dob"
+              v-model="createDriverMemberForm.dob"
+              date-format="yy-mm-dd"
+              show-button-bar
+              size="small"
+              class="w-full"
+              :disabled="linkingDriver === 'create-driver-member'"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label
+              for="create-driver-member-type"
+              class="text-[11px] font-semibold uppercase tracking-wider text-surface-500"
+            >
+              Account Role
+            </label>
+            <Select
+              input-id="create-driver-member-type"
+              v-model="createDriverMemberForm.memberType"
+              :options="driverMemberTypeOptions"
+              option-label="label"
+              option-value="value"
+              size="small"
+              class="w-full"
+              :disabled="linkingDriver === 'create-driver-member'"
+            />
+          </div>
+        </div>
+        <Message v-if="createDriverMemberError" severity="error" :closable="false">
+          {{ createDriverMemberError }}
+        </Message>
+      </div>
+      <template #footer>
+        <Button
+          label="Cancel"
+          severity="secondary"
+          text
+          size="small"
+          :disabled="linkingDriver === 'create-driver-member'"
+          @click="showCreateDriverMember = false"
+        />
+        <Button
+          :label="createDriverMemberIndex == null ? 'Create & add driver' : 'Create & link driver'"
+          icon="pi pi-user-plus"
+          size="small"
+          :loading="linkingDriver === 'create-driver-member'"
+          :disabled="
+            !createDriverMemberForm.firstName.trim() || !createDriverMemberForm.lastName.trim()
+          "
+          @click="confirmCreateDriverMember"
+        />
+      </template>
+    </Dialog>
     <Dialog
       v-model:visible="showIdentityConfirmation"
       header="Confirm shared member corrections"

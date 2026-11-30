@@ -996,6 +996,65 @@ describe("Rewrite Auto quote workspace", () => {
     expect(wrapper.findAllComponents(DriverCard)).toHaveLength(1);
   });
 
+  it("allows creating a new account member from Add Driver and adds them directly as a driver", async () => {
+    await open(existingQuote());
+    mocks.linkMember.mockResolvedValue({
+      id: 42,
+      version: 1,
+      account_version: 4,
+      customer_code: "100001",
+      member_type: "insured",
+      relationship: null,
+      company_name: null,
+      first_name: "Sam",
+      last_name: "Rivera",
+      dob: "1995-04-12",
+      phones: [],
+      emails: [],
+      addresses: [],
+      is_primary: false,
+      notes: null,
+      google_contact_id: null,
+      created_at: "2026-01-01",
+      updated_at: "2026-01-01",
+    });
+
+    await tab("drivers");
+    await click("Add Driver");
+    const finder = wrapper.findAllComponents(MemberFinderDialog).at(-1)!;
+    expect((finder.props() as { allowCreate?: boolean }).allowCreate).toBe(true);
+    finder.vm.$emit("create-new", {
+      first_name: "Sam",
+      last_name: "Rivera",
+      dob: "1995-04-12",
+    });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Create & add driver member");
+    await click("Create & add driver");
+    await flushPromises();
+
+    expect(mocks.linkMember).toHaveBeenCalledWith("100001", {
+      first_name: "Sam",
+      last_name: "Rivera",
+      dob: "1995-04-12",
+      member_type: "insured",
+      is_primary: false,
+      account_version: 3,
+    });
+    expect(mocks.history).not.toHaveBeenCalled();
+    expect(wrapper.findAllComponents(DriverCard)).toHaveLength(2);
+
+    await click("Save changes");
+    await flushPromises();
+    expect(mocks.update.mock.calls[0][2].contract_data.drivers[1]).toMatchObject({
+      member_id: 42,
+      first_name: "Sam",
+      last_name: "Rivera",
+      date_of_birth: "1995-04-12",
+    });
+  });
+
   it("applies per-vehicle PDF import only after preview without replacing quote identity or drivers", async () => {
     await open(existingQuote());
     mocks.parsePdf.mockResolvedValue(pdfResult());

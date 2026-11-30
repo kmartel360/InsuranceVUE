@@ -380,6 +380,12 @@ export interface RewriteCommercialVehicleSupplementPayload {
   version?: number | null;
 }
 
+export interface RewritePolicyChangeLetterPayload {
+  note?: string | null;
+  driver_removal_reason?: string | null;
+  opcf_28a_required?: boolean | null;
+}
+
 export interface RewritePolicyMergePayload {
   document_ids: number[];
   output_filename: string;
@@ -719,6 +725,20 @@ export const policyRewriteDocumentsApi = {
     return (
       await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
         `${quoteBase(customerCode, quoteId)}/commercial-vehicle-supplement`,
+        payload,
+      )
+    ).data.data;
+  },
+
+  async generatePolicyChangeLetter(
+    customerCode: string,
+    quoteId: number,
+    changeId: number,
+    payload: RewritePolicyChangeLetterPayload = {},
+  ): Promise<RewriteGenerateDocumentResult> {
+    return (
+      await api.post<ApiEnvelope<RewriteGenerateDocumentResult>>(
+        `${quoteBase(customerCode, quoteId)}/changes/${changeId}/change-letter`,
         payload,
       )
     ).data.data;

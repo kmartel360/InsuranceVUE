@@ -78,7 +78,12 @@ it("adds stable locations to old contracts and keeps information/coverage isolat
   expect(field("Occupied As").findComponent(InputText).props("modelValue")).toBeNull();
   field("Occupied As").findComponent(InputText).vm.$emit("update:modelValue", "Warehouse");
   await wrapper.setProps({ modelValue: latest() });
+  field("Annual Revenue (Location)")
+    .findComponent(InputText)
+    .vm.$emit("update:modelValue", "160000");
+  await wrapper.setProps({ modelValue: latest() });
   expect(latest().locations![0]!.information.occupied_as).toBe("Workshop");
+  expect(latest().locations![1]!.information.annual_revenue).toBe("160000");
   expect(latest().locations![1]!.coverages.coverages).toEqual({});
   wrapper.findComponent(Select).vm.$emit("update:modelValue", firstId);
   await wrapper.vm.$nextTick();
