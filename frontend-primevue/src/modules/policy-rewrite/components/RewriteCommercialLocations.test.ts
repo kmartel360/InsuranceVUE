@@ -5,6 +5,7 @@ import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
+import MultiSelect from "primevue/multiselect";
 import Select from "primevue/select";
 import {
   defaultCommercialContract,
@@ -95,7 +96,7 @@ it("adds stable locations to old contracts and keeps information/coverage isolat
   expect(original.locations).toBeUndefined();
 });
 
-it("preserves source groups and records missing dropdowns without inventing choices", () => {
+it("configures all commercial location dropdowns and new construction/protection/exposure fields", async () => {
   const contract = defaultCommercialContract();
   contract.locations = [defaultCommercialLocation()];
   render(contract);
@@ -108,21 +109,77 @@ it("preserves source groups and records missing dropdowns without inventing choi
     expect(wrapper.text()).toContain(title);
   expect(wrapper.find(".location-top").exists()).toBe(true);
   expect(wrapper.find(".layout-exposures").exists()).toBe(true);
+
+  // No unconfigured placeholder dropdowns remain
   expect(
     wrapper
       .findAllComponents(Select)
       .filter((select) => select.props("placeholder") === "Options to be configured"),
-  ).toHaveLength(17);
-  expect(field("Exterior Walls").findComponent(Select).props("disabled")).toBe(true);
-  expect(field("Roofing Update Details").findComponent(Select).props("disabled")).toBe(true);
-  const electrical = field("Electrical Update Details").findComponent(Select);
-  expect(electrical.props("disabled")).toBe(false);
-  expect(electrical.props("options")).toEqual([
+  ).toHaveLength(0);
+
+  // Broker Assessment now includes Poor
+  const assessmentOptions = field("Broker Assessment")
+    .findComponent(Select)
+    .props("options") as Array<{ label: string; value: string }>;
+  expect(assessmentOptions.map((o) => o.value)).toContain("poor");
+
+  // Previously unconfigured selects are enabled and populated with application choices
+  const exteriorWalls = field("Exterior Walls").findComponent(Select);
+  expect(exteriorWalls.props("disabled")).toBe(false);
+  expect(exteriorWalls.props("filter")).toBe(true);
+  expect(
+    (exteriorWalls.props("options") as Array<{ value: string }>).map((o) => o.value),
+  ).toContain("Poured Concrete");
+  exteriorWalls.vm.$emit("update:modelValue", "Poured Concrete");
+  await wrapper.setProps({ modelValue: latest() });
+  expect(latest().locations![0]!.information.exterior_walls).toBe("Poured Concrete");
+
+  const roofingUpdate = field("Roofing Update Details").findComponent(Select);
+  expect(roofingUpdate.props("disabled")).toBe(false);
+  expect(roofingUpdate.props("options")).toEqual([
     { label: "Complete", value: "complete" },
     { label: "Partial", value: "partial" },
   ]);
-  field("Exterior Walls").findComponent(Select).vm.$emit("update:modelValue", "Invented choice");
-  expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+
+  // Burglar Alarm Other reveals description input conditionally
+  expect(
+    wrapper
+      .findAllComponents(Field)
+      .some((item) => propsOf<{ label: string }>(item).label === "Burglar Alarm — Other (Describe)"),
+  ).toBe(false);
+  field("Burglar Alarm Type").findComponent(Select).vm.$emit("update:modelValue", "Other (Describe)");
+  await wrapper.setProps({ modelValue: latest() });
+  expect(
+    wrapper
+      .findAllComponents(Field)
+      .some((item) => propsOf<{ label: string }>(item).label === "Burglar Alarm — Other (Describe)"),
+  ).toBe(true);
+
+  // Other Protection multi-select combines chosen PDF options with optional custom notes
+  const otherProt = field("Other Protection");
+  otherProt
+    .findComponent(MultiSelect)
+    .vm.$emit("update:modelValue", ["Doors – deadbolt", "Surveillance cameras"]);
+  await wrapper.setProps({ modelValue: latest() });
+  expect(latest().locations![0]!.information.other_protection).toBe(
+    "Doors – deadbolt; Surveillance cameras",
+  );
+
+  // New location fields save cleanly
+  field("Stories").findComponent(InputText).vm.$emit("update:modelValue", "2");
+  await wrapper.setProps({ modelValue: latest() });
+  field("Year Built").findComponent(InputText).vm.$emit("update:modelValue", "1998");
+  await wrapper.setProps({ modelValue: latest() });
+  field("Sprinkler Coverage %").findComponent(InputText).vm.$emit("update:modelValue", "100");
+  await wrapper.setProps({ modelValue: latest() });
+  field("Clear all directions").findComponent(Checkbox).vm.$emit("update:modelValue", true);
+  await wrapper.setProps({ modelValue: latest() });
+  expect(latest().locations![0]!.information).toMatchObject({
+    stories: "2",
+    year_built: "1998",
+    sprinkler_coverage_percent: "100",
+    exposures_clear_all_directions: true,
+  });
 });
 
 it("preserves source conditional answers and native visit/renovation dates", async () => {

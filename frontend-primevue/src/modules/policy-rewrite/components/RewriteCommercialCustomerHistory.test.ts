@@ -220,3 +220,39 @@ it("renders saved rows read-only and rejects synthetic edits and repeater comman
   ).toBe(true);
   expect(wrapper.find('[aria-label="Remove policy 1"]').exists()).toBe(false);
 });
+
+it("records lease agreements, mortgagees, and additional insureds on customer information", async () => {
+  render();
+  const tenantYesNo = wrapper
+    .findAllComponents(YesNo)
+    .find((item) => (item.props() as { label: string }).label === "Is the Insured a tenant?")!;
+  tenantYesNo.vm.$emit("update:modelValue", true);
+  let contract = await apply();
+  expect(contract.customer_information?.lease_agreements?.is_tenant).toBe(true);
+
+  const reviewedYesNo = wrapper
+    .findAllComponents(YesNo)
+    .find(
+      (item) =>
+        (item.props() as { label: string }).label ===
+        "Has the Insured's lease agreement been reviewed?",
+    )!;
+  reviewedYesNo.vm.$emit("update:modelValue", true);
+  contract = await apply();
+  expect(contract.customer_information?.lease_agreements?.lease_reviewed).toBe(true);
+
+  const repeaters = wrapper.findAllComponents(Repeater);
+  const mortgageesRepeater = repeaters.find(
+    (r) => r.find('[role="table"]').attributes("aria-label") === "Mortgagees",
+  )!;
+  mortgageesRepeater.vm.$emit("add");
+  contract = await apply();
+  expect(contract.customer_information?.mortgagees?.rows).toHaveLength(1);
+
+  const addInsuredRepeater = repeaters.find(
+    (r) => r.find('[role="table"]').attributes("aria-label") === "Additional insureds",
+  )!;
+  addInsuredRepeater.vm.$emit("add");
+  contract = await apply();
+  expect(contract.customer_information?.additional_insureds?.rows).toHaveLength(1);
+});

@@ -105,3 +105,32 @@ it("hides all credit detail fields on read-only views when consent is not checke
   expect(wrapper.findAllComponents(Address)).toHaveLength(1);
   expect(wrapper.find<HTMLInputElement>("#commercial-credit-consent").element.disabled).toBe(true);
 });
+
+it("records credit consent prior address and broker recommendation", () => {
+  const contract = defaultCommercialContract();
+  contract.credit_consent.received = true;
+  wrapper = mount(Customer, {
+    props: { modelValue: contract, namedInsuredNames: ["Insured"] },
+    global: { plugins: [PrimeVue] },
+  });
+  wrapper
+    .findAllComponents(InputText)
+    .find((input) => input.attributes("id") === "commercial-consent-prior-address")!
+    .vm.$emit("update:modelValue", "99 Old Rd, Ottawa, ON");
+  expect(wrapper.emitted("update:modelValue")?.[0]?.[0]).toMatchObject({
+    credit_consent: { prior_address: "99 Old Rd, Ottawa, ON" },
+  });
+
+  wrapper.unmount();
+  wrapper = mount(Declaration, {
+    props: { modelValue: contract.broker_declaration },
+    global: { plugins: [PrimeVue] },
+  });
+  wrapper
+    .findAllComponents(Select)
+    .find((select) => select.props("inputId") === "commercial-recommend-risk")!
+    .vm.$emit("update:modelValue", true);
+  expect(wrapper.emitted("update:modelValue")?.[0]?.[0]).toMatchObject({
+    recommend_risk: true,
+  });
+});

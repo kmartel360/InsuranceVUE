@@ -4,6 +4,8 @@ export type CommercialLocationFieldKind =
   | "textarea"
   | "date"
   | "select"
+  | "multi-select-text"
+  | "checkbox"
   | "yes-no"
   | "areas"
   | "performer"
@@ -16,6 +18,7 @@ import { computed, useId } from "vue";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import Select from "primevue/select";
+import MultiSelect from "primevue/multiselect";
 import Checkbox from "primevue/checkbox";
 import RadioButton from "primevue/radiobutton";
 import Button from "primevue/button";
@@ -37,6 +40,7 @@ const props = withDefaults(
 const emit = defineEmits<{ "update:modelValue": [value: Value] }>();
 const id = useId();
 const text = computed(() => (typeof props.modelValue === "string" ? props.modelValue : null));
+const checked = computed(() => props.modelValue === true);
 const areas = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
 const areaChoices = [
   { label: "Inside", value: "inside" },
@@ -52,14 +56,39 @@ const choices = computed(() => {
     configured.push({ label: text.value, value: text.value });
   return configured;
 });
+const multiOptionSet = computed(() => new Set((props.options ?? []).map((option) => option.value)));
+const parsedMultiText = computed(() => {
+  const raw = text.value?.trim() ?? "";
+  if (!raw) return { selected: [] as string[], custom: "" };
+  const parts = raw
+    .split(/\s*(?:;|\r?\n)\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const selected: string[] = [];
+  const customParts: string[] = [];
+  for (const part of parts) {
+    if (multiOptionSet.value.has(part)) {
+      if (!selected.includes(part)) selected.push(part);
+    } else {
+      customParts.push(part);
+    }
+  }
+  return { selected, custom: customParts.join("; ") };
+});
 
 function update(value: Value) {
   if (props.readonly || (props.kind === "select" && !props.options?.length)) return;
   emit("update:modelValue", value);
 }
-function updateArea(area: "inside" | "outside", checked: boolean) {
+function updateArea(area: "inside" | "outside", isChecked: boolean) {
   const selected = areas.value.filter((value) => value !== area);
-  update(checked ? [...selected, area] : selected);
+  update(isChecked ? [...selected, area] : selected);
+}
+function updateMultiText(selected: string[], custom: string) {
+  const tokens = [...selected];
+  const extra = custom.trim();
+  if (extra) tokens.push(extra);
+  update(tokens.length ? tokens.join("; ") : null);
 }
 </script>
 
@@ -73,14 +102,24 @@ function updateArea(area: "inside" | "outside", checked: boolean) {
   </div>
   <div v-else class="location-field">
     <label
-      v-if="!['yes-no', 'areas', 'performer'].includes(kind)"
+      v-if="!['yes-no', 'areas', 'performer', 'checkbox'].includes(kind)"
       :for="id"
       class="text-sm text-surface-700"
       >{{ label }}</label
     >
     <span v-else :id="`${id}-label`" class="text-sm text-surface-700">{{ label }}</span>
+    <div v-if="kind === 'checkbox'" class="flex items-center gap-2">
+      <Checkbox
+        :input-id="id"
+        :aria-labelledby="`${id}-label`"
+        :model-value="checked"
+        binary
+        :disabled="readonly"
+        @update:model-value="update(Boolean($event))"
+      />
+    </div>
     <RewriteCommercialYesNo
-      v-if="kind === 'yes-no'"
+      v-else-if="kind === 'yes-no'"
       :model-value="typeof modelValue === 'boolean' ? modelValue : null"
       :label="label"
       :readonly="readonly"
@@ -144,6 +183,8 @@ function updateArea(area: "inside" | "outside", checked: boolean) {
       :options="choices"
       option-label="label"
       option-value="value"
+      :filter="choices.length > 8"
+      filter-placeholder="Filter options..."
       :disabled="readonly || !options?.length"
       :placeholder="!options?.length ? 'Options to be configured' : 'Not specified'"
       show-clear
@@ -151,6 +192,33 @@ function updateArea(area: "inside" | "outside", checked: boolean) {
       class="w-full"
       @update:model-value="update($event)"
     />
+    <div v-else-if="kind === 'multi-select-text'" class="space-y-2">
+      <MultiSelect
+        :input-id="id"
+        :aria-label="label"
+        :model-value="parsedMultiText.selected"
+        :options="[...(options ?? [])]"
+        option-label="label"
+        option-value="value"
+        display="chip"
+        filter
+        filter-placeholder="Search protection types..."
+        placeholder="Select all that apply"
+        :disabled="readonly"
+        size="small"
+        class="w-full"
+        @update:model-value="updateMultiText($event ?? [], parsedMultiText.custom)"
+      />
+      <InputText
+        :aria-label="`${label} additional notes`"
+        :model-value="parsedMultiText.custom"
+        :readonly="readonly"
+        placeholder="Other protection notes (optional)"
+        size="small"
+        class="w-full"
+        @update:model-value="updateMultiText(parsedMultiText.selected, $event ?? '')"
+      />
+    </div>
     <Textarea
       v-else-if="kind === 'textarea'"
       :id="id"

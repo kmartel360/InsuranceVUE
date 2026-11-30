@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import Checkbox from "primevue/checkbox";
+import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
+import Select from "primevue/select";
 import {
   defaultCommercialLiability,
   type RewriteCommercialContract,
@@ -16,6 +18,10 @@ const props = defineProps<{ modelValue: RewriteCommercialContract; readonly?: bo
 const emit = defineEmits<{ "update:modelValue": [value: RewriteCommercialContract] }>();
 const id = useId();
 const liability = computed(() => props.modelValue.liability ?? defaultCommercialLiability());
+const deductibleBasisOptions = [
+  { label: "Property Damage Only", value: "property_damage_only" as const },
+  { label: "Combined Property Damage & Bodily Injury", value: "combined_pd_bi" as const },
+];
 const insuranceTypes = [
   { value: "claims_made", label: "Commercial Liability (Claims Made)" },
   { value: "occurrence", label: "Commercial Liability (Occurrence)" },
@@ -71,12 +77,37 @@ const coverageRows = [
     checkbox: false,
   },
   { kind: "coverage", key: "hired_automobiles", label: "Hired Automobiles", checkbox: false },
+  {
+    kind: "coverage",
+    key: "sef_94_hired_autos",
+    label: "SEF #94 - All Perils - Damage to Hired Autos",
+  },
+  {
+    kind: "coverage",
+    key: "contractors_pollution_liability",
+    label: "Contractor's Pollution Liability (CPL)",
+  },
+  {
+    kind: "coverage",
+    key: "umbrella_liability",
+    label: "Umbrella Liability (Deductible / SIR & Limit)",
+  },
 ] as const;
 const extensions = [
   { kind: "checkbox", key: "notice_30_days", label: "30 Days Notice of Cancellation by Insurer" },
   { kind: "checkbox", key: "notice_60_days", label: "60 Days Notice of Cancellation by Insurer" },
   { kind: "checkbox", key: "hold_harmless", label: "Hold Harmless Clause - In favour of" },
+  {
+    kind: "text",
+    key: "hold_harmless_in_favour_of",
+    label: "Hold Harmless — In favour of",
+  },
   { kind: "checkbox", key: "waiver_in_favour", label: "Waiver of Subrogation - In favour of" },
+  {
+    kind: "text",
+    key: "waiver_in_favour_of",
+    label: "Waiver of Subrogation — In favour of",
+  },
   { kind: "checkbox", key: "employers_bodily_injury", label: "Employers' Bodily Injury" },
   {
     kind: "checkbox",
@@ -84,7 +115,11 @@ const extensions = [
     label: "Voluntary Compensation for Employees",
   },
   { kind: "checkbox", key: "employee_benefits_eo", label: "Employee Benefits E&O" },
-  { kind: "spacer" },
+  {
+    kind: "checkbox",
+    key: "removal_of_xcu",
+    label: "Removal of XCU Exclusion (Explosion, Collapse, Underground)",
+  },
   {
     kind: "checkbox",
     key: "crane_hoist",
@@ -105,6 +140,19 @@ const extensions = [
     key: "broad_form_completed_operations",
     label: "Broad Form Completed Operations",
   },
+  {
+    kind: "checkbox",
+    key: "limited_pollution_liability",
+    label: "Limited Pollution Liability / Sudden & Accidental",
+  },
+] as const;
+const addOnOptions = [
+  {
+    key: "cyber_privacy_breach",
+    label: "Cyber/Privacy Breach — Please quote available options",
+  },
+  { key: "legal_advice", label: "Legal Advice" },
+  { key: "legal_expense", label: "Legal Expense" },
 ] as const;
 
 function update(changes: Partial<RewriteCommercialLiability>) {
@@ -157,6 +205,37 @@ function updateInsuranceType(value: "claims_made" | "occurrence", checked: boole
             {{ option.label }}
           </label>
         </div>
+        <div class="field-row">
+          <label :for="`${id}-deductible-basis`" class="text-sm text-surface-700"
+            >CGL Deductible Basis</label
+          >
+          <Select
+            :input-id="`${id}-deductible-basis`"
+            :model-value="liability.deductible_basis ?? null"
+            :options="deductibleBasisOptions"
+            option-label="label"
+            option-value="value"
+            placeholder="Not specified"
+            show-clear
+            :disabled="readonly"
+            size="small"
+            class="w-full"
+            @update:model-value="update({ deductible_basis: $event ?? null })"
+          />
+        </div>
+        <div class="field-row">
+          <label :for="`${id}-tll-sqft`" class="text-sm text-surface-700"
+            >Tenant's Legal Liability — Sq. Ft. Occupied</label
+          >
+          <InputText
+            :id="`${id}-tll-sqft`"
+            :model-value="liability.tenants_legal_liability_sqft ?? null"
+            :readonly="readonly"
+            size="small"
+            class="w-full tabular-nums"
+            @update:model-value="update({ tenants_legal_liability_sqft: $event || null })"
+          />
+        </div>
         <template v-for="(option, index) in insuranceOptions" :key="index">
           <div v-if="'spacer' in option" class="field-row field-spacer" aria-hidden="true"></div>
           <div v-else class="field-row checkbox-row">
@@ -185,12 +264,6 @@ function updateInsuranceType(value: "claims_made" | "occurrence", checked: boole
       <div class="extension-grid">
         <template v-for="(field, index) in extensions" :key="index">
           <div
-            v-if="field.kind === 'spacer'"
-            class="field-row field-spacer"
-            aria-hidden="true"
-          ></div>
-          <div
-            v-else
             class="field-row"
             :class="{
               'checkbox-row': field.kind === 'checkbox',
@@ -211,7 +284,7 @@ function updateInsuranceType(value: "claims_made" | "occurrence", checked: boole
             <InputText
               v-if="field.kind === 'text'"
               :id="`${id}-${field.key}`"
-              :model-value="liability[field.key]"
+              :model-value="liability[field.key] ?? null"
               :readonly="readonly"
               size="small"
               class="w-full"
@@ -219,6 +292,69 @@ function updateInsuranceType(value: "claims_made" | "occurrence", checked: boole
             />
           </div>
         </template>
+      </div>
+    </RewriteCommercialCoverageGroup>
+    <RewriteCommercialCoverageGroup title="Umbrella Underlying Policies">
+      <div class="field-row">
+        <label :for="`${id}-umbrella-cgl`" class="text-sm text-surface-700"
+          >CGL, NOA — Underlying Limit</label
+        >
+        <InputNumber
+          :input-id="`${id}-umbrella-cgl`"
+          :model-value="liability.umbrella_cgl_noa_limit ?? null"
+          :readonly="readonly"
+          :min="0"
+          mode="currency"
+          currency="CAD"
+          locale="en-CA"
+          size="small"
+          fluid
+          @update:model-value="update({ umbrella_cgl_noa_limit: $event })"
+        />
+      </div>
+      <div class="field-row">
+        <label :for="`${id}-umbrella-auto`" class="text-sm text-surface-700"
+          >Owned Auto — TPL Limit</label
+        >
+        <InputNumber
+          :input-id="`${id}-umbrella-auto`"
+          :model-value="liability.umbrella_owned_auto_tpl_limit ?? null"
+          :readonly="readonly"
+          :min="0"
+          mode="currency"
+          currency="CAD"
+          locale="en-CA"
+          size="small"
+          fluid
+          @update:model-value="update({ umbrella_owned_auto_tpl_limit: $event })"
+        />
+      </div>
+      <div class="field-row">
+        <label :for="`${id}-umbrella-other`" class="text-sm text-surface-700"
+          >Other Underlying Policies</label
+        >
+        <InputText
+          :id="`${id}-umbrella-other`"
+          :model-value="liability.umbrella_other_policies ?? null"
+          :readonly="readonly"
+          size="small"
+          class="w-full"
+          @update:model-value="update({ umbrella_other_policies: $event || null })"
+        />
+      </div>
+    </RewriteCommercialCoverageGroup>
+    <RewriteCommercialCoverageGroup title="Cyber/Privacy Breach & Legal Services">
+      <div v-for="option in addOnOptions" :key="option.key" class="field-row checkbox-row">
+        <Checkbox
+          :input-id="`${id}-${option.key}`"
+          :model-value="liability.options[option.key] ?? false"
+          binary
+          :disabled="readonly"
+          @update:model-value="updateOption(option.key, $event)"
+        />
+        <label :for="`${id}-${option.key}`" class="text-sm text-surface-700">{{
+          option.label
+        }}</label>
       </div>
     </RewriteCommercialCoverageGroup>
     <RewriteCommercialOtherLiabilityPolicies

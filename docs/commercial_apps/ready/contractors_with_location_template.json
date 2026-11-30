@@ -1,0 +1,1511 @@
+{
+  "name": "All-Risks Commercial Application \u2014 Contractors (With Business Location)",
+  "description": "All-Risks Insurance Brokers Commercial Insurance Application (February 2024) for Contractors with a business location.",
+  "purpose": "insurer_form",
+  "selection_type": "location",
+  "contract_type": "commercial",
+  "line_of_business_id": null,
+  "field_mappings": {
+    "application_date": {
+      "source": "policy.generation_date",
+      "format": "date"
+    },
+    "broker_branch": "policy.broker_branch_name",
+    "broker_name": "policy.broker_name",
+    "broker_phone": "policy.broker_phone",
+    "known_since_month": {
+      "source": "contract.broker_declaration.applicant_since",
+      "format": "month"
+    },
+    "known_since_year": {
+      "source": "contract.broker_declaration.applicant_since",
+      "format": "year"
+    },
+    "new_to_office": {
+      "source": "contract.broker_declaration.new_business_to_office",
+      "format": "yes_no"
+    },
+    "arib_number": "policy.account_customer_code",
+    "insured_name": "policy.named_insureds_display",
+    "mailing_address": "contract.postal_address.street_display",
+    "city": "contract.postal_address.city",
+    "province": "contract.postal_address.province",
+    "postal_code": "contract.postal_address.postal_code",
+    "phone": "policy.account_primary_phone",
+    "credit_check_consent_received": "contract.credit_consent.received",
+    "credit_consent_first_name": "contract.credit_consent.first_name",
+    "credit_consent_middle_name": "contract.credit_consent.middle_name",
+    "credit_consent_last_name": "contract.credit_consent.last_name",
+    "credit_consent_day": {
+      "source": "contract.credit_consent.date_of_birth",
+      "format": "day"
+    },
+    "credit_consent_month": {
+      "source": "contract.credit_consent.date_of_birth",
+      "format": "month"
+    },
+    "credit_consent_year": {
+      "source": "contract.credit_consent.date_of_birth",
+      "format": "year"
+    },
+    "credit_consent_phone_number": "contract.credit_consent.phone",
+    "credit_consent_current_address": "contract.credit_consent.home_address_display",
+    "credit_consent_previous_address": "contract.credit_consent.prior_address",
+    "effective_date": {
+      "source": "policy.effective_date",
+      "format": "date"
+    },
+    "expiry_date": {
+      "source": "policy.expiry_date",
+      "format": "date"
+    },
+    "website": "contract.customer_information.website.address",
+    "website_reviewed": "contract.customer_information.website.reviewed",
+    "other_business_operations": "contract.operations.other_business_operations",
+    "other_business_details": "contract.operations.other_business_details",
+    "subcontractors_hired": {
+      "source": "contract.operations.subcontractors_hired",
+      "option_map": {
+        "yes": "Yes",
+        "no": "No"
+      }
+    },
+    "subcontractor_revenue": "contract.operations.subcontractor_annual_gross_revenue",
+    "subcontractor_insurance_required": {
+      "source": "contract.operations.subcontractor_insurance_required",
+      "option_map": {
+        "yes": "Yes",
+        "no": "No"
+      }
+    },
+    "subcontractor_min_limit": "contract.operations.subcontractor_minimum_limit",
+    "subcontractor_work_type": "contract.operations.subcontractor_work",
+    "years_in_business": "contract.customer_information.experience.time_under_insured_name",
+    "years_experience": "contract.customer_information.experience.related_experience",
+    "operated_different_name": "contract.customer_information.experience.operated_under_different_name",
+    "previous_business_names": "contract.customer_information.experience.different_name_details",
+    "current_policy_type": {
+      "source": "contract.customer_information.current_policies.rows[0].policy_type",
+      "blank_if_missing": true
+    },
+    "current_broker": {
+      "source": "contract.customer_information.current_policies.rows[0].broker",
+      "blank_if_missing": true
+    },
+    "current_insurer": {
+      "source": "contract.customer_information.current_policies.rows[0].insurer",
+      "blank_if_missing": true
+    },
+    "current_policy_expiry_date": {
+      "source": "contract.customer_information.current_policies.rows[0].expiry_date",
+      "format": "date",
+      "blank_if_missing": true
+    },
+    "expiring_premium": {
+      "source": "contract.customer_information.current_policies.rows[0].expiring_premium",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "target_premium": {
+      "source": "contract.customer_information.current_policies.rows[0].target_premium",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "renewal_offered": {
+      "source": "contract.customer_information.current_policies.rows[0].renewal_offered",
+      "format": "yes_no",
+      "blank_if_missing": true
+    },
+    "current_insurance_situation": {
+      "source": "contract.customer_information.current_policies.insurance_situation",
+      "option_map": {
+        "new_venture": "New Venture",
+        "currently_without_insurance": "Insured Is currently without Insurance",
+        "other_explanation": "Other"
+      }
+    },
+    "current_insurance_other_explanation": "contract.customer_information.current_policies.other_explanation_details",
+    "cancelled_or_non_renewed": {
+      "source": "contract.customer_information.insurance_history.cancelled_declined_or_refused",
+      "format": "yes_no"
+    },
+    "cancelled_or_non_renewed_explain": "contract.customer_information.insurance_history.explanation",
+    "claims_new_venture": "contract.customer_information.claims.new_venture",
+    "claims_no_losses": "contract.customer_information.claims.no_losses",
+    "claims_additional_notes": "contract.customer_information.claims.additional_notes",
+    "insured_tenant": "contract.customer_information.lease_agreements.is_tenant",
+    "lease_agreement_reviewed": "contract.customer_information.lease_agreements.lease_reviewed",
+    "employees_full_time": "contract.operations.employees.full_time",
+    "employees_part_time": "contract.operations.employees.part_time",
+    "employees_annual_payroll": "contract.operations.employees.annual_payroll",
+    "wsib_covered": "contract.operations.employees.wsib_covered",
+    "wsib_not_covered_details": "contract.operations.employees.wsib_not_covered_details",
+    "hazard_airport": "contract.operations.high_hazards.airport",
+    "hazard_alarm_systems": "contract.operations.high_hazards.alarm_systems",
+    "hazard_asbestos": "contract.operations.high_hazards.asbestos",
+    "hazard_blasting": "contract.operations.high_hazards.blasting",
+    "hazard_bridge_dam": "contract.operations.high_hazards.bridge_dam",
+    "hazard_caisson": "contract.operations.high_hazards.caisson",
+    "hazard_cranes": "contract.operations.high_hazards.cranes",
+    "hazard_demolition": "contract.operations.high_hazards.demolition",
+    "hazard_dock_wharf": "contract.operations.high_hazards.dock_wharf",
+    "hazard_excavation": "contract.operations.high_hazards.excavation",
+    "hazard_explosives": "contract.operations.high_hazards.explosives",
+    "hazard_fire_restoration": "contract.operations.high_hazards.fire_restoration",
+    "hazard_gas_oil_field": "contract.operations.high_hazards.gas_oil_field",
+    "hazard_hot_tarring": "contract.operations.high_hazards.hot_tarring",
+    "hazard_land_clearing": "contract.operations.high_hazards.land_clearing",
+    "hazard_mould": "contract.operations.high_hazards.mould",
+    "hazard_pesticides": "contract.operations.high_hazards.pesticides",
+    "hazard_pile_driving": "contract.operations.high_hazards.pile_driving",
+    "hazard_moving_structures": "contract.operations.high_hazards.moving_structures",
+    "hazard_shoring": "contract.operations.high_hazards.shoring",
+    "hazard_snow_removal": "contract.operations.high_hazards.snow_removal",
+    "hazard_sprinkler_systems": "contract.operations.high_hazards.sprinkler_systems",
+    "hazard_tunnelling": "contract.operations.high_hazards.tunnelling",
+    "hazard_underpinning": "contract.operations.high_hazards.underpinning",
+    "hazard_welding": "contract.operations.high_hazards.welding",
+    "high_hazard_performed_others": {
+      "source": "contract.operations.hazards_by_others",
+      "option_map": {
+        "yes": "Yes",
+        "no": "No"
+      }
+    },
+    "high_hazard_performed_by_others_details": "contract.operations.hazards_by_others_details",
+    "registered_designer": "contract.operations.registered_designer",
+    "registered_code_agent": "contract.operations.registered_code_agent",
+    "xcu_exposure": {
+      "source": "contract.operations.xcu_exposure",
+      "format": "yes_no"
+    },
+    "xcu_details": "contract.operations.xcu_details",
+    "has_usa_work": {
+      "source": "contract.operations.usa_operations",
+      "format": "yes_no"
+    },
+    "usa_work_description": "contract.operations.usa_details_display",
+    "has_foreign_work": "contract.operations.foreign_operations",
+    "foreign_work_description": "contract.operations.foreign_details_display",
+    "operation_description_1": {
+      "source": "contract.operations.revenue_rows[0].description",
+      "blank_if_missing": true
+    },
+    "operation_revenue_1": {
+      "source": "contract.operations.revenue_rows[0].estimated_gross_revenue",
+      "blank_if_missing": true
+    },
+    "operation_description_2": {
+      "source": "contract.operations.revenue_rows[1].description",
+      "blank_if_missing": true
+    },
+    "operation_revenue_2": {
+      "source": "contract.operations.revenue_rows[1].estimated_gross_revenue",
+      "blank_if_missing": true
+    },
+    "operation_description_3": {
+      "source": "contract.operations.revenue_rows[2].description",
+      "blank_if_missing": true
+    },
+    "operation_revenue_3": {
+      "source": "contract.operations.revenue_rows[2].estimated_gross_revenue",
+      "blank_if_missing": true
+    },
+    "operation_description_4": {
+      "source": "contract.operations.revenue_rows[3].description",
+      "blank_if_missing": true
+    },
+    "operation_revenue_4": {
+      "source": "contract.operations.revenue_rows[3].estimated_gross_revenue",
+      "blank_if_missing": true
+    },
+    "operation_description_5": {
+      "source": "contract.operations.revenue_rows[4].description",
+      "blank_if_missing": true
+    },
+    "operation_revenue_5": {
+      "source": "contract.operations.revenue_rows[4].estimated_gross_revenue",
+      "blank_if_missing": true
+    },
+    "operation_description_6": {
+      "source": "contract.operations.revenue_rows[5].description",
+      "blank_if_missing": true
+    },
+    "operation_revenue_6": {
+      "source": "contract.operations.revenue_rows[5].estimated_gross_revenue",
+      "blank_if_missing": true
+    },
+    "other_policy_type_1": {
+      "source": "contract.customer_information.other_policies.rows[0].policy_type",
+      "blank_if_missing": true
+    },
+    "other_policy_broker_1": {
+      "source": "contract.customer_information.other_policies.rows[0].broker",
+      "blank_if_missing": true
+    },
+    "other_policy_insurer_1": {
+      "source": "contract.customer_information.other_policies.rows[0].insurer",
+      "blank_if_missing": true
+    },
+    "other_policy_expiry_1": {
+      "source": "contract.customer_information.other_policies.rows[0].expiry_date",
+      "format": "date",
+      "blank_if_missing": true
+    },
+    "other_policy_marketing_1": {
+      "source": "contract.customer_information.other_policies.rows[0].marketing",
+      "format": "yes_no",
+      "blank_if_missing": true
+    },
+    "other_policy_type_2": {
+      "source": "contract.customer_information.other_policies.rows[1].policy_type",
+      "blank_if_missing": true
+    },
+    "other_policy_broker_2": {
+      "source": "contract.customer_information.other_policies.rows[1].broker",
+      "blank_if_missing": true
+    },
+    "other_policy_insurer_2": {
+      "source": "contract.customer_information.other_policies.rows[1].insurer",
+      "blank_if_missing": true
+    },
+    "other_policy_expiry_2": {
+      "source": "contract.customer_information.other_policies.rows[1].expiry_date",
+      "format": "date",
+      "blank_if_missing": true
+    },
+    "other_policy_marketing_2": {
+      "source": "contract.customer_information.other_policies.rows[1].marketing",
+      "format": "yes_no",
+      "blank_if_missing": true
+    },
+    "other_policy_type_3": {
+      "source": "contract.customer_information.other_policies.rows[2].policy_type",
+      "blank_if_missing": true
+    },
+    "other_policy_broker_3": {
+      "source": "contract.customer_information.other_policies.rows[2].broker",
+      "blank_if_missing": true
+    },
+    "other_policy_insurer_3": {
+      "source": "contract.customer_information.other_policies.rows[2].insurer",
+      "blank_if_missing": true
+    },
+    "other_policy_expiry_3": {
+      "source": "contract.customer_information.other_policies.rows[2].expiry_date",
+      "format": "date",
+      "blank_if_missing": true
+    },
+    "other_policy_marketing_3": {
+      "source": "contract.customer_information.other_policies.rows[2].marketing",
+      "format": "yes_no",
+      "blank_if_missing": true
+    },
+    "claim_date_1": {
+      "source": "contract.customer_information.claims.rows[0].loss_date",
+      "format": "date",
+      "blank_if_missing": true
+    },
+    "claim_type_1": {
+      "source": "contract.customer_information.claims.rows[0].loss_type",
+      "blank_if_missing": true
+    },
+    "claim_description_1": {
+      "source": "contract.customer_information.claims.rows[0].description",
+      "blank_if_missing": true
+    },
+    "claim_amount_1": {
+      "source": "contract.customer_information.claims.rows[0].amount_paid",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "claim_status_1": {
+      "source": "contract.customer_information.claims.rows[0].status",
+      "blank_if_missing": true,
+      "option_map": {
+        "open": "Open",
+        "closed": "Closed"
+      }
+    },
+    "claim_reserve_1": {
+      "source": "contract.customer_information.claims.rows[0].reserve",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "claim_date_2": {
+      "source": "contract.customer_information.claims.rows[1].loss_date",
+      "format": "date",
+      "blank_if_missing": true
+    },
+    "claim_type_2": {
+      "source": "contract.customer_information.claims.rows[1].loss_type",
+      "blank_if_missing": true
+    },
+    "claim_description_2": {
+      "source": "contract.customer_information.claims.rows[1].description",
+      "blank_if_missing": true
+    },
+    "claim_amount_2": {
+      "source": "contract.customer_information.claims.rows[1].amount_paid",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "claim_status_2": {
+      "source": "contract.customer_information.claims.rows[1].status",
+      "blank_if_missing": true,
+      "option_map": {
+        "open": "Open",
+        "closed": "Closed"
+      }
+    },
+    "claim_reserve_2": {
+      "source": "contract.customer_information.claims.rows[1].reserve",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "claim_date_3": {
+      "source": "contract.customer_information.claims.rows[2].loss_date",
+      "format": "date",
+      "blank_if_missing": true
+    },
+    "claim_type_3": {
+      "source": "contract.customer_information.claims.rows[2].loss_type",
+      "blank_if_missing": true
+    },
+    "claim_description_3": {
+      "source": "contract.customer_information.claims.rows[2].description",
+      "blank_if_missing": true
+    },
+    "claim_amount_3": {
+      "source": "contract.customer_information.claims.rows[2].amount_paid",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "claim_status_3": {
+      "source": "contract.customer_information.claims.rows[2].status",
+      "blank_if_missing": true,
+      "option_map": {
+        "open": "Open",
+        "closed": "Closed"
+      }
+    },
+    "claim_reserve_3": {
+      "source": "contract.customer_information.claims.rows[2].reserve",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "claim_date_4": {
+      "source": "contract.customer_information.claims.rows[3].loss_date",
+      "format": "date",
+      "blank_if_missing": true
+    },
+    "claim_type_4": {
+      "source": "contract.customer_information.claims.rows[3].loss_type",
+      "blank_if_missing": true
+    },
+    "claim_description_4": {
+      "source": "contract.customer_information.claims.rows[3].description",
+      "blank_if_missing": true
+    },
+    "claim_amount_4": {
+      "source": "contract.customer_information.claims.rows[3].amount_paid",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "claim_status_4": {
+      "source": "contract.customer_information.claims.rows[3].status",
+      "blank_if_missing": true,
+      "option_map": {
+        "open": "Open",
+        "closed": "Closed"
+      }
+    },
+    "claim_reserve_4": {
+      "source": "contract.customer_information.claims.rows[3].reserve",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "claim_date_5": {
+      "source": "contract.customer_information.claims.rows[4].loss_date",
+      "format": "date",
+      "blank_if_missing": true
+    },
+    "claim_type_5": {
+      "source": "contract.customer_information.claims.rows[4].loss_type",
+      "blank_if_missing": true
+    },
+    "claim_description_5": {
+      "source": "contract.customer_information.claims.rows[4].description",
+      "blank_if_missing": true
+    },
+    "claim_amount_5": {
+      "source": "contract.customer_information.claims.rows[4].amount_paid",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "claim_status_5": {
+      "source": "contract.customer_information.claims.rows[4].status",
+      "blank_if_missing": true,
+      "option_map": {
+        "open": "Open",
+        "closed": "Closed"
+      }
+    },
+    "claim_reserve_5": {
+      "source": "contract.customer_information.claims.rows[4].reserve",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "claim_date_6": {
+      "source": "contract.customer_information.claims.rows[5].loss_date",
+      "format": "date",
+      "blank_if_missing": true
+    },
+    "claim_type_6": {
+      "source": "contract.customer_information.claims.rows[5].loss_type",
+      "blank_if_missing": true
+    },
+    "claim_description_6": {
+      "source": "contract.customer_information.claims.rows[5].description",
+      "blank_if_missing": true
+    },
+    "claim_amount_6": {
+      "source": "contract.customer_information.claims.rows[5].amount_paid",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "claim_status_6": {
+      "source": "contract.customer_information.claims.rows[5].status",
+      "blank_if_missing": true,
+      "option_map": {
+        "open": "Open",
+        "closed": "Closed"
+      }
+    },
+    "claim_reserve_6": {
+      "source": "contract.customer_information.claims.rows[5].reserve",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "loss_payee_name_address_1": {
+      "source": "contract.customer_information.loss_payees.rows[0].name_address",
+      "blank_if_missing": true
+    },
+    "loss_payee_interest_1": {
+      "source": "contract.customer_information.loss_payees.rows[0].interest",
+      "blank_if_missing": true
+    },
+    "additional_insured_name_address_1": {
+      "source": "contract.customer_information.additional_insureds.rows[0].name_address",
+      "blank_if_missing": true
+    },
+    "additional_insured_with_respect_to_1": {
+      "source": "contract.customer_information.additional_insureds.rows[0].with_respect_to",
+      "blank_if_missing": true
+    },
+    "loss_payee_name_address_2": {
+      "source": "contract.customer_information.loss_payees.rows[1].name_address",
+      "blank_if_missing": true
+    },
+    "loss_payee_interest_2": {
+      "source": "contract.customer_information.loss_payees.rows[1].interest",
+      "blank_if_missing": true
+    },
+    "additional_insured_name_address_2": {
+      "source": "contract.customer_information.additional_insureds.rows[1].name_address",
+      "blank_if_missing": true
+    },
+    "additional_insured_with_respect_to_2": {
+      "source": "contract.customer_information.additional_insureds.rows[1].with_respect_to",
+      "blank_if_missing": true
+    },
+    "loss_payee_name_address_3": {
+      "source": "contract.customer_information.loss_payees.rows[2].name_address",
+      "blank_if_missing": true
+    },
+    "loss_payee_interest_3": {
+      "source": "contract.customer_information.loss_payees.rows[2].interest",
+      "blank_if_missing": true
+    },
+    "additional_insured_name_address_3": {
+      "source": "contract.customer_information.additional_insureds.rows[2].name_address",
+      "blank_if_missing": true
+    },
+    "additional_insured_with_respect_to_3": {
+      "source": "contract.customer_information.additional_insureds.rows[2].with_respect_to",
+      "blank_if_missing": true
+    },
+    "crime_comprehensive_3d": "contract.non_location_coverages.crime.comprehensive_3d.included",
+    "crime_section_1_deductible": {
+      "source": "contract.non_location_coverages.crime.employee_dishonesty.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.employee_dishonesty.included"
+    },
+    "crime_section_1_limit": {
+      "source": "contract.non_location_coverages.crime.employee_dishonesty.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.employee_dishonesty.included"
+    },
+    "crime_form_a": "contract.non_location_coverages.crime.form_a.included",
+    "crime_form_b": "contract.non_location_coverages.crime.form_b.included",
+    "crime_third_party_extension": "contract.non_location_coverages.crime.third_party_extension.included",
+    "crime_section_2_deductible": {
+      "source": "contract.non_location_coverages.crime.inside_premises.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.inside_premises.included"
+    },
+    "crime_section_2_limit": {
+      "source": "contract.non_location_coverages.crime.inside_premises.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.inside_premises.included"
+    },
+    "crime_section_3_deductible": {
+      "source": "contract.non_location_coverages.crime.outside_premises.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.outside_premises.included"
+    },
+    "crime_section_3_limit": {
+      "source": "contract.non_location_coverages.crime.outside_premises.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.outside_premises.included"
+    },
+    "crime_section_4_deductible": {
+      "source": "contract.non_location_coverages.crime.money_orders_counterfeit.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.money_orders_counterfeit.included"
+    },
+    "crime_section_4_limit": {
+      "source": "contract.non_location_coverages.crime.money_orders_counterfeit.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.money_orders_counterfeit.included"
+    },
+    "crime_section_5_deductible": {
+      "source": "contract.non_location_coverages.crime.depositors_forgery.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.depositors_forgery.included"
+    },
+    "crime_section_5_limit": {
+      "source": "contract.non_location_coverages.crime.depositors_forgery.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.depositors_forgery.included"
+    },
+    "crime_social_engineering": "contract.non_location_coverages.crime.social_engineering.included",
+    "crime_social_engineering_deductible": {
+      "source": "contract.non_location_coverages.crime.social_engineering.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.social_engineering.included"
+    },
+    "crime_social_engineering_limit": {
+      "source": "contract.non_location_coverages.crime.social_engineering.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.crime.social_engineering.included"
+    },
+    "cyber_privacy_breach": "contract.liability.options.cyber_privacy_breach",
+    "legal_advice": "contract.liability.options.legal_advice",
+    "legal_expense": "contract.liability.options.legal_expense",
+    "contractors_equipment": "contract.non_location_coverages.multi_peril.contractors_equipment.included",
+    "contractors_equipment_deductible": {
+      "source": "contract.non_location_coverages.multi_peril.contractors_equipment.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.contractors_equipment.included"
+    },
+    "contractors_equipment_limit": {
+      "source": "contract.non_location_coverages.multi_peril.contractors_equipment.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.contractors_equipment.included"
+    },
+    "contractors_equipment_rc": "contract.non_location_coverages.multi_peril.equipment_replacement_cost.included",
+    "rented_borrowed_equipment": "contract.non_location_coverages.multi_peril.rented_borrowed_equipment.included",
+    "rented_borrowed_equipment_limit": {
+      "source": "contract.non_location_coverages.multi_peril.rented_borrowed_equipment.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.rented_borrowed_equipment.included"
+    },
+    "rental_charge_reimbursement": "contract.non_location_coverages.multi_peril.rental_charge_reimbursement.included",
+    "rental_charge_reimbursement_limit": {
+      "source": "contract.non_location_coverages.multi_peril.rental_charge_reimbursement.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.rental_charge_reimbursement.included"
+    },
+    "contractors_loss_of_income": "contract.non_location_coverages.multi_peril.contractors_loss_of_income.included",
+    "contractors_loss_of_income_limit": {
+      "source": "contract.non_location_coverages.multi_peril.contractors_loss_of_income.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.contractors_loss_of_income.included"
+    },
+    "permission_to_rent_equipment": "contract.non_location_coverages.multi_peril.permission_to_rent.included",
+    "tool_floater": "contract.non_location_coverages.multi_peril.tool_floater.included",
+    "tools_under_1000_deductible": {
+      "source": "contract.non_location_coverages.multi_peril.tools_up_to_1000.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.tools_up_to_1000.included"
+    },
+    "tools_under_1000_limit": {
+      "source": "contract.non_location_coverages.multi_peril.tools_up_to_1000.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.tools_up_to_1000.included"
+    },
+    "tools_over_1000_deductible": {
+      "source": "contract.non_location_coverages.multi_peril.tools_over_1000.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.tools_over_1000.included"
+    },
+    "tools_over_1000_limit": {
+      "source": "contract.non_location_coverages.multi_peril.tools_over_1000.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.tools_over_1000.included"
+    },
+    "tools_replacement_cost": "contract.non_location_coverages.multi_peril.tools_replacement_cost.included",
+    "installation_floater": "contract.non_location_coverages.multi_peril.installation_floater.included",
+    "installation_project_site": "contract.non_location_coverages.multi_peril.project_site.included",
+    "installation_project_site_deductible": {
+      "source": "contract.non_location_coverages.multi_peril.project_site.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.project_site.included"
+    },
+    "installation_project_site_limit": {
+      "source": "contract.non_location_coverages.multi_peril.project_site.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.project_site.included"
+    },
+    "installation_transit": "contract.non_location_coverages.multi_peril.transit.included",
+    "installation_transit_deductible": {
+      "source": "contract.non_location_coverages.multi_peril.transit.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.transit.included"
+    },
+    "installation_transit_limit": {
+      "source": "contract.non_location_coverages.multi_peril.transit.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.transit.included"
+    },
+    "installation_other_location": "contract.non_location_coverages.multi_peril.other_location.included",
+    "installation_other_location_deductible": {
+      "source": "contract.non_location_coverages.multi_peril.other_location.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.other_location.included"
+    },
+    "installation_other_location_limit": {
+      "source": "contract.non_location_coverages.multi_peril.other_location.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.multi_peril.other_location.included"
+    },
+    "cgl_occurrence_form": {
+      "source": "contract.liability.commercial_liability_type",
+      "contains": "occurrence"
+    },
+    "cgl_deductible": {
+      "source": "contract.liability.coverages.each_occurrence.deductible",
+      "format": "currency"
+    },
+    "cgl_limit": {
+      "source": "contract.liability.coverages.each_occurrence.limit",
+      "format": "currency"
+    },
+    "cgl_deductible_pd_only": {
+      "source": "contract.liability.deductible_basis",
+      "option_map": {
+        "property_damage_only": "On",
+        "combined_pd_bi": "Off"
+      }
+    },
+    "cgl_deductible_combined_pd_bi": {
+      "source": "contract.liability.deductible_basis",
+      "option_map": {
+        "combined_pd_bi": "On",
+        "property_damage_only": "Off"
+      }
+    },
+    "tenants_legal_sqft": "contract.liability.tenants_legal_liability_sqft",
+    "tenants_legal_deductible": {
+      "source": "contract.liability.coverages.tenants_legal_liability.deductible",
+      "format": "currency"
+    },
+    "tenants_legal_limit": {
+      "source": "contract.liability.coverages.tenants_legal_liability.limit",
+      "format": "currency"
+    },
+    "notice_30_days": "contract.liability.options.notice_30_days",
+    "notice_60_days": "contract.liability.options.notice_60_days",
+    "hold_harmless": "contract.liability.options.hold_harmless",
+    "hold_harmless_in_favour_of": "contract.liability.hold_harmless_in_favour_of",
+    "waiver_of_subrogation": "contract.liability.options.waiver_of_subrogation",
+    "waiver_in_favour_of": "contract.liability.waiver_in_favour_of",
+    "employers_bodily_injury": "contract.liability.options.employers_bodily_injury",
+    "voluntary_compensation": "contract.liability.options.voluntary_compensation",
+    "employee_benefits_eo": "contract.liability.options.employee_benefits_eo",
+    "crane_hoist_liability": "contract.liability.options.crane_hoist",
+    "crane_jobs_per_year": "contract.liability.crane_jobs_per_year",
+    "crane_average_lift": "contract.liability.crane_average_amount",
+    "crane_max_lift": "contract.liability.crane_max_limit",
+    "crane_required_limit": "contract.liability.crane_required_limit",
+    "removal_of_xcu": "contract.liability.options.removal_of_xcu",
+    "rip_and_tear": "contract.liability.options.rip_and_tear",
+    "broad_form_completed_operations": "contract.liability.options.broad_form_completed_operations",
+    "limited_pollution_liability": "contract.liability.options.limited_pollution_liability",
+    "non_owned_auto": "contract.liability.options.non_owned_automobiles",
+    "non_owned_auto_deductible": {
+      "source": "contract.liability.coverages.non_owned_automobiles.deductible",
+      "format": "currency"
+    },
+    "non_owned_auto_limit": {
+      "source": "contract.liability.coverages.non_owned_automobiles.limit",
+      "format": "currency"
+    },
+    "sef_94_hired_autos": "contract.liability.coverages.sef_94_hired_autos.included",
+    "sef_94_deductible": {
+      "source": "contract.liability.coverages.sef_94_hired_autos.deductible",
+      "format": "currency",
+      "when": "contract.liability.coverages.sef_94_hired_autos.included"
+    },
+    "sef_94_limit": {
+      "source": "contract.liability.coverages.sef_94_hired_autos.limit",
+      "format": "currency",
+      "when": "contract.liability.coverages.sef_94_hired_autos.included"
+    },
+    "contractors_pollution_liability": "contract.liability.coverages.contractors_pollution_liability.included",
+    "cpl_deductible": {
+      "source": "contract.liability.coverages.contractors_pollution_liability.deductible",
+      "format": "currency",
+      "when": "contract.liability.coverages.contractors_pollution_liability.included"
+    },
+    "cpl_limit": {
+      "source": "contract.liability.coverages.contractors_pollution_liability.limit",
+      "format": "currency",
+      "when": "contract.liability.coverages.contractors_pollution_liability.included"
+    },
+    "umbrella_liability": "contract.liability.coverages.umbrella_liability.included",
+    "umbrella_sir": {
+      "source": "contract.liability.coverages.umbrella_liability.deductible",
+      "format": "currency",
+      "when": "contract.liability.coverages.umbrella_liability.included"
+    },
+    "umbrella_limit": {
+      "source": "contract.liability.coverages.umbrella_liability.limit",
+      "format": "currency",
+      "when": "contract.liability.coverages.umbrella_liability.included"
+    },
+    "umbrella_cgl_noa_checkbox": "contract.liability.umbrella_cgl_noa_included",
+    "umbrella_cgl_noa_limit": {
+      "source": "contract.liability.umbrella_cgl_noa_limit",
+      "format": "currency"
+    },
+    "umbrella_owned_auto_checkbox": "contract.liability.umbrella_owned_auto_included",
+    "umbrella_owned_auto_tpl_limit": {
+      "source": "contract.liability.umbrella_owned_auto_tpl_limit",
+      "format": "currency"
+    },
+    "umbrella_other_policies_checkbox": "contract.liability.umbrella_other_policies_included",
+    "umbrella_other_policies": "contract.liability.umbrella_other_policies",
+    "recommend_risk": "contract.broker_declaration.recommend_risk",
+    "broker_print_name": "policy.broker_name",
+    "broker_signature_date": {
+      "source": "policy.generation_date",
+      "format": "date"
+    },
+    "equipment_year_1": {
+      "source": "contract.non_location_coverages.equipment_schedule[0].year",
+      "blank_if_missing": true
+    },
+    "equipment_description_1": {
+      "source": "contract.non_location_coverages.equipment_schedule[0].description",
+      "blank_if_missing": true
+    },
+    "equipment_serial_1": {
+      "source": "contract.non_location_coverages.equipment_schedule[0].serial_number",
+      "blank_if_missing": true
+    },
+    "equipment_limit_1": {
+      "source": "contract.non_location_coverages.equipment_schedule[0].limit",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "equipment_year_2": {
+      "source": "contract.non_location_coverages.equipment_schedule[1].year",
+      "blank_if_missing": true
+    },
+    "equipment_description_2": {
+      "source": "contract.non_location_coverages.equipment_schedule[1].description",
+      "blank_if_missing": true
+    },
+    "equipment_serial_2": {
+      "source": "contract.non_location_coverages.equipment_schedule[1].serial_number",
+      "blank_if_missing": true
+    },
+    "equipment_limit_2": {
+      "source": "contract.non_location_coverages.equipment_schedule[1].limit",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "equipment_year_3": {
+      "source": "contract.non_location_coverages.equipment_schedule[2].year",
+      "blank_if_missing": true
+    },
+    "equipment_description_3": {
+      "source": "contract.non_location_coverages.equipment_schedule[2].description",
+      "blank_if_missing": true
+    },
+    "equipment_serial_3": {
+      "source": "contract.non_location_coverages.equipment_schedule[2].serial_number",
+      "blank_if_missing": true
+    },
+    "equipment_limit_3": {
+      "source": "contract.non_location_coverages.equipment_schedule[2].limit",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "equipment_year_4": {
+      "source": "contract.non_location_coverages.equipment_schedule[3].year",
+      "blank_if_missing": true
+    },
+    "equipment_description_4": {
+      "source": "contract.non_location_coverages.equipment_schedule[3].description",
+      "blank_if_missing": true
+    },
+    "equipment_serial_4": {
+      "source": "contract.non_location_coverages.equipment_schedule[3].serial_number",
+      "blank_if_missing": true
+    },
+    "equipment_limit_4": {
+      "source": "contract.non_location_coverages.equipment_schedule[3].limit",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "tool_year_1": {
+      "source": "contract.non_location_coverages.tool_schedule[0].year",
+      "blank_if_missing": true
+    },
+    "tool_description_1": {
+      "source": "contract.non_location_coverages.tool_schedule[0].description",
+      "blank_if_missing": true
+    },
+    "tool_serial_1": {
+      "source": "contract.non_location_coverages.tool_schedule[0].serial_number",
+      "blank_if_missing": true
+    },
+    "tool_limit_1": {
+      "source": "contract.non_location_coverages.tool_schedule[0].limit",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "tool_year_2": {
+      "source": "contract.non_location_coverages.tool_schedule[1].year",
+      "blank_if_missing": true
+    },
+    "tool_description_2": {
+      "source": "contract.non_location_coverages.tool_schedule[1].description",
+      "blank_if_missing": true
+    },
+    "tool_serial_2": {
+      "source": "contract.non_location_coverages.tool_schedule[1].serial_number",
+      "blank_if_missing": true
+    },
+    "tool_limit_2": {
+      "source": "contract.non_location_coverages.tool_schedule[1].limit",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "tool_year_3": {
+      "source": "contract.non_location_coverages.tool_schedule[2].year",
+      "blank_if_missing": true
+    },
+    "tool_description_3": {
+      "source": "contract.non_location_coverages.tool_schedule[2].description",
+      "blank_if_missing": true
+    },
+    "tool_serial_3": {
+      "source": "contract.non_location_coverages.tool_schedule[2].serial_number",
+      "blank_if_missing": true
+    },
+    "tool_limit_3": {
+      "source": "contract.non_location_coverages.tool_schedule[2].limit",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "tool_year_4": {
+      "source": "contract.non_location_coverages.tool_schedule[3].year",
+      "blank_if_missing": true
+    },
+    "tool_description_4": {
+      "source": "contract.non_location_coverages.tool_schedule[3].description",
+      "blank_if_missing": true
+    },
+    "tool_serial_4": {
+      "source": "contract.non_location_coverages.tool_schedule[3].serial_number",
+      "blank_if_missing": true
+    },
+    "tool_limit_4": {
+      "source": "contract.non_location_coverages.tool_schedule[3].limit",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "tool_year_5": {
+      "source": "contract.non_location_coverages.tool_schedule[4].year",
+      "blank_if_missing": true
+    },
+    "tool_description_5": {
+      "source": "contract.non_location_coverages.tool_schedule[4].description",
+      "blank_if_missing": true
+    },
+    "tool_serial_5": {
+      "source": "contract.non_location_coverages.tool_schedule[4].serial_number",
+      "blank_if_missing": true
+    },
+    "tool_limit_5": {
+      "source": "contract.non_location_coverages.tool_schedule[4].limit",
+      "format": "currency",
+      "blank_if_missing": true
+    },
+    "mortgagee_name_address_1": {
+      "source": "contract.customer_information.mortgagees.rows[0].name_address",
+      "blank_if_missing": true
+    },
+    "mortgagee_interest_1": {
+      "source": "contract.customer_information.mortgagees.rows[0].interest",
+      "blank_if_missing": true
+    },
+    "mortgagee_name_address_2": {
+      "source": "contract.customer_information.mortgagees.rows[1].name_address",
+      "blank_if_missing": true
+    },
+    "mortgagee_interest_2": {
+      "source": "contract.customer_information.mortgagees.rows[1].interest",
+      "blank_if_missing": true
+    },
+    "mortgagee_name_address_3": {
+      "source": "contract.customer_information.mortgagees.rows[2].name_address",
+      "blank_if_missing": true
+    },
+    "mortgagee_interest_3": {
+      "source": "contract.customer_information.mortgagees.rows[2].interest",
+      "blank_if_missing": true
+    },
+    "location_address": "selected_location.address.street_display",
+    "location_city": "selected_location.address.city",
+    "location_province": "selected_location.address.province",
+    "location_postal_code": "selected_location.address.postal_code",
+    "broker_visited": "selected_location.information.broker_visited",
+    "broker_visit_date": {
+      "source": "selected_location.information.visit_date",
+      "format": "date"
+    },
+    "broker_inside": {
+      "source": "selected_location.information.visit_areas",
+      "contains": "inside"
+    },
+    "broker_outside": {
+      "source": "selected_location.information.visit_areas",
+      "contains": "outside"
+    },
+    "broker_assessment": {
+      "source": "selected_location.information.broker_assessment",
+      "option_map": {
+        "excellent": "Excellent",
+        "very_good": "Very Good",
+        "good": "Good",
+        "average": "Average",
+        "fair": "Fair",
+        "poor": "Poor"
+      }
+    },
+    "operational_on_effective_date": "selected_location.information.operational_on_effective_date",
+    "not_operational_reason": "selected_location.information.not_operational_explanation",
+    "will_there_be_renovations": "selected_location.information.renovations_planned",
+    "renovation_start_date": {
+      "source": "selected_location.information.renovation_start_date",
+      "format": "date"
+    },
+    "renovation_completion_date": {
+      "source": "selected_location.information.renovation_completion_date",
+      "format": "date"
+    },
+    "renovation_description": "selected_location.information.renovation_description",
+    "structural_work": "selected_location.information.structural_work",
+    "structural_work_details": "selected_location.information.structural_work_details",
+    "renovation_value": "selected_location.information.renovation_value",
+    "occupied_during": "selected_location.information.occupied_during_renovations",
+    "renovation_occupancy_explanation": "selected_location.information.renovation_occupancy_explanation",
+    "renovations_who": {
+      "source": "selected_location.information.renovation_performer",
+      "option_map": {
+        "insured": "Insured",
+        "contractor": "Contractors"
+      }
+    },
+    "insured_experience": "selected_location.information.insured_renovation_experience",
+    "renovation_contractor_cgl": "selected_location.information.contractor_cgl",
+    "number_of_stories": "selected_location.information.stories",
+    "year_built": "selected_location.information.year_built",
+    "total_sq_ft": "selected_location.information.total_building_square_feet",
+    "construction_walls": "selected_location.information.exterior_walls",
+    "construction_floors": "selected_location.information.floors",
+    "construction_basement": "selected_location.information.basement",
+    "construction_roof": "selected_location.information.roof_construction",
+    "roof_covering": "selected_location.information.roof_covering",
+    "electrical_type": "selected_location.information.electrical_system",
+    "plumbing_type": "selected_location.information.plumbing",
+    "heating_type": "selected_location.information.primary_heating",
+    "heating_fuel": "selected_location.information.heating_fuel",
+    "renovation_none_known": "selected_location.information.updates_none_known",
+    "electrical_year": "selected_location.information.electrical_update_year",
+    "electrical_extent": {
+      "source": "selected_location.information.electrical_update_details",
+      "option_map": {
+        "complete": "Complete",
+        "partial": "Partial"
+      }
+    },
+    "plumbing_year": "selected_location.information.plumbing_update_year",
+    "plumbing_extent": {
+      "source": "selected_location.information.plumbing_update_details",
+      "option_map": {
+        "complete": "Complete",
+        "partial": "Partial"
+      }
+    },
+    "heating_year": "selected_location.information.heating_update_year",
+    "heating_extent": {
+      "source": "selected_location.information.heating_update_details",
+      "option_map": {
+        "complete": "Complete",
+        "partial": "Partial"
+      }
+    },
+    "roof_year": "selected_location.information.roof_update_year",
+    "roof_extent": "selected_location.information.roof_update_details",
+    "hydrants_distance": "selected_location.information.hydrant_distance",
+    "fire_dept_distance": "selected_location.information.fire_hall_distance",
+    "portable_extinguishers": "selected_location.information.portable_extinguishers",
+    "extinguishing_agent": "selected_location.information.extinguishing_agent",
+    "sprinkler_system": "selected_location.information.sprinkler_system",
+    "sprinkler_coverage": "selected_location.information.sprinkler_coverage_percent",
+    "sprinkler_design_occupancy": "selected_location.information.sprinkler_design",
+    "fire_alarm_type": "selected_location.information.fire_alarm_type",
+    "standpipe_hose": "selected_location.information.standpipe_hose",
+    "burglar_alarm_type": "selected_location.information.burglar_alarm_display",
+    "safe_type": "selected_location.information.safe_type",
+    "safe_class_rating": "selected_location.information.safe_class_rating",
+    "other_protection": "selected_location.information.other_protection",
+    "sq_ft_by_insured": "selected_location.information.insured_square_feet",
+    "occupied_as": "selected_location.information.occupied_as",
+    "other_occupants_1": "selected_location.information.other_occupants",
+    "portion_vacant": "selected_location.information.building_vacant",
+    "vacant_sq_ft": "selected_location.information.vacant_square_feet",
+    "vacancy_reason": "selected_location.information.vacancy_reason",
+    "vacancy_duration": "selected_location.information.vacancy_duration",
+    "exposure_left_distance": "selected_location.information.left_distance",
+    "exposure_left_occupancy": "selected_location.information.left_occupancy",
+    "exposure_right_distance": "selected_location.information.right_distance",
+    "exposure_right_occupancy": "selected_location.information.right_occupancy",
+    "exposure_behind_distance": "selected_location.information.behind_distance",
+    "exposure_behind_occupancy": "selected_location.information.behind_occupancy",
+    "exposure_front_distance": "selected_location.information.front_distance",
+    "exposure_front_occupancy": "selected_location.information.front_occupancy",
+    "exposures_clear_all_directions": "selected_location.information.exposures_clear_all_directions",
+    "exposures_unknown": "selected_location.information.exposures_unknown",
+    "prop_broad_form": "selected_location.coverages.coverages.broad_form.included",
+    "prop_named_perils": "selected_location.coverages.coverages.named_perils.included",
+    "prop_acv": "selected_location.coverages.coverages.actual_cash_value.included",
+    "prop_rc": "selected_location.coverages.coverages.replacement_cost.included",
+    "prop_delete_same_site": "selected_location.coverages.coverages.delete_same_site_clause.included",
+    "prop_sewer_backup": "selected_location.coverages.coverages.sewer_backup.included",
+    "prop_flood": "selected_location.coverages.coverages.flood.included",
+    "prop_earthquake": "selected_location.coverages.coverages.earthquake.included",
+    "prop_blanket_coverage": "selected_location.coverages.coverages.blanket_coverage.included",
+    "prop_stated_amount": "selected_location.coverages.coverages.stated_amount.included",
+    "prop_bylaws": "selected_location.coverages.coverages.bylaws.included",
+    "prop_extension_endorsement": "selected_location.coverages.coverages.extension_endorsement.included",
+    "prop_building_included": "selected_location.coverages.coverages.building.included",
+    "prop_building_deductible": {
+      "source": "selected_location.coverages.coverages.building.deductible",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.building.included"
+    },
+    "prop_building_coins": {
+      "source": "selected_location.coverages.coverages.building.co_insurance",
+      "when": "selected_location.coverages.coverages.building.included"
+    },
+    "prop_building_limit": {
+      "source": "selected_location.coverages.coverages.building.limit",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.building.included"
+    },
+    "prop_contents_included": "selected_location.coverages.coverages.contents.included",
+    "prop_contents_deductible": {
+      "source": "selected_location.coverages.coverages.contents.deductible",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.contents.included"
+    },
+    "prop_contents_coins": {
+      "source": "selected_location.coverages.coverages.contents.co_insurance",
+      "when": "selected_location.coverages.coverages.contents.included"
+    },
+    "prop_contents_limit": {
+      "source": "selected_location.coverages.coverages.contents.limit",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.contents.included"
+    },
+    "prop_contents_equipment_limit": {
+      "source": "selected_location.coverages.coverages.equipment.limit",
+      "format": "currency"
+    },
+    "prop_contents_tenants_imp_limit": {
+      "source": "selected_location.coverages.coverages.tenants_improvements.limit",
+      "format": "currency"
+    },
+    "prop_contents_stock_limit": {
+      "source": "selected_location.coverages.coverages.stock.limit",
+      "format": "currency"
+    },
+    "prop_contents_customers_goods_limit": {
+      "source": "selected_location.coverages.coverages.customers_goods.limit",
+      "format": "currency"
+    },
+    "condo_unit_owners": "selected_location.coverages.coverages.condo_unit_owners.included",
+    "condo_a_deductible": {
+      "source": "selected_location.coverages.coverages.condo_contingent_unit.deductible",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.condo_contingent_unit.included"
+    },
+    "condo_a_limit": {
+      "source": "selected_location.coverages.coverages.condo_contingent_unit.limit",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.condo_contingent_unit.included"
+    },
+    "condo_b_deductible": {
+      "source": "selected_location.coverages.coverages.condo_loss_assessments.deductible",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.condo_loss_assessments.included"
+    },
+    "condo_b_limit": {
+      "source": "selected_location.coverages.coverages.condo_loss_assessments.limit",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.condo_loss_assessments.included"
+    },
+    "condo_c_deductible": {
+      "source": "selected_location.coverages.coverages.condo_betterments.deductible",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.condo_betterments.included"
+    },
+    "condo_c_coins": {
+      "source": "selected_location.coverages.coverages.condo_betterments.co_insurance",
+      "when": "selected_location.coverages.coverages.condo_betterments.included"
+    },
+    "condo_c_limit": {
+      "source": "selected_location.coverages.coverages.condo_betterments.limit",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.condo_betterments.included"
+    },
+    "edp_included": "selected_location.coverages.coverages.electronic_data_processing.included",
+    "edp_deductible": {
+      "source": "selected_location.coverages.coverages.electronic_data_processing.deductible",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.electronic_data_processing.included"
+    },
+    "edp_coins": {
+      "source": "selected_location.coverages.coverages.electronic_data_processing.co_insurance",
+      "when": "selected_location.coverages.coverages.electronic_data_processing.included"
+    },
+    "edp_limit": {
+      "source": "selected_location.coverages.coverages.electronic_data_processing.limit",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.electronic_data_processing.included"
+    },
+    "edp_off_premises_laptops": "selected_location.coverages.coverages.off_premises_laptops.included",
+    "edp_laptop_count": {
+      "source": "selected_location.coverages.laptop_count",
+      "when": "selected_location.coverages.coverages.off_premises_laptops.included"
+    },
+    "edp_laptop_value": {
+      "source": "selected_location.coverages.laptop_value",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.off_premises_laptops.included"
+    },
+    "sign_floater_included": "selected_location.coverages.coverages.sign_floater.included",
+    "sign_floater_deductible": {
+      "source": "selected_location.coverages.coverages.sign_floater.deductible",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.sign_floater.included"
+    },
+    "sign_floater_limit": {
+      "source": "selected_location.coverages.coverages.sign_floater.limit",
+      "format": "currency",
+      "when": "selected_location.coverages.coverages.sign_floater.included"
+    },
+    "bi_als_included": {
+      "source": "contract.non_location_coverages.business_interruption.basis",
+      "option_map": {
+        "actual_loss_sustained": "On",
+        "specified_limit": "Off"
+      }
+    },
+    "bi_als_12_months": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.indemnity_months",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "actual_loss_sustained",
+      "option_map": {
+        "12": "On",
+        "18": "Off",
+        "24": "Off"
+      }
+    },
+    "bi_als_18_months": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.indemnity_months",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "actual_loss_sustained",
+      "option_map": {
+        "12": "Off",
+        "18": "On",
+        "24": "Off"
+      }
+    },
+    "bi_als_24_months": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.indemnity_months",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "actual_loss_sustained",
+      "option_map": {
+        "12": "Off",
+        "18": "Off",
+        "24": "On"
+      }
+    },
+    "bi_als_ordinary_payroll": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.ordinary_payroll",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "actual_loss_sustained"
+    },
+    "bi_als_payroll_90_days": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.payroll_days",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "actual_loss_sustained",
+      "option_map": {
+        "90": "On",
+        "180": "Off"
+      }
+    },
+    "bi_als_payroll_180_days": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.payroll_days",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "actual_loss_sustained",
+      "option_map": {
+        "90": "Off",
+        "180": "On"
+      }
+    },
+    "bi_als_off_premises": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.off_premises.included",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "actual_loss_sustained"
+    },
+    "bi_als_off_premises_limit": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.off_premises.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.actual_loss_sustained.off_premises.included"
+    },
+    "bi_als_recipient": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.recipient_properties.included",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "actual_loss_sustained"
+    },
+    "bi_als_recipient_limit": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.recipient_properties.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.actual_loss_sustained.recipient_properties.included"
+    },
+    "bi_als_contributing": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.contributing_properties.included",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "actual_loss_sustained"
+    },
+    "bi_als_contributing_limit": {
+      "source": "contract.non_location_coverages.business_interruption.actual_loss_sustained.contributing_properties.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.actual_loss_sustained.contributing_properties.included"
+    },
+    "bi_spec_included": {
+      "source": "contract.non_location_coverages.business_interruption.basis",
+      "option_map": {
+        "specified_limit": "On",
+        "actual_loss_sustained": "Off"
+      }
+    },
+    "bi_spec_limit": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit"
+    },
+    "bi_spec_12_months": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.indemnity_months",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit",
+      "option_map": {
+        "12": "On",
+        "18": "Off",
+        "24": "Off"
+      }
+    },
+    "bi_spec_18_months": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.indemnity_months",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit",
+      "option_map": {
+        "12": "Off",
+        "18": "On",
+        "24": "Off"
+      }
+    },
+    "bi_spec_24_months": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.indemnity_months",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit",
+      "option_map": {
+        "12": "Off",
+        "18": "Off",
+        "24": "On"
+      }
+    },
+    "bi_spec_ordinary_payroll": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.ordinary_payroll",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit"
+    },
+    "bi_spec_payroll_90_days": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.payroll_days",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit",
+      "option_map": {
+        "90": "On",
+        "180": "Off"
+      }
+    },
+    "bi_spec_payroll_90_limit": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.payroll_90_limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit"
+    },
+    "bi_spec_payroll_180_days": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.payroll_days",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit",
+      "option_map": {
+        "90": "Off",
+        "180": "On"
+      }
+    },
+    "bi_spec_payroll_180_limit": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.payroll_180_limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit"
+    },
+    "bi_spec_off_premises": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.off_premises.included",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit"
+    },
+    "bi_spec_off_premises_limit": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.off_premises.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.specified_limit.off_premises.included"
+    },
+    "bi_spec_recipient": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.recipient_properties.included",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit"
+    },
+    "bi_spec_recipient_limit": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.recipient_properties.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.specified_limit.recipient_properties.included"
+    },
+    "bi_spec_contributing": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.contributing_properties.included",
+      "when": "contract.non_location_coverages.business_interruption.basis",
+      "when_value": "specified_limit"
+    },
+    "bi_spec_contributing_limit": {
+      "source": "contract.non_location_coverages.business_interruption.specified_limit.contributing_properties.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.specified_limit.contributing_properties.included"
+    },
+    "bi_gross_rent_included": "contract.non_location_coverages.business_interruption.gross_rent.included",
+    "bi_gross_rent_limit": {
+      "source": "contract.non_location_coverages.business_interruption.gross_rent.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.gross_rent.included"
+    },
+    "bi_extra_expense_included": "contract.non_location_coverages.business_interruption.extra_expense.included",
+    "bi_extra_expense_limit": {
+      "source": "contract.non_location_coverages.business_interruption.extra_expense.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.extra_expense.included"
+    },
+    "bi_other_included": "contract.non_location_coverages.business_interruption.other.included",
+    "bi_other_description": {
+      "source": "contract.non_location_coverages.business_interruption.other.description",
+      "when": "contract.non_location_coverages.business_interruption.other.included"
+    },
+    "bi_other_coins": {
+      "source": "contract.non_location_coverages.business_interruption.other.co_insurance",
+      "when": "contract.non_location_coverages.business_interruption.other.included"
+    },
+    "bi_other_limit": {
+      "source": "contract.non_location_coverages.business_interruption.other.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.business_interruption.other.included"
+    },
+    "equipment_breakdown_included": "contract.non_location_coverages.equipment_breakdown.included",
+    "equipment_breakdown_deductible": {
+      "source": "contract.non_location_coverages.equipment_breakdown.deductible",
+      "format": "currency",
+      "when": "contract.non_location_coverages.equipment_breakdown.included"
+    },
+    "equipment_breakdown_limit": {
+      "source": "contract.non_location_coverages.equipment_breakdown.limit",
+      "format": "currency",
+      "when": "contract.non_location_coverages.equipment_breakdown.included"
+    },
+    "equipment_breakdown_production_machinery": "contract.non_location_coverages.equipment_breakdown.production_machinery",
+    "equipment_breakdown_bi_follows_forms": "contract.non_location_coverages.equipment_breakdown.business_interruption_follows_forms"
+  },
+  "input_fields": [],
+  "blank_fields": [
+    "cgl_other_1",
+    "cgl_other_2",
+    "cgl_other_3",
+    "crime_other_checkbox",
+    "crime_other_deductible",
+    "crime_other_label",
+    "crime_other_limit",
+    "insured_print_name_title",
+    "insured_signature_date",
+    "liability_other_checkbox",
+    "liability_other_deductible",
+    "liability_other_label",
+    "liability_other_limit",
+    "multi_peril_other_1_checkbox",
+    "multi_peril_other_1_coins",
+    "multi_peril_other_1_label",
+    "multi_peril_other_1_limit",
+    "multi_peril_other_2_checkbox",
+    "multi_peril_other_2_coins",
+    "multi_peril_other_2_label",
+    "multi_peril_other_2_limit",
+    "other_occupants_2",
+    "other_occupants_3",
+    "other_occupants_4",
+    "other_occupants_5",
+    "other_occupants_6",
+    "prop_other_1_checkbox",
+    "property_other_2_checkbox",
+    "property_other_2_coins",
+    "property_other_2_label",
+    "property_other_2_limit",
+    "property_other_3_checkbox",
+    "property_other_3_coins",
+    "property_other_3_label",
+    "property_other_3_limit"
+  ]
+}

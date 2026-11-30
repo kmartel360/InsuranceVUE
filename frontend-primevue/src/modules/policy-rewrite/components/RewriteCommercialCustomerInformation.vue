@@ -17,6 +17,7 @@ import type {
   RewriteCommercialOtherPolicy,
   RewriteCommercialClaim,
   RewriteCommercialLossPayee,
+  RewriteCommercialAdditionalInsured,
 } from "@/services/policyRewriteApi";
 import RewriteCommercialAddressFields from "./RewriteCommercialAddressFields.vue";
 import RewriteCommercialYesNo from "./RewriteCommercialYesNo.vue";
@@ -54,9 +55,18 @@ function setInsuranceSituation(value: InsuranceSituation | null) {
   });
 }
 const lossPayees = computed(() => details.value.loss_payees?.rows ?? []);
+const leaseAgreements = computed(
+  () => details.value.lease_agreements ?? { is_tenant: null, lease_reviewed: null },
+);
+const mortgagees = computed(() => details.value.mortgagees?.rows ?? []);
+const additionalInsureds = computed(() => details.value.additional_insureds?.rows ?? []);
 const lossPayeeColumns = [
   { key: "name_address", label: "Name and Address", weight: 2 },
   { key: "interest", label: "Interest" },
+];
+const additionalInsuredColumns = [
+  { key: "name_address", label: "Additional Insured (Including Address)", weight: 2 },
+  { key: "with_respect_to", label: "With Respect to" },
 ];
 const policyTextLabels = { policy_type: "Policy Type", broker: "Broker", insurer: "Insurer" };
 function isPolicyTextColumn(key: string): key is keyof typeof policyTextLabels {
@@ -193,6 +203,29 @@ function updateLossPayee(id: string, value: Partial<RewriteCommercialLossPayee>)
     rows: lossPayees.value.map((row) => (row.id === id ? { ...row, ...value } : row)),
   });
 }
+function addMortgagee() {
+  updateSection("mortgagees", {
+    rows: [...mortgagees.value, { id: crypto.randomUUID(), name_address: null, interest: null }],
+  });
+}
+function updateMortgagee(id: string, value: Partial<RewriteCommercialLossPayee>) {
+  updateSection("mortgagees", {
+    rows: mortgagees.value.map((row) => (row.id === id ? { ...row, ...value } : row)),
+  });
+}
+function addAdditionalInsured() {
+  updateSection("additional_insureds", {
+    rows: [
+      ...additionalInsureds.value,
+      { id: crypto.randomUUID(), name_address: null, with_respect_to: null },
+    ],
+  });
+}
+function updateAdditionalInsured(id: string, value: Partial<RewriteCommercialAdditionalInsured>) {
+  updateSection("additional_insureds", {
+    rows: additionalInsureds.value.map((row) => (row.id === id ? { ...row, ...value } : row)),
+  });
+}
 </script>
 
 <template>
@@ -310,6 +343,19 @@ function updateLossPayee(id: string, value: Partial<RewriteCommercialLossPayee>)
             :readonly="readonly"
             :aria-labelledby="`${id}-home-address`"
             @update:model-value="update({ home_address: $event })"
+          />
+        </div>
+        <div class="customer-row customer-field">
+          <label for="commercial-consent-prior-address" class="customer-label text-sm text-surface-700"
+            >Prior Address (if less than one year at current address)</label
+          >
+          <InputText
+            id="commercial-consent-prior-address"
+            :model-value="consent.prior_address ?? null"
+            :readonly="readonly"
+            size="small"
+            class="w-full"
+            @update:model-value="update({ prior_address: $event || null })"
           />
         </div>
       </template>
@@ -722,6 +768,32 @@ function updateLossPayee(id: string, value: Partial<RewriteCommercialLossPayee>)
         />
       </div>
     </section>
+    <section :aria-labelledby="`${id}-lease-title`" class="customer-group">
+      <h3 :id="`${id}-lease-title`" class="customer-title m-0 text-sm font-semibold">
+        Lease Agreements
+      </h3>
+      <div class="customer-row customer-field">
+        <span class="customer-label text-sm text-surface-700">Is the Insured a tenant?</span>
+        <RewriteCommercialYesNo
+          :model-value="leaseAgreements.is_tenant"
+          label="Is the Insured a tenant?"
+          :readonly="readonly"
+          @update:model-value="updateSection('lease_agreements', { is_tenant: $event })"
+        />
+      </div>
+      <div v-if="leaseAgreements.is_tenant === true" class="customer-row customer-field">
+        <span class="customer-label text-sm text-surface-700"
+          >If yes, has the Insured's lease agreement been reviewed to determine required
+          coverage?</span
+        >
+        <RewriteCommercialYesNo
+          :model-value="leaseAgreements.lease_reviewed"
+          label="Has the Insured's lease agreement been reviewed?"
+          :readonly="readonly"
+          @update:model-value="updateSection('lease_agreements', { lease_reviewed: $event })"
+        />
+      </div>
+    </section>
     <section :aria-labelledby="`${id}-loss-payees-title`" class="customer-group">
       <h3 :id="`${id}-loss-payees-title`" class="customer-title m-0 text-sm font-semibold">
         Loss Payees
@@ -757,6 +829,86 @@ function updateLossPayee(id: string, value: Partial<RewriteCommercialLossPayee>)
             size="small"
             class="w-full"
             @update:model-value="updateLossPayee(row.id, { interest: $event || null })"
+          />
+        </template>
+      </RewriteCommercialCustomerRepeater>
+    </section>
+    <section :aria-labelledby="`${id}-mortgagees-title`" class="customer-group">
+      <h3 :id="`${id}-mortgagees-title`" class="customer-title m-0 text-sm font-semibold">
+        Mortgagees
+      </h3>
+      <RewriteCommercialCustomerRepeater
+        :rows="mortgagees"
+        :columns="lossPayeeColumns"
+        label="Mortgagees"
+        item-label="mortgagee"
+        :readonly="readonly"
+        @add="addMortgagee"
+        @remove="
+          updateSection('mortgagees', {
+            rows: mortgagees.filter((row) => row.id !== $event),
+          })
+        "
+      >
+        <template #cell="{ row, column, index }">
+          <Textarea
+            v-if="column === 'name_address'"
+            :model-value="row.name_address"
+            :aria-label="`Mortgagee ${index + 1} name and address`"
+            :readonly="readonly"
+            rows="2"
+            class="w-full"
+            @update:model-value="updateMortgagee(row.id, { name_address: $event || null })"
+          />
+          <InputText
+            v-else
+            :model-value="row.interest"
+            :aria-label="`Mortgagee ${index + 1} interest`"
+            :readonly="readonly"
+            size="small"
+            class="w-full"
+            @update:model-value="updateMortgagee(row.id, { interest: $event || null })"
+          />
+        </template>
+      </RewriteCommercialCustomerRepeater>
+    </section>
+    <section :aria-labelledby="`${id}-additional-insureds-title`" class="customer-group">
+      <h3 :id="`${id}-additional-insureds-title`" class="customer-title m-0 text-sm font-semibold">
+        Additional Insureds (Liability)
+      </h3>
+      <RewriteCommercialCustomerRepeater
+        :rows="additionalInsureds"
+        :columns="additionalInsuredColumns"
+        label="Additional insureds"
+        item-label="additional insured"
+        :readonly="readonly"
+        @add="addAdditionalInsured"
+        @remove="
+          updateSection('additional_insureds', {
+            rows: additionalInsureds.filter((row) => row.id !== $event),
+          })
+        "
+      >
+        <template #cell="{ row, column, index }">
+          <Textarea
+            v-if="column === 'name_address'"
+            :model-value="row.name_address"
+            :aria-label="`Additional insured ${index + 1} name and address`"
+            :readonly="readonly"
+            rows="2"
+            class="w-full"
+            @update:model-value="updateAdditionalInsured(row.id, { name_address: $event || null })"
+          />
+          <InputText
+            v-else
+            :model-value="row.with_respect_to"
+            :aria-label="`Additional insured ${index + 1} with respect to`"
+            :readonly="readonly"
+            size="small"
+            class="w-full"
+            @update:model-value="
+              updateAdditionalInsured(row.id, { with_respect_to: $event || null })
+            "
           />
         </template>
       </RewriteCommercialCustomerRepeater>

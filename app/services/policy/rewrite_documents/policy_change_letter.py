@@ -1665,6 +1665,16 @@ def _append_commercial_location_sections(
 
     # Construction Details sub-block (only populated fields)
     const_pairs: list[tuple[str, str]] = []
+    sy_parts = [
+        f"{_clean(info.get('stories'))} stories" if _clean(info.get("stories")) else "",
+        f"Built {_clean(info.get('year_built'))}" if _clean(info.get("year_built")) else "",
+        f"{_clean(info.get('total_building_square_feet'))} sq ft total"
+        if _clean(info.get("total_building_square_feet"))
+        else "",
+    ]
+    sy = " · ".join(p for p in sy_parts if p)
+    if sy:
+        const_pairs.append(("Building Summary", sy))
     if _clean(info.get("exterior_walls")):
         const_pairs.append(("Exterior Walls", _clean(info.get("exterior_walls"))))
     fb = " · ".join(p for p in (_clean(info.get("floors")), _clean(info.get("basement"))) if p)
@@ -1714,13 +1724,18 @@ def _append_commercial_location_sections(
         sp_parts = []
         if info.get("sprinkler_system") is not None:
             s_txt = _fmt_bool(info.get("sprinkler_system"))
+            if _clean(info.get("sprinkler_coverage_percent")):
+                s_txt += f" · {_clean(info.get('sprinkler_coverage_percent'))}%"
             if _clean(info.get("sprinkler_design")):
                 s_txt += f" ({_clean(info.get('sprinkler_design'))})"
             sp_parts.append(s_txt)
         if info.get("standpipe_hose") is not None:
             sp_parts.append(f"Standpipe: {_fmt_bool(info.get('standpipe_hose'))}")
         prot_pairs.append(("Sprinkler / Standpipe", " · ".join(sp_parts)))
-    alarms = " · ".join(p for p in (_clean(info.get("fire_alarm_type")), _clean(info.get("burglar_alarm_type"))) if p)
+    burglar = _clean(info.get("burglar_alarm_type"))
+    if burglar and _clean(info.get("burglar_alarm_other")):
+        burglar = f"{burglar}: {_clean(info.get('burglar_alarm_other'))}"
+    alarms = " · ".join(p for p in (_clean(info.get("fire_alarm_type")), burglar) if p)
     if alarms:
         prot_pairs.append(("Fire Alarm / Burglar Alarm", alarms))
     safe = " · ".join(p for p in (_clean(info.get("safe_type")), _clean(info.get("safe_class_rating"))) if p)

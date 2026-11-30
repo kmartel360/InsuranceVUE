@@ -35,6 +35,7 @@ it("preserves source groups, left checkboxes, blank initial revenue row and fore
     "Operations of Insured",
     "Operations and Revenue",
     "Work Subcontracted to Others",
+    "Employees & WSIB",
     "High Hazard Operations",
     "DESIGN EXPOSURE",
     "XCU (EXPLOSION, COLLAPSE, UNDERGROUND)",
@@ -157,4 +158,28 @@ it("locks all operation answers and guards synthetic read-only edits", () => {
   wrapper.findComponent(YesNo).vm.$emit("update:modelValue", true);
   wrapper.findComponent(Repeater).vm.$emit("add");
   expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+});
+
+it("records employee headcount, payroll, and conditional WSIB details", async () => {
+  open();
+  const ft = wrapper
+    .findAllComponents(InputText)
+    .find((input) => input.attributes("id")?.endsWith("-emp-ft"))!;
+  ft.vm.$emit("update:modelValue", "6");
+  let contract = await applyUpdate();
+  expect(contract.operations!.employees?.full_time).toBe("6");
+
+  const wsib = wrapper
+    .findAllComponents(YesNo)
+    .find((item) => (item.props() as { label: string }).label === "Are all employees covered by WSIB?")!;
+  wsib.vm.$emit("update:modelValue", false);
+  contract = await applyUpdate();
+  expect(contract.operations!.employees?.wsib_covered).toBe(false);
+
+  const wsibDetails = wrapper
+    .findAllComponents(Textarea)
+    .find((item) => item.attributes("id")?.endsWith("-wsib-details"))!;
+  wsibDetails.vm.$emit("update:modelValue", "2 clerical staff");
+  contract = await applyUpdate();
+  expect(contract.operations!.employees?.wsib_not_covered_details).toBe("2 clerical staff");
 });

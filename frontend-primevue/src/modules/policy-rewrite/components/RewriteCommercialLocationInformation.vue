@@ -18,12 +18,236 @@ type Field = {
   kind?: CommercialLocationFieldKind;
   full?: boolean;
   options?: ReadonlyArray<{ label: string; value: string }>;
-  when?: { key: keyof RewriteCommercialLocationInformation; value: boolean };
+  when?: { key: keyof RewriteCommercialLocationInformation; value: boolean | string };
 };
+
+const toOptions = (values: readonly string[]) =>
+  values.map((value) => ({ label: value, value }));
+
 const updateOptions = [
   { label: "Complete", value: "complete" },
   { label: "Partial", value: "partial" },
 ];
+
+const exteriorWallOptions = toOptions([
+  "Poured Concrete",
+  "HCB – Hollow Concrete Block",
+  "Frame and all other",
+  "Frame w/ brick veneer",
+  "Frame metal clad",
+  "Solid Brick",
+  "Concrete panels on steel structure",
+  "Steel on steel",
+  "Metallic panels on steel structure",
+  "Wood",
+  "Fire resistive",
+  "Non-combustible with masonry walls",
+  "Non-combustible with non-masonry walls",
+  "Masonry",
+  "Masonry veneer",
+]);
+
+const floorOptions = toOptions([
+  "Poured concrete or fire resistive material",
+  "Frame and all other",
+  "Masonry",
+  "Concrete panels on steel structure",
+  "Masonry on wood structure or other combustible material",
+  'Heavy Beam or "Mill"',
+  "Non-combustible with masonry",
+  "Non-combustible without masonry",
+  "Wood",
+  "Steel",
+  "Brick or stone",
+]);
+
+const basementOptions = toOptions([
+  "Poured concrete",
+  "HCB – Hollow concrete block",
+  "No basement",
+  "Fire resistive",
+  "Non-combustible with masonry",
+  "Non-combustible without masonry",
+  "Masonry with combustible ceiling",
+  "Masonry veneer",
+  "Frame and all other",
+  "Unfinished (crawl space)",
+]);
+
+const roofConstructionOptions = toOptions([
+  "Frame on steel joists",
+  "Frame on wood joists",
+  'Heavy beam or "mill"',
+  "Poured Concrete",
+  "Steel Beam",
+  "Steel Deck",
+]);
+
+const roofCoveringOptions = toOptions([
+  "Asphalt shingles",
+  "Steel Deck",
+  "Tar and gravel",
+  "Concrete on steel structure",
+  "Concrete Tiles",
+  "Metal",
+  "Wood shakes",
+  "Tile",
+  "Slate",
+  "Rubber/Polymer",
+  "Tar Paper",
+  "Plastic",
+  "Glass dome/skylight",
+  "Wood Shingles",
+  "Glass/poly on metal",
+]);
+
+const electricalSystemOptions = toOptions(["Breakers", "Fuses", "Breakers & Fuses"]);
+
+const plumbingOptions = toOptions([
+  "Copper",
+  "Lead",
+  "Plastic (PVC or CPVC)",
+  "Galvanized",
+  "Stainless Steel",
+  "Steel",
+  "Copper/plastic PVC mix",
+]);
+
+const primaryHeatingOptions = toOptions([
+  "None",
+  "Boiler",
+  "Radiant",
+  "Electric",
+  "Heat pump",
+  "Combined primary outside risk unit & inside auxiliary",
+  "Wood burning kitchen stove",
+  "Woodstove, not airtight",
+  "Slow wood burning/air tight stove",
+  "Pellet stove",
+  "ACORN stove, Franklin or Potbelly Stove (loose fitting or no doors)",
+  "Furnace (central) with add-on wood burning unit",
+  "Wood furnace",
+  "Wood furnace add on",
+  "Fireplace insert",
+  "Masonry fireplace",
+  "Furnace (central)",
+  "Bi-energy/combination",
+  "Wood/oil combination",
+  "Stove",
+  "Cookstove",
+  "Solid fuel heating unit-indoor",
+  "Solid fuel heating unit-outdoor",
+  "220 Watt electric furnace (ie: Kalor)",
+  "Floor furnace",
+  "Wood burning unit-indoor",
+  "Wall furnace",
+  "Space heater",
+  "Magazine type coal burning stove",
+  "Recessed heater",
+  "Water heaters",
+  "Pipeless warm air furnace",
+  "Suspended heaters",
+  "Roof mounted HVAC",
+  "Geothermal",
+]);
+
+const heatingFuelOptions = toOptions([
+  "Butane",
+  "Coal",
+  "Electric",
+  "Electric/Oil",
+  "Electric/Wood",
+  "Kerosene",
+  "Liquefied Petroleum Gas",
+  "Naptha Gas",
+  "Natural Gas",
+  "Oil",
+  "Oil/Wood",
+  "Other Solid Fuel",
+  "Pellet",
+  "Propane",
+  "Solar",
+  "Steam",
+  "Wood",
+  "Combination",
+]);
+
+const hydrantDistanceOptions = toOptions([
+  "Unprotected",
+  "Within 150m",
+  "Within 300m",
+  "Over 300m",
+]);
+
+const fireHallDistanceOptions = toOptions([
+  "Within 5k",
+  "Within 8k",
+  "Within 13k",
+  "Over 13k",
+]);
+
+const extinguishingAgentOptions = toOptions([
+  "Wet Chemical",
+  "Carbon Dioxide",
+  "Foam",
+  "Halon",
+  "Dry Chemical",
+]);
+
+const fireAlarmOptions = toOptions(["None", "Local", "Central Station"]);
+
+const burglarAlarmOptions = toOptions(["None", "Local", "Central Station", "Other (Describe)"]);
+
+const safeTypeOptions = toOptions(["Fire", "Burglary", "Vault", "None"]);
+
+const safeClassOptions = [
+  { label: "Class 1 — Fire-resistive safe / steel container with combination lock", value: "Class 1" },
+  {
+    label: 'Class 2 — Min 1" steel body, 1.5" steel door (ULC TL-15 / ATM)',
+    value: "Class 2",
+  },
+  {
+    label: "Class 3 — Burglar-resistant safe (ULC TL-30 / TRTL-15)",
+    value: "Class 3",
+  },
+];
+
+const otherProtectionOptions = toOptions([
+  "Doors – deadbolt",
+  "Breakage resistant glass",
+  "Windows – barred",
+  "Windows – wire mesh",
+  "Steel bars on openings",
+  "Surveillance cameras",
+  "Watchmen/security guards",
+  "Fence",
+  "Guard Dog",
+  "Windows – ULC security film",
+  "Additional combination lock",
+  "Additional key",
+  "Alarm 'fine wire' protecting openings",
+  "Camera with concealed VCR recording on film",
+  "Common tenant walls reinforced with steel mesh",
+  "Electronic lock",
+  "Entrance visible from street",
+  "Exterior doors of sturdy construction, inside hinges",
+  "Exterior lighting",
+  "Hold-up buttons",
+  "Metal loading doors, secured internally",
+  "Motion sensitive lighting",
+  "Multiple lock styles",
+  "Perimeter fence and lockable gate",
+  "Property/lot illuminated at night",
+  "Skylight/Roof AC openings blocked off",
+  "Steel post (front & rear) to prevent vehicle entry",
+  "Stock secured – separate enclosure",
+  "Stockroom ceiling entirely covered by motion sensor",
+  "Warehouse area alarmed separately from office",
+  "Warning signs",
+  "Windows – Glass breakage detectors",
+  "Exterior Openings/Doors – Deadbolt",
+]);
+
 const visitFields: Field[] = [
   { key: "broker_visited", label: "Has Broker Visited", kind: "yes-no" },
   {
@@ -43,6 +267,7 @@ const visitFields: Field[] = [
       { label: "Good", value: "good" },
       { label: "Average", value: "average" },
       { label: "Fair", value: "fair" },
+      { label: "Poor", value: "poor" },
     ],
   },
   {
@@ -57,14 +282,44 @@ const visitFields: Field[] = [
   },
 ];
 const constructionFields: Field[] = [
-  { key: "exterior_walls", label: "Exterior Walls", kind: "select" },
-  { key: "floors", label: "Floors", kind: "select" },
-  { key: "basement", label: "Basement", kind: "select" },
-  { key: "roof_construction", label: "Roof Construction", kind: "select" },
-  { key: "roof_covering", label: "Roof Covering", kind: "select" },
+  { key: "stories", label: "Stories" },
+  { key: "year_built", label: "Year Built" },
+  {
+    key: "total_building_square_feet",
+    label: "Sq Ft of Entire Bldg (not just Insured's portion)",
+  },
+  { key: "exterior_walls", label: "Exterior Walls", kind: "select", options: exteriorWallOptions },
+  { key: "floors", label: "Floors", kind: "select", options: floorOptions },
+  { key: "basement", label: "Basement", kind: "select", options: basementOptions },
+  {
+    key: "roof_construction",
+    label: "Roof Construction",
+    kind: "select",
+    options: roofConstructionOptions,
+  },
+  { key: "roof_covering", label: "Roof Covering", kind: "select", options: roofCoveringOptions },
+  {
+    key: "electrical_system",
+    label: "Electrical System",
+    kind: "select",
+    options: electricalSystemOptions,
+  },
+  { key: "plumbing", label: "Plumbing", kind: "select", options: plumbingOptions },
+  {
+    key: "primary_heating",
+    label: "Primary Heating",
+    kind: "select",
+    options: primaryHeatingOptions,
+  },
+  { key: "heating_fuel", label: "Heating Fuel", kind: "select", options: heatingFuelOptions },
+  { key: "updates_none_known", label: "Updates — None Known", kind: "checkbox" },
   { key: "roof_update_year", label: "Roof Year Update" },
-  { key: "roof_update_details", label: "Roofing Update Details", kind: "select" },
-  { key: "electrical_system", label: "Electrical System", kind: "select" },
+  {
+    key: "roof_update_details",
+    label: "Roofing Update Details",
+    kind: "select",
+    options: updateOptions,
+  },
   { key: "electrical_update_year", label: "Electrical Year Update" },
   {
     key: "electrical_update_details",
@@ -72,7 +327,6 @@ const constructionFields: Field[] = [
     kind: "select",
     options: updateOptions,
   },
-  { key: "plumbing", label: "Plumbing", kind: "select" },
   { key: "plumbing_update_year", label: "Plumbing Year Update" },
   {
     key: "plumbing_update_details",
@@ -80,8 +334,6 @@ const constructionFields: Field[] = [
     kind: "select",
     options: updateOptions,
   },
-  { key: "primary_heating", label: "Primary Heating", kind: "select" },
-  { key: "heating_fuel", label: "Heating Fuel", kind: "select" },
   { key: "heating_update_year", label: "Heating Year Update" },
   {
     key: "heating_update_details",
@@ -89,25 +341,67 @@ const constructionFields: Field[] = [
     kind: "select",
     options: updateOptions,
   },
-  { key: "other_protection", label: "Other Protection (Bars, Cameras)", kind: "textarea" },
 ];
 const protectionFields: Field[] = [
-  { key: "hydrant_distance", label: "Distance to Fire Hydrant", kind: "select" },
-  { key: "fire_hall_distance", label: "Distance to Fire Hall", kind: "select" },
+  {
+    key: "hydrant_distance",
+    label: "Distance to Fire Hydrant",
+    kind: "select",
+    options: hydrantDistanceOptions,
+  },
+  {
+    key: "fire_hall_distance",
+    label: "Distance to Fire Hall",
+    kind: "select",
+    options: fireHallDistanceOptions,
+  },
   { key: "portable_extinguishers", label: "Portable Extinguishers?", kind: "yes-no" },
-  { key: "extinguishing_agent", label: "Extinguishing Agent", kind: "select" },
+  {
+    key: "extinguishing_agent",
+    label: "Extinguishing Agent",
+    kind: "select",
+    options: extinguishingAgentOptions,
+  },
   { key: "sprinkler_system", label: "Sprinkler System?", kind: "yes-no" },
+  { key: "sprinkler_coverage_percent", label: "Sprinkler Coverage %" },
   {
     key: "sprinkler_design",
     label:
       "If sprinklered, was the sprinkler system designed for this current occupancy, or was it designed for a previous occupancy?",
     kind: "textarea",
   },
-  { key: "fire_alarm_type", label: "Fire Alarm Type", kind: "select" },
+  {
+    key: "fire_alarm_type",
+    label: "Fire Alarm Type",
+    kind: "select",
+    options: fireAlarmOptions,
+  },
   { key: "standpipe_hose", label: "Standpipe & Hose", kind: "yes-no" },
-  { key: "burglar_alarm_type", label: "Burglar Alarm Type", kind: "select" },
-  { key: "safe_type", label: "Safe Type", kind: "select" },
-  { key: "safe_class_rating", label: "Safe Class/Rating", kind: "select" },
+  {
+    key: "burglar_alarm_type",
+    label: "Burglar Alarm Type",
+    kind: "select",
+    options: burglarAlarmOptions,
+  },
+  {
+    key: "burglar_alarm_other",
+    label: "Burglar Alarm — Other (Describe)",
+    when: { key: "burglar_alarm_type", value: "Other (Describe)" },
+  },
+  { key: "safe_type", label: "Safe Type", kind: "select", options: safeTypeOptions },
+  {
+    key: "safe_class_rating",
+    label: "Safe Class/Rating",
+    kind: "select",
+    options: safeClassOptions,
+  },
+  {
+    key: "other_protection",
+    label: "Other Protection",
+    kind: "multi-select-text",
+    options: otherProtectionOptions,
+    full: true,
+  },
 ];
 const occupancyFields: Field[] = [
   { key: "insured_square_feet", label: "Sq. Ft. Occupied by Insured", full: true },
@@ -180,6 +474,16 @@ const occupancyFields: Field[] = [
     inputLabel: "In front of insured distance in meters",
   },
   { key: "front_occupancy", label: "Occupancy", inputLabel: "In front of insured occupancy" },
+  {
+    key: "exposures_clear_all_directions",
+    label: "Clear all directions",
+    kind: "checkbox",
+  },
+  {
+    key: "exposures_unknown",
+    label: "Exposures unknown",
+    kind: "checkbox",
+  },
 ];
 const renovationFields: Field[] = [
   {
@@ -299,22 +603,19 @@ function updateField(
       :title="group.title"
     >
       <div class="location-fields" :class="`layout-${group.layout}`">
-        <div
-          v-for="(field, index) in group.fields"
-          :key="index"
-          class="location-cell"
-          :class="{ 'cell-full': field.full }"
-        >
-          <RewriteCommercialLocationField
-            :label="field.label"
-            :input-label="field.inputLabel ?? field.label"
-            :kind="field.kind ?? 'text'"
-            :model-value="field.key ? modelValue.information[field.key] : null"
-            :options="field.options ?? []"
-            :readonly="readonly"
-            @update:model-value="updateField(field, $event)"
-          />
-        </div>
+        <template v-for="(field, index) in group.fields" :key="index">
+          <div v-if="visible(field)" class="location-cell" :class="{ 'cell-full': field.full }">
+            <RewriteCommercialLocationField
+              :label="field.label"
+              :input-label="field.inputLabel ?? field.label"
+              :kind="field.kind ?? 'text'"
+              :model-value="field.key ? modelValue.information[field.key] : null"
+              :options="field.options ?? []"
+              :readonly="readonly"
+              @update:model-value="updateField(field, $event)"
+            />
+          </div>
+        </template>
       </div>
     </RewriteCommercialCoverageGroup>
   </div>
@@ -356,7 +657,7 @@ function updateField(
   .layout-protection {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .layout-protection .location-cell {
+  .layout-protection .location-cell:not(.cell-full) {
     grid-column: 1;
   }
   .layout-renovations {

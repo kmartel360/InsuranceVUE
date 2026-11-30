@@ -1,9 +1,10 @@
-import { afterEach, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { mount, type VueWrapper } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import Checkbox from "primevue/checkbox";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
+import Select from "primevue/select";
 import {
   defaultCommercialBusinessInterruption,
   defaultCommercialEquipmentBreakdown,
@@ -13,6 +14,7 @@ import {
 import BusinessInterruption from "./RewriteCommercialBusinessInterruption.vue";
 import EquipmentBreakdown from "./RewriteCommercialEquipmentBreakdown.vue";
 import YesNo from "./RewriteCommercialYesNo.vue";
+import Repeater from "./RewriteCommercialCustomerRepeater.vue";
 import {
   defaultCommercialContract,
   type RewriteCommercialContract,
@@ -21,7 +23,17 @@ import NonLocation from "./RewriteCommercialNonLocationCoverages.vue";
 import Liability from "./RewriteCommercialLiability.vue";
 
 let wrapper: VueWrapper;
-afterEach(() => wrapper?.unmount());
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+});
+afterEach(() => {
+  wrapper?.unmount();
+  vi.unstubAllGlobals();
+});
 
 function latest(): RewriteCommercialContract {
   const updates = wrapper.emitted<[RewriteCommercialContract]>("update:modelValue")!;
@@ -49,7 +61,9 @@ it("preserves Multi-Peril and Crime tables, checkbox-only and limit-only cells a
   });
   expect(wrapper.findAll('[role="table"]').map((table) => table.attributes("aria-label"))).toEqual([
     "Contractors Equipment Floater",
+    "Contractor's equipment schedule",
     "Tool Floater",
+    "Tools exceeding $1,000 schedule",
     "Installation Floater",
     "Crime Coverage",
     "Business Interruption",
@@ -148,7 +162,7 @@ it("preserves Liability layout and independently records insurance types, option
   });
   expect(wrapper.find(".liability-columns").exists()).toBe(true);
   const checkboxRows = wrapper.findAll(".checkbox-row");
-  expect(checkboxRows).toHaveLength(18);
+  expect(checkboxRows).toHaveLength(23);
   for (const checkboxRow of checkboxRows) {
     const checkbox = checkboxRow.findComponent(Checkbox);
     const label = checkboxRow.find("label");
@@ -404,4 +418,61 @@ it("merges image-derived coverages into older contracts without replacing existi
     equipment_breakdown: equipment,
   });
   expect(contract.non_location_coverages!.business_interruption).toBeUndefined();
+});
+
+it("records equipment and tool schedules on non-location coverages and Step 2 liability add-ons", async () => {
+  wrapper = mount(NonLocation, {
+    props: { modelValue: defaultCommercialContract() },
+    global: { plugins: [PrimeVue] },
+  });
+  const repeaters = wrapper.findAllComponents(Repeater);
+  const equipmentRepeater = repeaters.find(
+    (r) => r.find('[role="table"]').attributes("aria-label") === "Contractor's equipment schedule",
+  )!;
+  equipmentRepeater.vm.$emit("add");
+  let contract = latest();
+  expect(contract.non_location_coverages?.equipment_schedule).toHaveLength(1);
+  await wrapper.setProps({ modelValue: contract });
+
+  const toolRepeater = wrapper
+    .findAllComponents(Repeater)
+    .find(
+      (r) => r.find('[role="table"]').attributes("aria-label") === "Tools exceeding $1,000 schedule",
+    )!;
+  toolRepeater.vm.$emit("add");
+  contract = latest();
+  expect(contract.non_location_coverages?.tool_schedule).toHaveLength(1);
+
+  wrapper.unmount();
+  wrapper = mount(Liability, {
+    props: { modelValue: defaultCommercialContract() },
+    global: { plugins: [PrimeVue] },
+  });
+  const deductibleSelect = wrapper
+    .findAllComponents(Select)
+    .find((s) => String(s.props("inputId") ?? "").endsWith("-deductible-basis"))!;
+  deductibleSelect.vm.$emit("update:modelValue", "combined_pd_bi");
+  contract = latest();
+  expect(contract.liability?.deductible_basis).toBe("combined_pd_bi");
+  await wrapper.setProps({ modelValue: contract });
+
+  wrapper
+    .findAllComponents(Checkbox)
+    .find((c) => String(c.props("inputId") ?? "").endsWith("-cyber_privacy_breach"))!
+    .vm.$emit("update:modelValue", true);
+  contract = latest();
+  expect(contract.liability?.options?.cyber_privacy_breach).toBe(true);
+  await wrapper.setProps({ modelValue: contract });
+
+  row("Umbrella Liability (Deductible / SIR & Limit)")
+    .findComponent(Checkbox)
+    .vm.$emit("update:modelValue", true);
+  await wrapper.setProps({ modelValue: latest() });
+  money("Umbrella Liability (Deductible / SIR & Limit) limit").vm.$emit(
+    "update:modelValue",
+    5000000,
+  );
+  contract = latest();
+  expect(contract.liability?.coverages?.umbrella_liability?.included).toBe(true);
+  expect(contract.liability?.coverages?.umbrella_liability?.limit).toBe(5000000);
 });

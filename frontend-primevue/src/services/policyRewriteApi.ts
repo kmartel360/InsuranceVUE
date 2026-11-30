@@ -95,11 +95,15 @@ export interface RewriteCommercialLocationInformation {
   broker_assessment: string | null;
   operational_on_effective_date: boolean | null;
   not_operational_explanation: string | null;
+  stories?: string | null;
+  year_built?: string | null;
+  total_building_square_feet?: string | null;
   exterior_walls: string | null;
   floors: string | null;
   basement: string | null;
   roof_construction: string | null;
   roof_covering: string | null;
+  updates_none_known?: boolean;
   roof_update_year: string | null;
   roof_update_details: string | null;
   electrical_system: string | null;
@@ -118,10 +122,12 @@ export interface RewriteCommercialLocationInformation {
   portable_extinguishers: boolean | null;
   extinguishing_agent: string | null;
   sprinkler_system: boolean | null;
+  sprinkler_coverage_percent?: string | null;
   sprinkler_design: string | null;
   fire_alarm_type: string | null;
   standpipe_hose: boolean | null;
   burglar_alarm_type: string | null;
+  burglar_alarm_other?: string | null;
   safe_type: string | null;
   safe_class_rating: string | null;
   insured_square_feet: string | null;
@@ -142,6 +148,8 @@ export interface RewriteCommercialLocationInformation {
   front_description: string | null;
   front_distance: string | null;
   front_occupancy: string | null;
+  exposures_clear_all_directions?: boolean;
+  exposures_unknown?: boolean;
   renovations_planned: boolean | null;
   renovation_start_date: string | null;
   renovation_completion_date: string | null;
@@ -174,11 +182,15 @@ export function defaultCommercialLocation(): RewriteCommercialLocation {
       broker_assessment: null,
       operational_on_effective_date: null,
       not_operational_explanation: null,
+      stories: null,
+      year_built: null,
+      total_building_square_feet: null,
       exterior_walls: null,
       floors: null,
       basement: null,
       roof_construction: null,
       roof_covering: null,
+      updates_none_known: false,
       roof_update_year: null,
       roof_update_details: null,
       electrical_system: null,
@@ -197,10 +209,12 @@ export function defaultCommercialLocation(): RewriteCommercialLocation {
       portable_extinguishers: null,
       extinguishing_agent: null,
       sprinkler_system: null,
+      sprinkler_coverage_percent: null,
       sprinkler_design: null,
       fire_alarm_type: null,
       standpipe_hose: null,
       burglar_alarm_type: null,
+      burglar_alarm_other: null,
       safe_type: null,
       safe_class_rating: null,
       insured_square_feet: null,
@@ -221,6 +235,8 @@ export function defaultCommercialLocation(): RewriteCommercialLocation {
       front_description: null,
       front_distance: null,
       front_occupancy: null,
+      exposures_clear_all_directions: false,
+      exposures_unknown: false,
       renovations_planned: null,
       renovation_start_date: null,
       renovation_completion_date: null,
@@ -272,9 +288,19 @@ export type RewriteCommercialCrimeKey =
   | "depositors_forgery"
   | "social_engineering";
 
+export interface RewriteCommercialScheduledItem {
+  id: string;
+  year: string | null;
+  description: string | null;
+  serial_number: string | null;
+  limit: number | null;
+}
+
 export interface RewriteCommercialNonLocationCoverages {
   multi_peril: Partial<Record<RewriteCommercialMultiPerilKey, RewriteCommercialAmountCoverage>>;
   crime: Partial<Record<RewriteCommercialCrimeKey, RewriteCommercialAmountCoverage>>;
+  equipment_schedule?: RewriteCommercialScheduledItem[];
+  tool_schedule?: RewriteCommercialScheduledItem[];
   business_interruption?: RewriteCommercialBusinessInterruption;
   equipment_breakdown?: RewriteCommercialEquipmentBreakdown;
 }
@@ -370,7 +396,10 @@ export type RewriteCommercialLiabilityCoverageKey =
   | "tenants_legal_liability"
   | "pollution_extension"
   | "non_owned_automobiles"
-  | "hired_automobiles";
+  | "hired_automobiles"
+  | "sef_94_hired_autos"
+  | "contractors_pollution_liability"
+  | "umbrella_liability";
 
 export type RewriteCommercialLiabilityOption =
   | "products_completed_operations"
@@ -389,8 +418,13 @@ export type RewriteCommercialLiabilityOption =
   | "voluntary_compensation"
   | "employee_benefits_eo"
   | "crane_hoist"
+  | "removal_of_xcu"
   | "rip_and_tear"
-  | "broad_form_completed_operations";
+  | "broad_form_completed_operations"
+  | "limited_pollution_liability"
+  | "cyber_privacy_breach"
+  | "legal_advice"
+  | "legal_expense";
 
 export type RewriteCommercialAutoInsuranceCoverageKey =
   | "combined_liability"
@@ -440,6 +474,10 @@ export interface RewriteCommercialLiability {
   excess_insurance?: RewriteCommercialExcessInsurance;
   description_of_operations: string | null;
   commercial_liability_type: Array<"claims_made" | "occurrence">;
+  deductible_basis?: "property_damage_only" | "combined_pd_bi" | null;
+  tenants_legal_liability_sqft?: string | null;
+  hold_harmless_in_favour_of?: string | null;
+  waiver_in_favour_of?: string | null;
   options: Partial<Record<RewriteCommercialLiabilityOption, boolean>>;
   coverages: Partial<
     Record<RewriteCommercialLiabilityCoverageKey, RewriteCommercialAmountCoverage>
@@ -448,6 +486,9 @@ export interface RewriteCommercialLiability {
   crane_max_limit: string | null;
   crane_average_amount: string | null;
   crane_required_limit: string | null;
+  umbrella_cgl_noa_limit?: number | null;
+  umbrella_owned_auto_tpl_limit?: number | null;
+  umbrella_other_policies?: string | null;
 }
 
 export function defaultCommercialNonLocationCoverages(): RewriteCommercialNonLocationCoverages {
@@ -460,12 +501,19 @@ export function defaultCommercialLiability(): RewriteCommercialLiability {
     excess_insurance: defaultCommercialOtherLiabilityPolicy<"each_occurrence" | "aggregate">(),
     description_of_operations: null,
     commercial_liability_type: [],
+    deductible_basis: null,
+    tenants_legal_liability_sqft: null,
+    hold_harmless_in_favour_of: null,
+    waiver_in_favour_of: null,
     options: {},
     coverages: {},
     crane_jobs_per_year: null,
     crane_max_limit: null,
     crane_average_amount: null,
     crane_required_limit: null,
+    umbrella_cgl_noa_limit: null,
+    umbrella_owned_auto_tpl_limit: null,
+    umbrella_other_policies: null,
   };
 }
 
@@ -491,6 +539,12 @@ export interface RewriteCommercialLossPayee {
   id: string;
   name_address: string | null;
   interest: string | null;
+}
+
+export interface RewriteCommercialAdditionalInsured {
+  id: string;
+  name_address: string | null;
+  with_respect_to: string | null;
 }
 
 export interface RewriteCommercialClaim {
@@ -529,7 +583,13 @@ export interface RewriteCommercialCustomerInformation {
     no_losses: boolean;
     additional_notes: string | null;
   };
+  lease_agreements?: {
+    is_tenant: boolean | null;
+    lease_reviewed: boolean | null;
+  };
+  mortgagees?: { rows: RewriteCommercialLossPayee[] };
   loss_payees?: { rows: RewriteCommercialLossPayee[] };
+  additional_insureds?: { rows: RewriteCommercialAdditionalInsured[] };
 }
 
 export function defaultCommercialCustomerInformation(): RewriteCommercialCustomerInformation {
@@ -551,7 +611,10 @@ export function defaultCommercialCustomerInformation(): RewriteCommercialCustome
     other_policies: { rows: [] },
     insurance_history: { cancelled_declined_or_refused: null, explanation: null },
     claims: { rows: [], new_venture: false, no_losses: false, additional_notes: null },
+    lease_agreements: { is_tenant: null, lease_reviewed: null },
+    mortgagees: { rows: [] },
     loss_payees: { rows: [] },
+    additional_insureds: { rows: [] },
   };
 }
 
@@ -598,6 +661,13 @@ export interface RewriteCommercialOperations {
   subcontractor_insurance_required: Array<"yes" | "no">;
   subcontractor_minimum_limit: string | null;
   subcontractor_work: string | null;
+  employees?: {
+    full_time: string | null;
+    part_time: string | null;
+    annual_payroll: string | null;
+    wsib_covered: boolean | null;
+    wsib_not_covered_details: string | null;
+  };
   high_hazards: Partial<Record<RewriteCommercialHighHazard, boolean>>;
   hazards_by_others: Array<"yes" | "no">;
   hazards_by_others_details: string | null;
@@ -633,6 +703,13 @@ export function defaultCommercialOperations(): RewriteCommercialOperations {
     subcontractor_insurance_required: [],
     subcontractor_minimum_limit: null,
     subcontractor_work: null,
+    employees: {
+      full_time: null,
+      part_time: null,
+      annual_payroll: null,
+      wsib_covered: null,
+      wsib_not_covered_details: null,
+    },
     high_hazards: {},
     hazards_by_others: [],
     hazards_by_others_details: null,
@@ -663,6 +740,7 @@ export interface RewriteCommercialContract {
   broker_declaration: {
     applicant_since: string | null;
     new_business_to_office: boolean | null;
+    recommend_risk?: boolean | null;
   };
   credit_consent: {
     received: boolean;
@@ -672,6 +750,7 @@ export interface RewriteCommercialContract {
     date_of_birth: string | null;
     phone: string | null;
     home_address: RewriteCommercialAddress;
+    prior_address?: string | null;
   };
   postal_address: RewriteCommercialAddress;
   customer_information?: RewriteCommercialCustomerInformation;
@@ -691,7 +770,11 @@ export function defaultCommercialContract(): RewriteCommercialContract {
   });
   return {
     commercial_schema_version: 1,
-    broker_declaration: { applicant_since: null, new_business_to_office: null },
+    broker_declaration: {
+      applicant_since: null,
+      new_business_to_office: null,
+      recommend_risk: null,
+    },
     credit_consent: {
       received: false,
       first_name: null,
@@ -700,6 +783,7 @@ export function defaultCommercialContract(): RewriteCommercialContract {
       date_of_birth: null,
       phone: null,
       home_address: address(),
+      prior_address: null,
     },
     postal_address: address(),
     customer_information: defaultCommercialCustomerInformation(),

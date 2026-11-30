@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import InputNumber from "primevue/inputnumber";
+import InputText from "primevue/inputtext";
 import {
   defaultCommercialNonLocationCoverages,
   defaultCommercialBusinessInterruption,
   defaultCommercialEquipmentBreakdown,
   type RewriteCommercialContract,
   type RewriteCommercialNonLocationCoverages,
+  type RewriteCommercialScheduledItem,
 } from "@/services/policyRewriteApi";
 import RewriteCommercialAmountCoverageTable from "./RewriteCommercialAmountCoverageTable.vue";
 import RewriteCommercialBusinessInterruption from "./RewriteCommercialBusinessInterruption.vue";
+import RewriteCommercialCoverageGroup from "./RewriteCommercialCoverageGroup.vue";
+import RewriteCommercialCustomerRepeater from "./RewriteCommercialCustomerRepeater.vue";
 import RewriteCommercialEquipmentBreakdown from "./RewriteCommercialEquipmentBreakdown.vue";
 
 const props = defineProps<{ modelValue: RewriteCommercialContract; readonly?: boolean }>();
@@ -119,6 +124,41 @@ const crimeRows = [
   { kind: "coverage", key: "social_engineering", label: "Social Engineering Fraud" },
 ] as const;
 
+const scheduleColumns = [
+  { key: "year", label: "Year" },
+  { key: "description", label: "Make/Model/Description", weight: 2 },
+  { key: "serial_number", label: "Serial Number" },
+  { key: "limit", label: "Limit" },
+];
+const equipmentSchedule = computed(() => coverages.value.equipment_schedule ?? []);
+const toolSchedule = computed(() => coverages.value.tool_schedule ?? []);
+
+function addScheduleItem(key: "equipment_schedule" | "tool_schedule") {
+  const current = key === "equipment_schedule" ? equipmentSchedule.value : toolSchedule.value;
+  update(key, [
+    ...current,
+    { id: crypto.randomUUID(), year: null, description: null, serial_number: null, limit: null },
+  ]);
+}
+function updateScheduleItem(
+  key: "equipment_schedule" | "tool_schedule",
+  rowId: string,
+  changes: Partial<RewriteCommercialScheduledItem>,
+) {
+  const current = key === "equipment_schedule" ? equipmentSchedule.value : toolSchedule.value;
+  update(
+    key,
+    current.map((row) => (row.id === rowId ? { ...row, ...changes } : row)),
+  );
+}
+function removeScheduleItem(key: "equipment_schedule" | "tool_schedule", rowId: string) {
+  const current = key === "equipment_schedule" ? equipmentSchedule.value : toolSchedule.value;
+  update(
+    key,
+    current.filter((row) => row.id !== rowId),
+  );
+}
+
 function update<K extends keyof RewriteCommercialNonLocationCoverages>(
   key: K,
   value: RewriteCommercialNonLocationCoverages[K],
@@ -139,15 +179,153 @@ function update<K extends keyof RewriteCommercialNonLocationCoverages>(
         <i class="pi pi-chevron-down" aria-hidden="true"></i>
       </summary>
       <div class="space-y-4 pt-4">
-        <RewriteCommercialAmountCoverageTable
-          v-for="group in multiPerilGroups"
-          :key="group.title"
-          :title="group.title"
-          :rows="group.rows"
-          :model-value="coverages.multi_peril"
-          :readonly="readonly"
-          @update:model-value="update('multi_peril', $event)"
-        />
+        <template v-for="group in multiPerilGroups" :key="group.title">
+          <RewriteCommercialAmountCoverageTable
+            :title="group.title"
+            :rows="group.rows"
+            :model-value="coverages.multi_peril"
+            :readonly="readonly"
+            @update:model-value="update('multi_peril', $event)"
+          />
+          <RewriteCommercialCoverageGroup
+            v-if="group.title === 'Contractors Equipment Floater'"
+            title="Contractor's Equipment Schedule (Required if Binding)"
+            tone="neutral"
+          >
+            <RewriteCommercialCustomerRepeater
+              :rows="equipmentSchedule"
+              :columns="scheduleColumns"
+              label="Contractor's equipment schedule"
+              item-label="equipment item"
+              indexed
+              :readonly="readonly"
+              @add="addScheduleItem('equipment_schedule')"
+              @remove="removeScheduleItem('equipment_schedule', $event)"
+            >
+              <template #cell="{ row, column, index }">
+                <InputText
+                  v-if="column === 'year'"
+                  :model-value="row.year"
+                  :aria-label="`Equipment ${index + 1} year`"
+                  :readonly="readonly"
+                  size="small"
+                  class="w-full tabular-nums"
+                  @update:model-value="
+                    updateScheduleItem('equipment_schedule', row.id, { year: $event || null })
+                  "
+                />
+                <InputText
+                  v-else-if="column === 'description'"
+                  :model-value="row.description"
+                  :aria-label="`Equipment ${index + 1} make, model or description`"
+                  :readonly="readonly"
+                  size="small"
+                  class="w-full"
+                  @update:model-value="
+                    updateScheduleItem('equipment_schedule', row.id, {
+                      description: $event || null,
+                    })
+                  "
+                />
+                <InputText
+                  v-else-if="column === 'serial_number'"
+                  :model-value="row.serial_number"
+                  :aria-label="`Equipment ${index + 1} serial number`"
+                  :readonly="readonly"
+                  size="small"
+                  class="w-full"
+                  @update:model-value="
+                    updateScheduleItem('equipment_schedule', row.id, {
+                      serial_number: $event || null,
+                    })
+                  "
+                />
+                <InputNumber
+                  v-else
+                  :model-value="row.limit"
+                  :aria-label="`Equipment ${index + 1} limit`"
+                  :readonly="readonly"
+                  :min="0"
+                  mode="currency"
+                  currency="CAD"
+                  locale="en-CA"
+                  size="small"
+                  fluid
+                  @update:model-value="
+                    updateScheduleItem('equipment_schedule', row.id, { limit: $event })
+                  "
+                />
+              </template>
+            </RewriteCommercialCustomerRepeater>
+          </RewriteCommercialCoverageGroup>
+          <RewriteCommercialCoverageGroup
+            v-if="group.title === 'Tool Floater'"
+            title="Tools & Equipment Exceeding $1,000 Schedule (Required if Binding)"
+            tone="neutral"
+          >
+            <RewriteCommercialCustomerRepeater
+              :rows="toolSchedule"
+              :columns="scheduleColumns"
+              label="Tools exceeding $1,000 schedule"
+              item-label="tool item"
+              indexed
+              :readonly="readonly"
+              @add="addScheduleItem('tool_schedule')"
+              @remove="removeScheduleItem('tool_schedule', $event)"
+            >
+              <template #cell="{ row, column, index }">
+                <InputText
+                  v-if="column === 'year'"
+                  :model-value="row.year"
+                  :aria-label="`Tool ${index + 1} year`"
+                  :readonly="readonly"
+                  size="small"
+                  class="w-full tabular-nums"
+                  @update:model-value="
+                    updateScheduleItem('tool_schedule', row.id, { year: $event || null })
+                  "
+                />
+                <InputText
+                  v-else-if="column === 'description'"
+                  :model-value="row.description"
+                  :aria-label="`Tool ${index + 1} make, model or description`"
+                  :readonly="readonly"
+                  size="small"
+                  class="w-full"
+                  @update:model-value="
+                    updateScheduleItem('tool_schedule', row.id, { description: $event || null })
+                  "
+                />
+                <InputText
+                  v-else-if="column === 'serial_number'"
+                  :model-value="row.serial_number"
+                  :aria-label="`Tool ${index + 1} serial number`"
+                  :readonly="readonly"
+                  size="small"
+                  class="w-full"
+                  @update:model-value="
+                    updateScheduleItem('tool_schedule', row.id, { serial_number: $event || null })
+                  "
+                />
+                <InputNumber
+                  v-else
+                  :model-value="row.limit"
+                  :aria-label="`Tool ${index + 1} limit`"
+                  :readonly="readonly"
+                  :min="0"
+                  mode="currency"
+                  currency="CAD"
+                  locale="en-CA"
+                  size="small"
+                  fluid
+                  @update:model-value="
+                    updateScheduleItem('tool_schedule', row.id, { limit: $event })
+                  "
+                />
+              </template>
+            </RewriteCommercialCustomerRepeater>
+          </RewriteCommercialCoverageGroup>
+        </template>
       </div>
     </details>
     <RewriteCommercialAmountCoverageTable

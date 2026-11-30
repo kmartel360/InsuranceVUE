@@ -18,6 +18,16 @@ const props = defineProps<{ modelValue: RewriteCommercialContract; readonly?: bo
 const emit = defineEmits<{ "update:modelValue": [value: RewriteCommercialContract] }>();
 const id = useId();
 const operations = computed(() => props.modelValue.operations ?? defaultCommercialOperations());
+const employees = computed(
+  () =>
+    operations.value.employees ?? {
+      full_time: null,
+      part_time: null,
+      annual_payroll: null,
+      wsib_covered: null,
+      wsib_not_covered_details: null,
+    },
+);
 const revenueColumns = [
   { key: "description", label: "Description of Operations" },
   { key: "estimated_gross_revenue", label: "Estimate Gross Revenue" },
@@ -58,12 +68,12 @@ const hazardChoices: Array<{ key: RewriteCommercialHighHazard; label: string }> 
   { key: "welding", label: "Welding or Cutting" },
 ];
 type TextKey = {
-  [K in keyof RewriteCommercialOperations]: RewriteCommercialOperations[K] extends string | null
+  [K in keyof RewriteCommercialOperations]-?: RewriteCommercialOperations[K] extends string | null
     ? K
     : never;
 }[keyof RewriteCommercialOperations];
 type BooleanKey = {
-  [K in keyof RewriteCommercialOperations]: RewriteCommercialOperations[K] extends boolean | null
+  [K in keyof RewriteCommercialOperations]-?: RewriteCommercialOperations[K] extends boolean | null
     ? K
     : never;
 }[keyof RewriteCommercialOperations];
@@ -157,6 +167,9 @@ function update<K extends keyof RewriteCommercialOperations>(
     ...props.modelValue,
     operations: { ...operations.value, [key]: value },
   });
+}
+function updateEmployees(changes: Partial<NonNullable<RewriteCommercialOperations["employees"]>>) {
+  update("employees", { ...employees.value, ...changes });
 }
 function operationAnswer(
   key: "subcontractors_hired" | "subcontractor_insurance_required" | "hazards_by_others",
@@ -323,6 +336,70 @@ function removeRevenue(rowId: string) {
           rows="3"
           class="w-full"
           @update:model-value="update('subcontractor_work', $event || null)"
+        />
+      </div>
+    </RewriteCommercialCoverageGroup>
+    <RewriteCommercialCoverageGroup title="Employees & WSIB">
+      <div class="field-row">
+        <label :for="`${id}-emp-ft`" class="text-sm text-surface-700"
+          >Full Time Employees (other than Insured)</label
+        >
+        <InputText
+          :id="`${id}-emp-ft`"
+          :model-value="employees.full_time"
+          :readonly="readonly"
+          size="small"
+          class="w-full tabular-nums"
+          @update:model-value="updateEmployees({ full_time: $event || null })"
+        />
+      </div>
+      <div class="field-row">
+        <label :for="`${id}-emp-pt`" class="text-sm text-surface-700"
+          >Part Time Employees (other than Insured)</label
+        >
+        <InputText
+          :id="`${id}-emp-pt`"
+          :model-value="employees.part_time"
+          :readonly="readonly"
+          size="small"
+          class="w-full tabular-nums"
+          @update:model-value="updateEmployees({ part_time: $event || null })"
+        />
+      </div>
+      <div class="field-row">
+        <label :for="`${id}-emp-payroll`" class="text-sm text-surface-700">Annual Payroll</label>
+        <InputText
+          :id="`${id}-emp-payroll`"
+          :model-value="employees.annual_payroll"
+          :readonly="readonly"
+          size="small"
+          class="w-full tabular-nums"
+          @update:model-value="updateEmployees({ annual_payroll: $event || null })"
+        />
+      </div>
+      <div class="field-row">
+        <span class="text-sm text-surface-700"
+          >Are all employees covered by WSIB (Worker's Compensation)?</span
+        >
+        <RewriteCommercialYesNo
+          :model-value="employees.wsib_covered"
+          label="Are all employees covered by WSIB?"
+          :readonly="readonly"
+          @update:model-value="updateEmployees({ wsib_covered: $event })"
+        />
+      </div>
+      <div v-if="employees.wsib_covered === false" class="field-row">
+        <label :for="`${id}-wsib-details`" class="text-sm text-surface-700"
+          >If no, provide details of all employees NOT covered (number of employees and duties
+          performed)</label
+        >
+        <Textarea
+          :id="`${id}-wsib-details`"
+          :model-value="employees.wsib_not_covered_details"
+          :readonly="readonly"
+          rows="2"
+          class="w-full"
+          @update:model-value="updateEmployees({ wsib_not_covered_details: $event || null })"
         />
       </div>
     </RewriteCommercialCoverageGroup>

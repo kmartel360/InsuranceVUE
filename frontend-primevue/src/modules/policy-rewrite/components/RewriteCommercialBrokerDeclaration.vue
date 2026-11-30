@@ -50,7 +50,7 @@ function update(value: Partial<RewriteCommercialContract["broker_declaration"]>)
       <legend class="px-1.5 text-xs font-semibold uppercase tracking-wider text-surface-700">
         Broker Declaration
       </legend>
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div class="flex flex-col gap-1">
           <label
             for="commercial-applicant-since"
@@ -89,6 +89,29 @@ function update(value: Partial<RewriteCommercialContract["broker_declaration"]>)
             size="small"
             class="w-full"
             @update:model-value="update({ new_business_to_office: $event ?? null })"
+          />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label
+            for="commercial-recommend-risk"
+            class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider"
+            >Do you recommend this risk in every respect?</label
+          >
+          <Select
+            input-id="commercial-recommend-risk"
+            :model-value="modelValue.recommend_risk ?? null"
+            :options="[
+              { label: 'Yes', value: true },
+              { label: 'No', value: false },
+            ]"
+            option-label="label"
+            option-value="value"
+            placeholder="Not answered"
+            show-clear
+            :disabled="readonly"
+            size="small"
+            class="w-full"
+            @update:model-value="update({ recommend_risk: $event ?? null })"
           />
         </div>
       </div>

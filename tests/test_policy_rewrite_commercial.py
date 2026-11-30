@@ -642,3 +642,278 @@ def test_commercial_and_existing_builder_form_quotes_remain_separate_on_the_same
     assert updated.status_code == 200, updated.json
     assert updated.json["data"]["contract_type"] == "form"
     assert updated.json["data"]["contract_data"] == before
+
+
+def test_commercial_location_information_accepts_step1_options_and_fields():
+    from app.services.policy.rewrite_lines import commercial
+
+    loaded = commercial._load(
+        {
+            "commercial_schema_version": 1,
+            "locations": [
+                {
+                    "location_id": "loc-1",
+                    "information": {
+                        "broker_assessment": "poor",
+                        "stories": "2",
+                        "year_built": "1998",
+                        "total_building_square_feet": "12000",
+                        "exterior_walls": "Poured Concrete",
+                        "floors": 'Heavy Beam or "Mill"',
+                        "basement": "HCB – Hollow concrete block",
+                        "roof_construction": "Steel Deck",
+                        "roof_covering": "Tar and gravel",
+                        "updates_none_known": True,
+                        "roof_update_details": "complete",
+                        "electrical_system": "Breakers & Fuses",
+                        "plumbing": "Plastic (PVC or CPVC)",
+                        "primary_heating": "Roof mounted HVAC",
+                        "heating_fuel": "Natural Gas",
+                        "hydrant_distance": "Within 150m",
+                        "fire_hall_distance": "Within 5k",
+                        "extinguishing_agent": "Dry Chemical",
+                        "sprinkler_system": True,
+                        "sprinkler_coverage_percent": "100",
+                        "fire_alarm_type": "Central Station",
+                        "burglar_alarm_type": "Other (Describe)",
+                        "burglar_alarm_other": "Monitored motion beams",
+                        "safe_type": "Burglary",
+                        "safe_class_rating": "Class 2",
+                        "other_protection": "Doors – deadbolt; Surveillance cameras",
+                        "exposures_clear_all_directions": True,
+                        "exposures_unknown": False,
+                    },
+                }
+            ],
+        }
+    )
+    info = loaded["locations"][0]["information"]
+    assert info["broker_assessment"] == "poor"
+    assert info["stories"] == "2"
+    assert info["year_built"] == "1998"
+    assert info["total_building_square_feet"] == "12000"
+    assert info["updates_none_known"] is True
+    assert info["sprinkler_coverage_percent"] == "100"
+    assert info["burglar_alarm_other"] == "Monitored motion beams"
+    assert info["exposures_clear_all_directions"] is True
+
+    _ctx, defs = commercial._document_shape(loaded)
+    paths = {item["path"] for item in defs}
+    for expected in (
+        "contract.locations[].information.stories",
+        "contract.locations[].information.year_built",
+        "contract.locations[].information.total_building_square_feet",
+        "contract.locations[].information.updates_none_known",
+        "contract.locations[].information.sprinkler_coverage_percent",
+        "contract.locations[].information.burglar_alarm_other",
+        "contract.locations[].information.exposures_clear_all_directions",
+        "contract.locations[].information.exposures_unknown",
+    ):
+        assert expected in paths
+
+
+def test_commercial_contract_accepts_step2_contractors_application_fields():
+    from app.services.policy.rewrite_lines import commercial
+
+    loaded = commercial._load(
+        {
+            "commercial_schema_version": 1,
+            "broker_declaration": {
+                "applicant_since": "2022-03",
+                "new_business_to_office": True,
+                "recommend_risk": True,
+            },
+            "credit_consent": {
+                "received": True,
+                "first_name": "Alex",
+                "last_name": "Builder",
+                "prior_address": "10 Old Rd, Ottawa, ON K1A 0A1",
+            },
+            "customer_information": {
+                "lease_agreements": {"is_tenant": True, "lease_reviewed": True},
+                "mortgagees": {
+                    "rows": [
+                        {
+                            "id": "m-1",
+                            "name_address": "First Bank, 100 King St",
+                            "interest": "First Mortgagee",
+                        }
+                    ]
+                },
+                "additional_insureds": {
+                    "rows": [
+                        {
+                            "id": "ai-1",
+                            "name_address": "City of Ottawa",
+                            "with_respect_to": "Municipal contract #42",
+                        }
+                    ]
+                },
+            },
+            "operations": {
+                "employees": {
+                    "full_time": "8",
+                    "part_time": "2",
+                    "annual_payroll": "$480,000",
+                    "wsib_covered": False,
+                    "wsib_not_covered_details": "2 clerical office staff",
+                }
+            },
+            "non_location_coverages": {
+                "multi_peril": {"contractors_equipment": {"included": True, "limit": 120000}},
+                "crime": {},
+                "equipment_schedule": [
+                    {
+                        "id": "eq-1",
+                        "year": "2022",
+                        "description": "Kubota Skid Steer",
+                        "serial_number": "KUB-991",
+                        "limit": 65000,
+                    }
+                ],
+                "tool_schedule": [
+                    {
+                        "id": "tl-1",
+                        "year": "2024",
+                        "description": "Hilti Rotary Hammer",
+                        "serial_number": "HLT-442",
+                        "limit": 2500,
+                    }
+                ],
+            },
+            "liability": {
+                "deductible_basis": "combined_pd_bi",
+                "tenants_legal_liability_sqft": "3,500",
+                "hold_harmless_in_favour_of": "General Contractor Ltd.",
+                "waiver_in_favour_of": "Property Owner Corp.",
+                "options": {
+                    "removal_of_xcu": True,
+                    "limited_pollution_liability": True,
+                    "cyber_privacy_breach": True,
+                    "legal_advice": True,
+                    "legal_expense": False,
+                },
+                "coverages": {
+                    "sef_94_hired_autos": {"included": True, "deductible": 1000, "limit": 75000},
+                    "contractors_pollution_liability": {
+                        "included": True,
+                        "deductible": 5000,
+                        "limit": 1000000,
+                    },
+                    "umbrella_liability": {"included": True, "deductible": 10000, "limit": 5000000},
+                },
+                "umbrella_cgl_noa_limit": 2000000,
+                "umbrella_owned_auto_tpl_limit": 2000000,
+                "umbrella_other_policies": "Employers Liability",
+            },
+        }
+    )
+
+    assert loaded["broker_declaration"]["recommend_risk"] is True
+    assert loaded["credit_consent"]["prior_address"] == "10 Old Rd, Ottawa, ON K1A 0A1"
+    assert loaded["customer_information"]["lease_agreements"]["lease_reviewed"] is True
+    assert loaded["customer_information"]["mortgagees"]["rows"][0]["interest"] == "First Mortgagee"
+    assert (
+        loaded["customer_information"]["additional_insureds"]["rows"][0]["with_respect_to"]
+        == "Municipal contract #42"
+    )
+    assert loaded["operations"]["employees"]["wsib_not_covered_details"] == "2 clerical office staff"
+    assert loaded["non_location_coverages"]["equipment_schedule"][0]["serial_number"] == "KUB-991"
+    assert loaded["non_location_coverages"]["tool_schedule"][0]["limit"] == 2500
+    assert loaded["liability"]["deductible_basis"] == "combined_pd_bi"
+    assert loaded["liability"]["options"]["cyber_privacy_breach"] is True
+    assert loaded["liability"]["coverages"]["umbrella_liability"]["limit"] == 5000000
+
+    ctx, defs = commercial._document_shape(loaded)
+    paths = {item["path"] for item in defs}
+    for expected in (
+        "contract.broker_declaration.recommend_risk",
+        "contract.credit_consent.prior_address",
+        "contract.customer_information.lease_agreements.is_tenant",
+        "contract.customer_information.mortgagees.rows[].interest",
+        "contract.customer_information.additional_insureds.rows[].with_respect_to",
+        "contract.operations.employees.annual_payroll",
+        "contract.operations.employees.wsib_covered",
+        "contract.non_location_coverages.equipment_schedule[].serial_number",
+        "contract.non_location_coverages.tool_schedule[].limit",
+        "contract.liability.deductible_basis",
+        "contract.liability.options.cyber_privacy_breach",
+        "contract.liability.coverages.sef_94_hired_autos.limit",
+        "contract.liability.umbrella_cgl_noa_limit",
+    ):
+        assert expected in paths
+
+    # Ensure unconsented credit_consent clears prior_address in document context too
+    loaded["credit_consent"]["received"] = False
+    ctx_no_consent, _ = commercial._document_shape(loaded)
+    assert ctx_no_consent["credit_consent"]["prior_address"] is None
+
+
+def test_commercial_document_shape_derived_helpers():
+    loaded = commercial._load({
+        "commercial_schema_version": 1,
+        "postal_address": {"address1": "200 Main St", "address2": "Suite 300"},
+        "operations": {
+            "usa_details": "Trade shows in NY",
+            "usa_revenue_percent": "10",
+            "foreign_details": "Consulting in UK",
+            "foreign_revenue_percent": "5%",
+        },
+        "liability": {
+            "umbrella_cgl_noa_limit": 2000000,
+            "umbrella_owned_auto_tpl_limit": None,
+            "umbrella_other_policies": "Employers Liability",
+        },
+        "locations": [
+            {
+                "location_id": "loc-1",
+                "address": {"address1": "50 Shop Rd", "address2": "Bay B"},
+                "information": {
+                    "burglar_alarm_type": "Other",
+                    "burglar_alarm_other": "Monitored cellular panel",
+                },
+            }
+        ],
+    })
+    ctx, defs = commercial._document_shape(loaded)
+    assert ctx["postal_address"]["street_display"] == "200 Main St, Suite 300"
+    assert ctx["locations"][0]["address"]["street_display"] == "50 Shop Rd, Bay B"
+    assert ctx["locations"][0]["information"]["burglar_alarm_display"] == "Other — Monitored cellular panel"
+    assert ctx["operations"]["usa_details_display"] == "Trade shows in NY (10% of revenue)"
+    assert ctx["operations"]["foreign_details_display"] == "Consulting in UK (5% of revenue)"
+    assert ctx["liability"]["umbrella_cgl_noa_included"] is True
+    assert ctx["liability"]["umbrella_owned_auto_included"] is False
+    assert ctx["liability"]["umbrella_other_policies_included"] is True
+    paths = {item["path"] for item in defs}
+    for helper in (
+        "contract.postal_address.street_display",
+        "contract.locations[].address.street_display",
+        "contract.locations[].information.burglar_alarm_display",
+        "contract.operations.usa_details_display",
+        "contract.operations.foreign_details_display",
+        "contract.liability.umbrella_cgl_noa_included",
+        "contract.liability.umbrella_owned_auto_included",
+        "contract.liability.umbrella_other_policies_included",
+    ):
+        assert helper in paths
+
+
+def test_contractors_application_document_template_packages_are_valid():
+    import json
+    from pathlib import Path
+    from scripts.prepare_commercial_apps import _validate_package
+
+    ready_dir = Path(__file__).resolve().parents[1] / "docs" / "commercial_apps" / "ready"
+    for stem, expected_selection in (
+        ("contractors_no_location", "policy"),
+        ("contractors_with_location", "location"),
+    ):
+        pdf_path = ready_dir / f"{stem}_ready.pdf"
+        json_path = ready_dir / f"{stem}_template.json"
+        assert pdf_path.is_file(), f"Missing {pdf_path}"
+        assert json_path.is_file(), f"Missing {json_path}"
+        pkg = json.loads(json_path.read_text(encoding="utf-8"))
+        assert pkg["contract_type"] == "commercial"
+        assert pkg["purpose"] == "insurer_form"
+        assert pkg["selection_type"] == expected_selection
+        _validate_package(pdf_path, pkg)

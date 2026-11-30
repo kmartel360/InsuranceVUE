@@ -83,8 +83,13 @@ LiabilityOptionKey = Literal[
     "voluntary_compensation",
     "employee_benefits_eo",
     "crane_hoist",
+    "removal_of_xcu",
     "rip_and_tear",
     "broad_form_completed_operations",
+    "limited_pollution_liability",
+    "cyber_privacy_breach",
+    "legal_advice",
+    "legal_expense",
 ]
 LiabilityCoverageKey = Literal[
     "general_aggregate",
@@ -97,6 +102,9 @@ LiabilityCoverageKey = Literal[
     "pollution_extension",
     "non_owned_automobiles",
     "hired_automobiles",
+    "sef_94_hired_autos",
+    "contractors_pollution_liability",
+    "umbrella_liability",
 ]
 LocationCoverageKey = Literal[
     "broad_form",
@@ -157,6 +165,7 @@ HighHazardKey = Literal[
 class BrokerDeclarationModel(StrictModel):
     applicant_since: StrictStr | None = None
     new_business_to_office: bool | None = None
+    recommend_risk: bool | None = None
 
     @field_validator("applicant_since")
     @classmethod
@@ -182,6 +191,7 @@ class CreditConsentModel(StrictModel):
     date_of_birth: StrictIsoDate | None = None
     phone: StrictStr | None = Field(default=None, max_length=64)
     home_address: CommercialAddressModel = Field(default_factory=CommercialAddressModel)
+    prior_address: LocationText | None = None
 
 
 class WebsiteModel(StrictModel):
@@ -281,6 +291,26 @@ class LossPayeesModel(StrictModel):
         return _check_unique_row_ids(value)
 
 
+class LeaseAgreementsModel(StrictModel):
+    is_tenant: bool | None = None
+    lease_reviewed: bool | None = None
+
+
+class AdditionalInsuredRowModel(StrictModel):
+    id: StrictStr = Field(min_length=1, max_length=128)
+    name_address: LocationText | None = None
+    with_respect_to: StrictStr | None = Field(default=None, max_length=256)
+
+
+class AdditionalInsuredsModel(StrictModel):
+    rows: list[AdditionalInsuredRowModel] = Field(default_factory=list)
+
+    @field_validator("rows")
+    @classmethod
+    def _unique_rows(cls, value: list[AdditionalInsuredRowModel]) -> list[AdditionalInsuredRowModel]:
+        return _check_unique_row_ids(value)
+
+
 class CommercialInsuranceHistoryModel(StrictModel):
     cancelled_declined_or_refused: bool | None = None
     explanation: LocationText | None = None
@@ -307,7 +337,10 @@ class CustomerInformationModel(StrictModel):
         default_factory=CommercialInsuranceHistoryModel
     )
     claims: ClaimsInformationModel = Field(default_factory=ClaimsInformationModel)
+    lease_agreements: LeaseAgreementsModel = Field(default_factory=LeaseAgreementsModel)
+    mortgagees: LossPayeesModel = Field(default_factory=LossPayeesModel)
     loss_payees: LossPayeesModel = Field(default_factory=LossPayeesModel)
+    additional_insureds: AdditionalInsuredsModel = Field(default_factory=AdditionalInsuredsModel)
 
 
 class CommercialAmountCoverageModel(StrictModel):
@@ -407,11 +440,28 @@ class CommercialEquipmentBreakdownModel(StrictModel):
     business_interruption_follows_forms: bool = False
 
 
+class CommercialScheduledItemModel(StrictModel):
+    id: StrictStr = Field(min_length=1, max_length=128)
+    year: StrictStr | None = Field(default=None, max_length=16)
+    description: LocationText | None = None
+    serial_number: StrictStr | None = Field(default=None, max_length=128)
+    limit: NonNegativeFloat | None = None
+
+
 class NonLocationCoveragesModel(StrictModel):
     business_interruption: CommercialBusinessInterruptionModel = _UNSET
     equipment_breakdown: CommercialEquipmentBreakdownModel = _UNSET
     multi_peril: dict[MultiPerilKey, CommercialAmountCoverageModel] = Field(default_factory=dict)
     crime: dict[CrimeKey, CommercialAmountCoverageModel] = Field(default_factory=dict)
+    equipment_schedule: list[CommercialScheduledItemModel] = Field(default_factory=list)
+    tool_schedule: list[CommercialScheduledItemModel] = Field(default_factory=list)
+
+    @field_validator("equipment_schedule", "tool_schedule")
+    @classmethod
+    def _unique_schedule_rows(
+        cls, value: list[CommercialScheduledItemModel]
+    ) -> list[CommercialScheduledItemModel]:
+        return _check_unique_row_ids(value)
 
     @model_validator(mode="before")
     @classmethod
@@ -437,6 +487,12 @@ class NonLocationCoveragesModel(StrictModel):
             and self.equipment_breakdown is not _UNSET
         ):
             out["equipment_breakdown"] = self.equipment_breakdown.model_dump(mode="json")
+        if "equipment_schedule" in self.model_fields_set or self.equipment_schedule:
+            out["equipment_schedule"] = [
+                row.model_dump(mode="json") for row in self.equipment_schedule
+            ]
+        if "tool_schedule" in self.model_fields_set or self.tool_schedule:
+            out["tool_schedule"] = [row.model_dump(mode="json") for row in self.tool_schedule]
         return out
 
 
@@ -480,6 +536,10 @@ class CommercialLiabilityModel(StrictModel):
     commercial_liability_type: list[Literal["claims_made", "occurrence"]] = Field(
         default_factory=list, max_length=2
     )
+    deductible_basis: Literal["property_damage_only", "combined_pd_bi"] | None = None
+    tenants_legal_liability_sqft: LocationText | None = None
+    hold_harmless_in_favour_of: LocationText | None = None
+    waiver_in_favour_of: LocationText | None = None
     options: dict[LiabilityOptionKey, bool] = Field(default_factory=dict)
     coverages: dict[LiabilityCoverageKey, CommercialAmountCoverageModel] = Field(
         default_factory=dict
@@ -488,6 +548,9 @@ class CommercialLiabilityModel(StrictModel):
     crane_max_limit: StrictStr | None = Field(default=None, max_length=256)
     crane_average_amount: StrictStr | None = Field(default=None, max_length=256)
     crane_required_limit: StrictStr | None = Field(default=None, max_length=256)
+    umbrella_cgl_noa_limit: NonNegativeFloat | None = None
+    umbrella_owned_auto_tpl_limit: NonNegativeFloat | None = None
+    umbrella_other_policies: LocationText | None = None
 
     @field_validator("commercial_liability_type")
     @classmethod
@@ -511,14 +574,20 @@ class CommercialLocationInformationModel(StrictModel):
     broker_visited: bool | None = None
     visit_areas: list[Literal["inside", "outside"]] = Field(default_factory=list, max_length=2)
     visit_date: StrictIsoDate | None = None
-    broker_assessment: Literal["excellent", "very_good", "good", "average", "fair"] | None = None
+    broker_assessment: Literal[
+        "excellent", "very_good", "good", "average", "fair", "poor"
+    ] | None = None
     operational_on_effective_date: bool | None = None
     not_operational_explanation: LocationText | None = None
+    stories: LocationText | None = None
+    year_built: LocationText | None = None
+    total_building_square_feet: LocationText | None = None
     exterior_walls: LocationText | None = None
     floors: LocationText | None = None
     basement: LocationText | None = None
     roof_construction: LocationText | None = None
     roof_covering: LocationText | None = None
+    updates_none_known: bool = False
     roof_update_year: LocationText | None = None
     roof_update_details: LocationText | None = None
     electrical_system: LocationText | None = None
@@ -537,10 +606,12 @@ class CommercialLocationInformationModel(StrictModel):
     portable_extinguishers: bool | None = None
     extinguishing_agent: LocationText | None = None
     sprinkler_system: bool | None = None
+    sprinkler_coverage_percent: LocationText | None = None
     sprinkler_design: LocationText | None = None
     fire_alarm_type: LocationText | None = None
     standpipe_hose: bool | None = None
     burglar_alarm_type: LocationText | None = None
+    burglar_alarm_other: LocationText | None = None
     safe_type: LocationText | None = None
     safe_class_rating: LocationText | None = None
     insured_square_feet: LocationText | None = None
@@ -561,6 +632,8 @@ class CommercialLocationInformationModel(StrictModel):
     front_description: LocationText | None = None
     front_distance: LocationText | None = None
     front_occupancy: LocationText | None = None
+    exposures_clear_all_directions: bool = False
+    exposures_unknown: bool = False
     renovations_planned: bool | None = None
     renovation_start_date: StrictIsoDate | None = None
     renovation_completion_date: StrictIsoDate | None = None
@@ -634,6 +707,14 @@ class CommercialProfessionalLiabilityModel(StrictModel):
     without_coverage: bool = False
 
 
+class CommercialEmployeesModel(StrictModel):
+    full_time: LocationText | None = None
+    part_time: LocationText | None = None
+    annual_payroll: LocationText | None = None
+    wsib_covered: bool | None = None
+    wsib_not_covered_details: LocationText | None = None
+
+
 YesNoChoiceList = Annotated[list[Literal["yes", "no"]], Field(max_length=1)]
 
 
@@ -651,6 +732,7 @@ class CommercialOperationsModel(StrictModel):
     subcontractor_insurance_required: YesNoChoiceList = Field(default_factory=list)
     subcontractor_minimum_limit: LocationText | None = None
     subcontractor_work: LocationText | None = None
+    employees: CommercialEmployeesModel = Field(default_factory=CommercialEmployeesModel)
     high_hazards: dict[HighHazardKey, bool] = Field(default_factory=dict)
     hazards_by_others: YesNoChoiceList = Field(default_factory=list)
     hazards_by_others_details: LocationText | None = None
@@ -832,7 +914,7 @@ def _document_shape(contract):
     result = visit(CommercialContractModel, contract, "contract", "contract")
     consent = result["credit_consent"]
     if consent["received"] is not True:
-        for key in ("first_name", "middle_name", "last_name", "date_of_birth", "phone"):
+        for key in ("first_name", "middle_name", "last_name", "date_of_birth", "phone", "prior_address"):
             consent[key] = None
         consent["home_address"] = {key: None for key in consent["home_address"]}
     consent["home_address_display"] = ", ".join(
@@ -840,6 +922,39 @@ def _document_shape(contract):
         for key in ("address1", "address2", "city", "province", "postal_code")
         if consent["home_address"][key]
     ) or None
+    result["postal_address"]["street_display"] = ", ".join(
+        str(result["postal_address"][key]).strip()
+        for key in ("address1", "address2")
+        if result["postal_address"][key]
+    ) or None
+    for location in result["locations"]:
+        addr = location["address"]
+        addr["street_display"] = ", ".join(
+            str(addr[key]).strip() for key in ("address1", "address2") if addr[key]
+        ) or None
+        info = location["information"]
+        alarm_type = (info.get("burglar_alarm_type") or "").strip()
+        alarm_other = (info.get("burglar_alarm_other") or "").strip()
+        if alarm_type and alarm_other:
+            info["burglar_alarm_display"] = f"{alarm_type} — {alarm_other}"
+        else:
+            info["burglar_alarm_display"] = alarm_type or alarm_other or None
+    ops = result["operations"]
+    for prefix in ("usa", "foreign"):
+        details = (ops.get(f"{prefix}_details") or "").strip()
+        pct = (ops.get(f"{prefix}_revenue_percent") or "").strip()
+        if details and pct:
+            pct_label = pct if "%" in pct else f"{pct}%"
+            ops[f"{prefix}_details_display"] = f"{details} ({pct_label} of revenue)"
+        elif pct:
+            pct_label = pct if "%" in pct else f"{pct}%"
+            ops[f"{prefix}_details_display"] = f"{pct_label} of revenue"
+        else:
+            ops[f"{prefix}_details_display"] = details or None
+    liab = result["liability"]
+    liab["umbrella_cgl_noa_included"] = liab.get("umbrella_cgl_noa_limit") is not None
+    liab["umbrella_owned_auto_included"] = liab.get("umbrella_owned_auto_tpl_limit") is not None
+    liab["umbrella_other_policies_included"] = bool((liab.get("umbrella_other_policies") or "").strip())
     situation = result["customer_information"]["current_policies"]
     selected = [
         key
@@ -853,14 +968,43 @@ def _document_shape(contract):
             422,
         )
     situation["insurance_situation"] = selected[0] if selected else None
-    for path, label in (
-        ("contract.credit_consent.home_address_display", "Credit Consent Home Address (helper)"),
+    for path, label, kind in (
+        ("contract.credit_consent.home_address_display", "Credit Consent Home Address (helper)", "string"),
+        ("contract.postal_address.street_display", "Postal Street Address (helper)", "string"),
+        ("contract.locations[].address.street_display", "Location Street Address (helper)", "string"),
+        (
+            "contract.locations[].information.burglar_alarm_display",
+            "Burglar Alarm Display (helper)",
+            "string",
+        ),
+        ("contract.operations.usa_details_display", "USA Operations Details & % (helper)", "string"),
+        (
+            "contract.operations.foreign_details_display",
+            "Foreign Operations Details & % (helper)",
+            "string",
+        ),
+        (
+            "contract.liability.umbrella_cgl_noa_included",
+            "Umbrella Underlying CGL/NOA Included (helper)",
+            "boolean",
+        ),
+        (
+            "contract.liability.umbrella_owned_auto_included",
+            "Umbrella Underlying Owned Auto Included (helper)",
+            "boolean",
+        ),
+        (
+            "contract.liability.umbrella_other_policies_included",
+            "Umbrella Underlying Other Policies Included (helper)",
+            "boolean",
+        ),
         (
             "contract.customer_information.current_policies.insurance_situation",
             "Current Insurance Situation (helper)",
+            "string",
         ),
     ):
-        definitions[path] = {"path": path, "label": label, "type": "string"}
+        definitions[path] = {"path": path, "label": label, "type": kind}
     return result, list(definitions.values())
 
 
