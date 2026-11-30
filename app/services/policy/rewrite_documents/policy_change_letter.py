@@ -32,6 +32,7 @@ from app.services.policy.rewrite_documents.auto_quote_proposal import (
     _format_address,
     _to_float,
 )
+from app.services.policy.rewrite_documents.home_quote_proposal import _risk_address_line
 from app.utils.core.settings_service import SettingsService
 
 # ─── All-Risks Executive Brand Palette (matches auto_binder.py / home_binder.py) ───
@@ -553,7 +554,14 @@ def _analyze_auto_change(
 
     # Driver diffs (never use driver/unit numbers)
     for drv in removed_drivers:
-        diff_rows.append(("REMOVED", "Driver", _driver_summary_line(drv), "Deleted from policy"))
+        lic = _clean(_driver_field(drv, "licence_number"))
+        dob = _clean(_driver_field(drv, "date_of_birth"))
+        rem_parts = [_driver_name(drv)]
+        if lic:
+            rem_parts.append(f"Lic: {lic}")
+        if dob:
+            rem_parts.append(f"DOB: {dob}")
+        diff_rows.append(("REMOVED", "Driver", " · ".join(rem_parts), "Deleted from policy"))
     for drv in added_drivers:
         diff_rows.append(("ADDED", "Driver", "—", _driver_summary_line(drv)))
 
@@ -799,6 +807,79 @@ def _analyze_commercial_change(
         "added_locations": added_locations,
         "updated_locations": [a for _, a in updated_locations],
         "removed_locations": removed_locations,
+    }
+
+
+def _format_home_loc_address(location: dict[str, Any]) -> str:
+    prop = location.get("property")
+    if isinstance(prop, dict):
+        line = _clean(_risk_address_line(prop))
+        if line and line != "Risk Address Pending":
+            return line
+        street = _clean(prop.get("street_address") or prop.get("address1"))
+        city = _clean(prop.get("city"))
+        prov = _clean(prop.get("province")).upper()
+        postal = _fmt_postal(prop.get("postal_code"))
+        prov_post = " ".join(p for p in (prov, postal) if p)
+        fallback = ", ".join(p for p in (street, city, prov_post) if p)
+        if fallback:
+            return fallback
+    addr = location.get("address")
+    if isinstance(addr, dict):
+        line = _format_address_obj(addr)
+        if line:
+            return line
+    return "Insured Property Location"
+
+
+def _home_locations_list(contract: dict[str, Any]) -> list[dict[str, Any]]:
+    if isinstance(contract.get("locations"), list):
+        return [loc for loc in contract["locations"] if isinstance(loc, dict)]
+    if isinstance(contract.get("property"), dict):
+        return [contract]
+    return []
+
+
+def _analyze_home_change(
+    before_contract: dict[str, Any],
+    after_contract: dict[str, Any],
+) -> dict[str, Any]:
+    b_locs = _home_locations_list(before_contract)
+    a_locs = _home_locations_list(after_contract)
+    b_lmap = {_clean(loc.get("location_id")) or _format_home_loc_address(loc): loc for loc in b_locs}
+    a_lmap = {_clean(loc.get("location_id")) or _format_home_loc_address(loc): loc for loc in a_locs}
+
+    removed_locations = [loc for k, loc in b_lmap.items() if k not in a_lmap]
+    added_locations = [loc for k, loc in a_lmap.items() if k not in b_lmap]
+    updated_locations: list[tuple[dict[str, Any], dict[str, Any]]] = [
+        (b_lmap[k], a_loc) for k, a_loc in a_lmap.items() if k in b_lmap and b_lmap[k] != a_loc
+    ]
+
+    diff_rows: list[tuple[str, str, str, str]] = []
+    # For removed locations, show ONLY the address being removed
+    for loc in removed_locations:
+        diff_rows.append(("REMOVED", "Risk Location", _format_home_loc_address(loc), "Deleted from policy"))
+    for loc in added_locations:
+        diff_rows.append(("ADDED", "Risk Location", "—", _format_home_loc_address(loc)))
+    for b_loc, a_loc in updated_locations:
+        addr = _format_home_loc_address(a_loc)
+        _flatten_generic_diff(b_loc, a_loc, prefix=addr, out=diff_rows, limit=25)
+
+    if added_locations and not removed_locations:
+        pill_text = "ADD LOCATION"
+    elif removed_locations and not added_locations:
+        pill_text = "REMOVE LOCATION"
+    elif updated_locations:
+        pill_text = "PROPERTY UPDATE"
+    else:
+        pill_text = "PROPERTY ENDORSEMENT"
+
+    return {
+        "pill_text": pill_text,
+        "diff_rows": diff_rows,
+        "added_locations": added_locations,
+        "removed_locations": removed_locations,
+        "updated_locations": [a for _, a in updated_locations],
     }
 
 
@@ -1497,32 +1578,18 @@ def _append_added_driver_sections(
 def _append_removed_driver_sections(
     story: list,
     driver: dict[str, Any],
-    before_vehicles_by_key: dict[str, dict[str, Any]],
-    after_vehicles: list[dict[str, Any]],
-    before_drivers: list[dict[str, Any]],
-    after_drivers: list[dict[str, Any]],
     st: dict[str, ParagraphStyle],
     *,
     removal_reason: str | None = None,
     opcf_28a_required: bool | None = None,
-    show_reassignment_table: bool = True,
 ) -> None:
+    """For driver removals, stick strictly to Name, Driver's Licence, and Date of Birth (plus optional reason/28A if entered)."""
     name = _driver_name(driver)
     pairs: list[tuple[str, str]] = [("Full Name", name)]
-    if _clean(_driver_field(driver, "date_of_birth")):
-        pairs.append(("Date of Birth", _clean(_driver_field(driver, "date_of_birth"))))
     lic = _clean(_driver_field(driver, "licence_number"))
-    prov = _clean(_driver_field(driver, "licence_province")).upper()
-    lclass = _clean(_driver_field(driver, "licence_class"))
-    lic_parts = [lic, " ".join(p for p in (prov, f"(Class {lclass})" if lclass else "") if p)]
-    lic_txt = " · ".join(p for p in lic_parts if p)
-    if lic_txt:
-        pairs.append(("Licence # / Class", lic_txt))
-
-    former_assignments = _driver_assignments_for_driver(driver, before_vehicles_by_key)
-    if former_assignments:
-        former_txt = "; ".join(f"{role} — {v_lbl}" for v_lbl, _, role in former_assignments)
-        pairs.append(("Former Assignment", former_txt))
+    pairs.append(("Driver's Licence", lic or "—"))
+    dob = _clean(_driver_field(driver, "date_of_birth"))
+    pairs.append(("Date of Birth", dob or "—"))
 
     if removal_reason:
         pairs.append(("Reason for Removal", removal_reason))
@@ -1532,36 +1599,10 @@ def _append_removed_driver_sections(
             "Required — signed OPCF 28A to follow" if opcf_28a_required else "Not required",
         ))
 
-    story.append(_section_bar(f"REMOVED DRIVER DETAILS — {name.upper()}", st))
+    story.append(_section_bar(f"REMOVED DRIVER — {name.upper()}", st))
     story.append(Spacer(1, 2.5))
     story.append(_build_kv_grid(pairs, cols=3, st=st))
     story.append(Spacer(1, 5.5))
-
-    if show_reassignment_table and after_vehicles:
-        rows: list[list[str]] = []
-        for veh in after_vehicles:
-            vk = _vehicle_identity(veh)
-            prev_p = _principal_driver_for_vehicle(vk, before_drivers)
-            curr_p = _principal_driver_for_vehicle(vk, after_drivers)
-            status_lbl = "Reassigned" if prev_p != curr_p else "Unchanged"
-            rows.append([
-                _vehicle_label(veh),
-                _clean(veh.get("vin")) or "—",
-                curr_p or "Unassigned",
-                status_lbl,
-            ])
-        story.append(_section_bar("UPDATED POLICY DRIVER ASSIGNMENTS", st))
-        story.append(Spacer(1, 2.5))
-        story.append(
-            _build_simple_table(
-                [("VEHICLE", "L"), ("VIN", "L"), ("PRINCIPAL DRIVER", "L"), ("STATUS", "R")],
-                rows,
-                col_weights=[0.34, 0.26, 0.24, 0.16],
-                st=st,
-                bold_cols={0, 3},
-            )
-        )
-        story.append(Spacer(1, 5.5))
 
 
 def _append_commercial_location_sections(
@@ -1862,6 +1903,8 @@ def build_policy_change_letter_payload(
         )
     elif contract_type == "commercial":
         analysis = _analyze_commercial_change(before_contract, after_contract)
+    elif contract_type == "home":
+        analysis = _analyze_home_change(before_contract, after_contract)
     else:
         generic_diffs = _flatten_generic_diff(before_contract, after_contract)
         analysis = {"pill_text": "POLICY ENDORSEMENT", "diff_rows": generic_diffs}
@@ -1908,11 +1951,8 @@ def render_policy_change_letter_pdf(payload: dict[str, Any]) -> BytesIO:
 
     if contract_type == "auto":
         after_vehicles = analysis.get("all_after_vehicles") or []
-        before_vehicles = analysis.get("all_before_vehicles") or []
         after_drivers = analysis.get("all_after_drivers") or []
-        before_drivers = analysis.get("all_before_drivers") or []
         after_vmap = {_vehicle_identity(v): v for v in after_vehicles}
-        before_vmap = {_vehicle_identity(v): v for v in before_vehicles}
 
         for veh in analysis.get("added_vehicles") or []:
             prefix = "REPLACEMENT VEHICLE DETAILS" if analysis.get("removed_vehicles") else "ADDED VEHICLE DETAILS"
@@ -1924,18 +1964,13 @@ def render_policy_change_letter_pdf(payload: dict[str, Any]) -> BytesIO:
             _append_added_driver_sections(story, drv, after_vmap, st)
 
         removed_drivers = analysis.get("removed_drivers") or []
-        for idx, drv in enumerate(removed_drivers):
+        for drv in removed_drivers:
             _append_removed_driver_sections(
                 story,
                 drv,
-                before_vmap,
-                after_vehicles,
-                before_drivers,
-                after_drivers,
                 st,
                 removal_reason=analysis.get("driver_removal_reason"),
                 opcf_28a_required=analysis.get("opcf_28a_required"),
-                show_reassignment_table=(idx == len(removed_drivers) - 1),
             )
 
     elif contract_type == "commercial":

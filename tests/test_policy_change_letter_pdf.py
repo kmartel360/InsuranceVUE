@@ -12,6 +12,7 @@ import models
 from app.services.policy.rewrite_documents.policy_change_letter import (
     _analyze_auto_change,
     _analyze_commercial_change,
+    _analyze_home_change,
     render_policy_change_letter_pdf,
 )
 from app.services.policy.rewrite_lines.commercial import CommercialLocationInformationModel
@@ -250,10 +251,120 @@ def test_add_driver_and_remove_driver_pdfs_render_cleanly_without_unit_numbers()
     assert rem_pages == 1
     assert rem_analysis["pill_text"] == "REMOVE DRIVER"
     assert "Devon Kowalski" in rem_text
+    assert "K6412-55890-90418" in rem_text
+    assert "1994-04-18" in rem_text
     assert "Employment ended" in rem_text
     assert "Not required" in rem_text
-    assert "Marcus Chen" in rem_text
+    assert "UPDATED POLICY DRIVER ASSIGNMENTS" not in rem_text
+    assert "FORMER ASSIGNMENT" not in rem_text
     assert "Unit #" not in rem_text
+
+
+def test_removals_stay_minimal_for_vehicle_commercial_location_and_home_location():
+    # 1. Remove Vehicle: only Year/Make/Model + VIN (no vehicle details or coverages block)
+    v_keep = {
+        "vehicle_key": "v-1",
+        "is_commercial": True,
+        "year": 2024,
+        "make": "Ford",
+        "model": "Transit 250",
+        "vin": "1FTBR1Y89RKA11904",
+        "coverages": [{"coverage_code": "tpl", "state": "included", "limit_amount": 2000000}],
+    }
+    v_drop = {
+        "vehicle_key": "v-2",
+        "is_commercial": True,
+        "year": 2019,
+        "make": "GMC",
+        "model": "Savana 2500",
+        "vin": "1GTW7AFF9K1204911",
+        "gvw": 4500,
+        "coverages": [{"coverage_code": "all_perils", "state": "included", "deductible": 1000}],
+    }
+    veh_rem = _analyze_auto_change(
+        {"vehicles": [v_keep, v_drop], "drivers": []},
+        {"vehicles": [v_keep], "drivers": []},
+        is_commercial_auto=True,
+    )
+    v_pages, v_text = _extract_pdf_text(
+        render_policy_change_letter_pdf(
+            _base_payload(
+                contract_type="auto",
+                subtitle="",
+                analysis=veh_rem,
+            )
+        )
+    )
+    assert v_pages == 1
+    assert "2019 GMC Savana 2500" in v_text
+    assert "1GTW7AFF9K1204911" in v_text
+    assert "COVERAGES & ENDORSEMENTS" not in v_text
+    assert "4,500 kg" not in v_text
+
+    # 2. Remove Commercial Location: only Address being removed
+    c_keep = {
+        "location_id": "loc-1",
+        "address": {"address1": "10 Main St", "city": "Milton", "province": "ON", "postal_code": "L9T 1N1"},
+        "information": {"occupied_as": "Barber Shop", "annual_revenue": "240000"},
+        "coverages": {"coverages": {}},
+    }
+    c_drop = {
+        "location_id": "loc-2",
+        "address": {"address1": "99 Old Mill Rd", "city": "Oakville", "province": "ON", "postal_code": "L6K 1A2"},
+        "information": {"occupied_as": "Storage Warehouse", "exterior_walls": "Brick"},
+        "coverages": {"coverages": {"contents": {"included": True, "limit": 50000}}},
+    }
+    com_rem = _analyze_commercial_change(
+        {"locations": [c_keep, c_drop]},
+        {"locations": [c_keep]},
+    )
+    c_pages, c_text = _extract_pdf_text(
+        render_policy_change_letter_pdf(
+            _base_payload(
+                contract_type="commercial",
+                subtitle="",
+                analysis=com_rem,
+                line_of_business="Commercial Package (ON)",
+            )
+        )
+    )
+    assert c_pages == 1
+    assert "99 Old Mill Rd" in c_text
+    assert "LOCATION DETAILS" not in c_text
+    assert "LOCATION COVERAGES" not in c_text
+    assert "Storage Warehouse" not in c_text
+
+    # 3. Remove Home Location: only Address being removed
+    h_keep = {
+        "location_id": "home-1",
+        "policy_type": "homeowner",
+        "property": {"risk_address": "142 Derry Rd W", "risk_city": "Milton", "risk_province": "ON", "risk_postal_code": "L9T 2X5"},
+        "coverages": [{"coverage_code": "dwelling", "limit_amount": 800000}],
+    }
+    h_drop = {
+        "location_id": "home-2",
+        "policy_type": "homeowner",
+        "property": {"risk_address": "55 Cottage Ln", "risk_city": "Bracebridge", "risk_province": "ON", "risk_postal_code": "P1L 1A1"},
+        "coverages": [{"coverage_code": "dwelling", "limit_amount": 450000}],
+    }
+    home_rem = _analyze_home_change(
+        {"schema_version": 2, "locations": [h_keep, h_drop]},
+        {"schema_version": 2, "locations": [h_keep]},
+    )
+    h_pages, h_text = _extract_pdf_text(
+        render_policy_change_letter_pdf(
+            _base_payload(
+                contract_type="home",
+                subtitle="ONTARIO PROPERTY / HABITATIONAL ENDORSEMENT",
+                analysis=home_rem,
+                line_of_business="Homeowners (ON)",
+            )
+        )
+    )
+    assert h_pages == 1
+    assert "55 Cottage Ln" in h_text
+    assert "450000" not in h_text
+    assert "$450,000" not in h_text
 
 
 def test_commercial_add_location_includes_location_revenue_details_and_coverages():
