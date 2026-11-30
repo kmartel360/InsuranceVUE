@@ -794,7 +794,7 @@ def test_commercial_contract_accepts_step2_contractors_application_fields():
                     "legal_expense": False,
                 },
                 "coverages": {
-                    "sef_94_hired_autos": {"included": True, "deductible": 1000, "limit": 75000},
+                    "hired_automobiles": {"deductible": 1000, "limit": 75000},
                     "contractors_pollution_liability": {
                         "included": True,
                         "deductible": 5000,
@@ -838,7 +838,7 @@ def test_commercial_contract_accepts_step2_contractors_application_fields():
         "contract.non_location_coverages.tool_schedule[].limit",
         "contract.liability.deductible_basis",
         "contract.liability.options.cyber_privacy_breach",
-        "contract.liability.coverages.sef_94_hired_autos.limit",
+        "contract.liability.coverages.hired_automobiles.limit",
         "contract.liability.umbrella_cgl_noa_limit",
     ):
         assert expected in paths

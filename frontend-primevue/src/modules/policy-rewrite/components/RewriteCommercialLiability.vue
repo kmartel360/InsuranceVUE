@@ -38,7 +38,7 @@ const insuranceOptions = [
   { spacer: true },
   { spacer: true },
   { key: "non_owned_automobiles", label: "Non-Owned Automobiles" },
-  { key: "hired_automobiles", label: "Hired Automobile" },
+  { key: "hired_automobiles", label: "SEF #94 — Hired Automobile" },
 ] as const;
 const coverageRows = [
   { kind: "coverage", key: "general_aggregate", label: "General Aggregate", checkbox: false },
@@ -76,11 +76,11 @@ const coverageRows = [
     label: "Non-Owned Automobiles",
     checkbox: false,
   },
-  { kind: "coverage", key: "hired_automobiles", label: "Hired Automobiles", checkbox: false },
   {
     kind: "coverage",
-    key: "sef_94_hired_autos",
-    label: "SEF #94 - All Perils - Damage to Hired Autos",
+    key: "hired_automobiles",
+    label: "SEF #94 — Hired Automobiles",
+    checkbox: false,
   },
   {
     kind: "coverage",

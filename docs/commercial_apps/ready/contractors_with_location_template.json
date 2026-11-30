@@ -752,16 +752,14 @@
       "source": "contract.liability.coverages.non_owned_automobiles.limit",
       "format": "currency"
     },
-    "sef_94_hired_autos": "contract.liability.coverages.sef_94_hired_autos.included",
+    "sef_94_hired_autos": "contract.liability.options.hired_automobiles",
     "sef_94_deductible": {
-      "source": "contract.liability.coverages.sef_94_hired_autos.deductible",
-      "format": "currency",
-      "when": "contract.liability.coverages.sef_94_hired_autos.included"
+      "source": "contract.liability.coverages.hired_automobiles.deductible",
+      "format": "currency"
     },
     "sef_94_limit": {
-      "source": "contract.liability.coverages.sef_94_hired_autos.limit",
-      "format": "currency",
-      "when": "contract.liability.coverages.sef_94_hired_autos.included"
+      "source": "contract.liability.coverages.hired_automobiles.limit",
+      "format": "currency"
     },
     "contractors_pollution_liability": "contract.liability.coverages.contractors_pollution_liability.included",
     "cpl_deductible": {

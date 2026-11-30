@@ -102,7 +102,6 @@ LiabilityCoverageKey = Literal[
     "pollution_extension",
     "non_owned_automobiles",
     "hired_automobiles",
-    "sef_94_hired_autos",
     "contractors_pollution_liability",
     "umbrella_liability",
 ]
