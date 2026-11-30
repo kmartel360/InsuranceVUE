@@ -23,6 +23,7 @@ import ImportDocumentsDialog from "@/components/documents/ImportDocumentsDialog.
 import MergeDocumentsDialog from "@/components/documents/MergeDocumentsDialog.vue";
 import { documentErrorMessage, documentFileIcon } from "../services/documentGeneration";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
+import RewritePolicyChangeLetterDialog from "./RewritePolicyChangeLetterDialog.vue";
 
 const props = defineProps<{
   customerCode: string;
@@ -76,6 +77,7 @@ const documents = ref<RewriteGeneratedDocument[] | null>(null);
 const loading = ref(false);
 const loadError = ref("");
 const showDialog = ref(false);
+const showChangeLetterDialog = ref(false);
 const showImportDialog = ref(false);
 const showMergeDialog = ref(false);
 const showDocEmailDialog = ref(false);
@@ -226,6 +228,15 @@ function generated(document: RewriteGeneratedDocument) {
           severity="secondary"
           outlined
           @click="showMergeDialog = true"
+        />
+        <Button
+          v-if="canGenerate"
+          label="Change Letter"
+          icon="pi pi-file-pdf"
+          size="small"
+          severity="secondary"
+          outlined
+          @click="showChangeLetterDialog = true"
         />
         <Button
           v-if="canGenerate"
@@ -381,6 +392,13 @@ function generated(document: RewriteGeneratedDocument) {
       :line-of-business-id="generationContext.lineOfBusinessId"
       :form-id="generationContext.formId ?? null"
       :form-version="generationContext.formVersion ?? null"
+      @generated="generated"
+    />
+    <RewritePolicyChangeLetterDialog
+      v-if="showChangeLetterDialog"
+      v-model:visible="showChangeLetterDialog"
+      :customer-code="customerCode"
+      :quote-id="quoteId"
       @generated="generated"
     />
     <ImportDocumentsDialog

@@ -325,6 +325,7 @@ onActivated(() => {
               menu-mode
               quote-proposal
               home-binder
+              :policy-change-letter="quote.status === 'issued'"
               @generated="documentsRefresh++"
             />
             <Button

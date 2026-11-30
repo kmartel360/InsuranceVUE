@@ -434,7 +434,11 @@ it("consolidates commercial header actions into Policy Change, Documents menu, M
   )
     .flatMap((group) => group.items ?? [])
     .map((item) => item.label);
-  expect(docLabels).toEqual(["Certificate of Liability", "Generate Document"]);
+  expect(docLabels).toEqual([
+    "Certificate of Liability",
+    "Policy Change Letter",
+    "Generate Document",
+  ]);
 
   const moreLabels = (
     menus[menus.length - 1]!.props("model") as Array<{

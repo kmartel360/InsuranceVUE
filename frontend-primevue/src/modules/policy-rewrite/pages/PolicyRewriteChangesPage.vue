@@ -49,7 +49,11 @@ import RewriteContractDetails from "../components/RewriteContractDetails.vue";
 import RewriteChangeComparison from "../components/RewriteChangeComparison.vue";
 import RewritePolicyChangeLetterDialog from "../components/RewritePolicyChangeLetterDialog.vue";
 import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
-import type { RewriteGeneratedDocument } from "@/services/policyRewriteDocumentsApi";
+import {
+  policyRewriteDocumentsApi,
+  type RewriteGeneratedDocument,
+} from "@/services/policyRewriteDocumentsApi";
+import { downloadNative, viewNative } from "@/utils/native";
 import {
   normalizeRewriteHomeContract,
   isUnrecordedRewriteHomeContract,
@@ -111,6 +115,7 @@ const month = ref("");
 const boundAt = ref("");
 const generateLetter = ref(true);
 const showChangeLetterDialog = ref(false);
+const lastGeneratedLetter = ref<RewriteGeneratedDocument | null>(null);
 const financialTarget = ref<PolicyRewriteChangeTransaction | null>(null);
 const finalPremium = ref<number | null>(null);
 const finalMonth = ref("");
@@ -317,7 +322,26 @@ const selectedHasRemovedDriver = computed(() => {
   return beforeData.drivers.some((driver) => !afterKeys.has(driverKey(driver)));
 });
 function onChangeLetterGenerated(doc: RewriteGeneratedDocument) {
-  setNotice(`Policy change letter "${doc.filename}" generated and saved to policy documents.`);
+  lastGeneratedLetter.value = doc;
+  setNotice(`Policy change letter "${doc.filename}" saved to this policy's Documents folder.`);
+}
+async function viewGeneratedLetter() {
+  if (!lastGeneratedLetter.value) return;
+  try {
+    const blob = await policyRewriteDocumentsApi.viewDocument(lastGeneratedLetter.value.id);
+    await viewNative(lastGeneratedLetter.value.filename, blob);
+  } catch (cause: unknown) {
+    error.value = message(cause);
+  }
+}
+async function downloadGeneratedLetter() {
+  if (!lastGeneratedLetter.value) return;
+  try {
+    const blob = await policyRewriteDocumentsApi.downloadDocument(lastGeneratedLetter.value.id);
+    await downloadNative(lastGeneratedLetter.value.filename, blob);
+  } catch (cause: unknown) {
+    error.value = message(cause);
+  }
 }
 const quoteId = computed(() => Number(props.quoteId));
 
@@ -759,7 +783,29 @@ onActivated(() => {
       >{{ error }} Reload saved policy and review before retrying a version conflict; inputs are
       never retried automatically.</Message
     >
-    <Message v-if="notice" severity="success" :closable="false">{{ notice }}</Message>
+    <Message v-if="notice" severity="success" :closable="false">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span>{{ notice }}</span>
+        <div v-if="lastGeneratedLetter" class="flex flex-wrap items-center gap-2">
+          <Button
+            label="View PDF"
+            icon="pi pi-eye"
+            size="small"
+            severity="secondary"
+            outlined
+            @click="viewGeneratedLetter"
+          />
+          <Button
+            label="Download PDF"
+            icon="pi pi-download"
+            size="small"
+            severity="secondary"
+            outlined
+            @click="downloadGeneratedLetter"
+          />
+        </div>
+      </div>
+    </Message>
     <Message v-if="letterAttention.length" severity="warn" :closable="false">
       <ul class="m-0 pl-4">
         <li v-for="line in letterAttention" :key="line">{{ line }}</li>

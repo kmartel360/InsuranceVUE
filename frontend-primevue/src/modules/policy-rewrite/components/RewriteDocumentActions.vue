@@ -19,6 +19,7 @@ import RewriteLiabilitySlipsDialog from "./RewriteLiabilitySlipsDialog.vue";
 import RewriteAutoBinderDialog from "./RewriteAutoBinderDialog.vue";
 import RewriteHomeBinderDialog from "./RewriteHomeBinderDialog.vue";
 import RewriteCommercialLiabilityCertDialog from "./RewriteCommercialLiabilityCertDialog.vue";
+import RewritePolicyChangeLetterDialog from "./RewritePolicyChangeLetterDialog.vue";
 import RewriteAutoQuoteEmailDialog from "./RewriteAutoQuoteEmailDialog.vue";
 
 const props = defineProps<{
@@ -32,6 +33,7 @@ const props = defineProps<{
   homeBinder?: boolean;
   commercialLiabilityCert?: boolean;
   commercialVehicleSupplement?: boolean;
+  policyChangeLetter?: boolean;
   quoteProposal?: boolean;
   quoteVersion?: number | null;
   initialSourceKey?: string;
@@ -43,6 +45,7 @@ const showSlips = ref(false);
 const showBinder = ref(false);
 const showHomeBinderDialog = ref(false);
 const showCommercialCert = ref(false);
+const showChangeLetterDialog = ref(false);
 const showQuoteEmail = ref(false);
 const downloadingProposal = ref(false);
 const generatingCvs = ref(false);
@@ -229,6 +232,16 @@ const docsMenuItems = computed<MenuItem[]>(() => {
       },
     });
   }
+  if (props.policyChangeLetter) {
+    policyDocItems.push({
+      label: "Policy Change Letter",
+      icon: "pi pi-file-pdf",
+      disabled: Boolean(props.disabled),
+      command: () => {
+        showChangeLetterDialog.value = true;
+      },
+    });
+  }
   policyDocItems.push({
     label: "Generate Document",
     icon: "pi pi-file-plus",
@@ -281,6 +294,7 @@ watch(
     showBinder.value = false;
     showHomeBinderDialog.value = false;
     showCommercialCert.value = false;
+    showChangeLetterDialog.value = false;
     showQuoteEmail.value = false;
   },
 );
@@ -398,6 +412,19 @@ watch(
         @click.stop="generateCvsPdf"
       />
       <Button
+        v-if="policyChangeLetter"
+        :label="compact ? undefined : 'Change letter'"
+        icon="pi pi-file-pdf"
+        aria-label="Policy Change Letter"
+        title="Generate Policy Change Letter PDF"
+        severity="secondary"
+        :disabled="disabled"
+        :text="compact"
+        :outlined="!compact"
+        :size="compact ? 'small' : undefined"
+        @click.stop="showChangeLetterDialog = true"
+      />
+      <Button
         :label="compact ? undefined : 'Generate document'"
         icon="pi pi-file-plus"
         aria-label="Generate document"
@@ -450,6 +477,13 @@ watch(
       :customer-code="customerCode"
       :quote-id="quoteId"
       :initial-source-key="initialSourceKey"
+      @generated="emit('generated', $event)"
+    />
+    <RewritePolicyChangeLetterDialog
+      v-if="showChangeLetterDialog"
+      v-model:visible="showChangeLetterDialog"
+      :customer-code="customerCode"
+      :quote-id="quoteId"
       @generated="emit('generated', $event)"
     />
     <RewriteAutoQuoteEmailDialog

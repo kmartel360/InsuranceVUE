@@ -305,6 +305,7 @@ onActivated(() => {
                   : 'quote'
               "
               menu-mode
+              :policy-change-letter="quote.status === 'issued'"
               @generated="documentsRefresh++"
             />
             <Button

@@ -8,6 +8,7 @@ import Column from "primevue/column";
 import Tag from "primevue/tag";
 import Menu from "primevue/menu";
 import Skeleton from "primevue/skeleton";
+import { useToast } from "primevue/usetoast";
 import type { MenuItem } from "primevue/menuitem";
 import {
   policyRewriteApi,
@@ -44,6 +45,35 @@ const emit = defineEmits<{ reload: []; "new-quote": [] }>();
 const router = useRouter();
 const tabs = useTabStore();
 const authStore = useAuthStore();
+
+let toast: ReturnType<typeof useToast> | null = null;
+try {
+  toast = useToast();
+} catch {
+  toast = null;
+}
+
+const copiedPolicyNumber = ref<string | null>(null);
+let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function copyPolicyNumber(policyNumber: string) {
+  try {
+    await navigator.clipboard?.writeText(policyNumber);
+    copiedPolicyNumber.value = policyNumber;
+    if (copiedTimer) clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => {
+      if (copiedPolicyNumber.value === policyNumber) copiedPolicyNumber.value = null;
+    }, 1500);
+    toast?.add({
+      severity: "success",
+      summary: "Copied policy number",
+      detail: policyNumber,
+      life: 2000,
+    });
+  } catch {
+    // Clipboard unavailable
+  }
+}
 
 function canForOwner(key: string, ownerId?: number | null): boolean {
   const effectiveOwner = ownerId ?? props.accountOwnerId ?? null;
@@ -551,13 +581,32 @@ watch(
 
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    class="border-none bg-transparent p-0 text-left text-sm font-bold text-primary hover:underline cursor-pointer"
-                    @click.stop="open(p)"
-                  >
-                    {{ p.policy_number || `${p.line_of_business_name} policy ${p.id}` }}
-                  </button>
+                  <div class="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      class="border-none bg-transparent p-0 text-left text-sm font-bold tabular-nums text-primary hover:underline cursor-pointer"
+                      @click.stop="open(p)"
+                    >
+                      {{ p.policy_number || `${p.line_of_business_name} policy ${p.id}` }}
+                    </button>
+                    <button
+                      v-if="p.policy_number"
+                      type="button"
+                      class="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border-none bg-transparent p-0 text-surface-400 transition-colors hover:bg-surface-100 hover:text-surface-700"
+                      title="Copy policy number"
+                      :aria-label="`Copy policy number ${p.policy_number}`"
+                      @click.stop="copyPolicyNumber(p.policy_number)"
+                    >
+                      <i
+                        class="pi text-[11px]"
+                        :class="
+                          copiedPolicyNumber === p.policy_number
+                            ? 'pi-check text-emerald-600'
+                            : 'pi-copy'
+                        "
+                      />
+                    </button>
+                  </div>
                   <span class="text-xs font-semibold text-surface-700">
                     {{ p.line_of_business_name }}
                   </span>

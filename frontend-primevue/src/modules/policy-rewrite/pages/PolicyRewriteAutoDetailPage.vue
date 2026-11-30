@@ -35,6 +35,7 @@ import { exportFleetVehiclesCsv } from "../services/fleetCsv";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
 import RewritePolicyDocumentsPanel from "../components/RewritePolicyDocumentsPanel.vue";
 import RewriteDocumentActions from "../components/RewriteDocumentActions.vue";
+import RewritePolicyChangeLetterDialog from "../components/RewritePolicyChangeLetterDialog.vue";
 import RewritePolicyServicing from "../components/RewritePolicyServicing.vue";
 import RewritePolicyRenewButton from "../components/RewritePolicyRenewButton.vue";
 import EmailComposerDialog from "@/components/email/EmailComposerDialog.vue";
@@ -69,6 +70,12 @@ const historyLoaded = ref(false);
 const historyError = ref("");
 const historyVersion = ref<number | null>(null);
 const withdrawTarget = ref<PolicyRewriteChange | null>(null);
+const changeLetterTarget = ref<{
+  id: number;
+  status: string;
+  effectiveAt: string;
+  notes?: string | null;
+} | null>(null);
 const withdrawing = ref(false);
 const draftError = ref("");
 const draftConflict = ref(false);
@@ -608,6 +615,7 @@ onActivated(() => {
             auto-binder
             liability-slips
             :commercial-vehicle-supplement="showCommercialSupplement"
+            :policy-change-letter="detail.status === 'issued'"
             @generated="documentsRefresh++"
           />
           <Button
@@ -1227,6 +1235,23 @@ onActivated(() => {
                   :disabled="withdrawing"
                   @click="openDraft(data)"
                 /><Button
+                  icon="pi pi-file-pdf"
+                  text
+                  size="small"
+                  severity="secondary"
+                  class="h-7! w-7!"
+                  v-tooltip.top="'Policy Change Letter'"
+                  :aria-label="`Generate change letter for draft ${data.id}`"
+                  :disabled="withdrawing"
+                  @click="
+                    changeLetterTarget = {
+                      id: data.id,
+                      status: data.status,
+                      effectiveAt: data.effective_at,
+                      notes: data.notes,
+                    }
+                  "
+                /><Button
                   icon="pi pi-times"
                   text
                   severity="danger"
@@ -1342,9 +1367,35 @@ onActivated(() => {
           </Column>
           <Column header="Version" header-class="text-right" body-class="text-right"
             ><template #body="{ data }"
-              ><span class="text-sm tabular-nums text-surface-700">{{
-                data.revision?.quote_version ?? "-"
-              }}</span></template
+              ><div class="flex items-center justify-end gap-1">
+                <Button
+                  v-if="
+                    data.transaction.transaction_type === 'PCH' &&
+                    data.revision?.change_id &&
+                    data.revision?.change_status !== 'reversed'
+                  "
+                  icon="pi pi-file-pdf"
+                  text
+                  size="small"
+                  severity="secondary"
+                  class="h-7! w-7!"
+                  v-tooltip.left="'Generate Policy Change Letter'"
+                  :aria-label="`Generate change letter for change ${data.revision.change_id}`"
+                  @click="
+                    changeLetterTarget = {
+                      id: data.revision.change_id,
+                      status: 'issued',
+                      effectiveAt:
+                        data.revision.contract_snapshot._change?.effective_at ??
+                        data.transaction.effective_date,
+                      notes: data.revision.contract_snapshot._change?.notes ?? null,
+                    }
+                  "
+                />
+                <span class="text-sm tabular-nums text-surface-700">{{
+                  data.revision?.quote_version ?? "-"
+                }}</span>
+              </div></template
             ></Column
           >
         </DataTable>
@@ -1397,6 +1448,18 @@ onActivated(() => {
       :policy-id="detail.quote_id"
       default-category="policy_servicing"
       :header-title="`Email Client — ${detail.policy_number || 'Auto Policy'}`"
+    />
+    <RewritePolicyChangeLetterDialog
+      v-if="changeLetterTarget && detail"
+      :visible="!!changeLetterTarget"
+      :customer-code="customerCode"
+      :quote-id="detail.quote_id"
+      :change-id="changeLetterTarget.id"
+      :change-status="changeLetterTarget.status"
+      :effective-at="changeLetterTarget.effectiveAt"
+      :initial-note="changeLetterTarget.notes ?? null"
+      @update:visible="!$event && (changeLetterTarget = null)"
+      @generated="documentsRefresh++"
     />
   </div>
 </template>

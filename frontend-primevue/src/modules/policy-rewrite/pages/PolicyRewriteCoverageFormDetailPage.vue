@@ -358,6 +358,7 @@ onActivated(() => {
               initial-source-key="quote"
               menu-mode
               commercial-liability-cert
+              :policy-change-letter="quote.status === 'issued'"
               @generated="documentsRefresh++"
             />
             <Button

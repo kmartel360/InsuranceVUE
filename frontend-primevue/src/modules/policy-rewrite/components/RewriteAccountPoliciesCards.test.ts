@@ -295,3 +295,40 @@ it("sorts renewed policies with the newest expiry and effective dates to the top
   expect(homeNewIdx).toBeLessThan(autoOldIdx);
   expect(homeNewIdx).toBeLessThan(homeOldIdx);
 });
+
+it("copies the policy number to the clipboard without navigating or expanding the row", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
+
+  const policy = makePolicy(404, { policy_number: "P96166388HAB" });
+  wrapper = mount(RewriteAccountPoliciesCards, {
+    props: {
+      policies: [policy],
+      customerCode: "482910",
+      accountOwnerId: 8,
+      loading: false,
+      error: "",
+    },
+    global: {
+      plugins: [PrimeVue],
+      stubs: {
+        RewriteDocumentActions: true,
+        RewritePolicyActionDialog: true,
+        RewritePolicyServicing: true,
+        ShortRateCalculatorDialog: true,
+      },
+    },
+  });
+
+  const copyBtn = wrapper.find('button[aria-label="Copy policy number P96166388HAB"]');
+  expect(copyBtn.exists()).toBe(true);
+  await copyBtn.trigger("click");
+  await flushPromises();
+
+  expect(writeText).toHaveBeenCalledWith("P96166388HAB");
+  expect(mocks.push).not.toHaveBeenCalled();
+  expect(mocks.listChanges).not.toHaveBeenCalled();
+});
