@@ -3,7 +3,9 @@ use serde::Serialize;
 use tauri::AppHandle;
 use tauri_plugin_store::StoreExt;
 
-use crate::{DEFAULT_SERVER_URL, SERVER_URL_KEY, STORE_FILE};
+#[cfg(desktop)]
+use crate::DEFAULT_SERVER_URL;
+use crate::{SERVER_URL_KEY, STORE_FILE};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

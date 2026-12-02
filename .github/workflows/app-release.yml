@@ -246,7 +246,10 @@ jobs:
             echo "Found raw APK: $RAW_APK"
 
             KEYSTORE_FILE="/tmp/insuremanager-release.jks"
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+            if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"; then
+              echo "::error::Failed to decode ANDROID_KEYSTORE_BASE64. Re-upload cleanly with: base64 -w 0 ~/insuremanager-release.jks | gh secret set ANDROID_KEYSTORE_BASE64"
+              exit 1
+            fi
 
             BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
             "$BUILD_TOOLS/zipalign" -f -p 4 "$RAW_APK" /tmp/aligned.apk

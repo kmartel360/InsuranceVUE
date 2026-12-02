@@ -39,7 +39,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg4OTNFN0MxNUU0RkI1RkEKUldUNnRVOWV3ZWVUaUpveXNVUDROVERLcEVzL25DeE1nL1RMWmE2WFZ0WXpUbkYxczZyZUpoOTEK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdDMTY4Mjk3ODE0MDJFNDEKUldSQkxrQ0JsNElXZk5hNTIxUmxiUTUvUmVjbzdxYXFpNkY1WTl0bC9QbWFvbmo2Wks0Tm9WczgK",
       "endpoints": [
         "https://github.com/kmartel360/InsuranceVUE/releases/latest/download/latest.json"
       ]
