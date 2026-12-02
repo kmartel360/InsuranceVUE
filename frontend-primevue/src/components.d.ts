@@ -21,6 +21,7 @@ declare module 'vue' {
     AppHeader: typeof import('./components/layout/AppHeader.vue')['default']
     AppSidebar: typeof import('./components/layout/AppSidebar.vue')['default']
     AppTabBar: typeof import('./components/layout/AppTabBar.vue')['default']
+    AppUpdateBanner: typeof import('./components/layout/AppUpdateBanner.vue')['default']
     BrokerAssistantDrawer: typeof import('./components/assistant/BrokerAssistantDrawer.vue')['default']
     Button: typeof import('primevue/button')['default']
     Card: typeof import('primevue/card')['default']

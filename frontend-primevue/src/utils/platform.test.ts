@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   canOpenOutlookClassic,
+  checkForAppUpdate,
   downloadNativeFile,
   getPlatformInfo,
+  installAppUpdate,
   isAndroidShell,
   isDesktopShell,
   isTauri,
@@ -55,10 +57,13 @@ describe("platform adapter", () => {
     expect(canOpenOutlookClassic()).toBe(false);
     await expect(getPlatformInfo()).resolves.toEqual({
       os: "web",
+      currentVersion: "",
       isDesktop: false,
       isMobile: false,
       supportsOutlookCom: false,
+      supportsUpdater: false,
     });
+    await expect(checkForAppUpdate()).resolves.toBeNull();
   });
 
   it("identifies Windows desktop shell and enables Outlook Classic + file bridges", async () => {
@@ -108,12 +113,24 @@ describe("platform adapter", () => {
   });
 
   it("identifies Android shell and disables Windows Outlook Classic COM", async () => {
-    const invoke = vi.fn().mockResolvedValue({
-      os: "android",
-      isDesktop: false,
-      isMobile: true,
-      supportsOutlookCom: false,
-    });
+    const invoke = vi
+      .fn()
+      .mockResolvedValueOnce({
+        os: "android",
+        currentVersion: "2.0.0",
+        isDesktop: false,
+        isMobile: true,
+        supportsOutlookCom: false,
+        supportsUpdater: true,
+      })
+      .mockResolvedValueOnce({
+        available: true,
+        currentVersion: "2.0.0",
+        latestVersion: "2.1.0",
+        notes: "Release notes",
+        platform: "android",
+      })
+      .mockResolvedValueOnce("Opening Android installer for v2.1.0.");
     setTauriBridge(invoke);
     setUserAgent("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Mobile Safari/537.36");
 
@@ -125,10 +142,20 @@ describe("platform adapter", () => {
     const info = await getPlatformInfo();
     expect(info.os).toBe("android");
     expect(info.isMobile).toBe(true);
+    expect(info.supportsUpdater).toBe(true);
     expect(invoke).toHaveBeenCalledTimes(1);
 
     // Second call uses cached value
     await getPlatformInfo();
     expect(invoke).toHaveBeenCalledTimes(1);
+
+    const update = await checkForAppUpdate();
+    expect(update?.available).toBe(true);
+    expect(update?.latestVersion).toBe("2.1.0");
+    expect(invoke).toHaveBeenCalledWith("check_for_app_update");
+
+    const installMsg = await installAppUpdate();
+    expect(installMsg).toContain("v2.1.0");
+    expect(invoke).toHaveBeenCalledWith("install_app_update");
   });
 });

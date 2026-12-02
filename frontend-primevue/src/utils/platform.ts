@@ -8,9 +8,19 @@
 
 export interface PlatformInfo {
   os: string;
+  currentVersion: string;
   isDesktop: boolean;
   isMobile: boolean;
   supportsOutlookCom: boolean;
+  supportsUpdater: boolean;
+}
+
+export interface AppUpdateCheckResult {
+  available: boolean;
+  currentVersion: string;
+  latestVersion: string | null;
+  notes: string | null;
+  platform: string;
 }
 
 export interface OutlookComposeOptions {
@@ -72,9 +82,11 @@ export async function getPlatformInfo(): Promise<PlatformInfo> {
   if (!isTauri() || !tauri) {
     return {
       os: "web",
+      currentVersion: "",
       isDesktop: false,
       isMobile: false,
       supportsOutlookCom: false,
+      supportsUpdater: false,
     };
   }
   cachedPlatformInfo = await tauri.core.invoke<PlatformInfo>("get_platform_info");
@@ -156,4 +168,27 @@ export async function openExternalUrl(url: string): Promise<void> {
     return;
   }
   await tauri.core.invoke("plugin:opener|open_url", { url, withHint: null });
+}
+
+/**
+ * Check GitHub Releases for a newer Windows or Android app build.
+ * Returns `null` when running in a standard browser outside the Tauri shell.
+ */
+export async function checkForAppUpdate(): Promise<AppUpdateCheckResult | null> {
+  const tauri = getTauriGlobal();
+  if (!isTauri() || !tauri) return null;
+  return tauri.core.invoke<AppUpdateCheckResult>("check_for_app_update");
+}
+
+/**
+ * Download, verify, and install the latest Windows or Android update from GitHub Releases.
+ * - Windows: verifies minisign signature, installs, and restarts automatically.
+ * - Android: verifies SHA-256 checksum, saves to Downloads/InsureManager/, and opens Package Installer.
+ */
+export async function installAppUpdate(): Promise<string> {
+  const tauri = getTauriGlobal();
+  if (!tauri) {
+    throw new Error("Tauri native bridge is not available.");
+  }
+  return tauri.core.invoke<string>("install_app_update");
 }

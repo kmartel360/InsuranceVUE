@@ -1,6 +1,7 @@
 mod commands;
 #[cfg(desktop)]
 mod desktop;
+mod updater;
 
 use tauri::{AppHandle, WebviewUrl};
 use tauri_plugin_store::StoreExt;
@@ -36,7 +37,9 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build());
 
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(tauri_plugin_android_fs::init());
+    let builder = builder
+        .plugin(tauri_plugin_android_fs::init())
+        .plugin(tauri_plugin_http::init());
 
     builder
         .setup(|app| {
@@ -77,6 +80,8 @@ pub fn run() {
             commands::open_email_compose,
             commands::open_file,
             commands::download_file,
+            updater::check_for_app_update,
+            updater::install_app_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running InsureManager Tauri application");

@@ -28,6 +28,9 @@
       <!-- Open-tab strip -->
       <AppTabBar />
 
+      <!-- Built-in Windows / Android GitHub update banner (only renders in Tauri shell) -->
+      <AppUpdateBanner />
+
       <!-- Page content -->
       <main
         ref="mainEl"
@@ -89,6 +92,7 @@ import GoogleReauthDialog from "@/components/GoogleReauthDialog.vue";
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppHeader from "@/components/layout/AppHeader.vue";
 import AppTabBar from "@/components/layout/AppTabBar.vue";
+import AppUpdateBanner from "@/components/layout/AppUpdateBanner.vue";
 import BrokerAssistantDrawer from "@/components/assistant/BrokerAssistantDrawer.vue";
 import { useTabStore } from "@/stores/tabs";
 import { usePullToRefresh } from "@/composables/usePullToRefresh";

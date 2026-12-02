@@ -9,9 +9,11 @@ use crate::{DEFAULT_SERVER_URL, SERVER_URL_KEY, STORE_FILE};
 #[serde(rename_all = "camelCase")]
 pub struct PlatformInfo {
     pub os: &'static str,
+    pub current_version: String,
     pub is_desktop: bool,
     pub is_mobile: bool,
     pub supports_outlook_com: bool,
+    pub supports_updater: bool,
 }
 
 fn sanitize_filename(file_name: &str) -> String {
@@ -65,12 +67,14 @@ fn decode_base64(file_data: &str) -> Result<Vec<u8>, String> {
 /// Report runtime platform capabilities to the hosted web app so frontend code
 /// never has to guess from User-Agent strings.
 #[tauri::command]
-pub fn get_platform_info() -> PlatformInfo {
+pub fn get_platform_info(app: AppHandle) -> PlatformInfo {
     PlatformInfo {
         os: std::env::consts::OS,
+        current_version: app.package_info().version.to_string(),
         is_desktop: cfg!(desktop),
         is_mobile: cfg!(mobile),
         supports_outlook_com: cfg!(target_os = "windows"),
+        supports_updater: cfg!(any(desktop, target_os = "android")),
     }
 }
 

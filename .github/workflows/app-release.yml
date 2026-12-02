@@ -208,7 +208,16 @@ jobs:
         working-directory: tauri-app/src-tauri
         run: cargo tauri android init --ci
 
-      - name: Build Android APK
+      - name: Enable in-app APK installer permission
+        working-directory: tauri-app/src-tauri
+        run: |
+          MANIFEST="gen/android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.REQUEST_INSTALL_PACKAGES" "$MANIFEST"; then
+            sed -i 's|<application|    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application|' "$MANIFEST"
+          fi
+          grep -n "REQUEST_INSTALL_PACKAGES" "$MANIFEST"
+
+      - name: Build Android APK & update manifest
         working-directory: tauri-app/src-tauri
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -216,9 +225,12 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           VERSION: ${{ needs.check-version.outputs.version }}
+          TAG: ${{ needs.check-version.outputs.tag }}
+          REPO: ${{ github.repository }}
         run: |
           mkdir -p ../../release-artifacts/android
-          OUT_APK="../../release-artifacts/android/InsureManager-v${VERSION}-android-arm64.apk"
+          APK_NAME="InsureManager-v${VERSION}-android-arm64.apk"
+          OUT_APK="../../release-artifacts/android/${APK_NAME}"
 
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "Building release APK and signing with configured Android keystore..."
@@ -249,11 +261,28 @@ jobs:
             cp "$RAW_APK" "$OUT_APK"
           fi
 
-      - name: Upload Android APK artifact
+          APK_SHA256=$(sha256sum "$OUT_APK" | awk '{print $1}')
+          PUB_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          REPO_URL="https://github.com/${REPO}"
+          APK_URL="${REPO_URL}/releases/download/${TAG}/${APK_NAME}"
+
+          jq -n \
+            --arg version "$VERSION" \
+            --arg notes "See release page for details: ${REPO_URL}/releases/tag/${TAG}" \
+            --arg pub_date "$PUB_DATE" \
+            --arg apk_url "$APK_URL" \
+            --arg sha256 "$APK_SHA256" \
+            '{version: $version, notes: $notes, pub_date: $pub_date, apk_url: $apk_url, sha256: $sha256}' \
+            > ../../release-artifacts/android/android-latest.json
+
+          echo "--- android-latest.json ---"
+          cat ../../release-artifacts/android/android-latest.json
+
+      - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
         with:
           name: android-release
-          path: release-artifacts/android/*.apk
+          path: release-artifacts/android/*
           if-no-files-found: error
 
   publish-release:

@@ -8,6 +8,8 @@ fn main() {
                 "open_email_compose",
                 "open_file",
                 "download_file",
+                "check_for_app_update",
+                "install_app_update",
             ]),
         ),
     )
