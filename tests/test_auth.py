@@ -81,6 +81,28 @@ def test_verify_and_logout_blacklist_access_token_and_revoke_refresh(asgi_client
     ).status_code == 401
 
 
+def test_logout_without_refresh_token_revokes_session_via_access_sid(asgi_client, test_user):
+    """Browser logout omits the path-scoped refresh_token cookie; sid must still revoke it."""
+    login_resp = asgi_client.post(
+        "/api/auth/login",
+        json={"email": "user@example.com", "password": "TestPass123!"},
+    )
+    assert login_resp.status_code == 200
+    tokens = login_resp.json()
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+
+    # Logout with NO refresh_token in body or cookie (mirrors real browser logout)
+    logout_resp = asgi_client.post("/api/auth/logout", headers=headers)
+    assert logout_resp.status_code == 200
+
+    # Both the access token AND the underlying refresh session must be revoked
+    assert asgi_client.get("/api/auth/verify", headers=headers).status_code == 401
+    assert asgi_client.post(
+        "/api/auth/refresh",
+        json={"refresh_token": tokens["refresh_token"]},
+    ).status_code == 401
+
+
 def test_refresh_rotates_and_detects_reuse_in_production(asgi_client, test_user, monkeypatch):
     monkeypatch.setenv("APP_ENV", "production")
     login_resp = asgi_client.post(

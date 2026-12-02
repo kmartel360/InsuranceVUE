@@ -277,8 +277,9 @@ def logout_session(
     access_token: str | None,
     refresh_token: str | None,
 ) -> None:
-    """Blacklist the access token and revoke the refresh token."""
+    """Blacklist the access token and revoke the associated refresh session."""
     actor_user_id: int | None = None
+    session_jtis_to_revoke: set[str] = set()
     if access_token:
         blacklist_access_token(session, access_token)
         try:
@@ -291,6 +292,11 @@ def logout_session(
             uid = payload.get("user_id")
             if isinstance(uid, int):
                 actor_user_id = uid
+            # Browser logouts cannot send the HttpOnly refresh_token cookie because
+            # its path is scoped to /api/auth/refresh — resolve the session via `sid`.
+            sid = payload.get("sid")
+            if sid:
+                session_jtis_to_revoke.add(str(sid))
         except jwt.InvalidTokenError:
             pass
 
@@ -304,15 +310,18 @@ def logout_session(
             )
             rt_jti = rt_payload.get("jti")
             if rt_jti:
-                rt_record = session.execute(
-                    sa.select(models.RefreshToken).where(models.RefreshToken.jti == rt_jti)
-                ).scalar_one_or_none()
-                if rt_record is not None and not rt_record.revoked:
-                    rt_record.revoked = True
-                    mark_session_revoked_in_cache(str(rt_record.jti), rt_record.expires_at)
-                    actor_user_id = actor_user_id or rt_record.user_id
+                session_jtis_to_revoke.add(str(rt_jti))
         except jwt.InvalidTokenError:
             pass
+
+    for rt_jti in session_jtis_to_revoke:
+        rt_record = session.execute(
+            sa.select(models.RefreshToken).where(models.RefreshToken.jti == rt_jti)
+        ).scalar_one_or_none()
+        if rt_record is not None and not rt_record.revoked:
+            rt_record.revoked = True
+            mark_session_revoked_in_cache(str(rt_record.jti), rt_record.expires_at)
+            actor_user_id = actor_user_id or rt_record.user_id
 
     session.commit()
     logger.info("auth.logout", user_id=actor_user_id)

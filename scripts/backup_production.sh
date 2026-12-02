@@ -17,6 +17,7 @@
 #   DATABASE_URL    Optional direct Postgres URI (bypasses docker exec if set)
 #   DOCS_DIR        Host path to client documents (default: ./docs)
 #   INSTANCE_DIR    Host path to instance templates/exports (default: ./instance)
+#   COMPOSE_DIR     Optional host path to Compose stack dir (docker-compose.yml + .env)
 #   RCLONE_REMOTE   Optional rclone destination (e.g., "b2:insurance-backups")
 #   RSYNC_TARGET    Optional rsync destination (e.g., "user@nas:/backups/insurance/")
 #
@@ -43,6 +44,7 @@ PGUSER="${PGUSER:-insurance_user}"
 PGDATABASE="${PGDATABASE:-insurance_db}"
 DOCS_DIR="${DOCS_DIR:-./docs}"
 INSTANCE_DIR="${INSTANCE_DIR:-./instance}"
+COMPOSE_DIR="${COMPOSE_DIR:-}"
 RCLONE_REMOTE="${RCLONE_REMOTE:-}"
 RSYNC_TARGET="${RSYNC_TARGET:-}"
 
@@ -59,7 +61,7 @@ log() {
 if [ "$DRY_RUN" = true ]; then
     log "DRY RUN — would write backup snapshot to: ${DEST_DIR}"
     log "  PostgreSQL source: ${DATABASE_URL:+DATABASE_URL}${DATABASE_URL:-docker exec ${DB_CONTAINER} (${PGUSER}@${PGDATABASE})}"
-    log "  File sources: DOCS_DIR=${DOCS_DIR}, INSTANCE_DIR=${INSTANCE_DIR}"
+    log "  File sources: DOCS_DIR=${DOCS_DIR}, INSTANCE_DIR=${INSTANCE_DIR}${COMPOSE_DIR:+, COMPOSE_DIR=${COMPOSE_DIR}}"
     log "  Retention: ${RETENTION_DAYS} days"
     log "  Offsite sync: RCLONE_REMOTE=${RCLONE_REMOTE:-<none>}, RSYNC_TARGET=${RSYNC_TARGET:-<none>}"
     exit 0
@@ -95,6 +97,7 @@ log "PostgreSQL dump verified ($(du -h "${DB_DUMP_FILE}" | cut -f1))."
 TAR_INPUTS=()
 [ -d "${DOCS_DIR}" ] && TAR_INPUTS+=("${DOCS_DIR}")
 [ -d "${INSTANCE_DIR}" ] && TAR_INPUTS+=("${INSTANCE_DIR}")
+[ -n "${COMPOSE_DIR}" ] && [ -d "${COMPOSE_DIR}" ] && TAR_INPUTS+=("${COMPOSE_DIR}")
 
 if [ "${#TAR_INPUTS[@]}" -gt 0 ]; then
     log "Archiving file storage (${TAR_INPUTS[*]}) to ${FILES_ARCHIVE}..."
