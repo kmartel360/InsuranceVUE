@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Any, cast
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 import models
 from app.extensions import db
@@ -1147,6 +1147,25 @@ def delete_role(session: Session, role_id: int, *, actor: models.User) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _serialize_session_row(
+    r: models.RefreshToken,
+    *,
+    current_refresh_jti: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": r.id,
+        "jti_prefix": r.jti[:8],
+        "issued_at": _iso_date(r.issued_at),
+        "expires_at": _iso_date(r.expires_at),
+        "last_seen_at": _iso_date(r.last_seen_at or r.issued_at),
+        "ip_address": r.ip_address,
+        "device_label": r.device_label,
+        "user_agent": r.user_agent,
+        "location": r.location,
+        "is_current": bool(current_refresh_jti and r.jti == current_refresh_jti),
+    }
+
+
 def list_user_sessions(
     session: Session,
     user_id: int,
@@ -1164,18 +1183,143 @@ def list_user_sessions(
             models.RefreshToken.revoked.is_(False),
             models.RefreshToken.expires_at > now,
         )
-        .order_by(models.RefreshToken.issued_at.desc())
+        .order_by(
+            sa.func.coalesce(models.RefreshToken.last_seen_at, models.RefreshToken.issued_at).desc()
+        )
     ).scalars().all()
-    return [
-        {
-            "id": r.id,
-            "jti_prefix": r.jti[:8],
-            "issued_at": _iso_date(r.issued_at),
-            "expires_at": _iso_date(r.expires_at),
-            "is_current": bool(current_refresh_jti and r.jti == current_refresh_jti),
-        }
-        for r in rows
+    return [_serialize_session_row(r, current_refresh_jti=current_refresh_jti) for r in rows]
+
+
+def list_all_active_sessions(
+    session: Session,
+    *,
+    search: str = "",
+    user_id: int | None = None,
+    current_refresh_jti: str | None = None,
+    page: int = 1,
+    per_page: int = 50,
+) -> dict[str, Any]:
+    """List active refresh sessions across all users for the IAM admin dashboard."""
+    now = _naive_utc_now()
+    filters: list[Any] = [
+        models.RefreshToken.revoked.is_(False),
+        models.RefreshToken.expires_at > now,
     ]
+    if user_id is not None:
+        filters.append(models.RefreshToken.user_id == user_id)
+
+    clean_search = (search or "").strip()
+    if clean_search:
+        pattern = f"%{clean_search}%"
+        filters.append(
+            sa.or_(
+                models.User.email.ilike(pattern),
+                models.User.username.ilike(pattern),
+                models.RefreshToken.ip_address.ilike(pattern),
+                models.RefreshToken.device_label.ilike(pattern),
+                models.RefreshToken.location.ilike(pattern),
+            )
+        )
+
+    base_join = sa.select(models.RefreshToken).join(
+        models.User, models.User.id == models.RefreshToken.user_id
+    )
+    total = int(
+        session.execute(
+            sa.select(sa.func.count(models.RefreshToken.id))
+            .select_from(models.RefreshToken)
+            .join(models.User, models.User.id == models.RefreshToken.user_id)
+            .where(*filters)
+        ).scalar_one()
+        or 0
+    )
+    unique_users = int(
+        session.execute(
+            sa.select(sa.func.count(sa.distinct(models.RefreshToken.user_id)))
+            .select_from(models.RefreshToken)
+            .join(models.User, models.User.id == models.RefreshToken.user_id)
+            .where(*filters)
+        ).scalar_one()
+        or 0
+    )
+
+    page = max(1, page)
+    per_page = max(1, min(per_page, 200))
+    pages = max(1, (total + per_page - 1) // per_page)
+    offset = (page - 1) * per_page
+
+    rows = (
+        session.execute(
+            base_join.options(
+                joinedload(models.RefreshToken.user).joinedload(models.User.brokerage),
+                joinedload(models.RefreshToken.user).joinedload(models.User.branch),
+                joinedload(models.RefreshToken.user).joinedload(models.User.personal_info),
+            )
+            .where(*filters)
+            .order_by(
+                sa.func.coalesce(
+                    models.RefreshToken.last_seen_at,
+                    models.RefreshToken.issued_at,
+                ).desc()
+            )
+            .offset(offset)
+            .limit(per_page)
+        )
+        .unique()
+        .scalars()
+        .all()
+    )
+
+    items: list[dict[str, Any]] = []
+    for r in rows:
+        user = r.user
+        pinfo = user.personal_info
+        full_name = (
+            " ".join(
+                p for p in [getattr(pinfo, "first_name", None), getattr(pinfo, "last_name", None)] if p
+            ).strip()
+            or user.username
+        )
+        item = _serialize_session_row(r, current_refresh_jti=current_refresh_jti)
+        item.update(
+            {
+                "user_id": user.id,
+                "user_email": user.email,
+                "user_name": full_name,
+                "user_level": user.user_level,
+                "is_admin": user_is_admin(user),
+                "brokerage_name": user.brokerage.name if user.brokerage else None,
+                "branch_name": user.branch.name if user.branch else None,
+            }
+        )
+        items.append(item)
+
+    return {
+        "data": items,
+        "total": total,
+        "unique_users": unique_users,
+        "page": page,
+        "per_page": per_page,
+        "pages": pages,
+    }
+
+
+def revoke_session_by_id(
+    session: Session,
+    session_id: int,
+    *,
+    actor: models.User,
+) -> None:
+    """Admin-revoke any single active refresh session by its ID."""
+    token = session.execute(
+        sa.select(models.RefreshToken).where(
+            models.RefreshToken.id == session_id,
+            models.RefreshToken.revoked.is_(False),
+        )
+    ).scalar_one_or_none()
+    if token is None:
+        raise IamError("Active session not found", 404)
+    revoke_single_user_session(session, token.user_id, session_id, actor=actor)
 
 
 def revoke_user_sessions(

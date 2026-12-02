@@ -112,6 +112,7 @@ const sections: AdminSection[] = [
     icon: "pi-users",
     links: [
       { label: "Users & Access Control (IAM)", to: "/admin/iam", icon: "pi-shield" },
+      { label: "Active Sessions", to: "/admin/iam?tab=sessions", icon: "pi-desktop" },
       { label: "Brokerages", to: "/admin/brokerages", icon: "pi-building" },
       { label: "Branches", to: "/admin/branches", icon: "pi-sitemap" },
       { label: "Lines of Business", to: "/admin/lob", icon: "pi-tags" },

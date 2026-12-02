@@ -29,7 +29,11 @@ import {
   setPreferredEmailMethod,
   type PreferredEmailMethod,
 } from "@/utils/emailDelivery";
-import iamApi, { type IamUser, type UserSession } from "@/services/iamApi";
+import iamApi, {
+  sessionDeviceIcon,
+  type IamUser,
+  type UserSession,
+} from "@/services/iamApi";
 import { googleAuthApi, type GoogleSignInStatus } from "@/services/googleAuthApi";
 import {
   socialIntegrationsApi,
@@ -1627,24 +1631,53 @@ onMounted(() => {
                     No active refresh sessions found
                   </div>
                 </template>
-                <Column header="Session">
+                <Column header="Device &amp; Session">
                   <template #body="{ data }">
-                    <div class="flex items-center gap-2">
-                      <span class="text-xs font-medium tabular-nums text-surface-700">{{
-                        data.jti_prefix
-                      }}</span>
-                      <Tag v-if="data.is_current" value="Current Device" severity="success" />
+                    <div class="flex items-start gap-2.5">
+                      <i
+                        :class="sessionDeviceIcon(data.device_label)"
+                        class="mt-0.5 text-sm text-surface-500"
+                      />
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="text-xs font-semibold text-surface-900">{{
+                            data.device_label || "Unknown device"
+                          }}</span>
+                          <Tag v-if="data.is_current" value="Current Device" severity="success" />
+                        </div>
+                        <div class="mt-0.5 text-[11px] tabular-nums text-surface-400">
+                          ID {{ data.jti_prefix }}…
+                        </div>
+                      </div>
                     </div>
+                  </template>
+                </Column>
+                <Column header="Location &amp; IP">
+                  <template #body="{ data }">
+                    <div class="text-xs text-surface-700">
+                      {{ data.location || "—" }}
+                    </div>
+                    <div
+                      v-if="data.ip_address"
+                      class="mt-0.5 text-[11px] tabular-nums text-surface-400"
+                    >
+                      {{ data.ip_address }}
+                    </div>
+                  </template>
+                </Column>
+                <Column header="Last Active">
+                  <template #body="{ data }">
+                    <span class="text-xs tabular-nums">{{
+                      fmtDateTime(data.last_seen_at || data.issued_at)
+                    }}</span>
                   </template>
                 </Column>
                 <Column header="Signed In">
                   <template #body="{ data }">
-                    <span class="text-xs tabular-nums">{{ fmtDateTime(data.issued_at) }}</span>
-                  </template>
-                </Column>
-                <Column header="Expires">
-                  <template #body="{ data }">
-                    <span class="text-xs tabular-nums">{{ fmtDateTime(data.expires_at) }}</span>
+                    <div class="text-xs tabular-nums">{{ fmtDateTime(data.issued_at) }}</div>
+                    <div class="mt-0.5 text-[11px] tabular-nums text-surface-400">
+                      Exp {{ fmtDateTime(data.expires_at) }}
+                    </div>
                   </template>
                 </Column>
                 <Column header="" class="w-28 text-right">

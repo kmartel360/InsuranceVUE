@@ -269,3 +269,126 @@ def test_get_current_user_offloads_db_lookup_off_event_loop(monkeypatch, db, tes
     )
     assert actor_id == test_user.id
     assert actor_email == test_user.email
+
+
+def test_session_metadata_capture_and_admin_active_sessions_endpoint(
+    asgi_client,
+    make_user,
+    monkeypatch,
+):
+    """Login captures device, IP, and trusted Cloudflare location; admin can list/revoke globally."""
+    import importlib
+
+    rl_mod = importlib.import_module("app.services.auth.rate_limit")
+    sm_mod = importlib.import_module("app.services.auth.session_metadata")
+
+    monkeypatch.setenv("TRUST_CLOUDFLARE_HEADER", "true")
+    # Starlette's TestClient sets request.client.host="testclient"; simulate traffic
+    # arriving from a trusted Docker/Cloudflare Tunnel proxy hop.
+    monkeypatch.setattr(rl_mod, "_is_trusted_proxy", lambda host, nets: True)
+    monkeypatch.setattr(sm_mod, "_is_trusted_proxy", lambda host, nets: True)
+
+    admin = make_user(email="admin-sessions@example.com", password="AdminPass123!", is_admin=True)
+    staff = make_user(email="staff-sessions@example.com", password="StaffPass123!", is_admin=False)
+
+    staff_login = asgi_client.post(
+        "/api/auth/login",
+        json={"email": staff.email, "password": "StaffPass123!"},
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+            "CF-Connecting-IP": "198.51.100.42",
+            "CF-IPCity": "Moncton",
+            "CF-Region-Code": "NB",
+            "CF-IPCountry": "CA",
+        },
+    )
+    assert staff_login.status_code == 200
+    staff_tokens = staff_login.json()
+    staff_headers = {"Authorization": f"Bearer {staff_tokens['access_token']}"}
+
+    # Self-service sessions endpoint includes device, location, IP, and last_seen_at
+    my_sessions = asgi_client.get("/api/users/me/sessions", headers=staff_headers)
+    assert my_sessions.status_code == 200
+    rows = my_sessions.json()["data"]
+    assert len(rows) == 1
+    assert rows[0]["device_label"] == "Chrome on Windows"
+    assert rows[0]["ip_address"] == "198.51.100.42"
+    assert rows[0]["location"] == "Moncton, NB, CA"
+    assert rows[0]["last_seen_at"] is not None
+    assert rows[0]["is_current"] is True
+    staff_session_id = rows[0]["id"]
+
+    # Non-admin must be blocked from global admin sessions endpoint
+    forbidden = asgi_client.get("/api/iam/sessions", headers=staff_headers)
+    assert forbidden.status_code == 403
+
+    # Admin login from Android WebView with spoofed headers disabled check separately
+    admin_login = asgi_client.post(
+        "/api/auth/login",
+        json={"email": admin.email, "password": "AdminPass123!"},
+        headers={
+            "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A; wv) AppleWebKit/537.36 Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36",
+            "CF-Connecting-IP": "203.0.113.9",
+            "CF-IPCountry": "CA",
+        },
+    )
+    assert admin_login.status_code == 200
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+
+    # Global admin sessions endpoint lists both logged-in users
+    all_resp = asgi_client.get("/api/iam/sessions", headers=admin_headers)
+    assert all_resp.status_code == 200
+    body = all_resp.json()
+    assert body["total"] >= 2
+    assert body["unique_users"] >= 2
+    by_email = {item["user_email"]: item for item in body["data"]}
+    assert by_email[staff.email]["device_label"] == "Chrome on Windows"
+    assert by_email[staff.email]["location"] == "Moncton, NB, CA"
+    assert by_email[admin.email]["device_label"] == "Android App (WebView)"
+    assert by_email[admin.email]["is_current"] is True
+
+    # Search filter narrows by location/IP
+    filtered = asgi_client.get("/api/iam/sessions?search=Moncton", headers=admin_headers)
+    assert filtered.status_code == 200
+    assert [r["user_email"] for r in filtered.json()["data"]] == [staff.email]
+
+    # Admin can revoke a single session across users (with CSRF header for cookie session)
+    admin_csrf = admin_login.json()["csrf_token"]
+    del_resp = asgi_client.delete(
+        f"/api/iam/sessions/{staff_session_id}",
+        headers={**admin_headers, "X-CSRF-Token": admin_csrf},
+    )
+    assert del_resp.status_code == 200
+
+    # Revoked session's refresh token must now fail (clear admin cookie jar first)
+    asgi_client.cookies.clear()
+    refresh_resp = asgi_client.post(
+        "/api/auth/refresh",
+        json={"refresh_token": staff_tokens["refresh_token"]},
+    )
+    assert refresh_resp.status_code == 401
+
+
+def test_session_metadata_ignores_cloudflare_headers_when_untrusted(monkeypatch):
+    """Spoofed CF-IPCity/CF-IPCountry headers are ignored when TRUST_CLOUDFLARE_HEADER is false."""
+    from starlette.requests import Request
+    from app.services.auth.session_metadata import extract_session_metadata
+
+    monkeypatch.setenv("TRUST_CLOUDFLARE_HEADER", "false")
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/api/auth/login",
+        "client": ("192.168.0.50", 54321),
+        "headers": [
+            (b"user-agent", b"Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15"),
+            (b"cf-connecting-ip", b"198.51.100.99"),
+            (b"cf-ipcity", b"SpoofedCity"),
+            (b"cf-ipcountry", b"ZZ"),
+        ],
+        "query_string": b"",
+    }
+    meta = extract_session_metadata(Request(scope))
+    assert meta.ip_address == "192.168.0.50"
+    assert meta.location == "Local network"
+    assert meta.device_label == "Safari on macOS"

@@ -46,6 +46,10 @@ from app.services.auth.rate_limit import (
     clear_failed_logins,
     record_failed_login,
 )
+from app.services.auth.session_metadata import (
+    extract_session_metadata,
+    touch_session_activity,
+)
 from app.utils.core.audit import create_audit_log
 
 logger = get_logger(__name__)
@@ -156,16 +160,19 @@ def _enforce_cookie_origin_or_csrf(request: Request, *, using_cookie: bool) -> N
 )
 def login(
     payload: LoginRequest,
+    request: Request,
     response: Response,
     session: Session = Depends(get_db),
 ) -> dict[str, Any]:
     check_account_login_limit(payload.email)
+    metadata = extract_session_metadata(request)
     try:
         user, access_token, refresh_token = authenticate_user(
             session,
             email=payload.email,
             password=payload.password,
             remember_me=payload.remember_me,
+            metadata=metadata,
         )
     except AuthError as exc:
         if exc.status_code == 401:
@@ -237,8 +244,13 @@ def refresh(
     cookie_refresh = request.cookies.get("refresh_token", "").strip()
     _enforce_cookie_origin_or_csrf(request, using_cookie=bool(cookie_refresh) and not bool(body_refresh))
     refresh_token = cookie_refresh or body_refresh
+    metadata = extract_session_metadata(request)
     try:
-        new_access_token, new_refresh_token = refresh_session(session, refresh_token=refresh_token)
+        new_access_token, new_refresh_token = refresh_session(
+            session,
+            refresh_token=refresh_token,
+            metadata=metadata,
+        )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"error": exc.message}) from exc
 
@@ -324,6 +336,9 @@ def verify(
     user = session.get(models.User, payload["user_id"])
     if user is None or not user.active:
         raise HTTPException(status_code=401, detail={"error": "User not found or inactive"})
+    sid = payload.get("sid")
+    if sid:
+        touch_session_activity(session, str(sid), extract_session_metadata(request))
     csrf_token = request.cookies.get("csrf_token", "")
     return {"user": serialize_user(user), "csrf_token": csrf_token}
 

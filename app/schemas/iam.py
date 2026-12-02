@@ -464,12 +464,36 @@ class UserSessionResponse(LenientModel):
     jti_prefix: str
     issued_at: str | None = None
     expires_at: str | None = None
+    last_seen_at: str | None = None
+    ip_address: str | None = None
+    device_label: str | None = None
+    user_agent: str | None = None
+    location: str | None = None
     is_current: bool = False
 
 
 class UserSessionsEnvelope(LenientModel):
     user_id: int
     data: list[UserSessionResponse]
+
+
+class AdminActiveSessionResponse(UserSessionResponse):
+    user_id: int
+    user_email: str
+    user_name: str | None = None
+    user_level: str | None = None
+    is_admin: bool = False
+    brokerage_name: str | None = None
+    branch_name: str | None = None
+
+
+class AdminActiveSessionsResponse(LenientModel):
+    data: list[AdminActiveSessionResponse]
+    total: int
+    unique_users: int
+    page: int
+    per_page: int
+    pages: int
 
 
 class RevokeSessionsResponse(LenientModel):

@@ -24,6 +24,7 @@ from app.fastapi_deps import get_current_user, get_db, require_admin
 from app.routers.base import create_router
 from app.schemas.auth import MessageResponse
 from app.schemas.iam import (
+    AdminActiveSessionsResponse,
     AdminCreateUserRequest,
     AdminResetPasswordRequest,
     AdminUpdateUserRequest,
@@ -61,10 +62,12 @@ from app.services.auth.iam_service import (
     delete_role,
     get_iam_overview,
     get_user_detail,
+    list_all_active_sessions,
     list_iam_audit_logs,
     list_roles,
     list_user_sessions,
     list_users,
+    revoke_session_by_id,
     revoke_single_user_session,
     revoke_user_sessions,
     serialize_iam_user,
@@ -558,6 +561,39 @@ def iam_delete_role_endpoint(
     except IamError as exc:
         return _handle_iam_error(exc)
     return {"message": "Role deleted successfully"}
+
+
+@router.get("/iam/sessions", response_model=AdminActiveSessionsResponse)
+def iam_list_all_sessions_endpoint(
+    request: Request,
+    search: str = Query(default=""),
+    user_id: int | None = Query(default=None, ge=1),
+    page: int = Query(default=1, ge=1),
+    per_page: int = Query(default=50, ge=1, le=200),
+    _admin: models.User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Any:
+    return list_all_active_sessions(
+        session,
+        search=search,
+        user_id=user_id,
+        current_refresh_jti=_extract_refresh_jti(request),
+        page=page,
+        per_page=per_page,
+    )
+
+
+@router.delete("/iam/sessions/{session_id}", response_model=MessageResponse)
+def iam_revoke_single_session_endpoint(
+    session_id: int,
+    admin: models.User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> Any:
+    try:
+        revoke_session_by_id(session, session_id, actor=admin)
+    except IamError as exc:
+        return _handle_iam_error(exc)
+    return {"message": "Session revoked."}
 
 
 @router.get("/iam/users/{user_id}/sessions", response_model=UserSessionsEnvelope)

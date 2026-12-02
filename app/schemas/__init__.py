@@ -101,6 +101,8 @@ from .crm import (
 )
 from .iam import (
     AdminCreateUserRequest,
+    AdminActiveSessionResponse,
+    AdminActiveSessionsResponse,
     AdminResetPasswordRequest,
     AdminUpdateUserRequest,
     BranchAccessResponse,
@@ -220,6 +222,8 @@ __all__ = [
     "AdditionalInterestsListResponse",
     "AdditionalInterestUpdateRequest",
     "AdminCreateUserRequest",
+    "AdminActiveSessionResponse",
+    "AdminActiveSessionsResponse",
     "AdminResetPasswordRequest",
     "AdminUpdateUserRequest",
     "AgreementConflictCheckRequest",

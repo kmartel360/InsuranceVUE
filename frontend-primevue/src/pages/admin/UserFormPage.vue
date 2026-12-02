@@ -24,7 +24,7 @@ import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
 
 import userManagementApi from "@/services/userManagementApi";
-import iamApi, { type UserSession } from "@/services/iamApi";
+import iamApi, { sessionDeviceIcon, type UserSession } from "@/services/iamApi";
 import { brokeragesApi, branchesApi, userAgreementsApi } from "@/services/organizationsApi";
 import { fmtDateShort, fmtDateTime } from "@/utils/datetime";
 import { usePageTab } from "@/composables/usePageTab";
@@ -1428,10 +1428,39 @@ onMounted(async () => {
                     No active refresh sessions
                   </div>
                 </template>
-                <Column field="jti_prefix" header="Session ID">
+                <Column header="Device &amp; Session">
                   <template #body="{ data }">
-                    <span class="text-xs font-medium tabular-nums text-surface-700">{{
-                      data.jti_prefix
+                    <div class="flex items-start gap-2">
+                      <i
+                        :class="sessionDeviceIcon(data.device_label)"
+                        class="mt-0.5 text-sm text-surface-500"
+                      />
+                      <div>
+                        <div class="text-xs font-semibold text-surface-900">
+                          {{ data.device_label || "Unknown device" }}
+                        </div>
+                        <div class="mt-0.5 text-[11px] tabular-nums text-surface-400">
+                          ID {{ data.jti_prefix }}…
+                        </div>
+                      </div>
+                    </div>
+                  </template>
+                </Column>
+                <Column header="Location &amp; IP">
+                  <template #body="{ data }">
+                    <div class="text-xs text-surface-700">{{ data.location || "—" }}</div>
+                    <div
+                      v-if="data.ip_address"
+                      class="mt-0.5 text-[11px] tabular-nums text-surface-400"
+                    >
+                      {{ data.ip_address }}
+                    </div>
+                  </template>
+                </Column>
+                <Column header="Last Active">
+                  <template #body="{ data }">
+                    <span class="text-xs tabular-nums">{{
+                      fmtDateTime(data.last_seen_at || data.issued_at)
                     }}</span>
                   </template>
                 </Column>

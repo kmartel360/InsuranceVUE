@@ -10,6 +10,8 @@ export type IamOverview = components["schemas"]["IamOverviewResponse"];
 export type IamAuditLogItem = components["schemas"]["IamAuditLogItem"];
 export type IamAuditLogsResponse = components["schemas"]["IamAuditLogsResponse"];
 export type UserSession = components["schemas"]["UserSessionResponse"];
+export type AdminActiveSession = components["schemas"]["AdminActiveSessionResponse"];
+export type AdminActiveSessionsResponse = components["schemas"]["AdminActiveSessionsResponse"];
 export type UsersListResponse = components["schemas"]["UsersListResponse"];
 export type AdminCreateUserPayload = components["schemas"]["AdminCreateUserRequest"];
 export type AdminUpdateUserPayload = components["schemas"]["AdminUpdateUserRequest"];
@@ -37,6 +39,20 @@ export interface IamAuditLogsParams {
   per_page?: number;
   operation?: string;
   operator?: string;
+}
+
+export interface IamSessionsParams {
+  page?: number;
+  per_page?: number;
+  search?: string;
+  user_id?: number;
+}
+
+export function sessionDeviceIcon(deviceLabel: string | null | undefined): string {
+  const lower = (deviceLabel || "").toLowerCase();
+  if (lower.includes("iphone") || lower.includes("android")) return "pi pi-mobile";
+  if (lower.includes("ipad") || lower.includes("tablet")) return "pi pi-tablet";
+  return "pi pi-desktop";
 }
 
 const iamApi = {
@@ -145,6 +161,18 @@ const iamApi = {
     const { data } = await api.post<components["schemas"]["PasswordResetResponse"]>(
       `/users/${userId}/reset-password`,
       { new_password: newPassword },
+    );
+    return data;
+  },
+
+  async getAllSessions(params?: IamSessionsParams): Promise<AdminActiveSessionsResponse> {
+    const { data } = await api.get<AdminActiveSessionsResponse>("/iam/sessions", { params });
+    return data;
+  },
+
+  async revokeSessionById(sessionId: number): Promise<components["schemas"]["MessageResponse"]> {
+    const { data } = await api.delete<components["schemas"]["MessageResponse"]>(
+      `/iam/sessions/${sessionId}`,
     );
     return data;
   },

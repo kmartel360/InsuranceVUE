@@ -3155,6 +3155,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/iam/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Iam List All Sessions Endpoint */
+        get: operations["iam_list_all_sessions_endpoint_api_iam_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/iam/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Iam Revoke Single Session Endpoint */
+        delete: operations["iam_revoke_single_session_endpoint_api_iam_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/iam/users/{user_id}/revoke-sessions": {
         parameters: {
             query?: never;
@@ -5463,6 +5497,64 @@ export interface components {
             /** Data */
             data: components["schemas"]["AdditionalInterestResponse"][];
             pagination: components["schemas"]["AdditionalInterestPagination"];
+        };
+        /** AdminActiveSessionResponse */
+        AdminActiveSessionResponse: {
+            /** Branch Name */
+            branch_name?: string | null;
+            /** Brokerage Name */
+            brokerage_name?: string | null;
+            /** Device Label */
+            device_label?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Id */
+            id: number;
+            /** Ip Address */
+            ip_address?: string | null;
+            /**
+             * Is Admin
+             * @default false
+             */
+            is_admin: boolean;
+            /**
+             * Is Current
+             * @default false
+             */
+            is_current: boolean;
+            /** Issued At */
+            issued_at?: string | null;
+            /** Jti Prefix */
+            jti_prefix: string;
+            /** Last Seen At */
+            last_seen_at?: string | null;
+            /** Location */
+            location?: string | null;
+            /** User Agent */
+            user_agent?: string | null;
+            /** User Email */
+            user_email: string;
+            /** User Id */
+            user_id: number;
+            /** User Level */
+            user_level?: string | null;
+            /** User Name */
+            user_name?: string | null;
+        };
+        /** AdminActiveSessionsResponse */
+        AdminActiveSessionsResponse: {
+            /** Data */
+            data: components["schemas"]["AdminActiveSessionResponse"][];
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Per Page */
+            per_page: number;
+            /** Total */
+            total: number;
+            /** Unique Users */
+            unique_users: number;
         };
         /** AdminCreateUserRequest */
         AdminCreateUserRequest: {
@@ -13447,10 +13539,14 @@ export interface components {
         };
         /** UserSessionResponse */
         UserSessionResponse: {
+            /** Device Label */
+            device_label?: string | null;
             /** Expires At */
             expires_at?: string | null;
             /** Id */
             id: number;
+            /** Ip Address */
+            ip_address?: string | null;
             /**
              * Is Current
              * @default false
@@ -13460,6 +13556,12 @@ export interface components {
             issued_at?: string | null;
             /** Jti Prefix */
             jti_prefix: string;
+            /** Last Seen At */
+            last_seen_at?: string | null;
+            /** Location */
+            location?: string | null;
+            /** User Agent */
+            user_agent?: string | null;
         };
         /** UserSessionsEnvelope */
         UserSessionsEnvelope: {
@@ -20903,6 +21005,71 @@ export interface operations {
             header?: never;
             path: {
                 role_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    iam_list_all_sessions_endpoint_api_iam_sessions_get: {
+        parameters: {
+            query?: {
+                search?: string;
+                user_id?: number | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminActiveSessionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    iam_revoke_single_session_endpoint_api_iam_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
             };
             cookie?: never;
         };

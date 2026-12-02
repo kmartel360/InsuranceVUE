@@ -31,6 +31,7 @@ from app.schemas.oauth import (
     GeminiIntegrationStatusResponse,
 )
 from app.services.auth.auth_service import generate_access_token, generate_refresh_token
+from app.services.auth.session_metadata import SessionMetadata, extract_session_metadata
 from app.services.auth.rate_limit import rate_limit
 from app.services.buffer import buffer_service
 from app.services.gemini import social_generation_service as gemini_service
@@ -175,7 +176,12 @@ def google_oauth_callback(
         )
     elif purpose == "login":
         resp = _handle_google_login(
-            session, code, state, frontend_base, code_verifier=code_verifier
+            session,
+            code,
+            state,
+            frontend_base,
+            code_verifier=code_verifier,
+            metadata=extract_session_metadata(request),
         )
     else:
         resp = _handle_google_connect(
@@ -346,6 +352,7 @@ def _handle_google_login(
     frontend_base: str,
     *,
     code_verifier: str | None = None,
+    metadata: SessionMetadata | None = None,
 ) -> RedirectResponse:
     gauth_log = get_google_auth_logger()
     try:
@@ -389,7 +396,7 @@ def _handle_google_login(
 
     session_jti = str(_uuid.uuid4())
     access_token = generate_access_token(user, session_jti=session_jti)
-    refresh_token = generate_refresh_token(session, user, jti=session_jti)
+    refresh_token = generate_refresh_token(session, user, jti=session_jti, metadata=metadata)
 
     resp = RedirectResponse(
         url=f"{frontend_base}/accounts?google_login=1",

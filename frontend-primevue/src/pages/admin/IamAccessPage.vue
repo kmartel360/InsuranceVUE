@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 
 import Button from "primevue/button";
@@ -23,6 +23,8 @@ import Tabs from "primevue/tabs";
 import Tag from "primevue/tag";
 
 import iamApi, {
+  sessionDeviceIcon,
+  type AdminActiveSession,
   type IamAuditLogItem,
   type IamOverview,
   type IamRole,
@@ -33,12 +35,26 @@ import iamApi, {
 import { branchesApi, brokeragesApi } from "@/services/organizationsApi";
 import { fmtDateTime } from "@/utils/datetime";
 
+const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 
 // ─── Top-level state ──────────────────────────────────────────────────────────
 
-const activeTab = ref("users");
+const VALID_TABS = new Set(["users", "sessions", "roles", "audit"]);
+const resolveTabFromRoute = (): string => {
+  const q = typeof route.query.tab === "string" ? route.query.tab : "";
+  return VALID_TABS.has(q) ? q : "users";
+};
+const activeTab = ref(resolveTabFromRoute());
+watch(
+  () => route.query.tab,
+  (nextTab) => {
+    if (typeof nextTab === "string" && VALID_TABS.has(nextTab)) {
+      activeTab.value = nextTab;
+    }
+  },
+);
 const overview = ref<IamOverview | null>(null);
 const permissions = ref<PermissionDefinition[]>([]);
 const roles = ref<IamRole[]>([]);
@@ -380,8 +396,104 @@ const loadOrgReference = async () => {
   }
 };
 
+// ─── Global Active Sessions Tab state ────────────────────────────────────────
+
+const allSessions = ref<AdminActiveSession[]>([]);
+const loadingAllSessions = ref(false);
+const sessionsSearch = ref("");
+const sessionsPage = ref(1);
+const sessionsPerPage = ref(50);
+const totalActiveSessions = ref(0);
+const uniqueActiveUsers = ref(0);
+const revokingSingleSessionId = ref<number | null>(null);
+const revokingUserSessionsId = ref<number | null>(null);
+
+const loadAllSessions = async () => {
+  loadingAllSessions.value = true;
+  try {
+    const trimmed = sessionsSearch.value.trim();
+    const res = await iamApi.getAllSessions({
+      page: sessionsPage.value,
+      per_page: sessionsPerPage.value,
+      ...(trimmed ? { search: trimmed } : {}),
+    });
+    allSessions.value = res.data;
+    totalActiveSessions.value = res.total;
+    uniqueActiveUsers.value = res.unique_users;
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: extractError(err, "Failed to load active sessions."),
+      life: 4000,
+    });
+  } finally {
+    loadingAllSessions.value = false;
+  }
+};
+
+const revokeAdminSingleSession = async (sessionItem: {
+  id: number;
+  user_email?: string | undefined;
+}) => {
+  revokingSingleSessionId.value = sessionItem.id;
+  try {
+    await iamApi.revokeSessionById(sessionItem.id);
+    toast.add({
+      severity: "success",
+      summary: "Session Revoked",
+      detail: sessionItem.user_email
+        ? `Revoked session for ${sessionItem.user_email}.`
+        : "Session revoked.",
+      life: 3000,
+    });
+    await Promise.all([loadAllSessions(), loadOverview(), loadUsers()]);
+    if (sessionsDialog.value && sessionsTarget.value) {
+      sessionsList.value = await iamApi.getUserSessions(sessionsTarget.value.id);
+    }
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: extractError(err, "Failed to revoke session."),
+      life: 4500,
+    });
+  } finally {
+    revokingSingleSessionId.value = null;
+  }
+};
+
+const revokeAdminAllForUser = async (userId: number, userEmail: string) => {
+  revokingUserSessionsId.value = userId;
+  try {
+    const res = await iamApi.revokeUserSessions(userId);
+    toast.add({
+      severity: "success",
+      summary: "Sessions Revoked",
+      detail: `${res.message} (${userEmail})`,
+      life: 3500,
+    });
+    await Promise.all([loadAllSessions(), loadOverview(), loadUsers()]);
+  } catch (err) {
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: extractError(err, "Failed to revoke user sessions."),
+      life: 4500,
+    });
+  } finally {
+    revokingUserSessionsId.value = null;
+  }
+};
+
 const refreshAll = async () => {
-  await Promise.all([loadOverview(), loadUsers(), loadRolesAndCatalogue(), loadAuditLogs()]);
+  await Promise.all([
+    loadOverview(),
+    loadUsers(),
+    loadAllSessions(),
+    loadRolesAndCatalogue(),
+    loadAuditLogs(),
+  ]);
 };
 
 // ─── User Access actions ──────────────────────────────────────────────────────
@@ -756,14 +868,18 @@ onMounted(async () => {
         </p>
       </div>
 
-      <div class="bg-surface-0 px-4 py-3">
+      <button
+        type="button"
+        class="cursor-pointer border-0 bg-surface-0 px-4 py-3 text-left transition-colors hover:bg-surface-50"
+        @click="activeTab = 'sessions'"
+      >
         <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
           Active Sessions
         </p>
         <p class="m-0 mt-1 text-2xl font-bold tabular-nums tracking-tight text-surface-900">
           {{ overview.active_sessions }}
         </p>
-      </div>
+      </button>
 
       <div class="bg-surface-0 px-4 py-3">
         <p class="m-0 text-[11px] font-semibold uppercase tracking-wider text-surface-500">
@@ -814,6 +930,15 @@ onMounted(async () => {
     <Tabs v-model:value="activeTab">
       <TabList>
         <Tab value="users"> <i class="pi pi-users mr-2" />Users &amp; Access Matrix </Tab>
+        <Tab value="sessions">
+          <i class="pi pi-desktop mr-2" />Active Sessions
+          <Tag
+            v-if="overview"
+            :value="String(overview.active_sessions)"
+            severity="secondary"
+            class="ml-2 text-[11px]"
+          />
+        </Tab>
         <Tab value="roles"> <i class="pi pi-shield mr-2" />Roles &amp; Permissions </Tab>
         <Tab value="audit"> <i class="pi pi-history mr-2" />IAM Audit Trail </Tab>
       </TabList>
@@ -1153,6 +1278,179 @@ onMounted(async () => {
           </div>
         </TabPanel>
 
+        <!-- ── TAB 2: Active Sessions ─────────────────────────────────────── -->
+        <TabPanel value="sessions">
+          <div class="space-y-4 pt-2">
+            <section class="im-panel px-4 py-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-1 flex-wrap items-center gap-3">
+                  <IconField class="w-full max-w-md">
+                    <InputIcon class="pi pi-search" />
+                    <InputText
+                      v-model="sessionsSearch"
+                      placeholder="Search user, email, device, IP, or location..."
+                      size="small"
+                      class="w-full"
+                      @input="
+                        sessionsPage = 1;
+                        loadAllSessions();
+                      "
+                    />
+                  </IconField>
+                  <span class="text-xs text-surface-500">
+                    <strong class="tabular-nums text-surface-800">{{ totalActiveSessions }}</strong>
+                    active session(s) across
+                    <strong class="tabular-nums text-surface-800">{{ uniqueActiveUsers }}</strong>
+                    logged-in user(s)
+                  </span>
+                </div>
+                <Button
+                  label="Refresh"
+                  icon="pi pi-refresh"
+                  severity="secondary"
+                  outlined
+                  size="small"
+                  :loading="loadingAllSessions"
+                  @click="loadAllSessions"
+                />
+              </div>
+            </section>
+
+            <section class="im-panel overflow-hidden">
+              <DataTable
+                :value="allSessions"
+                :loading="loadingAllSessions"
+                size="small"
+                striped-rows
+                class="w-full"
+              >
+                <template #empty>
+                  <div class="py-8 text-center text-sm text-surface-400">
+                    No active sessions match your filter.
+                  </div>
+                </template>
+
+                <Column header="User">
+                  <template #body="{ data }">
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          class="cursor-pointer border-0 bg-transparent p-0 text-left text-xs font-semibold text-surface-900 hover:text-primary hover:underline"
+                          @click="router.push(`/admin/users/${data.user_id}/edit`)"
+                        >
+                          {{ data.user_name || data.user_email }}
+                        </button>
+                        <Tag v-if="data.is_admin" value="Admin" severity="info" />
+                      </div>
+                      <div class="mt-0.5 text-[11px] text-surface-500">
+                        {{ data.user_email }}
+                        <span v-if="data.branch_name || data.brokerage_name" class="text-surface-400">
+                          · {{ [data.brokerage_name, data.branch_name].filter(Boolean).join(" / ") }}
+                        </span>
+                      </div>
+                    </div>
+                  </template>
+                </Column>
+
+                <Column header="Device">
+                  <template #body="{ data }">
+                    <div class="flex items-start gap-2">
+                      <i
+                        :class="sessionDeviceIcon(data.device_label)"
+                        class="mt-0.5 text-sm text-surface-500"
+                      />
+                      <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="text-xs font-medium text-surface-800">
+                            {{ data.device_label || "Unknown device" }}
+                          </span>
+                          <Tag v-if="data.is_current" value="This Device" severity="success" />
+                        </div>
+                        <div class="mt-0.5 text-[11px] tabular-nums text-surface-400">
+                          ID {{ data.jti_prefix }}…
+                        </div>
+                      </div>
+                    </div>
+                  </template>
+                </Column>
+
+                <Column header="Location &amp; IP">
+                  <template #body="{ data }">
+                    <div class="text-xs text-surface-700">{{ data.location || "—" }}</div>
+                    <div
+                      v-if="data.ip_address"
+                      class="mt-0.5 text-[11px] tabular-nums text-surface-400"
+                    >
+                      {{ data.ip_address }}
+                    </div>
+                  </template>
+                </Column>
+
+                <Column header="Last Active">
+                  <template #body="{ data }">
+                    <span class="text-xs tabular-nums text-surface-700">
+                      {{ fmtDateTime(data.last_seen_at || data.issued_at) }}
+                    </span>
+                  </template>
+                </Column>
+
+                <Column header="Signed In / Expires">
+                  <template #body="{ data }">
+                    <div class="text-xs tabular-nums text-surface-700">
+                      {{ data.issued_at ? fmtDateTime(data.issued_at) : "—" }}
+                    </div>
+                    <div class="mt-0.5 text-[11px] tabular-nums text-surface-400">
+                      Exp {{ data.expires_at ? fmtDateTime(data.expires_at) : "—" }}
+                    </div>
+                  </template>
+                </Column>
+
+                <Column header="" class="w-44 text-right">
+                  <template #body="{ data }">
+                    <div class="flex items-center justify-end gap-1">
+                      <Button
+                        v-if="!data.is_current"
+                        label="Revoke"
+                        severity="danger"
+                        text
+                        size="small"
+                        :loading="revokingSingleSessionId === data.id"
+                        @click="revokeAdminSingleSession(data)"
+                      />
+                      <Button
+                        v-if="!data.is_current"
+                        icon="pi pi-sign-out"
+                        severity="danger"
+                        text
+                        size="small"
+                        title="Revoke all sessions for this user"
+                        aria-label="Revoke all sessions for this user"
+                        :loading="revokingUserSessionsId === data.user_id"
+                        @click="revokeAdminAllForUser(data.user_id, data.user_email)"
+                      />
+                    </div>
+                  </template>
+                </Column>
+              </DataTable>
+
+              <Paginator
+                v-if="totalActiveSessions > sessionsPerPage"
+                :rows="sessionsPerPage"
+                :total-records="totalActiveSessions"
+                :first="(sessionsPage - 1) * sessionsPerPage"
+                class="border-t border-surface-200"
+                @page="
+                  (e) => {
+                    sessionsPage = e.page + 1;
+                    loadAllSessions();
+                  }
+                "
+              />
+            </section>
+          </div>
+        </TabPanel>
+
         <!-- ── TAB 3: IAM Audit Trail ──────────────────────────────────────── -->
         <TabPanel value="audit">
           <div class="space-y-4 pt-2">
@@ -1415,7 +1713,7 @@ onMounted(async () => {
     v-model:visible="sessionsDialog"
     modal
     :header="`Active Sessions — ${sessionsTarget?.email ?? ''}`"
-    :style="{ width: '540px', maxWidth: '95vw' }"
+    :style="{ width: '760px', maxWidth: '95vw' }"
   >
     <DataTable :value="sessionsList" :loading="loadingSessions" size="small" class="mb-4 w-full">
       <template #empty>
@@ -1423,23 +1721,59 @@ onMounted(async () => {
           No active refresh sessions for this user.
         </div>
       </template>
-      <Column header="Token ID">
+      <Column header="Device">
         <template #body="{ data }">
-          <span class="text-xs font-medium tabular-nums text-surface-700">{{ data.jti_prefix }}…</span>
+          <div class="flex items-start gap-2">
+            <i
+              :class="sessionDeviceIcon(data.device_label)"
+              class="mt-0.5 text-sm text-surface-500"
+            />
+            <div>
+              <div class="text-xs font-medium text-surface-800">
+                {{ data.device_label || "Unknown device" }}
+              </div>
+              <div class="mt-0.5 text-[11px] tabular-nums text-surface-400">
+                ID {{ data.jti_prefix }}…
+              </div>
+            </div>
+          </div>
         </template>
       </Column>
-      <Column header="Issued">
+      <Column header="Location &amp; IP">
+        <template #body="{ data }">
+          <div class="text-xs text-surface-700">{{ data.location || "—" }}</div>
+          <div v-if="data.ip_address" class="mt-0.5 text-[11px] tabular-nums text-surface-400">
+            {{ data.ip_address }}
+          </div>
+        </template>
+      </Column>
+      <Column header="Last Active">
         <template #body="{ data }">
           <span class="text-xs tabular-nums">{{
-            data.issued_at ? fmtDateTime(data.issued_at) : "—"
+            fmtDateTime(data.last_seen_at || data.issued_at)
           }}</span>
         </template>
       </Column>
-      <Column header="Expires">
+      <Column header="Signed In / Expires">
         <template #body="{ data }">
-          <span class="text-xs tabular-nums">{{
-            data.expires_at ? fmtDateTime(data.expires_at) : "—"
-          }}</span>
+          <div class="text-xs tabular-nums">
+            {{ data.issued_at ? fmtDateTime(data.issued_at) : "—" }}
+          </div>
+          <div class="mt-0.5 text-[11px] tabular-nums text-surface-400">
+            Exp {{ data.expires_at ? fmtDateTime(data.expires_at) : "—" }}
+          </div>
+        </template>
+      </Column>
+      <Column header="" class="w-24 text-right">
+        <template #body="{ data }">
+          <Button
+            label="Revoke"
+            severity="danger"
+            text
+            size="small"
+            :loading="revokingSingleSessionId === data.id"
+            @click="revokeAdminSingleSession({ id: data.id, user_email: sessionsTarget?.email })"
+          />
         </template>
       </Column>
     </DataTable>

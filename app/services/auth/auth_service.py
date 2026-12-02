@@ -35,6 +35,7 @@ from app.services.auth.token_blacklist_cache import (
     mark_jti_revoked_in_cache,
     mark_session_revoked_in_cache,
 )
+from app.services.auth.session_metadata import SessionMetadata
 from app.utils.core.password import check_needs_rehash, hash_password, verify_password
 
 logger = get_logger(__name__)
@@ -141,6 +142,7 @@ def generate_refresh_token(
     *,
     remember_me: bool = True,
     jti: str | None = None,
+    metadata: SessionMetadata | None = None,
 ) -> str:
     now = _utc_now()
     expires_at = now + timedelta(days=REFRESH_TOKEN_EXPIRATION_DAYS)
@@ -154,11 +156,18 @@ def generate_refresh_token(
         "iat": now,
     }
     token = jwt.encode(payload, get_jwt_secret(), algorithm=JWT_ALGORITHM)
+    naive_now = _naive_utc(now)
     record = models.RefreshToken()
     record.jti = jti
     record.user_id = user.id
-    record.issued_at = _naive_utc(now)
+    record.issued_at = naive_now
     record.expires_at = _naive_utc(expires_at)
+    record.last_seen_at = naive_now
+    if metadata is not None:
+        record.ip_address = metadata.ip_address
+        record.user_agent = metadata.user_agent
+        record.device_label = metadata.device_label
+        record.location = metadata.location
     session.add(record)
     session.commit()
     return token
@@ -238,6 +247,7 @@ def authenticate_user(
     email: str,
     password: str,
     remember_me: bool = True,
+    metadata: SessionMetadata | None = None,
 ) -> tuple[models.User, str, str]:
     """Validate credentials and mint an ``(user, access_token, refresh_token)`` tuple."""
     normalized_email = email.strip()
@@ -266,7 +276,13 @@ def authenticate_user(
 
     session_jti = str(uuid.uuid4())
     access_token = generate_access_token(user, session_jti=session_jti)
-    refresh_token = generate_refresh_token(session, user, remember_me=remember_me, jti=session_jti)
+    refresh_token = generate_refresh_token(
+        session,
+        user,
+        remember_me=remember_me,
+        jti=session_jti,
+        metadata=metadata,
+    )
     logger.info("auth.login.succeeded", user_id=user.id, method="password")
     return user, access_token, refresh_token
 
@@ -327,7 +343,12 @@ def logout_session(
     logger.info("auth.logout", user_id=actor_user_id)
 
 
-def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
+def refresh_session(
+    session: Session,
+    *,
+    refresh_token: str,
+    metadata: SessionMetadata | None = None,
+) -> tuple[str, str]:
     """Validate and rotate a refresh token, enforcing replay detection in production."""
     if not refresh_token:
         raise AuthError("Refresh token is required", 401)
@@ -393,7 +414,20 @@ def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
 
     remember_me = bool(payload.get("remember_me", True))
 
+    merged_metadata = SessionMetadata(
+        ip_address=(metadata.ip_address if metadata and metadata.ip_address else db_token.ip_address),
+        user_agent=(metadata.user_agent if metadata and metadata.user_agent else db_token.user_agent),
+        device_label=(metadata.device_label if metadata and metadata.device_label else db_token.device_label),
+        location=(metadata.location if metadata and metadata.location else db_token.location),
+    )
+
     if is_dev:
+        db_token.last_seen_at = _naive_utc(_utc_now())
+        db_token.ip_address = merged_metadata.ip_address
+        db_token.user_agent = merged_metadata.user_agent
+        db_token.device_label = merged_metadata.device_label
+        db_token.location = merged_metadata.location
+        session.commit()
         new_access_token = generate_access_token(user, session_jti=str(jti) if jti else None)
         logger.info("auth.refresh.succeeded", user_id=user.id, rotated=False)
         return new_access_token, refresh_token
@@ -402,7 +436,13 @@ def refresh_session(session: Session, *, refresh_token: str) -> tuple[str, str]:
     mark_session_revoked_in_cache(str(db_token.jti), db_token.expires_at)
     next_jti = str(uuid.uuid4())
     new_access_token = generate_access_token(user, session_jti=next_jti)
-    new_refresh_token = generate_refresh_token(session, user, remember_me=remember_me, jti=next_jti)
+    new_refresh_token = generate_refresh_token(
+        session,
+        user,
+        remember_me=remember_me,
+        jti=next_jti,
+        metadata=merged_metadata,
+    )
     logger.info("auth.refresh.succeeded", user_id=user.id, rotated=True)
     return new_access_token, new_refresh_token
 

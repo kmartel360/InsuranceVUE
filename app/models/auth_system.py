@@ -150,6 +150,11 @@ class RefreshToken(db.Model):
     issued_at = db.Column(db.DateTime, default=utc_now, nullable=False)
     expires_at = db.Column(db.DateTime, nullable=False)
     revoked = db.Column(db.Boolean, default=False, nullable=False, index=True)
+    ip_address = db.Column(db.String(64), nullable=True)
+    user_agent = db.Column(db.String(512), nullable=True)
+    device_label = db.Column(db.String(120), nullable=True)
+    location = db.Column(db.String(160), nullable=True)
+    last_seen_at = db.Column(db.DateTime, nullable=True)
 
     user = db.relationship("User", foreign_keys=[user_id], backref="refresh_tokens")
 
