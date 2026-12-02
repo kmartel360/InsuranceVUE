@@ -28,7 +28,7 @@ def test_social_content_requires_authentication(client):
 def test_asset_upload_and_content_are_private_to_owner(
     client, auth_headers, db, test_user, make_user, app, monkeypatch, tmp_path,
 ):
-    monkeypatch.setattr(app, 'instance_path', str(tmp_path))
+    monkeypatch.setenv('SOCIAL_CONTENT_DIR', str(tmp_path / 'social-content'))
     response = client.post(
         '/api/social-content/assets', headers=auth_headers,
         data={'file': (image_file(), 'roofing-post.png')}, content_type='multipart/form-data',
@@ -72,7 +72,7 @@ def test_asset_upload_rejects_non_image_payload(client, auth_headers):
 def test_draft_lifecycle_and_owner_isolation(
     client, auth_headers, db, test_user, make_user, app, monkeypatch, tmp_path,
 ):
-    monkeypatch.setattr(app, 'instance_path', str(tmp_path))
+    monkeypatch.setenv('SOCIAL_CONTENT_DIR', str(tmp_path / 'social-content'))
     upload = client.post(
         '/api/social-content/assets', headers=auth_headers,
         data={'file': (image_file(), 'attempt-five.png')}, content_type='multipart/form-data',
@@ -113,7 +113,7 @@ def test_draft_lifecycle_and_owner_isolation(
 
 
 def test_draft_cannot_reference_another_users_asset(client, auth_headers, make_user, app, monkeypatch, tmp_path):
-    monkeypatch.setattr(app, 'instance_path', str(tmp_path))
+    monkeypatch.setenv('SOCIAL_CONTENT_DIR', str(tmp_path / 'social-content'))
     upload = client.post(
         '/api/social-content/assets', headers=auth_headers,
         data={'file': (image_file(), 'private.png')}, content_type='multipart/form-data',
@@ -138,7 +138,7 @@ def test_duplicate_or_unknown_platforms_are_rejected(client, auth_headers):
 
 
 def test_deleting_asset_unlinks_draft_and_removes_file(client, auth_headers, app, monkeypatch, tmp_path):
-    monkeypatch.setattr(app, 'instance_path', str(tmp_path))
+    monkeypatch.setenv('SOCIAL_CONTENT_DIR', str(tmp_path / 'social-content'))
     uploaded = client.post(
         '/api/social-content/assets', headers=auth_headers,
         data={'file': (image_file(), 'delete-me.png')}, content_type='multipart/form-data',
@@ -154,7 +154,7 @@ def test_deleting_asset_unlinks_draft_and_removes_file(client, auth_headers, app
 
 
 def test_attempt_five_starter_pack_import_is_idempotent(client, auth_headers, db, test_user, app, monkeypatch, tmp_path):
-    monkeypatch.setattr(app, 'instance_path', str(tmp_path))
+    monkeypatch.setenv('SOCIAL_CONTENT_DIR', str(tmp_path / 'social-content'))
     first = client.post('/api/social-content/assets/import-starter-pack', headers=auth_headers)
     assert first.status_code == 200, first.get_json()
     assert first.get_json()['data'] == {'imported': 12, 'skipped': 0}
@@ -181,7 +181,7 @@ def test_branding_is_private_and_validates_logo_and_colors(client, auth_headers,
 
 
 def test_branding_logo_must_belong_to_current_user(client, auth_headers, make_user, app, monkeypatch, tmp_path):
-    monkeypatch.setattr(app, 'instance_path', str(tmp_path))
+    monkeypatch.setenv('SOCIAL_CONTENT_DIR', str(tmp_path / 'social-content'))
     asset = client.post('/api/social-content/assets', headers=auth_headers, data={
         'file': (image_file(), 'logo.png'),
     }).get_json()['data']
@@ -345,7 +345,7 @@ def test_buffer_connect_send_public_media_and_sync_workflow(
 
     from app.services.buffer import buffer_service
 
-    monkeypatch.setattr(app, 'instance_path', str(tmp_path))
+    monkeypatch.setenv('SOCIAL_CONTENT_DIR', str(tmp_path / 'social-content'))
     monkeypatch.setitem(app.config, 'INTEGRATION_ENCRYPTION_KEY', Fernet.generate_key().decode())
     monkeypatch.setitem(app.config, 'PUBLIC_API_URL', 'https://insurance.kmartel.com')
     monkeypatch.setitem(app.config, 'BUFFER_ALLOW_PUBLISH_NOW', False)
@@ -594,3 +594,39 @@ def test_buffer_connect_send_public_media_and_sync_workflow(
     disc = client.delete('/api/integrations/buffer/disconnect', headers=auth_headers)
     assert disc.status_code == 200
     assert client.get('/api/social-content/buffer/channels', headers=auth_headers).get_json()['data']['connected'] is False
+
+
+def test_social_asset_reads_and_deletes_legacy_instance_fallback(
+    client, auth_headers, db, test_user, app, monkeypatch, tmp_path,
+):
+    """Assets still sitting in legacy instance/social-content/ remain readable and deletable."""
+    docs_social = tmp_path / 'docs' / 'social-content'
+    legacy_instance = tmp_path / 'legacy_instance'
+    monkeypatch.setenv('SOCIAL_CONTENT_DIR', str(docs_social))
+    monkeypatch.setitem(app.config, 'INSTANCE_PATH', str(legacy_instance))
+
+    legacy_dir = legacy_instance / 'social-content' / str(test_user.id)
+    legacy_dir.mkdir(parents=True, exist_ok=True)
+    legacy_file = legacy_dir / 'legacy123.png'
+    legacy_file.write_bytes(image_file().getvalue())
+
+    asset = models.SocialContentAsset()
+    asset.user_id = test_user.id
+    asset.original_filename = 'legacy.png'
+    asset.storage_key = 'legacy123.png'
+    asset.mime_type = 'image/png'
+    asset.size_bytes = legacy_file.stat().st_size
+    asset.width = 32
+    asset.height = 24
+    db.session.add(asset)
+    db.session.commit()
+
+    # Readable via legacy fallback even though docs/social-content/ does not have the file yet
+    content = client.get(f'/api/social-content/assets/{asset.id}/content', headers=auth_headers)
+    assert content.status_code == 200
+    assert content.mimetype == 'image/png'
+
+    # Deleting removes the legacy file too
+    deleted = client.delete(f'/api/social-content/assets/{asset.id}', headers=auth_headers)
+    assert deleted.status_code == 200
+    assert not legacy_file.exists()

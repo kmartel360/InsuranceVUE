@@ -71,16 +71,45 @@ _LETTER_NAMESPACES = {
 def _template_directory():
     root = Path(DocumentService.PROJECT_ROOT).resolve()
     configured = Path(SettingsService.get(
-        "documents.template_storage_path", default="instance/document_templates",
+        "documents.template_storage_path", default="docs/document_templates",
     ))
-    return (root / configured / "policy_rewrite").resolve()
+    return (root / configured).resolve()
 
 
 def _template_path(template):
     root = Path(DocumentService.PROJECT_ROOT).resolve()
-    path = (root / template.file_path).resolve()
-    if not path.is_relative_to(root) and not path.is_relative_to(_template_directory()):
+    raw = str(template.file_path or "").replace("\\", "/")
+    path = (root / raw).resolve()
+    template_dir = _template_directory()
+    if not path.is_relative_to(root) and not path.is_relative_to(template_dir):
         raise PolicyRewriteQuoteError("The stored document template path is invalid.", 409)
+    if path.is_file():
+        return path
+
+    # Seamless zero-downtime fallback while migrating from legacy
+    # instance/document_templates(/policy_rewrite)/ -> docs/document_templates/
+    legacy_prefixes = (
+        "docs/document_templates/policy_rewrite/",
+        "docs/document_templates/",
+        "instance/document_templates/policy_rewrite/",
+        "instance/document_templates/",
+    )
+    rel_tail = None
+    for prefix in legacy_prefixes:
+        if raw.startswith(prefix):
+            rel_tail = raw[len(prefix):]
+            break
+
+    if rel_tail:
+        for candidate_prefix in (
+            "docs/document_templates/",
+            "instance/document_templates/policy_rewrite/",
+            "docs/document_templates/policy_rewrite/",
+            "instance/document_templates/",
+        ):
+            alt = (root / (candidate_prefix + rel_tail)).resolve()
+            if (alt.is_relative_to(root) or alt.is_relative_to(template_dir)) and alt.is_file():
+                return alt
     return path
 
 

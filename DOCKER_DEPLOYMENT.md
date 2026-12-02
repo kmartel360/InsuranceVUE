@@ -99,8 +99,8 @@ On Windows/PowerShell, `build-and-push.ps1` builds and pushes both images. To bu
 
 `docker-compose.yml` mounts:
 
-- `./instance` → `/app/instance` — Document templates, generated documents, sign-offs, social assets, logs
-- `./docs` → `/app/docs` — Client documents (`docs/clientdocuments/`) and certificates
+- `./docs` → `/app/docs` — All business files: client documents (`clientdocuments/`), policy document templates (`document_templates/`), social content assets (`social-content/`), and underwriting manuals (`uw/`)
+- `./instance` → `/app/instance` — Runtime/cache state only: logs (`logs/`), LibreOffice profile (`.libreoffice_home/`), custom fonts (`fonts/`), and rebuildable UW search index (`uw_manual_index.json`)
 - `./instance/fonts` → `/usr/share/fonts/custom` — Custom `.ttf`/`.otf` fonts indexed via `fc-cache` for LibreOffice PDF rendering
 - `postgres_data_pg18` — Active PostgreSQL 18 data volume
 - `postgres_data` — Previous PostgreSQL 15 volume kept as a rollback point (safe to remove manually once no longer needed)
@@ -132,8 +132,8 @@ Store the stack files on your cache pool (avoiding Docker named volumes that blo
 | --- | --- | --- | --- |
 | `db` (`postgres:18`) | `/mnt/appcache/appdata/insurance/insurance_db18` | `/var/lib/postgresql` | **Keep Debian `postgres:18`** — never swap an existing PG data dir between Debian (`glibc`) and Alpine (`musl`) or collations/indexes break. PG 18 stores data under `/var/lib/postgresql/18/docker`. |
 | `redis` (`redis:8`) | `/mnt/appcache/appdata/insurance/insurance_redis` | `/config` and `/data` | Run with `user: "${PUID:-99}:${PGID:-100}"` and `command: ["redis-server", "/config/redis.conf"]`. Keep Redis internal-only (no host port needed once `backend` uses `redis:6379`). |
-| `backend` | `/mnt/appcache/appdata/insurance/insurance_backend` | `/app/instance` | Templates, generated docs, LibreOffice profile (`PUID=99`, `PGID=100`, `UMASK=007`). |
-| `backend` | `/mnt/user/data/insurancedocs` | `/app/docs` | Client PDFs & certificates on the array. |
+| `backend` | `/mnt/appcache/appdata/insurance/insurance_backend` | `/app/instance` | Runtime state only: logs, LibreOffice profile, UW index cache, custom fonts (`PUID=99`, `PGID=100`, `UMASK=007`). |
+| `backend` | `/mnt/user/data/insurancedocs` | `/app/docs` | All business documents: `clientdocuments/`, `document_templates/`, `social-content/`, and `uw/`. |
 | `backend` | `/mnt/appcache/appdata/insurance/insurance_backend/fonts` | `/usr/share/fonts/custom` | Custom `.ttf`/`.otf` fonts for LibreOffice rendering. |
 
 ### Ports (Cloudflare Tunnel + External SQL)

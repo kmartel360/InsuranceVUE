@@ -15,11 +15,10 @@ umask $UMASK
 export HOME=/app/instance/.libreoffice_home
 
 # Create necessary directories with proper permissions
-mkdir -p /app/instance/exported_certificates
-mkdir -p /app/instance/document_templates
-mkdir -p /app/instance/generated_documents
-mkdir -p /app/docs/clientcertificates
 mkdir -p /app/docs/clientdocuments
+mkdir -p /app/docs/document_templates
+mkdir -p /app/docs/social-content
+mkdir -p /app/docs/uw
 mkdir -p $HOME/.cache
 mkdir -p $HOME/.config/libreoffice/4/user
 mkdir -p /app/instance/fonts

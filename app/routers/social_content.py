@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import math
+import os
 import re
 import secrets
 import warnings
@@ -60,6 +61,34 @@ from app.utils.uploads import secure_filename
 logger = structlog.get_logger(__name__)
 
 router = create_router(prefix="/api/social-content", tags=["social-content"])
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _social_content_root() -> Path:
+    """Return the active storage root for social content assets (default: ``docs/social-content``)."""
+    configured = str(
+        get_config("SOCIAL_CONTENT_DIR", "") or os.environ.get("SOCIAL_CONTENT_DIR", "")
+    ).strip()
+    if configured:
+        path = Path(configured)
+        return path if path.is_absolute() else (_REPO_ROOT / path).resolve()
+    return (_REPO_ROOT / "docs" / "social-content").resolve()
+
+
+def _legacy_social_content_root() -> Path:
+    return (get_instance_path() / "social-content").resolve()
+
+
+def _resolve_social_asset_path(user_id: int, storage_key: str) -> Path:
+    """Locate an asset in ``docs/social-content`` with read fallback to legacy ``instance/social-content``."""
+    primary = _social_content_root() / str(user_id) / storage_key
+    if primary.is_file():
+        return primary
+    legacy = _legacy_social_content_root() / str(user_id) / storage_key
+    if legacy.is_file():
+        return legacy
+    return primary
 
 _MAX_ASSET_BYTES = 10 * 1024 * 1024
 _MAX_IMAGE_PIXELS = 40_000_000
@@ -344,9 +373,7 @@ def generate_social_image_route(
     if profile and settings is not None and profile.logo_asset_id:
         logo = _owned_asset(session, profile.logo_asset_id, actor.id)
         if logo is not None:
-            logo_path = (
-                get_instance_path() / "social-content" / str(logo.user_id) / logo.storage_key
-            )
+            logo_path = _resolve_social_asset_path(logo.user_id, logo.storage_key)
             if logo_path.is_file():
                 logo_content = logo_path.read_bytes()
 
@@ -417,7 +444,7 @@ def upload_asset_route(
 
     mime_type, extension, width, height = metadata
     storage_key = f"{uuid4().hex}{extension}"
-    upload_dir = get_instance_path() / "social-content" / str(actor.id)
+    upload_dir = _social_content_root() / str(actor.id)
     destination = upload_dir / storage_key
     try:
         upload_dir.mkdir(parents=True, exist_ok=True)
@@ -471,7 +498,7 @@ def import_starter_pack_route(
     )
     created: list[Any] = []
     destinations: list[Path] = []
-    asset_dir = get_instance_path() / "social-content" / str(actor.id)
+    asset_dir = _social_content_root() / str(actor.id)
     try:
         asset_dir.mkdir(parents=True, exist_ok=True)
         for filename, alt_text in _STARTER_ASSETS:
@@ -539,7 +566,7 @@ def get_asset_content_route(
     asset = _owned_asset(session, asset_id, actor.id)
     if asset is None:
         return _error("Image not found.", 404)
-    path = get_instance_path() / "social-content" / str(asset.user_id) / asset.storage_key
+    path = _resolve_social_asset_path(asset.user_id, asset.storage_key)
     if not path.is_file():
         return _error("Image file is missing.", 404)
     return FileResponse(
@@ -561,7 +588,8 @@ def delete_asset_route(
     asset = _owned_asset(session, asset_id, actor.id)
     if asset is None:
         return _error("Image not found.", 404)
-    path = get_instance_path() / "social-content" / str(asset.user_id) / asset.storage_key
+    primary_path = _social_content_root() / str(asset.user_id) / asset.storage_key
+    legacy_path = _legacy_social_content_root() / str(asset.user_id) / asset.storage_key
     create_audit_log(
         db,
         operation="delete",
@@ -571,7 +599,9 @@ def delete_asset_route(
     )
     session.delete(asset)
     session.commit()
-    path.unlink(missing_ok=True)
+    primary_path.unlink(missing_ok=True)
+    if legacy_path != primary_path:
+        legacy_path.unlink(missing_ok=True)
     logger.info("social_content.asset_deleted", actor_id=actor.id, asset_id=asset_id)
     return {"success": True}
 
@@ -798,7 +828,7 @@ def get_public_media_route(
     ).scalar_one_or_none()
     if asset is None:
         return _error("Image not found.", 404)
-    path = get_instance_path() / "social-content" / str(asset.user_id) / asset.storage_key
+    path = _resolve_social_asset_path(asset.user_id, asset.storage_key)
     if not path.is_file():
         return _error("Image file is missing.", 404)
     return FileResponse(
@@ -980,9 +1010,7 @@ def send_draft_to_buffer_route(
 
     image_url: str | None = None
     if draft.asset is not None:
-        asset_path = (
-            get_instance_path() / "social-content" / str(draft.asset.user_id) / draft.asset.storage_key
-        )
+        asset_path = _resolve_social_asset_path(draft.asset.user_id, draft.asset.storage_key)
         if not asset_path.is_file():
             return _error("The attached image file is missing from storage.", 404)
         if not draft.asset.public_share_token:

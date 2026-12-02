@@ -107,7 +107,7 @@ class Config:
     # File upload configuration — matches DocumentService.MAX_FILE_SIZE (10 MB).
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024
     UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", "instance/uploads")
-    TEMPLATE_FOLDER = os.getenv("TEMPLATE_FOLDER", "instance/document_templates")
+    TEMPLATE_FOLDER = os.getenv("TEMPLATE_FOLDER", "docs/document_templates")
 
     # Email template broker information
     BROKER_NAME = os.getenv("BROKER_NAME", "Your Insurance Broker")
