@@ -65,28 +65,6 @@
               class="w-full"
             />
 
-            <!-- Biometric: sign in when credentials are saved -->
-            <Button
-              v-if="biometricsAvailable && hasSavedCredentials"
-              type="button"
-              label="Sign in with Biometrics"
-              icon="pi pi-fingerprint"
-              severity="secondary"
-              outlined
-              class="w-full"
-              :loading="biometricLoading"
-              @click="handleBiometricLogin"
-            />
-
-            <!-- Biometric: first-time nudge — available but no creds saved yet -->
-            <div
-              v-else-if="biometricsAvailable && !hasSavedCredentials"
-              class="flex items-center gap-2 text-xs text-surface-400 justify-center"
-            >
-              <i class="pi pi-fingerprint" />
-              <span>Sign in with your password once to enable biometric login</span>
-            </div>
-
             <div class="text-center">
               <RouterLink to="/forgot-password" class="text-sm text-primary hover:underline">
                 Forgot your password?
@@ -117,26 +95,14 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { useToast } from "primevue/usetoast";
 import { useAuthStore } from "@/stores/auth";
 import Checkbox from "primevue/checkbox";
 import Divider from "primevue/divider";
 import { googleAuthApi } from "@/services/googleAuthApi";
-import {
-  isNative,
-  isBiometricsAvailable,
-  authenticateWithBiometrics,
-  isBiometricUnlockEnabled,
-  enableBiometricUnlock,
-  disableBiometricUnlock,
-  hapticSuccess,
-  hapticError,
-} from "@/composables/useCapacitor";
 
 const router = useRouter();
 const route = useRoute();
 const auth = useAuthStore();
-const toast = useToast();
 
 const REMEMBER_ME_KEY = "icm_remember_me";
 const REMEMBERED_EMAIL_KEY = "icm_remembered_email";
@@ -180,9 +146,6 @@ const form = reactive({
 });
 const errors = reactive({ email: "", password: "" });
 
-const biometricsAvailable = ref(false);
-const hasSavedCredentials = ref(false);
-const biometricLoading = ref(false);
 const googleLoading = ref(false);
 
 const googleErrorMessages: Record<string, string> = {
@@ -192,15 +155,7 @@ const googleErrorMessages: Record<string, string> = {
   invalid_response: "Invalid response from Google. Please try again.",
 };
 
-onMounted(async () => {
-  // Check biometry availability silently — never auto-prompt, never block the form
-  try {
-    biometricsAvailable.value = await isBiometricsAvailable();
-    hasSavedCredentials.value = isBiometricUnlockEnabled();
-  } catch {
-    // Plugin unavailable or error — biometrics simply stay disabled
-  }
-
+onMounted(() => {
   const googleError = route.query.google_error as string | undefined;
   if (googleError) {
     loginError.value = googleErrorMessages[googleError] ?? `Google sign-in error: ${googleError}`;
@@ -233,25 +188,8 @@ async function handleLogin() {
   try {
     await auth.login(form.email.trim(), form.password, rememberMe.value);
     persistRememberPreference(form.email, rememberMe.value);
-
-    // On native: opt into refresh-token-backed biometric unlock (never stores plaintext password)
-    if (isNative) {
-      const isFirstTime = !isBiometricUnlockEnabled();
-      enableBiometricUnlock();
-      if (biometricsAvailable.value && isFirstTime) {
-        toast.add({
-          severity: "success",
-          summary: "Biometric unlock enabled",
-          detail: "Next time you can unlock your session with fingerprint or face unlock.",
-          life: 4000,
-        });
-      }
-    }
-
-    await hapticSuccess();
     await router.replace(safeRedirect(route.query.redirect));
   } catch (err: any) {
-    await hapticError();
     loginError.value =
       err?.response?.data?.error ?? err?.response?.data?.message ?? "Invalid credentials";
   } finally {
@@ -269,42 +207,6 @@ async function handleGoogleLogin() {
     loginError.value =
       err?.response?.data?.error ?? err?.response?.data?.message ?? "Could not start Google sign-in";
     googleLoading.value = false;
-  }
-}
-
-async function handleBiometricLogin() {
-  biometricLoading.value = true;
-  loginError.value = "";
-  try {
-    const ok = await authenticateWithBiometrics("Unlock InsureManager");
-    if (!ok) {
-      // User cancelled — not an error, just dismiss silently
-      return;
-    }
-    if (!isBiometricUnlockEnabled()) {
-      hasSavedCredentials.value = false;
-      loginError.value = "Please sign in with your password to enable biometric unlock.";
-      return;
-    }
-    await auth.refreshAccessToken();
-    auth._initPromise = null;
-    await auth.init();
-    if (!auth.isAuthenticated) {
-      disableBiometricUnlock();
-      hasSavedCredentials.value = false;
-      loginError.value = "Session expired — please sign in with your password.";
-      return;
-    }
-    await hapticSuccess();
-    await router.replace(safeRedirect(route.query.redirect));
-  } catch (err: any) {
-    await hapticError();
-    disableBiometricUnlock();
-    hasSavedCredentials.value = false;
-    const message = err?.response?.data?.error ?? err?.response?.data?.message;
-    loginError.value = message ?? "Session expired — please sign in with your password.";
-  } finally {
-    biometricLoading.value = false;
   }
 }
 </script>

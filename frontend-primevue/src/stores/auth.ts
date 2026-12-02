@@ -1,11 +1,7 @@
 import { defineStore } from "pinia";
-import { api, storeNativeTokens, clearNativeTokens, getNativeRefreshToken } from "@/services/api";
-import { disableBiometricUnlock } from "@/composables/useCapacitor";
+import { api } from "@/services/api";
 import { useTabStore } from "@/stores/tabs";
 import { loadAppTimezone } from "@/utils/datetime";
-import { Capacitor } from "@capacitor/core";
-
-const IS_NATIVE = Capacitor.isNativePlatform();
 
 interface User {
   id: number;
@@ -123,8 +119,6 @@ export const useAuthStore = defineStore("auth", {
     async login(email: string, password: string, rememberMe = true) {
       const { data } = await api.post("/auth/login", { email, password, remember_me: rememberMe });
       this.user = data.user;
-      // On native: store the tokens from the response body (cookies not reliably sent cross-origin)
-      if (IS_NATIVE) storeNativeTokens(data.access_token, data.refresh_token);
       localStorage.setItem("operator", data.user.email);
       if (data.csrf_token) localStorage.setItem("csrf_token", data.csrf_token);
       void loadAppTimezone(); // fire-and-forget — non-blocking
@@ -142,19 +136,13 @@ export const useAuthStore = defineStore("auth", {
 
     /** Exchange the stored refresh cookie for a new access + refresh cookie pair. */
     async refreshAccessToken(): Promise<void> {
-      // On native: send the stored refresh token in the request body.
-      // On web: the browser sends the httpOnly refresh_token cookie automatically.
-      const body = IS_NATIVE ? { refresh_token: getNativeRefreshToken() } : {};
-      const { data } = await api.post("/auth/refresh", body);
-      if (IS_NATIVE && data.access_token) storeNativeTokens(data.access_token, data.refresh_token);
+      const { data } = await api.post("/auth/refresh", {});
       if (data.csrf_token) localStorage.setItem("csrf_token", data.csrf_token);
     },
 
     clearAuth() {
       this.user = null;
       this._initPromise = null;
-      clearNativeTokens();
-      disableBiometricUnlock();
       try {
         useTabStore().reset(true);
       } catch {

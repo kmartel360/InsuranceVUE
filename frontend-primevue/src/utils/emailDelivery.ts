@@ -1,4 +1,9 @@
-import { isTauri, openFile } from "@/utils/tauri";
+import {
+  canOpenOutlookClassic,
+  isTauri,
+  openExternalUrl,
+  openNativeFile,
+} from "@/utils/platform";
 
 export type PreferredEmailMethod = "outlook_eml" | "outlook_web" | "mailto" | "smtp";
 
@@ -57,16 +62,34 @@ export function setPreferredEmailMethod(method: PreferredEmailMethod): void {
 }
 
 /**
+ * Open the OS default email client with a pre-filled `mailto:` compose URL.
+ * Uses `tauri-plugin-opener` inside the Tauri shell (Windows & Android) and
+ * `window.location.href` in plain browsers.
+ */
+export async function openMailto(to: string, subject: string, body: string): Promise<void> {
+  const url =
+    `mailto:${encodeURIComponent(to)}` +
+    `?subject=${encodeURIComponent(subject)}` +
+    `&body=${encodeURIComponent(body)}`;
+
+  if (isTauri()) {
+    await openExternalUrl(url);
+  } else {
+    window.location.href = url;
+  }
+}
+
+/**
  * Deliver an `.eml` Outlook draft:
- * - In the Tauri desktop app, writes to temp & opens it straight in Outlook (1-click, multi-PDF).
- * - In the browser, triggers a clean `.eml` file download.
+ * - In the Windows desktop shell, writes to temp & opens it straight into Outlook Classic (1-click, multi-PDF).
+ * - In browsers and Android, triggers a clean `.eml` file download.
  */
 export async function deliverEmlBlob(
   filename: string,
   blob: Blob,
 ): Promise<"opened" | "downloaded"> {
-  if (isTauri()) {
-    await openFile(filename, blob);
+  if (canOpenOutlookClassic()) {
+    await openNativeFile(filename, blob);
     return "opened";
   }
 

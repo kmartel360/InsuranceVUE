@@ -19,7 +19,7 @@ logger = get_logger(__name__)
 
 _CORS_PROD = (
     "https://insure.kmartel.com,https://insurance.kmartel.com,"
-    "https://api.kmartel.com,https://localhost,capacitor://localhost"
+    "https://api.kmartel.com"
 )
 _CORS_DEV = "http://localhost:5173,http://localhost:3000,http://localhost:3001,http://localhost:8080"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}

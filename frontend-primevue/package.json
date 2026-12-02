@@ -6,16 +6,6 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vue-tsc -b && vp build",
-    "build:android": "vue-tsc -b && vp build --mode android",
-    "android": "pnpm run build:android && cap sync android && pnpm run android:open",
-    "android:sync": "pnpm run build:android && cap sync android",
-    "android:apk": "pnpm run android:sync && cd android && ./gradlew assembleDebug",
-    "android:apk:debug": "CAP_DEBUG=true pnpm run android:sync && cd android && ./gradlew assembleDebug",
-    "android:release": "pnpm run android:sync && cd android && ./gradlew assembleRelease",
-    "android:bundle": "pnpm run android:sync && cd android && ./gradlew bundleRelease",
-    "android:install": "adb install -r android/app/build/outputs/apk/debug/app-debug.apk",
-    "android:open": "cap open android",
-    "android:doctor": "cap doctor android",
     "preview": "vp preview",
     "type-check": "vue-tsc -b",
     "test": "vp test run",
@@ -32,16 +22,6 @@
     "api:types:check": "../.venv/bin/python ../scripts/export_openapi.py --check && openapi-typescript openapi.json -o src/api/generated/schema.d.ts.tmp && diff -u src/api/generated/schema.d.ts src/api/generated/schema.d.ts.tmp && rm -f src/api/generated/schema.d.ts.tmp"
   },
   "dependencies": {
-    "@aparajita/capacitor-biometric-auth": "^10.0.0",
-    "@capacitor/android": "^8.6.3",
-    "@capacitor/app": "^8.1.2",
-    "@capacitor/core": "^8.6.3",
-    "@capacitor/filesystem": "^8.1.5",
-    "@capacitor/haptics": "^8.0.2",
-    "@capacitor/keyboard": "^8.0.6",
-    "@capacitor/share": "^8.0.3",
-    "@capacitor/splash-screen": "^8.0.2",
-    "@capacitor/status-bar": "^8.0.4",
     "@fullcalendar/vue3": "^7.1.3",
     "@primeuix/themes": "^2.0.3",
     "@vueuse/core": "^15.1.0",
@@ -59,7 +39,6 @@
     "vue3-apexcharts": "^1.11.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.3",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^26.6.5",

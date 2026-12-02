@@ -1,23 +1,30 @@
 [package]
-name = "insurance-client-management"
-version = "1.0.0"
+name = "insuremanager"
+version = "2.0.0"
 edition = "2021"
+description = "Unified Windows and Android Tauri v2 client for InsureManager"
 
 [lib]
-name = "insurance_client_management_lib"
+name = "insuremanager_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 tauri-plugin-store = "2"
-tauri-plugin-updater = "2"
-tauri-plugin-window-state = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-updater = "2"
+tauri-plugin-window-state = "2"
 rfd = "0.15"
 tokio = { version = "1", features = ["time"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-android-fs = "30"

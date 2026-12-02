@@ -411,7 +411,7 @@
             @click="openInOutlookWeb"
           />
           <Button
-            :label="isInTauri && primaryDesktopAttachment ? 'Open in Outlook' : 'Mail App'"
+            :label="hasOutlookClassic && primaryDesktopAttachment ? 'Open in Outlook' : 'Mail App'"
             icon="pi pi-envelope"
             :severity="primaryMethod === 'mailto' ? undefined : 'secondary'"
             :outlined="primaryMethod !== 'mailto'"
@@ -421,8 +421,8 @@
             @click="openInMailApp"
           />
           <Button
-            :label="isInTauri ? 'Open Outlook Draft' : 'Outlook Draft (.eml)'"
-            :icon="isInTauri ? 'pi pi-external-link' : 'pi pi-download'"
+            :label="hasOutlookClassic ? 'Open Outlook Draft' : 'Outlook Draft (.eml)'"
+            :icon="hasOutlookClassic ? 'pi pi-external-link' : 'pi pi-download'"
             :severity="primaryMethod === 'outlook_eml' ? undefined : 'secondary'"
             :outlined="primaryMethod !== 'outlook_eml'"
             size="small"
@@ -474,9 +474,10 @@ import {
   copyFormattedEmail,
   deliverEmlBlob,
   getPreferredEmailMethod,
+  openMailto,
   type PreferredEmailMethod,
 } from "@/utils/emailDelivery";
-import { blobToBase64, isTauri, openEmailCompose, openMailto } from "@/utils/tauri";
+import { blobToBase64, canOpenOutlookClassic, openOutlookCompose } from "@/utils/platform";
 
 export interface RecipientSuggestion {
   label: string;
@@ -537,7 +538,7 @@ try {
 } catch {
   toast = null;
 }
-const isInTauri = isTauri();
+const hasOutlookClassic = canOpenOutlookClassic();
 
 const form = ref({
   to: "",
@@ -1020,14 +1021,14 @@ async function openInOutlookWeb() {
 }
 
 async function openInMailApp() {
-  if (isInTauri && primaryDesktopAttachment.value) {
+  if (hasOutlookClassic && primaryDesktopAttachment.value) {
     desktopBusy.value = true;
     try {
       const response = await api.get(`/documents/${primaryDesktopAttachment.value.id}/download`, {
         responseType: "blob",
       });
       const fileData = await blobToBase64(response.data as Blob);
-      await openEmailCompose({
+      await openOutlookCompose({
         to: form.value.to.trim(),
         subject: form.value.subject.trim(),
         body: form.value.body.trim(),

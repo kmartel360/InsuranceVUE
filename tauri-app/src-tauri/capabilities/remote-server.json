@@ -1,18 +1,26 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "remote-server",
-  "description": "Allows the externally-loaded Flask server UI to invoke custom Tauri commands. The user configures the server URL at setup time so we must permit any HTTP/HTTPS origin.",
+  "description": "Allows the hosted InsureManager web app (and local dev servers) to invoke safe native desktop/Android commands.",
   "windows": ["main"],
+  "local": false,
+  "platforms": ["linux", "macOS", "windows", "android"],
   "remote": {
-    "urls": ["http://*", "https://*"]
+    "urls": [
+      "https://insure.kmartel.com",
+      "https://insurance.kmartel.com",
+      "http://localhost:*",
+      "http://127.0.0.1:*",
+      "http://192.168.*.*:*",
+      "http://10.*.*.*:*"
+    ]
   },
   "permissions": [
     "core:event:default",
+    "allow-get-platform-info",
     "allow-open-email-compose",
     "allow-open-file",
     "allow-download-file",
-    "opener:allow-open-path",
-    "opener:allow-open-url",
-    "allow-save-server-url"
+    "opener:allow-open-url"
   ]
 }

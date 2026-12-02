@@ -19,8 +19,8 @@ import {
   type RewriteAutoQuoteProposalSource,
 } from "@/services/policyRewriteApi";
 import { downloadNative } from "@/utils/native";
-import { deliverEmlBlob } from "@/utils/emailDelivery";
-import { blobToBase64, isTauri, openEmailCompose } from "@/utils/tauri";
+import { deliverEmlBlob, openMailto } from "@/utils/emailDelivery";
+import { blobToBase64, canOpenOutlookClassic, openOutlookCompose } from "@/utils/platform";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -46,7 +46,7 @@ try {
   toast = null;
 }
 
-const isInTauri = isTauri();
+const hasOutlookClassic = canOpenOutlookClassic();
 const loading = ref(false);
 const loadError = ref("");
 const sending = ref(false);
@@ -365,7 +365,7 @@ async function polishWithGemini() {
 
 async function openMailApp() {
   if (sending.value || !form.value.to.trim()) return;
-  if (isInTauri) {
+  if (hasOutlookClassic) {
     sending.value = true;
     try {
       const { blob, filename } = isHome.value
@@ -380,7 +380,7 @@ async function openMailApp() {
             proposalSource(),
           );
       const fileData = await blobToBase64(blob);
-      await openEmailCompose({
+      await openOutlookCompose({
         to: form.value.to.trim(),
         subject: form.value.subject.trim(),
         body: form.value.body.trim(),
@@ -408,10 +408,7 @@ async function openMailApp() {
     return;
   }
 
-  const to = encodeURIComponent(form.value.to.trim());
-  const subject = encodeURIComponent(form.value.subject.trim());
-  const body = encodeURIComponent(form.value.body.trim());
-  window.location.href = `mailto:${to}?subject=${subject}&body=${body}`;
+  await openMailto(form.value.to.trim(), form.value.subject.trim(), form.value.body.trim());
   visible.value = false;
   void logExternalIfChecked("mailto");
 }
@@ -523,7 +520,7 @@ function reset() {
         <span class="text-sm font-semibold text-surface-900 flex-1 truncate">
           {{ form.filename || `${lineLabel} Quote Proposal - Quote ${quoteId}.pdf` }}
         </span>
-        <span v-if="!isInTauri" class="text-xs text-surface-500">
+        <span v-if="!hasOutlookClassic" class="text-xs text-surface-500">
           Embedded automatically in Outlook Draft (.eml) &amp; In-App Send
         </span>
         <Button
@@ -576,8 +573,8 @@ function reset() {
             @click="openOutlookWeb"
           />
           <Button
-            label="Outlook Draft (.eml)"
-            icon="pi pi-download"
+            :label="hasOutlookClassic ? 'Open Outlook Draft' : 'Outlook Draft (.eml)'"
+            :icon="hasOutlookClassic ? 'pi pi-external-link' : 'pi pi-download'"
             severity="secondary"
             outlined
             size="small"
@@ -586,8 +583,8 @@ function reset() {
             @click="downloadOutlookEml"
           />
           <Button
-            :label="isInTauri ? 'Open in Outlook' : 'Open in Mail App'"
-            :icon="isInTauri ? 'pi pi-envelope' : 'pi pi-external-link'"
+            :label="hasOutlookClassic ? 'Open in Outlook' : 'Open in Mail App'"
+            :icon="hasOutlookClassic ? 'pi pi-envelope' : 'pi pi-external-link'"
             :severity="capabilities?.smtp_configured ? 'secondary' : undefined"
             :outlined="Boolean(capabilities?.smtp_configured)"
             size="small"

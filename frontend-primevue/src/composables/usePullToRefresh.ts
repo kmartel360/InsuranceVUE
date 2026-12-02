@@ -1,5 +1,5 @@
 /**
- * usePullToRefresh — touch-based pull-to-refresh for the Capacitor WebView.
+ * usePullToRefresh — touch-based pull-to-refresh for mobile touch browsers.
  *
  * Usage:
  *   AppLayout calls `usePullToRefresh(mainElRef)` once in setup.

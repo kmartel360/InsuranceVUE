@@ -1,0 +1,287 @@
+# Builds the unified Tauri v2 apps for BOTH Windows (.exe/.msi + auto-updater)
+# and Android (.apk for internal sideloading) and publishes them together in one
+# GitHub Release whenever the version in tauri-app/src-tauri/tauri.conf.json is
+# bumped on `main` (or triggered manually via workflow_dispatch).
+#
+# WINDOWS AUTO-UPDATER SIGNING SECRETS (already configured if migrating from v1.x):
+#   TAURI_SIGNING_PRIVATE_KEY
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  (optional)
+#
+# OPTIONAL ANDROID RELEASE SIGNING SECRETS (recommended so updates install in-place):
+#   1. Generate once locally:
+#        keytool -genkey -v -keystore insuremanager-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias insuremanager
+#   2. Base64-encode and add as GitHub secrets:
+#        ANDROID_KEYSTORE_BASE64     (base64 -w 0 insuremanager-release.jks)
+#        ANDROID_KEYSTORE_PASSWORD
+#        ANDROID_KEY_ALIAS           (e.g. insuremanager)
+#        ANDROID_KEY_PASSWORD
+#   If these secrets are not yet set, the workflow builds an installable debug-signed APK instead.
+
+name: App Release (Windows + Android)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tauri-app/**"
+      - ".github/workflows/app-release.yml"
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: "Build artifacts even if the version tag already exists (will not overwrite an existing release unless you delete the tag first)"
+        required: false
+        default: false
+        type: boolean
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.VERSION }}
+      tag: ${{ steps.version.outputs.TAG }}
+      should_build: ${{ steps.tag_check.outputs.SHOULD_BUILD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.3.1
+        with:
+          fetch-depth: 0
+
+      - name: Read version from tauri.conf.json
+        id: version
+        run: |
+          VERSION=$(jq -r '.version' tauri-app/src-tauri/tauri.conf.json)
+          echo "Version: $VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "TAG=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check for existing tag
+        id: tag_check
+        run: |
+          TAG="${{ steps.version.outputs.TAG }}"
+          FORCE="${{ inputs.force_release || 'false' }}"
+          if git tag -l "$TAG" | grep -qx "$TAG"; then
+            if [ "$FORCE" = "true" ]; then
+              echo "Tag $TAG exists, but force_release=true — building artifacts."
+              echo "SHOULD_BUILD=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "Tag $TAG already exists — skipping release build."
+              echo "SHOULD_BUILD=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "Tag $TAG is new — building Windows and Android releases."
+            echo "SHOULD_BUILD=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-windows:
+    needs: check-version
+    if: needs.check-version.outputs.should_build == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.3.1
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tauri-app/src-tauri -> target
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build Windows installers
+        working-directory: tauri-app/src-tauri
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: cargo tauri build
+
+      - name: Generate updater manifest (latest.json)
+        shell: pwsh
+        run: |
+          $version   = "${{ needs.check-version.outputs.version }}"
+          $tag       = "${{ needs.check-version.outputs.tag }}"
+          $repoUrl   = "https://github.com/${{ github.repository }}"
+          $bundleDir = "tauri-app\src-tauri\target\release\bundle"
+          $outDir    = "release-artifacts\windows"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          Get-ChildItem "$bundleDir\nsis" -Include "*.exe","*.exe.sig" -Recurse -ErrorAction SilentlyContinue |
+            Copy-Item -Destination $outDir
+          Get-ChildItem "$bundleDir\msi" -Include "*.msi","*.msi.sig" -Recurse -ErrorAction SilentlyContinue |
+            Copy-Item -Destination $outDir
+
+          $installer = Get-ChildItem $outDir -Filter "*.exe" -ErrorAction SilentlyContinue |
+                       Select-Object -First 1
+          if (-not $installer) {
+            $installer = Get-ChildItem $outDir -Filter "*.msi" -ErrorAction SilentlyContinue |
+                         Select-Object -First 1
+          }
+
+          $sigFile = Get-Item "$($installer.FullName).sig" -ErrorAction SilentlyContinue
+          $signature = if ($sigFile) { (Get-Content $sigFile.FullName -Raw).Trim() } else { "" }
+          $downloadUrl = "$repoUrl/releases/download/$tag/$($installer.Name)"
+
+          $manifest = [ordered]@{
+            version  = $version
+            notes    = "See release page for details: $repoUrl/releases/tag/$tag"
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = [ordered]@{
+              "windows-x86_64" = [ordered]@{
+                signature = $signature
+                url       = $downloadUrl
+              }
+            }
+          }
+
+          $json = $manifest | ConvertTo-Json -Depth 5
+          $json | Set-Content "$outDir\latest.json" -Encoding utf8
+          Write-Host "--- latest.json ---"
+          Write-Host $json
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: release-artifacts/windows/*
+          if-no-files-found: error
+
+  build-android:
+    needs: check-version
+    if: needs.check-version.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.3.1
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android NDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          NDK_DIR=$(ls -d "$SDK_ROOT"/ndk/* 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$NDK_DIR" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018"
+            NDK_DIR="$SDK_ROOT/ndk/27.2.12479018"
+          fi
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "Using ANDROID_HOME=$SDK_ROOT NDK_HOME=$NDK_DIR"
+
+      - name: Setup Rust (Android arm64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tauri-app/src-tauri -> target
+          key: android
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('tauri-app/src-tauri/Cargo.lock') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Initialize Tauri Android project
+        working-directory: tauri-app/src-tauri
+        run: cargo tauri android init --ci
+
+      - name: Build Android APK
+        working-directory: tauri-app/src-tauri
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION: ${{ needs.check-version.outputs.version }}
+        run: |
+          mkdir -p ../../release-artifacts/android
+          OUT_APK="../../release-artifacts/android/InsureManager-v${VERSION}-android-arm64.apk"
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Building release APK and signing with configured Android keystore..."
+            cargo tauri android build --apk --target aarch64
+
+            RAW_APK=$(find gen/android/app/build/outputs/apk -type f -name "*.apk" | head -n 1)
+            echo "Found raw APK: $RAW_APK"
+
+            KEYSTORE_FILE="/tmp/insuremanager-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+            "$BUILD_TOOLS/zipalign" -f -p 4 "$RAW_APK" /tmp/aligned.apk
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks "$KEYSTORE_FILE" \
+              --ks-pass "pass:${ANDROID_KEYSTORE_PASSWORD}" \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --key-pass "pass:${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}" \
+              --out "$OUT_APK" \
+              /tmp/aligned.apk
+            "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
+            rm -f "$KEYSTORE_FILE" /tmp/aligned.apk
+          else
+            echo "::notice::ANDROID_KEYSTORE_BASE64 secret not set — building installable debug-signed APK."
+            cargo tauri android build --apk --debug --target aarch64
+            RAW_APK=$(find gen/android/app/build/outputs/apk -type f -name "*.apk" | head -n 1)
+            echo "Found debug APK: $RAW_APK"
+            cp "$RAW_APK" "$OUT_APK"
+          fi
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: release-artifacts/android/*.apk
+          if-no-files-found: error
+
+  publish-release:
+    needs: [check-version, build-windows, build-android]
+    if: needs.check-version.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: release-files
+
+      - name: Download Android artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: android-release
+          path: release-files
+
+      - name: List release files
+        run: ls -la release-files
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.check-version.outputs.tag }}
+          name: ${{ needs.check-version.outputs.tag }}
+          generate_release_notes: true
+          files: release-files/*

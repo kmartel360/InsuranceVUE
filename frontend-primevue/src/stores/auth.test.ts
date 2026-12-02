@@ -10,15 +10,9 @@ vi.mock("@/services/api", () => ({
     get: (...args: unknown[]) => apiGet(...args),
     post: (...args: unknown[]) => apiPost(...args),
   },
-  storeNativeTokens: vi.fn(),
-  clearNativeTokens: vi.fn(),
-  getNativeRefreshToken: vi.fn(() => ""),
 }));
 vi.mock("@/utils/datetime", () => ({
   loadAppTimezone: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock("@capacitor/core", () => ({
-  Capacitor: { isNativePlatform: () => false },
 }));
 
 describe("useAuthStore.init session restoration", () => {

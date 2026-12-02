@@ -197,7 +197,7 @@ import {
   type EmailTemplate,
 } from "@/services/emailTemplatesApi";
 import { prospectsApi, type XDateRecord } from "@/services/prospectsApi";
-import { openMailto } from "@/utils/tauri";
+import { openMailto } from "@/utils/emailDelivery";
 
 const props = defineProps<{ modelValue: boolean; record: XDateRecord }>();
 const emit = defineEmits<{ "update:modelValue": [val: boolean]; sent: [] }>();

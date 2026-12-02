@@ -6,8 +6,8 @@ Full-stack insurance brokerage operations workspace for managing accounts, house
 
 - **Backend**: Python 3.11+ with **FastAPI** (`app/asgi.py`, `app/routers/`, `app/schemas/` using Pydantic v2) as the ASGI front door mounting legacy **Flask** blueprints (`app/api/`) during incremental modernization (see [docs/modules/backend_modernization_plan.md](docs/modules/backend_modernization_plan.md)).
 - **Database**: **PostgreSQL 18** + SQLAlchemy + Alembic / Flask-Migrate. Domain models live in `app/models/` (re-exported via root `models.py` for backwards compatibility).
-- **Frontend**: **Vue 3** + **PrimeVue 4** + **Tailwind CSS v4** + **TypeScript** + **Pinia** in `frontend-primevue/`, built with **Vite+** (`vp`) and `pnpm`. Includes Capacitor Android support (`frontend-primevue/android/`).
-- **Desktop Shell**: Optional Tauri wrapper in `tauri-app/`.
+- **Frontend**: **Vue 3** + **PrimeVue 4** + **Tailwind CSS v4** + **TypeScript** + **Pinia** in `frontend-primevue/`, built with **Vite+** (`vp`) and `pnpm`.
+- **Desktop & Mobile Clients**: Unified **Tauri v2** shell in `tauri-app/` targeting internal **Windows** (WebView2 + Outlook Classic COM + auto-updater) and **Android** (`.apk` sideload) clients, both loading `https://insure.kmartel.com` directly.
 - **Deployment**: Docker Compose (`docker-compose.yml`) running `backend` (Gunicorn + Uvicorn ASGI workers), `frontend` (Nginx), and `db` (`postgres:18-alpine`).
 
 ## Repository Layout
@@ -22,7 +22,7 @@ app/
   api/               Legacy Flask blueprints (incrementally retiring)
   validation/        Shared Pydantic / domain validation boundary
 frontend-primevue/   Active Vue 3 + PrimeVue 4 + TypeScript frontend
-tauri-app/           Tauri desktop app wrapper
+tauri-app/           Unified Tauri v2 Windows + Android client shell
 migrations/          Alembic migrations and verified schema baselines
 scripts/             Deployment & operational utilities (e.g. run_migrations.py)
 tests/               Pytest suite and test fixtures (tests/fixtures/)

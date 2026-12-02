@@ -1,6 +1,6 @@
-// Desktop entry point — delegates to lib
+// Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    insurance_client_management_lib::run();
+    insuremanager_lib::run()
 }

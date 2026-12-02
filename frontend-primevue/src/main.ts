@@ -16,7 +16,6 @@ import Select from "primevue/select";
 import DatePicker from "primevue/datepicker";
 import ToggleSwitch from "primevue/toggleswitch";
 import { AppTheme } from "@/plugins/theme";
-import { hideSplashScreen, registerAndroidBackButton } from "@/composables/useCapacitor";
 import { useTheme } from "@/composables/useTheme";
 
 import App from "./App.vue";
@@ -85,9 +84,3 @@ app.mount("#app");
 
 // Restore saved theme preference (applies .app-dark to <html> if needed)
 useTheme();
-
-// Wire Android hardware/gesture back button when running inside Capacitor
-void registerAndroidBackButton(router);
-
-// Hide splash screen once app is mounted
-void hideSplashScreen();

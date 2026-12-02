@@ -24,7 +24,10 @@ vi.mock("@/services/prospectsApi", () => ({
 vi.mock("@/services/emailTemplatesApi", () => ({
   emailTemplatesApi: { getAll: mocks.templates },
 }));
-vi.mock("@/utils/tauri", () => ({ openMailto: mocks.mail }));
+vi.mock("@/utils/emailDelivery", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/emailDelivery")>()),
+  openMailto: mocks.mail,
+}));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toast }) }));
 vi.mock("primevue/useconfirm", () => ({ useConfirm: () => ({ require: vi.fn() }) }));
 vi.mock("@/components/accounts/ClientFormDialog.vue", () => ({ default: { template: "<div />" } }));

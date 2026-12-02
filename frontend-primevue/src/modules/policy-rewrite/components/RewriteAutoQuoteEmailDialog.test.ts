@@ -15,16 +15,16 @@ if (typeof globalThis.ResizeObserver === "undefined") {
 
 const mocks = vi.hoisted(() => ({
   downloadNative: vi.fn(),
-  isTauri: vi.fn(() => false),
-  openEmailCompose: vi.fn(),
+  canOpenOutlookClassic: vi.fn(() => false),
+  openOutlookCompose: vi.fn(),
   blobToBase64: vi.fn(),
   toastAdd: vi.fn(),
 }));
 
 vi.mock("@/utils/native", () => ({ downloadNative: mocks.downloadNative }));
-vi.mock("@/utils/tauri", () => ({
-  isTauri: mocks.isTauri,
-  openEmailCompose: mocks.openEmailCompose,
+vi.mock("@/utils/platform", () => ({
+  canOpenOutlookClassic: mocks.canOpenOutlookClassic,
+  openOutlookCompose: mocks.openOutlookCompose,
   blobToBase64: mocks.blobToBase64,
 }));
 vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: mocks.toastAdd }) }));
@@ -36,8 +36,8 @@ afterEach(() => {
   wrapper = null;
   vi.restoreAllMocks();
   mocks.downloadNative.mockReset();
-  mocks.isTauri.mockReset().mockReturnValue(false);
-  mocks.openEmailCompose.mockReset();
+  mocks.canOpenOutlookClassic.mockReset().mockReturnValue(false);
+  mocks.openOutlookCompose.mockReset();
   mocks.blobToBase64.mockReset();
   mocks.toastAdd.mockReset();
 });
@@ -107,8 +107,8 @@ describe("RewriteAutoQuoteEmailDialog", () => {
     expect(mocks.downloadNative).toHaveBeenCalledWith(SAMPLE_DRAFT.filename, blob);
   });
 
-  it("opens Outlook with the generated PDF attached in the Tauri desktop app", async () => {
-    mocks.isTauri.mockReturnValue(true);
+  it("opens Outlook Classic with the generated PDF attached in the desktop app", async () => {
+    mocks.canOpenOutlookClassic.mockReturnValue(true);
     vi.spyOn(policyRewriteApi, "getAutoQuoteProposalEmailDraft").mockResolvedValue(SAMPLE_DRAFT);
     const blob = new Blob(["%PDF-1.4"], { type: "application/pdf" });
     vi.spyOn(policyRewriteApi, "downloadAutoQuoteProposal").mockResolvedValue({
@@ -116,7 +116,7 @@ describe("RewriteAutoQuoteEmailDialog", () => {
       filename: SAMPLE_DRAFT.filename,
     });
     mocks.blobToBase64.mockResolvedValue("JVBERi0xLjQ=");
-    mocks.openEmailCompose.mockResolvedValue(undefined);
+    mocks.openOutlookCompose.mockResolvedValue("C:\\Temp\\quote.pdf");
 
     openDialog("revision:42");
     await flushPromises();
@@ -125,7 +125,7 @@ describe("RewriteAutoQuoteEmailDialog", () => {
     await outlookBtn.trigger("click");
     await flushPromises();
 
-    expect(mocks.openEmailCompose).toHaveBeenCalledWith({
+    expect(mocks.openOutlookCompose).toHaveBeenCalledWith({
       to: SAMPLE_DRAFT.to,
       subject: SAMPLE_DRAFT.subject,
       body: SAMPLE_DRAFT.body,

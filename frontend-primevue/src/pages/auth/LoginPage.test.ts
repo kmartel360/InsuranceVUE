@@ -10,22 +10,11 @@ vi.mock("vue-router", () => ({
   useRoute: () => ({ query: {} }),
   RouterLink: { props: ["to"], template: "<a :href='to'><slot /></a>" },
 }));
-vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: vi.fn() }) }));
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ login: (...args: unknown[]) => authLogin(...args) }),
 }));
 vi.mock("@/services/googleAuthApi", () => ({
   googleAuthApi: { getLoginUrl: vi.fn() },
-}));
-vi.mock("@/composables/useCapacitor", () => ({
-  isNative: false,
-  isBiometricsAvailable: vi.fn().mockResolvedValue(false),
-  authenticateWithBiometrics: vi.fn(),
-  isBiometricUnlockEnabled: vi.fn().mockReturnValue(false),
-  enableBiometricUnlock: vi.fn(),
-  disableBiometricUnlock: vi.fn(),
-  hapticSuccess: vi.fn(),
-  hapticError: vi.fn(),
 }));
 
 const stubs = {
