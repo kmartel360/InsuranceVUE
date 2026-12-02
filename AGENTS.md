@@ -43,3 +43,11 @@ Keep the `main` CI quality gate (`.github/workflows/ci.yml`) green before finish
 
 - Run TypeScript check (`pnpm --dir frontend-primevue run type-check`) and affected Vitest files (`pnpm --dir frontend-primevue exec vp test run <files>`).
 - Run `pnpm --dir frontend-primevue run build` after schema regeneration, routing changes, or cross-module refactors.
+
+## 5. Tauri Desktop & Android Releases (`tauri-app/**`, `.github/workflows/app-release.yml`)
+
+- `.github/workflows/app-release.yml` only builds and publishes a new Windows/Android GitHub Release (and triggers the in-app updater) when the version in `tauri-app/src-tauri/tauri.conf.json` has no matching `v<version>` git tag.
+- Whenever a change requires shipping an updated Windows or Android build, bump the version consistently across:
+  - `tauri-app/src-tauri/tauri.conf.json` (`"version"`)
+  - `tauri-app/src-tauri/Cargo.toml` (`version`)
+  - `tauri-app/src-tauri/Cargo.lock` (the `insuremanager` package entry)

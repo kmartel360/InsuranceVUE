@@ -223,6 +223,55 @@ jobs:
           fi
           grep -n "REQUEST_INSTALL_PACKAGES" "$MANIFEST"
 
+      - name: Apply Android system-bar safe-area insets in MainActivity
+        working-directory: tauri-app/src-tauri
+        run: |
+          MAIN_ACT=$(find gen/android/app/src/main/java -name "MainActivity.kt" | head -n 1)
+          if [ -z "$MAIN_ACT" ]; then
+            echo "::error::MainActivity.kt not found under gen/android/app/src/main/java"
+            exit 1
+          fi
+          PKG_LINE=$(grep -m1 '^package ' "$MAIN_ACT")
+          cat <<EOF > "$MAIN_ACT"
+          $PKG_LINE
+
+          import android.graphics.Color
+          import android.os.Bundle
+          import android.view.View
+          import androidx.core.view.ViewCompat
+          import androidx.core.view.WindowCompat
+          import androidx.core.view.WindowInsetsCompat
+          import androidx.core.view.WindowInsetsControllerCompat
+
+          class MainActivity : TauriActivity() {
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+
+              WindowCompat.setDecorFitsSystemWindows(window, false)
+
+              val contentView = findViewById<View>(android.R.id.content)
+              contentView.setBackgroundColor(Color.parseColor("#1b2430"))
+
+              val insetsController = WindowInsetsControllerCompat(window, window.decorView)
+              insetsController.isAppearanceLightStatusBars = false
+              insetsController.isAppearanceLightNavigationBars = false
+
+              ViewCompat.setOnApplyWindowInsetsListener(contentView) { view, windowInsets ->
+                val bars = windowInsets.getInsets(
+                  WindowInsetsCompat.Type.systemBars()
+                    or WindowInsetsCompat.Type.displayCutout()
+                    or WindowInsetsCompat.Type.ime()
+                )
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                WindowInsetsCompat.CONSUMED
+              }
+              ViewCompat.requestApplyInsets(contentView)
+            }
+          }
+          EOF
+          echo "--- Patched $MAIN_ACT ---"
+          cat "$MAIN_ACT"
+
       - name: Build Android APK & update manifest
         working-directory: tauri-app/src-tauri
         env:

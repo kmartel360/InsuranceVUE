@@ -1,7 +1,7 @@
 <template>
   <aside
     :class="[
-      'flex flex-col bg-navy-900 border-r border-white/10 transition-all duration-200',
+      'flex flex-col bg-navy-900 border-r border-white/10 transition-all duration-200 pt-[env(safe-area-inset-top)]',
       // Mobile: fixed overlay controlled by transform and shadow
       'fixed inset-y-0 left-0 z-50 w-[248px]',
       mobileOpen ? 'translate-x-0 shadow-[0_4px_20px_rgba(0,0,0,0.28)]' : '-translate-x-full',
