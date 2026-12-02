@@ -315,6 +315,8 @@ def test_session_metadata_capture_and_admin_active_sessions_endpoint(
     assert rows[0]["ip_address"] == "198.51.100.42"
     assert rows[0]["location"] == "Moncton, NB, CA"
     assert rows[0]["last_seen_at"] is not None
+    assert rows[0]["last_seen_at"].endswith("Z")
+    assert rows[0]["issued_at"].endswith("Z")
     assert rows[0]["is_current"] is True
     staff_session_id = rows[0]["id"]
 

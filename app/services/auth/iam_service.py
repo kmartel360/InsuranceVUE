@@ -57,7 +57,11 @@ def _naive_utc_now() -> datetime:
 def _iso_date(value: Any) -> str | None:
     if value is None:
         return None
-    if isinstance(value, (datetime, date)):
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            return value.replace(tzinfo=UTC).isoformat().replace("+00:00", "Z")
+        return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+    if isinstance(value, date):
         return value.isoformat()
     return str(value)
 

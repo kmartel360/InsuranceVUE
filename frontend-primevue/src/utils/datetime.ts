@@ -32,6 +32,22 @@ export async function loadAppTimezone(): Promise<void> {
 }
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const HAS_TZ_RE = /(?:[zZ]|[+-]\d{2}:?\d{2})$/;
+const NAIVE_DATETIME_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
+
+/**
+ * Parse a backend ISO timestamp as a UTC instant.
+ *
+ * Legacy/SQLAlchemy naive UTC strings (e.g. "2026-12-02T20:15:00" without "Z")
+ * would otherwise be interpreted as browser-local time by `new Date()`.
+ */
+function parseUtcInstant(val: string): Date {
+  const trimmed = val.trim();
+  if (NAIVE_DATETIME_RE.test(trimmed) && !HAS_TZ_RE.test(trimmed)) {
+    return new Date(`${trimmed.replace(" ", "T")}Z`);
+  }
+  return new Date(trimmed);
+}
 
 /** Format a date-only or date-time ISO string as e.g. "Oct 16, 2026". */
 export function fmtDate(val: string | null | undefined): string {
@@ -42,7 +58,7 @@ export function fmtDate(val: string | null | undefined): string {
     if (isNaN(d.getTime())) return "—";
     return d.toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
   }
-  const d = new Date(val);
+  const d = parseUtcInstant(val);
   if (isNaN(d.getTime())) return "—";
   return d.toLocaleDateString("en-CA", {
     timeZone: appTimezone,
@@ -55,7 +71,7 @@ export function fmtDate(val: string | null | undefined): string {
 /** Format a date-time ISO string (a real UTC instant) as e.g. "Oct 16, 2026, 2:30 p.m." in the app timezone. */
 export function fmtDateTime(val: string | null | undefined): string {
   if (!val) return "—";
-  const d = new Date(val);
+  const d = parseUtcInstant(val);
   if (isNaN(d.getTime())) return "—";
   return d.toLocaleString("en-CA", {
     timeZone: appTimezone,
@@ -72,7 +88,7 @@ export function fmtDateShort(val: string | null | undefined): string {
     if (isNaN(d.getTime())) return "—";
     return d.toLocaleDateString("en-CA");
   }
-  const d = new Date(val);
+  const d = parseUtcInstant(val);
   if (isNaN(d.getTime())) return "—";
   return d.toLocaleDateString("en-CA", { timeZone: appTimezone });
 }
