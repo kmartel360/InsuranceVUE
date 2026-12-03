@@ -51,6 +51,15 @@ function inferRequiredPermission(key: string): string | undefined {
   if (key === "/social-content") return "marketing.manage";
   if (key === "/rewrite-earnings" || key.startsWith("/rewrite-earnings/")) return "commissions.read";
   if (key === "/budget") return "finance.personal";
+  if (
+    key === "/admin/policy-rewrite/document-templates" ||
+    key.startsWith("/admin/policy-rewrite/document-templates/") ||
+    key === "/admin/document-categories" ||
+    key === "/admin/document-templates" ||
+    key.startsWith("/admin/document-templates/")
+  ) {
+    return "templates.manage";
+  }
   return undefined;
 }
 
@@ -92,7 +101,7 @@ function loadPersistedState(): { tabs: AppTab[]; activeKey: string } {
         ...(typeof item.icon === "string" ? { icon: item.icon } : {}),
         closable: item.closable !== false,
         instanceId: nextInstanceId(),
-        requiresAdmin: Boolean(item.requiresAdmin || key.startsWith("/admin")),
+        requiresAdmin: Boolean(item.requiresAdmin || (key.startsWith("/admin") && !restoredPermission)),
         ...(restoredPermission ? { requiredPermission: restoredPermission } : {}),
       });
       if (restored.length >= MAX_TABS) break;
@@ -263,7 +272,7 @@ export const useTabStore = defineStore("tabs", () => {
       title: String(route.meta?.title ?? "Page"),
       icon: String(route.meta?.icon ?? "pi-file"),
       closable: true,
-      requiresAdmin: Boolean(route.meta?.requiresAdmin || key.startsWith("/admin")),
+      requiresAdmin: Boolean(route.meta?.requiresAdmin || (key.startsWith("/admin") && !requiredPermission)),
       ...(requiredPermission ? { requiredPermission } : {}),
     };
 

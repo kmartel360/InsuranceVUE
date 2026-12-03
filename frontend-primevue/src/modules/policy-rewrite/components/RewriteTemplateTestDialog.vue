@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
+import { computed, onUnmounted, ref, shallowRef, useId, watch } from "vue";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
@@ -47,6 +47,7 @@ const emit = defineEmits<{
   "update:modelValue": [visible: boolean];
 }>();
 
+const idPrefix = useId();
 const search = ref("");
 const sources = ref<RewriteTemplateTestSource[]>([]);
 const sourcesLoading = ref(false);
@@ -157,15 +158,23 @@ async function loadSources() {
   }
 }
 
+let renderToken = 0;
+
 watch(
-  () => props.modelValue,
-  (visible) => {
+  () => [props.modelValue, props.templateId] as const,
+  ([visible]) => {
+    renderToken += 1;
     if (!visible) {
       clearPreview();
       drafts.value = {};
+      search.value = "";
+      selectedQuoteId.value = null;
+      sources.value = [];
       renderError.value = "";
       return;
     }
+    search.value = "";
+    selectedQuoteId.value = null;
     drafts.value = initialInputDrafts(props.inputFields);
     renderError.value = "";
     clearPreview();
@@ -252,6 +261,7 @@ async function parseBlobError(cause: unknown, fallback: string): Promise<string>
 async function generatePreview() {
   const src = selectedSource.value;
   if (!canGenerate.value || !src) return;
+  const token = ++renderToken;
   rendering.value = true;
   renderError.value = "";
   clearPreview();
@@ -279,14 +289,16 @@ async function generatePreview() {
       input_fields: props.inputFields,
       blank_fields: props.blankFields,
     });
+    if (token !== renderToken) return;
     previewBlob.value = new Blob([blob], { type: "application/pdf" });
   } catch (cause) {
+    if (token !== renderToken) return;
     renderError.value = await parseBlobError(
       cause,
       "The test preview could not be generated. Check your field mappings and try again.",
     );
   } finally {
-    rendering.value = false;
+    if (token === renderToken) rendering.value = false;
   }
 }
 
@@ -300,7 +312,11 @@ function close(visible: boolean) {
   if (!rendering.value) emit("update:modelValue", visible);
 }
 
-onUnmounted(clearPreview);
+onUnmounted(() => {
+  renderToken += 1;
+  drafts.value = {};
+  clearPreview();
+});
 </script>
 
 <template>
@@ -330,14 +346,14 @@ onUnmounted(clearPreview);
 
         <div class="space-y-2">
           <label
-            for="test-policy-search"
+            :for="`${idPrefix}-policy-search`"
             class="block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
           >
             Find a compatible policy or quote
           </label>
           <div class="flex gap-1.5">
             <InputText
-              id="test-policy-search"
+              :id="`${idPrefix}-policy-search`"
               v-model="search"
               placeholder="Search client name, code, or policy #..."
               size="small"
@@ -372,6 +388,7 @@ onUnmounted(clearPreview);
             :options="sourceOptions"
             option-label="label"
             option-value="value"
+            aria-label="Sample policy or quote"
             placeholder="Choose a sample policy..."
             size="small"
             class="w-full"
@@ -381,14 +398,14 @@ onUnmounted(clearPreview);
 
         <div v-if="snapshotOptions.length > 1" class="space-y-1">
           <label
-            for="test-snapshot-choice"
+            :for="`${idPrefix}-snapshot-choice`"
             class="block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
           >
             Source snapshot
           </label>
           <Select
             v-model="snapshotChoice"
-            input-id="test-snapshot-choice"
+            :input-id="`${idPrefix}-snapshot-choice`"
             :options="snapshotOptions"
             option-label="label"
             option-value="value"
@@ -400,14 +417,14 @@ onUnmounted(clearPreview);
 
         <div v-if="selectionType !== 'policy' && selectedSource" class="space-y-1">
           <label
-            for="test-asset-choice"
+            :for="`${idPrefix}-asset-choice`"
             class="block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
           >
             {{ selectionType === "vehicle" ? "Vehicle" : "Location" }}
           </label>
           <Select
             v-model="selectionKey"
-            input-id="test-asset-choice"
+            :input-id="`${idPrefix}-asset-choice`"
             :options="assets"
             option-label="label"
             option-value="key"
@@ -438,7 +455,7 @@ onUnmounted(clearPreview);
             :fields="inputFields"
             :model-value="drafts"
             :disabled="rendering"
-            id-prefix="template-test-input"
+            :id-prefix="`${idPrefix}-input`"
             @answer="(key, value) => (drafts[key] = value)"
           />
           <p v-if="missingInputs.length > 0" class="m-0 text-xs text-surface-500">

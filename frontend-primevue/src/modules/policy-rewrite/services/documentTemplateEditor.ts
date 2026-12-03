@@ -124,9 +124,7 @@ export function scopeOptions(
     { label: "Shared", items: [{ label: "Shared / all sources", value: "all" }] },
     {
       label: "Prebuilt sources",
-      items: REWRITE_DOCUMENT_CONTRACT_TYPES.filter(
-        (type) => !["form", "template"].includes(type.value),
-      ).map((type) => ({
+      items: REWRITE_DOCUMENT_CONTRACT_TYPES.filter((type) => type.value !== "form").map((type) => ({
         label: type.label,
         value: `type:${type.value}`,
       })),
@@ -415,7 +413,6 @@ const CONTEXT_NAMESPACES = new Set([
   "addresses",
   "company",
   "line",
-  "commission_basis",
   "selected_vehicle",
   "selected_location",
   "contract",
@@ -503,6 +500,7 @@ export function rowStatus(row: MappingRow, allowed: ReadonlySet<string>): RowSta
   if (row.unused) return "unused";
   if (row.source === null) return row.pendingData ? "incomplete" : "unmapped";
   if (!allowed.has(row.source)) return "unavailable";
+  if (row.rules?.when_value && !row.rules?.when) return "incomplete";
   if (row.rules?.when && !allowed.has(parseMappedPath(row.rules.when).source)) return "unavailable";
   return buildMappedPath(row.source, row.items) === null ? "incomplete" : "ok";
 }

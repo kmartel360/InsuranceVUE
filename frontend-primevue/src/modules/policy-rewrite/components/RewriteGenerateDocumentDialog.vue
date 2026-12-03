@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onUnmounted, ref, useId, watch } from "vue";
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import Dialog from "primevue/dialog";
@@ -50,6 +50,7 @@ const emit = defineEmits<{
   generated: [document: RewriteGeneratedDocument];
 }>();
 
+const idPrefix = useId();
 const templates = ref<RewriteDocumentTemplate[]>([]);
 const sources = ref<DocumentSource[]>([]);
 const cancellationsUnavailable = ref(false);
@@ -233,6 +234,7 @@ function clearDrafts() {
   overflow.value = null;
   overflowConfirmed.value = false;
 }
+onUnmounted(clearDrafts);
 function close(visible: boolean) {
   if (!submitting.value && !opening.value) emit("update:modelValue", visible);
 }
@@ -343,7 +345,7 @@ async function generate() {
       <template v-else>
         <div>
           <label
-            for="rewrite-doc-template"
+            :for="`${idPrefix}-template`"
             class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
             >Document</label
           >
@@ -354,7 +356,7 @@ async function generate() {
             option-group-children="items"
             option-label="label"
             option-value="value"
-            input-id="rewrite-doc-template"
+            :input-id="`${idPrefix}-template`"
             placeholder="Choose a document"
             fluid
             :disabled="submitting"
@@ -380,7 +382,7 @@ async function generate() {
           </Message>
           <div v-else>
             <label
-              for="rewrite-doc-source"
+              :for="`${idPrefix}-source`"
               class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
               >Based on</label
             >
@@ -389,7 +391,7 @@ async function generate() {
               :options="eligibleSources"
               option-label="label"
               option-value="key"
-              input-id="rewrite-doc-source"
+              :input-id="`${idPrefix}-source`"
               fluid
               :disabled="submitting"
               @update:model-value="sourceKey = $event"
@@ -403,14 +405,14 @@ async function generate() {
 
           <div v-if="selectionType !== 'policy' && selectedSource">
             <label
-              for="rewrite-doc-asset"
+              :for="`${idPrefix}-asset`"
               class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
             >
               {{ selectionType === "vehicle" ? "Vehicle" : "Location" }}
             </label>
             <Select
               v-model="selectionKey"
-              input-id="rewrite-doc-asset"
+              :input-id="`${idPrefix}-asset`"
               :aria-label="selectionType === 'vehicle' ? 'Vehicle' : 'Location'"
               :options="assets"
               option-label="label"
@@ -445,7 +447,7 @@ async function generate() {
               :model-value="drafts"
               :fields="fields"
               :disabled="submitting"
-              id-prefix="rewrite-doc-input"
+              :id-prefix="`${idPrefix}-input`"
               @answer="(key, value) => (drafts[key] = value)"
             />
             <p class="m-0 text-sm text-surface-500">

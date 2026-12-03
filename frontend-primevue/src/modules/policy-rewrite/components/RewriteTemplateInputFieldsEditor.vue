@@ -32,6 +32,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   "update:modelValue": [fields: RewriteDocumentInputField[]];
+  renameKey: [oldKey: string, newKey: string];
 }>();
 
 const listId = useId();
@@ -113,12 +114,31 @@ function replace(index: number, field: RewriteDocumentInputField) {
   );
 }
 
+function renameFieldKey(index: number, nextKey: string) {
+  const current = props.modelValue[index];
+  if (!current || current.key === nextKey) return;
+  const oldId = fieldStableId(current, index);
+  const newId = nextKey ? `key:${nextKey}` : `idx:${index}`;
+  if (props.collapsible && expandedIds.value.has(oldId)) {
+    const nextExpanded = new Set(expandedIds.value);
+    nextExpanded.delete(oldId);
+    nextExpanded.add(newId);
+    expandedIds.value = nextExpanded;
+  }
+  const oldKey = current.key;
+  replace(index, { ...current, key: nextKey });
+  if (oldKey && nextKey) {
+    emit("renameKey", oldKey, nextKey);
+  }
+}
+
 function add(presetType: RewriteDocumentInputType = "text", targetSection?: string) {
   if (atLimit.value) return;
   const base = withInputType(newInputField(), presetType);
   const normalizedSection = normalizeSectionName(targetSection);
   if (normalizedSection) base.section = normalizedSection;
 
+  const existingSet = new Set(props.modelValue);
   const appended = [...props.modelValue, base];
   const newIndex = appended.length - 1;
   const ordered = normalizedSection
@@ -130,7 +150,7 @@ function add(presetType: RewriteDocumentInputType = "text", targetSection?: stri
   }
   emit("update:modelValue", ordered);
   if (props.collapsible) {
-    const finalIndex = ordered.indexOf(base);
+    const finalIndex = ordered.findIndex((item) => item === base || !existingSet.has(item));
     expandedIds.value = new Set([
       ...expandedIds.value,
       fieldStableId(base, finalIndex >= 0 ? finalIndex : newIndex),
@@ -679,6 +699,7 @@ const isTopSlotActive = (slotIndex: number) =>
               :simple="simple"
               :id-prefix="idPrefix"
               @replace="replace(block.index, $event)"
+              @rename-key="renameFieldKey(block.index, $event)"
               @suggest-key="suggestKey(block.index)"
               @section-draft-change="setSectionDraft(block.field, block.index, $event)"
               @commit-section="commitSectionDraft(block.field, block.index)"
@@ -1010,6 +1031,7 @@ const isTopSlotActive = (slotIndex: number) =>
                 :simple="simple"
                 :id-prefix="idPrefix"
                 @replace="replace(index, $event)"
+                @rename-key="renameFieldKey(index, $event)"
                 @suggest-key="suggestKey(index)"
                 @section-draft-change="setSectionDraft(field, index, $event)"
                 @commit-section="commitSectionDraft(field, index)"

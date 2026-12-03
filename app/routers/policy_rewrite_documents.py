@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 import models
 from app.extensions import db
-from app.fastapi_deps import get_db, require_admin, require_permission
+from app.fastapi_deps import get_current_user, get_db, require_permission
 from app.observability import error_location, get_logger
 from app.routers.base import create_router
 from app.schemas.policy_rewrite_documents import (
@@ -62,8 +62,9 @@ from app.schemas.policy_rewrite_documents import (
     RewriteTemplateTestSourcesEnvelope,
     RewriteTemplateTestSourcesQuery,
 )
+from app.services.auth.permissions import user_has_permission
 from app.services.auth.rate_limit import rate_limit
-from app.services.auth.rbac import account_in_scope, user_is_admin
+from app.services.auth.rbac import account_in_scope
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_documents import certificate_service, service
 from app.services.policy.rewrite_documents.auto_binder import generate_auto_binder
@@ -88,6 +89,7 @@ from app.services.policy.rewrite_documents.policy_change_letter import (
     generate_policy_change_letter,
 )
 from app.utils.core.audit import create_audit_log
+from app.utils.core.settings_service import app_now
 from app.utils.documents.document_ops import (
     collect_tracked_client_paths,
     import_untracked_files,
@@ -119,9 +121,16 @@ def _error_response(
     return JSONResponse(status_code=status_code, content=content)
 
 
+def _safe_header_filename(filename: str, fallback: str = "document.pdf") -> str:
+    cleaned = "".join(
+        ch for ch in str(filename or "") if ch >= " " and ch not in ('"', "\\", "\r", "\n", "\x7f")
+    ).strip()
+    return cleaned or fallback
+
+
 def _pdf_response(pdf_stream: Any, filename: str, *, inline: bool = False) -> Response:
     disposition = "inline" if inline else "attachment"
-    safe_name = filename.replace('"', "")
+    safe_name = _safe_header_filename(filename)
     return Response(
         content=pdf_stream.getvalue(),
         media_type="application/pdf",
@@ -398,11 +407,14 @@ def home_quote_proposal_email_draft_route(
 )
 def list_document_templates_route(
     query: Annotated[RewriteDocumentTemplateQuery, Query()],
-    user: models.User = Depends(require_permission("documents.read")),
+    user: models.User = Depends(get_current_user),
     _session: Session = Depends(get_db),
 ) -> Any:
-    if query.include_inactive and not user_is_admin(user):
-        return _error_response("Admin access required.", 403, label="Forbidden")
+    can_manage = user_has_permission(user, "templates.manage")
+    if not (can_manage or user_has_permission(user, "documents.read")):
+        return _error_response("Permission required.", 403, label="Forbidden")
+    if query.include_inactive and not can_manage:
+        return _error_response("Template management permission required.", 403, label="Forbidden")
     try:
         templates = service.list_templates(
             purpose=query.purpose,
@@ -426,11 +438,14 @@ def list_document_templates_route(
 )
 def get_document_template_route(
     template_id: int,
-    user: models.User = Depends(require_permission("documents.read")),
+    user: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> Any:
+    can_manage = user_has_permission(user, "templates.manage")
+    if not (can_manage or user_has_permission(user, "documents.read")):
+        return _error_response("Permission required.", 403, label="Forbidden")
     template = session.get(models.PolicyRewriteDocumentTemplate, template_id)
-    if template is None or (not template.is_active and not user_is_admin(user)):
+    if template is None or (not template.is_active and not can_manage):
         return _error_response("Document template not found.", 404)
     try:
         data = service._serialize_template(template)
@@ -448,7 +463,7 @@ def get_document_template_route(
 @router.get("/policy-rewrite/document-templates/{template_id}/file")
 def download_document_template_route(
     template_id: int,
-    _actor: models.User = Depends(require_admin),
+    _actor: models.User = Depends(require_permission("templates.manage")),
     session: Session = Depends(get_db),
 ) -> Response:
     template = session.get(models.PolicyRewriteDocumentTemplate, template_id)
@@ -460,7 +475,7 @@ def download_document_template_route(
         return _error_response(str(error), error.status_code)
     if not path.is_file():
         return _error_response("The template file is missing.", 404)
-    filename = str(template.original_filename).replace('"', "")
+    filename = _safe_header_filename(str(template.original_filename), fallback="template")
     disposition_name = (
         filename
         if all(ch.isalnum() or ch in "._-" for ch in filename)
@@ -483,7 +498,7 @@ def download_document_template_route(
 def upload_document_template_route(
     file: UploadFile | None = File(default=None),
     metadata: str | None = Form(default=None),
-    actor: models.User = Depends(require_admin),
+    actor: models.User = Depends(require_permission("templates.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
     if file is None:
@@ -508,7 +523,7 @@ def upload_document_template_route(
         item.model_dump(exclude_unset=True) for item in validated.input_fields
     ]
     loaded["field_mappings"] = {
-        k: (v.model_dump(exclude_unset=True) if not isinstance(v, str) else v)
+        k: (v.model_dump(exclude_unset=True, exclude_none=True) if not isinstance(v, str) else v)
         for k, v in validated.field_mappings.items()
     }
 
@@ -545,7 +560,7 @@ def upload_document_template_route(
 def update_document_template_route(
     template_id: int,
     payload: RewriteDocumentTemplateUpdateRequest,
-    actor: models.User = Depends(require_admin),
+    actor: models.User = Depends(require_permission("templates.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
     template = session.get(models.PolicyRewriteDocumentTemplate, template_id)
@@ -559,7 +574,7 @@ def update_document_template_route(
         ]
     if payload.field_mappings is not None:
         updates["field_mappings"] = {
-            k: (v.model_dump(exclude_unset=True) if not isinstance(v, str) else v)
+            k: (v.model_dump(exclude_unset=True, exclude_none=True) if not isinstance(v, str) else v)
             for k, v in payload.field_mappings.items()
         }
 
@@ -589,7 +604,7 @@ def update_document_template_route(
 )
 def document_field_catalogue_route(
     query: Annotated[RewriteDocumentFieldCatalogueQuery, Query()],
-    _actor: models.User = Depends(require_admin),
+    _actor: models.User = Depends(require_permission("templates.manage")),
     _session: Session = Depends(get_db),
 ) -> Any:
     try:
@@ -606,7 +621,7 @@ def document_field_catalogue_route(
 def list_template_test_sources_route(
     template_id: int,
     query: Annotated[RewriteTemplateTestSourcesQuery, Query()],
-    actor: models.User = Depends(require_admin),
+    actor: models.User = Depends(require_permission("templates.manage")),
     session: Session = Depends(get_db),
 ) -> Any:
     template = session.get(models.PolicyRewriteDocumentTemplate, template_id)
@@ -636,7 +651,7 @@ def list_template_test_sources_route(
 def test_preview_document_template_route(
     template_id: int,
     payload: RewriteTemplateTestPreviewRequest,
-    actor: models.User = Depends(require_admin),
+    actor: models.User = Depends(require_permission("templates.manage")),
     session: Session = Depends(get_db),
 ) -> Response:
     template = session.get(models.PolicyRewriteDocumentTemplate, template_id)
@@ -684,7 +699,7 @@ def test_preview_document_template_route(
         ]
     if payload.field_mappings is not None:
         draft_overrides["field_mappings"] = {
-            k: (v.model_dump(exclude_unset=True) if not isinstance(v, str) else v)
+            k: (v.model_dump(exclude_unset=True, exclude_none=True) if not isinstance(v, str) else v)
             for k, v in payload.field_mappings.items()
         }
 
@@ -711,7 +726,7 @@ def test_preview_document_template_route(
         )
         return _error_response("The test preview could not be generated.", 500)
 
-    safe_name = filename.replace('"', "")
+    safe_name = _safe_header_filename(filename)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -915,6 +930,18 @@ def merge_policy_documents_route(
             {"doc": doc, "path": file_path, "mime_type": mime_lower, "extension": file_ext}
         )
 
+    category_id = payload.category_id
+    if category_id is not None:
+        category = session.get(models.DocumentCategory, category_id)
+        if (
+            category is None
+            or getattr(category, "is_active", True) is False
+            or getattr(category, "category_type", "client_document") != "client_document"
+        ):
+            return _error_response(f"Category {category_id} is unavailable.", 404)
+    else:
+        category = None
+
     output_path: Path | None = None
     try:
         output_dir, _candidates = _policy_document_directories(account, quote)
@@ -931,15 +958,11 @@ def merge_policy_documents_route(
                 quote_id=quote.id,
                 error=str(exc),
             )
-            return _error_response(str(exc), 400)
+            return _error_response(
+                "One or more selected documents could not be merged into a PDF.", 400
+            )
 
-        category_id = payload.category_id
-        if category_id is not None:
-            category = session.get(models.DocumentCategory, category_id)
-            if category is None:
-                output_path.unlink(missing_ok=True)
-                return _error_response(f"Category {category_id} not found.", 404)
-        else:
+        if category is None:
             category = (
                 session.execute(
                     sa.select(models.DocumentCategory).where(
@@ -958,15 +981,23 @@ def merge_policy_documents_route(
                 ).scalar_one_or_none()
             )
             if category is None:
-                category = models.DocumentCategory(
-                    name="Policy Documents",
-                    description="Policy documents",
-                    category_type="client_document",
-                    is_active=True,
-                    sort_order=999,
-                )
-                session.add(category)
-                session.flush()
+                try:
+                    with session.begin_nested():
+                        category = models.DocumentCategory(
+                            name="Policy Documents",
+                            description="Policy documents",
+                            category_type="client_document",
+                            is_active=True,
+                            sort_order=999,
+                        )
+                        session.add(category)
+                        session.flush()
+                except IntegrityError:
+                    category = session.execute(
+                        sa.select(models.DocumentCategory).where(
+                            models.DocumentCategory.name == "Policy Documents"
+                        )
+                    ).scalar_one()
             category_id = category.id
 
         merge_notes = f"Merged from {len(documents)} documents"
@@ -984,7 +1015,7 @@ def merge_policy_documents_route(
             file_size=output_path.stat().st_size,
             mime_type="application/pdf",
             uploaded_by=actor.email or actor.username or "system",
-            uploaded_at=date.today(),
+            uploaded_at=app_now().date(),
             notes=merge_notes,
         )
         session.add(merged_doc)
@@ -1555,6 +1586,16 @@ def update_quote_certificate_route(
     except PolicyRewriteQuoteError as error:
         session.rollback()
         return _error_response(str(error), error.status_code)
+    except Exception as error:
+        session.rollback()
+        logger.error(
+            "rewrite.certificates.update_failed",
+            quote_id=quote_id,
+            certificate_id=certificate_id,
+            error_type=type(error).__name__,
+            error_site=error_location(error),
+        )
+        return _error_response("Certificate could not be updated.", 500)
     return {"success": True, "data": updated}
 
 
@@ -1569,7 +1610,7 @@ def deliver_quote_certificate_route(
     quote_id: int,
     certificate_id: int,
     payload: RewriteCertificateDeliverRequest,
-    actor: models.User = Depends(require_permission("documents.read")),
+    actor: models.User = Depends(require_permission("documents.generate")),
     session: Session = Depends(get_db),
 ) -> Any:
     account, quote = _scoped_account_quote(
@@ -1593,9 +1634,22 @@ def deliver_quote_certificate_route(
     except PolicyRewriteQuoteError as error:
         session.rollback()
         return _error_response(str(error), error.status_code)
+    except Exception as error:
+        session.rollback()
+        logger.error(
+            "rewrite.certificates.deliver_failed",
+            quote_id=quote_id,
+            certificate_id=certificate_id,
+            error_type=type(error).__name__,
+            error_site=error_location(error),
+        )
+        return _error_response("Certificate could not be delivered.", 500)
 
     if payload.method == "outlook_eml" and result.get("eml_bytes") is not None:
-        safe_name = (result.get("eml_filename") or f"Certificate_{certificate_id}.eml").replace('"', "")
+        safe_name = _safe_header_filename(
+            result.get("eml_filename") or f"Certificate_{certificate_id}.eml",
+            fallback=f"Certificate_{certificate_id}.eml",
+        )
         return Response(
             content=result["eml_bytes"],
             media_type="message/rfc822",
@@ -1633,6 +1687,10 @@ def _generate_document_common(
         return _error_response("Account or policy not found.", 404)
 
     saved_quote = revision_id is None and cancellation_id is None
+    if saved_quote and payload.version is not None and payload.version != quote.version:
+        return _error_response(
+            "The saved policy changed. Reload before generating this document.", 409
+        )
     revision, cancellation, err = (
         (None, None, None)
         if saved_quote

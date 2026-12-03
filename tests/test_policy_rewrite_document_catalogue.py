@@ -634,6 +634,7 @@ def test_commercial_catalogue_and_generation_cover_every_coded_section_from_the_
         "commercial_schema_version": 1, **_coverage_information(),
         "customer_information": _customer_information(), "operations": _operations(), "locations": _locations(),
     })
+    contract["non_location_coverages"]["equipment_breakdown"]["consequential_loss"] = True
     snapshot = copy.deepcopy(backend.revision.contract_snapshot)
     snapshot["contract_data"] = contract
     backend.revision.contract_snapshot = snapshot

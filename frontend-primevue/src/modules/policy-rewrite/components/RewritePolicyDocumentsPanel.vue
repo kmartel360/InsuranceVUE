@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onActivated, ref, useId, watch } from "vue";
 import { getActivePinia } from "pinia";
 import Button from "primevue/button";
 import Column from "primevue/column";
@@ -57,7 +57,10 @@ function canDoc(permissionKey: string): boolean {
     : true;
 }
 
+const headingId = useId();
 const canUploadDocuments = computed(() => canDoc("documents.upload"));
+const canGenerateDocuments = computed(() => canDoc("documents.generate"));
+const canEmailDocuments = computed(() => canDoc("clients.write"));
 const canDeleteDocuments = computed(() => canDoc("documents.delete"));
 
 const generationContext = computed(() =>
@@ -141,16 +144,22 @@ function onDropFiles(event: DragEvent) {
   showUploadDialog.value = true;
 }
 
+const busyDocId = ref<number | null>(null);
+let emailDocSeq = 0;
+
 async function openEmailDocument(document: RewriteGeneratedDocument) {
+  const seq = ++emailDocSeq;
+  const targetCode = props.customerCode;
   emailDocTarget.value = { id: document.id, filename: displayName(document) };
   emailDocRecipient.value = "";
-  emailDocClientName.value = `Account ${props.customerCode}`;
+  emailDocClientName.value = `Account ${targetCode}`;
   try {
-    const account = await accountsApi.get(props.customerCode);
+    const account = await accountsApi.get(targetCode);
+    if (seq !== emailDocSeq || targetCode !== props.customerCode) return;
     emailDocRecipient.value = account.primary_email ?? account.emails?.[0]?.email ?? "";
-    emailDocClientName.value = account.name || `Account ${props.customerCode}`;
+    emailDocClientName.value = account.name || `Account ${targetCode}`;
   } catch {
-    // Non-fatal
+    if (seq !== emailDocSeq || targetCode !== props.customerCode) return;
   }
   showDocEmailDialog.value = true;
 }
@@ -178,25 +187,41 @@ async function load() {
 watch(
   () => [props.customerCode, props.quoteId, props.refreshKey] as const,
   () => {
+    emailDocSeq += 1;
     documents.value = null;
     void load();
   },
   { immediate: true },
 );
 
+let firstActivation = true;
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+  } else {
+    void load();
+  }
+});
+
 const displayName = (document: RewriteGeneratedDocument) =>
   rewriteDocumentDisplayName(document.filename);
 
 async function view(document: RewriteGeneratedDocument) {
+  if (busyDocId.value !== null) return;
+  busyDocId.value = document.id;
   try {
     const blob = await policyRewriteDocumentsApi.viewDocument(document.id);
     await viewNative(displayName(document), blob);
   } catch {
     toast.add({ severity: "error", summary: "Error", detail: "Could not open file", life: 3000 });
+  } finally {
+    if (busyDocId.value === document.id) busyDocId.value = null;
   }
 }
 
 async function download(document: RewriteGeneratedDocument) {
+  if (busyDocId.value !== null) return;
+  busyDocId.value = document.id;
   try {
     const blob = await policyRewriteDocumentsApi.downloadDocument(document.id);
     const savedMessage = await downloadNative(displayName(document), blob);
@@ -210,10 +235,14 @@ async function download(document: RewriteGeneratedDocument) {
       detail: "Could not download file",
       life: 3000,
     });
+  } finally {
+    if (busyDocId.value === document.id) busyDocId.value = null;
   }
 }
 
 async function performDelete(document: RewriteGeneratedDocument) {
+  if (busyDocId.value !== null) return;
+  busyDocId.value = document.id;
   try {
     await policyRewriteDocumentsApi.deleteDocument(document.id);
     toast.add({
@@ -230,6 +259,8 @@ async function performDelete(document: RewriteGeneratedDocument) {
       detail: "Could not delete file",
       life: 3000,
     });
+  } finally {
+    if (busyDocId.value === document.id) busyDocId.value = null;
   }
 }
 
@@ -262,7 +293,7 @@ function generated(document: RewriteGeneratedDocument) {
 
 <template>
   <section
-    aria-labelledby="rewrite-documents-heading"
+    :aria-labelledby="headingId"
     class="im-panel relative overflow-hidden"
     data-testid="policy-documents-dropzone"
     @dragenter="onDragEnter"
@@ -287,7 +318,7 @@ function generated(document: RewriteGeneratedDocument) {
     </div>
 
     <div class="im-panel-header flex-wrap gap-2">
-      <h3 id="rewrite-documents-heading" class="m-0 text-sm font-semibold text-surface-900">
+      <h3 :id="headingId" class="m-0 text-sm font-semibold text-surface-900">
         Documents
       </h3>
       <div class="flex flex-wrap items-center gap-2">
@@ -319,7 +350,7 @@ function generated(document: RewriteGeneratedDocument) {
           @click="showMergeDialog = true"
         />
         <Button
-          v-if="canGenerate"
+          v-if="canGenerate && canGenerateDocuments"
           label="Change Letter"
           icon="pi pi-file-pdf"
           size="small"
@@ -328,7 +359,7 @@ function generated(document: RewriteGeneratedDocument) {
           @click="showChangeLetterDialog = true"
         />
         <Button
-          v-if="canGenerate"
+          v-if="canGenerate && canGenerateDocuments"
           label="Generate document"
           icon="pi pi-file-plus"
           size="small"
@@ -336,7 +367,7 @@ function generated(document: RewriteGeneratedDocument) {
         />
       </div>
     </div>
-    <div v-if="!canGenerate" class="px-4 pt-3">
+    <div v-if="canGenerateDocuments && !canGenerate" class="px-4 pt-3">
       <Message severity="info" :closable="false">
         The policy's document source could not be resolved. Existing documents can still be viewed or
         downloaded here.
@@ -371,6 +402,7 @@ function generated(document: RewriteGeneratedDocument) {
     <DataTable
       v-if="documents"
       :value="documents"
+      data-key="id"
       size="small"
       striped-rows
       paginator
@@ -432,6 +464,7 @@ function generated(document: RewriteGeneratedDocument) {
               size="small"
               class="h-7! w-7!"
               severity="secondary"
+              :disabled="busyDocId === data.id"
               v-tooltip.left="'View'"
               :aria-label="`View ${displayName(data)}`"
               @click="view(data)"
@@ -442,11 +475,13 @@ function generated(document: RewriteGeneratedDocument) {
               size="small"
               class="h-7! w-7!"
               severity="secondary"
+              :disabled="busyDocId === data.id"
               v-tooltip.left="'Download'"
               :aria-label="`Download ${displayName(data)}`"
               @click="download(data)"
             />
             <Button
+              v-if="canEmailDocuments"
               icon="pi pi-envelope"
               text
               size="small"
@@ -463,6 +498,7 @@ function generated(document: RewriteGeneratedDocument) {
               size="small"
               class="h-7! w-7!"
               severity="danger"
+              :disabled="busyDocId === data.id"
               v-tooltip.left="'Delete'"
               :aria-label="`Delete ${displayName(data)}`"
               @click="remove(data)"
@@ -473,7 +509,7 @@ function generated(document: RewriteGeneratedDocument) {
     </DataTable>
 
     <RewriteGenerateDocumentDialog
-      v-if="generationContext"
+      v-if="generationContext && canGenerateDocuments"
       v-model="showDialog"
       :customer-code="customerCode"
       :quote-id="quoteId"

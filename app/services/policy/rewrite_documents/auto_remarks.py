@@ -1,5 +1,6 @@
 """Fill the original Auto remarks layout, expanding its vehicle answer rows."""
 
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -49,11 +50,18 @@ def _use_details(vehicle, key):
     if state == "not_applicable":
         return _ANSWERS[state]
     explanation = record.get("pleasure_reason" if key == "pleasure_use" else "business_use_type")
+    use_code = vehicle.get("use_code")
+    use_label = _USES.get(use_code, str(use_code).replace("_", " ").title()) if use_code else None
     return "; ".join(part for part in (
         _ANSWERS.get(state),
-        f"Recorded use: {_USES[vehicle['use_code']]}" if vehicle.get("use_code") else None,
+        f"Recorded use: {use_label}" if use_label else None,
         explanation if state == "applicable" else None,
     ) if part)
+
+
+@lru_cache(maxsize=1)
+def _master_pdf_bytes() -> bytes:
+    return MASTER_PATH.read_bytes()
 
 
 def _paste(page, piece, left, top):
@@ -73,7 +81,7 @@ def _aggregate_use(vehicles, key):
 
 
 def render_auto_remarks(data):
-    master = PdfReader(MASTER_PATH)
+    master = PdfReader(BytesIO(_master_pdf_bytes()))
     if len(master.pages) != 24 or master.get_fields() or any(
         tuple(page.mediabox) != (0, 0, 612, 792) for page in master.pages
     ):
@@ -203,7 +211,7 @@ def render_auto_remarks(data):
                     ("name", "Name"), ("relationship", "Relationship"), ("licence_number", "Driver's licence number"),
                     ("insurance_company", "Insurance company"), ("policy_number", "Policy number"), ("expiry_date", "Expiry date"),
                 ) if operator.get(key) is not None
-            ) for index, operator in enumerate(remarks.get(collection, []))
+            ) for index, operator in enumerate(remarks.get(collection) or [])
             if remarks.get(flag) == "applicable"
         )
         put(canvas, (133, top, 540, top + 11), value, label)
@@ -262,7 +270,8 @@ def render_auto_remarks(data):
         _page, canvas = new_page(master.pages[1])
         for spec in _COVERAGES:
             coverage_answer(canvas, vehicles[0], 1, spec, spec[2])
-    else:
+    elif vehicles:
+        page = None
         for start in range(0, len(vehicles), _VEHICLES_PER_BATCH):
             batch = vehicles[start:start + _VEHICLES_PER_BATCH]
             page, canvas = new_page()
@@ -285,7 +294,10 @@ def render_auto_remarks(data):
                     coverage_answer(canvas, vehicle, start + offset + 1, spec, position)
                 _paste(page, master.pages[23], 72, top + divider - heading + (len(batch) - 1) * _ROW_PITCH)
                 top += height
-        _paste(page, master.pages[22], 72, 645)
+        if page is not None:
+            _paste(page, master.pages[22], 72, 645)
+    else:
+        page, _canvas = new_page(master.pages[1])
 
     if continuations:
         body = ParagraphStyle("RemarksContinuation", fontName="Helvetica", fontSize=9, leading=12)

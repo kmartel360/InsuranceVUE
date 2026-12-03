@@ -24,7 +24,7 @@ class DocumentCategoryResponse(LenientModel):
     requires_policy: bool
     sort_order: int
     is_active: bool
-    document_count: int
+    document_count: int = 0
     created_at: str | None
     updated_at: str | None
 

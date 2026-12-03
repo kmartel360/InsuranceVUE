@@ -152,40 +152,52 @@ def normalize_pdf(source, destination, *, text_fields=()):
 
 def _get_pdf_field_info(pdf_path: str) -> dict[str, dict]:
     """Parse full AcroForm field metadata from a PDF via pdftk dump_data_fields_utf8."""
+    resolved = str(Path(pdf_path).resolve())
     info: dict[str, dict] = {}
     try:
         result = subprocess.run(
-            ["pdftk", pdf_path, "dump_data_fields_utf8"],
+            ["pdftk", resolved, "dump_data_fields_utf8"],
             capture_output=True,
             text=True,
             timeout=30,
         )
-        current: dict[str, Any] = {}
-        for line in result.stdout.splitlines():
-            if line.startswith("---"):
-                if current.get("name"):
-                    info[current["name"]] = {
-                        "type": current.get("type", "Text"),
-                        "state_options": current.get("state_options", []),
-                        "value": current.get("value", ""),
-                    }
-                current = {}
-            elif line.startswith("FieldType:"):
-                current["type"] = line.split(":", 1)[1].strip()
-            elif line.startswith("FieldName:"):
-                current["name"] = line.split(":", 1)[1].strip()
-            elif line.startswith("FieldValue:"):
-                current["value"] = line.split(":", 1)[1].strip()
-            elif line.startswith("FieldStateOption:"):
-                current.setdefault("state_options", []).append(line.split(":", 1)[1].strip())
-        if current.get("name"):
-            info[current["name"]] = {
-                "type": current.get("type", "Text"),
-                "state_options": current.get("state_options", []),
-                "value": current.get("value", ""),
-            }
-    except (FileNotFoundError, subprocess.TimeoutExpired, Exception) as exc:
-        logger.warning("pdftk unavailable or failed — no fields extracted: %s", exc)
+    except FileNotFoundError as exc:
+        raise RuntimeError(
+            "pdftk is not installed or not on PATH. "
+            "Install pdftk-java on the server (Dockerfile already includes it)."
+        ) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("pdftk timed out while inspecting PDF form fields.") from exc
+
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"pdftk dump_data_fields_utf8 failed (exit {result.returncode}): {result.stderr.strip()}"
+        )
+
+    current: dict[str, Any] = {}
+    for line in result.stdout.splitlines():
+        if line.startswith("---"):
+            if current.get("name"):
+                info[current["name"]] = {
+                    "type": current.get("type", "Text"),
+                    "state_options": current.get("state_options", []),
+                    "value": current.get("value", ""),
+                }
+            current = {}
+        elif line.startswith("FieldType:"):
+            current["type"] = line.split(":", 1)[1].strip()
+        elif line.startswith("FieldName:"):
+            current["name"] = line.split(":", 1)[1].strip()
+        elif line.startswith("FieldValue:"):
+            current["value"] = line.split(":", 1)[1].strip()
+        elif line.startswith("FieldStateOption:"):
+            current.setdefault("state_options", []).append(line.split(":", 1)[1].strip())
+    if current.get("name"):
+        info[current["name"]] = {
+            "type": current.get("type", "Text"),
+            "state_options": current.get("state_options", []),
+            "value": current.get("value", ""),
+        }
     return info
 
 
@@ -239,15 +251,17 @@ def fill_pdf_form(
         fdf_path = fdf_file.name
         fdf_file.write(fdf_data)
 
+    resolved_template = str(Path(template_path).resolve())
+    resolved_output = str(Path(output_path).resolve())
     try:
         result = subprocess.run(
             [
                 "pdftk",
-                template_path,
+                resolved_template,
                 "fill_form",
                 fdf_path,
                 "output",
-                output_path,
+                resolved_output,
                 *(["flatten"] if flatten else []),
             ],
             capture_output=True,
@@ -315,13 +329,15 @@ def main():
         raise ValueError("The PDF has no readable AcroForm fields.")
     if arguments.mappings:
         from app.services.policy.rewrite_documents import service
-        from app.services.policy.rewrite_documents.mapping import MappingValue
+        from app.services.policy.rewrite_documents.mapping import validate_mapping_rule
         configuration = json.loads(arguments.mappings.read_text())
         contract_type = configuration.get("contract_type")
         if contract_type not in {"auto", "home", "commercial", "garage_auto"}:
             raise ValueError("Offline mapping validation needs an explicit prebuilt contract_type; validate builder Forms in the application.")
-        mappings = {name: MappingValue().deserialize(value)
-                    for name, value in configuration["field_mappings"].items()}
+        mappings = {
+            name: (value if isinstance(value, str) else validate_mapping_rule(value))
+            for name, value in configuration["field_mappings"].items()
+        }
         purpose = configuration.get("purpose", "insurer_form")
         service._validate_mappings(mappings, "pdf_form", purpose, configuration.get("input_fields", []))
         service._validate_mapping_sources(configuration, mappings, configuration.get("input_fields", []))

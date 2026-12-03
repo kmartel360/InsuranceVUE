@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onUnmounted, ref, useId, watch } from "vue";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
@@ -15,9 +15,11 @@ import {
 } from "@/services/policyRewriteApi";
 import {
   policyRewriteDocumentsApi,
+  rewriteDocumentDisplayName,
   type RewriteGeneratedDocument,
 } from "@/services/policyRewriteDocumentsApi";
 import { downloadNative, viewNative } from "@/utils/native";
+import { documentErrorMessage } from "../services/documentGeneration";
 import { historyEffectiveDate } from "../services/transactionHistory";
 
 const props = defineProps<{
@@ -36,6 +38,7 @@ const emit = defineEmits<{
   generated: [document: RewriteGeneratedDocument];
 }>();
 
+const idPrefix = useId();
 const loadingChanges = ref(false);
 const changesData = ref<PolicyRewriteChanges<unknown> | null>(null);
 const selectedChangeId = ref<number | null>(null);
@@ -44,15 +47,26 @@ const note = ref("");
 const driverRemovalReason = ref("");
 const opcf28aChoice = ref<"unset" | "no" | "yes">("unset");
 const busyAction = ref<"view" | "download" | null>(null);
+const savedDocument = ref<RewriteGeneratedDocument | null>(null);
 const error = ref("");
+let activeRunId = 0;
+let disposed = false;
+onUnmounted(() => {
+  disposed = true;
+  activeRunId += 1;
+});
 
 const busy = computed(() => busyAction.value !== null);
 const pickerMode = computed(() => props.changeId == null);
 
 const eligibleChanges = computed<PolicyRewriteChange<unknown>[]>(() =>
-  (changesData.value?.changes ?? []).filter(
-    (row) => row.status === "draft" || row.status === "issued",
-  ),
+  (changesData.value?.changes ?? [])
+    .filter((row) => row.status === "draft" || row.status === "issued")
+    .sort((a, b) => {
+      const timeDiff = Date.parse(b.effective_at) - Date.parse(a.effective_at);
+      if (!Number.isNaN(timeDiff) && timeDiff !== 0) return timeDiff;
+      return b.id - a.id;
+    }),
 );
 
 const changeOptions = computed(() =>
@@ -105,30 +119,15 @@ const opcf28aOptions = [
   { label: "Required — signed OPCF 28A to follow", value: "yes" },
 ];
 
-async function loadPolicyChanges() {
-  loadingChanges.value = true;
-  error.value = "";
-  try {
-    changesData.value = await policyRewriteApi.listChanges<unknown>(
-      props.customerCode,
-      props.quoteId,
-    );
-    const first = eligibleChanges.value[0] ?? null;
-    selectedChangeId.value = first?.id ?? null;
-    note.value = first?.notes ?? "";
-  } catch (cause: unknown) {
-    const response = cause as { response?: { data?: { message?: string } } };
-    error.value =
-      response.response?.data?.message ??
-      (cause instanceof Error ? cause.message : "Could not load policy changes.");
-  } finally {
-    loadingChanges.value = false;
-  }
-}
-
 watch(
-  () => props.visible,
-  (open) => {
+  () => [props.visible, props.customerCode, props.quoteId, props.changeId] as const,
+  async ([open, customerCode, quoteId], _prev, onCleanup) => {
+    let active = true;
+    activeRunId += 1;
+    onCleanup(() => {
+      active = false;
+    });
+    savedDocument.value = null;
     if (!open) return;
     driverRemovalReason.value = "";
     opcf28aChoice.value = "unset";
@@ -137,7 +136,21 @@ watch(
       changesData.value = null;
       selectedChangeId.value = null;
       note.value = "";
-      void loadPolicyChanges();
+      loadingChanges.value = true;
+      try {
+        const loaded = await policyRewriteApi.listChanges<unknown>(customerCode, quoteId);
+        if (!active) return;
+        changesData.value = loaded;
+        const first = eligibleChanges.value[0] ?? null;
+        selectedChangeId.value = first?.id ?? null;
+        note.value = first?.notes ?? "";
+      } catch (cause: unknown) {
+        if (active) {
+          error.value = documentErrorMessage(cause, "Could not load policy changes.");
+        }
+      } finally {
+        if (active) loadingChanges.value = false;
+      }
     } else {
       note.value = props.initialNote ?? "";
     }
@@ -158,8 +171,44 @@ function close() {
   emit("update:visible", false);
 }
 
+async function deliverSavedDocument(doc: RewriteGeneratedDocument, mode: "view" | "download") {
+  const runId = activeRunId;
+  busyAction.value = mode;
+  error.value = "";
+  try {
+    const filename = rewriteDocumentDisplayName(doc.filename);
+    if (mode === "view") {
+      const blob = await policyRewriteDocumentsApi.viewDocument(doc.id);
+      if (disposed || runId !== activeRunId) return;
+      await viewNative(filename, blob);
+    } else {
+      const blob = await policyRewriteDocumentsApi.downloadDocument(doc.id);
+      if (disposed || runId !== activeRunId) return;
+      await downloadNative(filename, blob);
+    }
+    if (!disposed && runId === activeRunId) {
+      emit("update:visible", false);
+    }
+  } catch (cause: unknown) {
+    if (!disposed && runId === activeRunId) {
+      error.value =
+        documentErrorMessage(cause, "Could not open the generated PDF.") +
+        " The document was already saved in Documents — use Open PDF or Download PDF to retry without creating a duplicate.";
+    }
+  } finally {
+    if (!disposed && runId === activeRunId) {
+      busyAction.value = null;
+    }
+  }
+}
+
 async function generate(mode: "view" | "download") {
   if (busy.value || activeChangeId.value == null) return;
+  if (savedDocument.value) {
+    await deliverSavedDocument(savedDocument.value, mode);
+    return;
+  }
+  const runId = activeRunId;
   busyAction.value = mode;
   error.value = "";
   try {
@@ -180,25 +229,20 @@ async function generate(mode: "view" | "download") {
           : {}),
       },
     );
-    if (mode === "view") {
-      const blob = await policyRewriteDocumentsApi.viewDocument(result.document.id);
-      await viewNative(result.document.filename, blob);
-    } else {
-      const blob = await policyRewriteDocumentsApi.downloadDocument(result.document.id);
-      await downloadNative(result.document.filename, blob);
-    }
+    if (disposed || runId !== activeRunId) return;
+    savedDocument.value = result.document;
     emit("generated", result.document);
-    emit("update:visible", false);
   } catch (cause: unknown) {
-    const response = cause as { response?: { data?: { message?: string } } };
-    error.value =
-      response.response?.data?.message ??
-      (cause instanceof Error
-        ? cause.message
-        : "The policy change letter could not be generated.");
-  } finally {
-    busyAction.value = null;
+    if (!disposed && runId === activeRunId) {
+      error.value = documentErrorMessage(
+        cause,
+        "The policy change letter could not be generated.",
+      );
+      busyAction.value = null;
+    }
+    return;
   }
+  await deliverSavedDocument(savedDocument.value, mode);
 }
 </script>
 
@@ -220,15 +264,19 @@ async function generate(mode: "view" | "download") {
 
       <template v-else>
         <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
+        <Message v-if="savedDocument" severity="success" :closable="false">
+          Policy Change Request PDF has been saved in Documents.
+        </Message>
 
-        <template v-if="pickerMode">
+        <template v-if="pickerMode && !savedDocument">
           <Message v-if="!eligibleChanges.length && !error" severity="info" :closable="false">
             No draft or issued policy changes were found for this policy yet. Start or issue a
             policy change first, then generate its change letter here.
           </Message>
-          <label v-else-if="eligibleChanges.length" class="flex flex-col gap-1 text-sm text-surface-700">
-            <span>Policy Change</span>
+          <div v-else-if="eligibleChanges.length" class="flex flex-col gap-1 text-sm text-surface-700">
+            <label :for="`${idPrefix}-change`">Policy Change</label>
             <Select
+              :input-id="`${idPrefix}-change`"
               v-model="selectedChangeId"
               :options="changeOptions"
               option-label="label"
@@ -236,11 +284,11 @@ async function generate(mode: "view" | "download") {
               :disabled="busy"
               fluid
             />
-          </label>
+          </div>
         </template>
 
         <div
-          v-else-if="activeChangeId != null"
+          v-else-if="!savedDocument && activeChangeId != null"
           class="flex flex-wrap items-center gap-2 text-sm text-surface-700"
         >
           <Tag
@@ -252,38 +300,41 @@ async function generate(mode: "view" | "download") {
           </span>
         </div>
 
-        <template v-if="activeChangeId != null">
+        <template v-if="!savedDocument && activeChangeId != null">
           <p class="m-0 text-sm text-surface-600">
             Generates the All-Risks branded Policy Change Request PDF from the before/after change
             details and saves it directly into this policy's folder (visible under Documents).
           </p>
 
-          <label class="flex flex-col gap-1 text-sm text-surface-700">
-            <span>Short Broker Note (optional)</span>
+          <div class="flex flex-col gap-1 text-sm text-surface-700">
+            <label :for="`${idPrefix}-note`">Short Broker Note (optional)</label>
             <InputText
+              :id="`${idPrefix}-note`"
               v-model="note"
               :disabled="busy"
               maxlength="1000"
               placeholder="Leave blank to omit the note box from the letter"
               fluid
             />
-          </label>
+          </div>
 
           <template v-if="activeHasRemovedDriver">
-            <label class="flex flex-col gap-1 text-sm text-surface-700">
-              <span>Reason for Driver Removal (optional)</span>
+            <div class="flex flex-col gap-1 text-sm text-surface-700">
+              <label :for="`${idPrefix}-reason`">Reason for Driver Removal (optional)</label>
               <InputText
+                :id="`${idPrefix}-reason`"
                 v-model="driverRemovalReason"
                 :disabled="busy"
                 maxlength="250"
                 placeholder="e.g. Employment ended, no longer in household"
                 fluid
               />
-            </label>
+            </div>
 
-            <label class="flex flex-col gap-1 text-sm text-surface-700">
-              <span>OPCF 28A Exclusion Status (optional)</span>
+            <div class="flex flex-col gap-1 text-sm text-surface-700">
+              <label :for="`${idPrefix}-opcf28a`">OPCF 28A Exclusion Status (optional)</label>
               <Select
+                :input-id="`${idPrefix}-opcf28a`"
                 v-model="opcf28aChoice"
                 :options="opcf28aOptions"
                 option-label="label"
@@ -291,17 +342,23 @@ async function generate(mode: "view" | "download") {
                 :disabled="busy"
                 fluid
               />
-            </label>
+            </div>
           </template>
         </template>
       </template>
     </div>
 
     <template #footer>
-      <Button label="Cancel" severity="secondary" text :disabled="busy" @click="close" />
+      <Button
+        :label="savedDocument ? 'Close' : 'Cancel'"
+        severity="secondary"
+        text
+        :disabled="busy"
+        @click="close"
+      />
       <Button
         v-if="activeChangeId != null"
-        label="Generate & View PDF"
+        :label="savedDocument ? 'Open PDF' : 'Generate & View PDF'"
         icon="pi pi-eye"
         severity="secondary"
         outlined
@@ -311,7 +368,7 @@ async function generate(mode: "view" | "download") {
       />
       <Button
         v-if="activeChangeId != null"
-        label="Generate & Download PDF"
+        :label="savedDocument ? 'Download PDF' : 'Generate & Download PDF'"
         icon="pi pi-download"
         :loading="busyAction === 'download'"
         :disabled="busy || loadingChanges"

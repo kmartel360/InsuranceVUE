@@ -23,7 +23,6 @@ export const REWRITE_DOCUMENT_CONTRACT_TYPES = [
   { value: "home", label: "Home (prebuilt)" },
   { value: "garage_auto", label: "Garage Auto (prebuilt)" },
   { value: "form", label: "Forms" },
-  { value: "template", label: "Legacy coverage-template lines" },
 ] as const;
 
 export type RewriteDocumentContractType = (typeof REWRITE_DOCUMENT_CONTRACT_TYPES)[number]["value"];
@@ -317,6 +316,7 @@ export interface RewriteDocumentGeneratePayload {
   inputs: RewriteDocumentInputValues;
   selection_key?: string;
   overflow_confirmation?: string;
+  version?: number;
 }
 
 /** Date `YYYY-MM-DD`, number, boolean or a contact id; null when left empty. */
@@ -473,7 +473,7 @@ export function rewriteDocumentDisplayName(filename: string): string {
 // ─── API ─────────────────────────────────────────────────────────────────────
 
 const quoteBase = (customerCode: string, quoteId: number) =>
-  `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}`;
+  `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite/quotes/${quoteId}`;
 
 export const policyRewriteDocumentsApi = {
   async listTemplates(

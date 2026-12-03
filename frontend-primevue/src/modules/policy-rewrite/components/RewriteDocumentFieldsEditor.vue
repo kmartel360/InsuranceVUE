@@ -407,6 +407,21 @@ function setInputs(inputs: RewriteDocumentInputField[]) {
   emitState(nextRows, inputs, props.blankFields);
 }
 
+function renameInputKey(oldKey: string, newKey: string) {
+  if (!oldKey || !newKey || oldKey === newKey) return;
+  const nextInputs = props.inputFields.map((field) =>
+    field.key === oldKey ? { ...field, key: newKey } : field,
+  );
+  const nextRows = props.rows.map((row) => {
+    if (!row.source?.startsWith("input.")) return row;
+    const parts = row.source.split(".");
+    if (parts[1] !== oldKey) return row;
+    parts[1] = newKey;
+    return { ...row, source: parts.join(".") };
+  });
+  emitState(nextRows, nextInputs, props.blankFields);
+}
+
 function applyAllSuggestions() {
   if (props.disabled || unassignedSuggestions.value.length === 0) return;
   const byTarget = new Map(
@@ -443,6 +458,9 @@ async function importFile(event: Event) {
   importMessage.value = "";
   importError.value = "";
   try {
+    if (file.size > 2 * 1024 * 1024) {
+      throw new Error("Mapping JSON files cannot exceed 2 MB.");
+    }
     const raw: unknown = JSON.parse(await file.text());
     const result = importTemplateConfiguration(
       raw,
@@ -1201,6 +1219,7 @@ function summaryBadgeClass(fieldKind: DocumentFieldKind, needsAttention: boolean
                     :source-type="sourceTypes.get(row.source)"
                     :repeated="row.source.includes('[]')"
                     :catalogue="catalogue"
+                    :purpose="purpose"
                     :disabled="disabled"
                     @update:model-value="updateRow(index, { ...row, rules: $event })"
                   />
@@ -1356,6 +1375,47 @@ function summaryBadgeClass(fieldKind: DocumentFieldKind, needsAttention: boolean
                       Hide while typing
                     </label>
                   </div>
+                  <div v-if="fileType === 'pdf_form' && row.source !== null" class="space-y-2 border-t border-surface-200 pt-2.5">
+                    <button
+                      type="button"
+                      class="inline-flex cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:underline"
+                      @click="toggleRules(row.target)"
+                    >
+                      <i
+                        :class="rulesOpen.has(row.target) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
+                        class="text-[10px]"
+                        aria-hidden="true"
+                      />
+                      Formatting &amp; display rules
+                      <span
+                        v-if="ruleCount(row) > 0"
+                        class="rounded-[2px] bg-surface-200 px-1.5 py-0.5 text-[10px] font-semibold text-surface-700"
+                      >
+                        {{ ruleCount(row) }} active
+                      </span>
+                    </button>
+                    <RewritePdfMappingRules
+                      v-if="rulesOpen.has(row.target)"
+                      inline
+                      hide-blank-if-missing
+                      :model-value="row.rules ?? {}"
+                      :pdf-field="meta"
+                      :source-type="
+                        inputsByKey.get(linkedInputKey(row)!)?.field.type === 'date'
+                          ? 'date'
+                          : inputsByKey.get(linkedInputKey(row)!)?.field.type === 'number'
+                            ? 'number'
+                            : inputsByKey.get(linkedInputKey(row)!)?.field.type === 'checkbox'
+                              ? 'boolean'
+                              : 'string'
+                      "
+                      :repeated="false"
+                      :catalogue="catalogue"
+                      :purpose="purpose"
+                      :disabled="disabled"
+                      @update:model-value="updateRow(index, { ...row, rules: $event })"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1436,6 +1496,7 @@ function summaryBadgeClass(fieldKind: DocumentFieldKind, needsAttention: boolean
         collapsible
         :id-prefix="`${id}-questions`"
         @update:model-value="setInputs"
+        @rename-key="renameInputKey"
       />
     </template>
   </div>

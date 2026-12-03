@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
+import { computed, onActivated, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -177,30 +177,43 @@ async function loadCatalogue() {
   }
 }
 
+let loadSeq = 0;
+let previewSeq = 0;
+
 async function openSourcePreview() {
   if (!template.value || template.value.file_type !== "pdf_form" || sourcePreview.value || previewLoading.value) {
     return;
   }
+  const seq = ++previewSeq;
+  const targetTemplateId = template.value.id;
   previewLoading.value = true;
   previewError.value = "";
   try {
-    const blob = await policyRewriteDocumentsApi.downloadTemplateFile(template.value.id);
-    if (!disposed && blob) {
+    const blob = await policyRewriteDocumentsApi.downloadTemplateFile(targetTemplateId);
+    if (!disposed && seq === previewSeq && template.value?.id === targetTemplateId && blob) {
       sourcePreview.value = new Blob([blob], { type: "application/pdf" });
     }
   } catch (cause) {
-    if (!disposed) {
+    if (!disposed && seq === previewSeq) {
       previewError.value = documentErrorMessage(cause, "Could not open the source PDF.");
     }
   } finally {
-    if (!disposed) previewLoading.value = false;
+    if (!disposed && seq === previewSeq) previewLoading.value = false;
   }
 }
 
 async function load() {
+  const seq = ++loadSeq;
+  const targetRoutePath = router.currentRoute.value.fullPath;
   loading.value = true;
   loadError.value = "";
   template.value = null;
+  sourcePreview.value = null;
+  previewError.value = "";
+  selectedField.value = null;
+  hoveredField.value = null;
+  activePageFilter.value = null;
+  pdfPage.value = 1;
   try {
     const id = Number(props.templateId);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This template link is invalid.");
@@ -208,13 +221,14 @@ async function load() {
       policyRewriteDocumentsApi.getTemplate(id),
       getAllCategories().catch(() => [] as DocumentCategory[]),
       lobApi.list().catch(() => [] as ScopeLine[]),
-      formsApi.list(),
+      formsApi.list().catch(() => [] as FormSummary[]),
     ]);
+    if (disposed || seq !== loadSeq) return;
     categories.value = loadedCategories;
     lines.value = [...loadedLines].sort((a, b) => a.name.localeCompare(b.name));
     forms.value = loadedForms;
     applyTemplate(loaded);
-    tabs.setTitle(router.currentRoute.value.fullPath, `${loaded.name} · Template`);
+    tabs.setTitle(targetRoutePath, `${loaded.name} · Template`);
     void loadCatalogue();
     // Auto-open the interactive PDF side panel on desktop for fillable PDFs.
     if (
@@ -225,9 +239,11 @@ async function load() {
       void openSourcePreview();
     }
   } catch (cause) {
-    loadError.value = documentErrorMessage(cause, "Could not load the document template.");
+    if (!disposed && seq === loadSeq) {
+      loadError.value = documentErrorMessage(cause, "Could not load the document template.");
+    }
   } finally {
-    loading.value = false;
+    if (!disposed && seq === loadSeq) loading.value = false;
   }
 }
 
@@ -412,17 +428,21 @@ const canTest = computed(
 async function save() {
   const current = template.value;
   if (!current || !canSave.value) return;
+  const targetRoutePath = router.currentRoute.value.fullPath;
   saving.value = true;
   saveError.value = "";
   try {
     const updated = await policyRewriteDocumentsApi.updateTemplate(current.id, changes.value);
+    if (disposed || template.value?.id !== current.id) return;
     applyTemplate({ ...current, ...updated });
-    tabs.setTitle(router.currentRoute.value.fullPath, `${updated.name} · Template`);
+    tabs.setTitle(targetRoutePath, `${updated.name} · Template`);
     toast.add({ severity: "success", summary: "Template saved", detail: updated.name, life: 3000 });
   } catch (cause) {
-    saveError.value = documentErrorMessage(cause, "The template could not be saved.");
+    if (!disposed) {
+      saveError.value = documentErrorMessage(cause, "The template could not be saved.");
+    }
   } finally {
-    saving.value = false;
+    if (!disposed) saving.value = false;
   }
 }
 
@@ -519,11 +539,40 @@ async function toggleSourcePreview() {
   await openSourcePreview();
 }
 
+watch(
+  () => props.tab,
+  (next) => {
+    if (next && TAB_NAMES.includes(next)) {
+      activeTab.value = next;
+    }
+  },
+);
+
+watch(
+  () => props.templateId,
+  (nextId, prevId) => {
+    if (nextId !== prevId) {
+      saveError.value = "";
+      void load();
+    }
+  },
+);
+
 onUnmounted(() => {
   disposed = true;
+  loadSeq += 1;
+  previewSeq += 1;
   sourcePreview.value = null;
 });
 onMounted(() => void load());
+let firstActivation = true;
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+  } else if (!hasChanges.value) {
+    void load();
+  }
+});
 </script>
 
 <template>

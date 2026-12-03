@@ -140,8 +140,17 @@
         :group="{ name: 'desk-widgets' }"
         :animation="180"
         :disabled="!editMode"
+        draggable=".desk-widget-item"
         handle=".desk-drag-handle"
+        filter="button, .desk-drag-ignore"
+        :prevent-on-filter="false"
+        :force-fallback="true"
+        :fallback-on-body="true"
+        :fallback-tolerance="4"
+        :force-auto-scroll-fallback="true"
+        :empty-insert-threshold="24"
         ghost-class="desk-drag-ghost"
+        fallback-class="desk-drag-fallback"
         class="space-y-4"
         :class="
           editMode
@@ -204,8 +213,17 @@
           :group="{ name: 'desk-widgets' }"
           :animation="180"
           :disabled="!editMode"
+          draggable=".desk-widget-item"
           handle=".desk-drag-handle"
+          filter="button, .desk-drag-ignore"
+          :prevent-on-filter="false"
+          :force-fallback="true"
+          :fallback-on-body="true"
+          :fallback-tolerance="4"
+          :force-auto-scroll-fallback="true"
+          :empty-insert-threshold="24"
           ghost-class="desk-drag-ghost"
+          fallback-class="desk-drag-fallback"
           class="space-y-4"
           :class="
             editMode
@@ -263,8 +281,17 @@
           :group="{ name: 'desk-widgets' }"
           :animation="180"
           :disabled="!editMode"
+          draggable=".desk-widget-item"
           handle=".desk-drag-handle"
+          filter="button, .desk-drag-ignore"
+          :prevent-on-filter="false"
+          :force-fallback="true"
+          :fallback-on-body="true"
+          :fallback-tolerance="4"
+          :force-auto-scroll-fallback="true"
+          :empty-insert-threshold="24"
           ghost-class="desk-drag-ghost"
+          fallback-class="desk-drag-fallback"
           class="space-y-4"
           :class="
             editMode
@@ -319,8 +346,17 @@
         :group="{ name: 'desk-widgets' }"
         :animation="180"
         :disabled="!editMode"
+        draggable=".desk-widget-item"
         handle=".desk-drag-handle"
+        filter="button, .desk-drag-ignore"
+        :prevent-on-filter="false"
+        :force-fallback="true"
+        :fallback-on-body="true"
+        :fallback-tolerance="4"
+        :force-auto-scroll-fallback="true"
+        :empty-insert-threshold="24"
         ghost-class="desk-drag-ghost"
+        fallback-class="desk-drag-fallback"
         class="desk-grid-bottom grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch"
         :class="
           editMode
@@ -992,5 +1028,14 @@ onActivated(() => {
 <style scoped>
 :deep(.desk-drag-ghost) {
   opacity: 0.45;
+}
+</style>
+
+<style>
+.desk-drag-fallback {
+  opacity: 0.92 !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+  cursor: grabbing !important;
+  pointer-events: none;
 }
 </style>

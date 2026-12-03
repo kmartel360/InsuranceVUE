@@ -242,8 +242,12 @@ async function open(
   });
   await flushPromises();
 }
-const selectById = (id: string) =>
-  wrapper.findAllComponents(Select).find((select) => select.props("inputId") === id)!;
+const selectById = (id: string) => {
+  const suffix = id.replace(/^rewrite-doc-/, "");
+  return wrapper
+    .findAllComponents(Select)
+    .find((select) => select.props("inputId")?.endsWith(`-${suffix}`))!;
+};
 async function chooseTemplate(id: number) {
   selectById("rewrite-doc-template").vm.$emit("update:modelValue", id);
   await flushPromises();
@@ -264,8 +268,8 @@ const sourceKeys = (id = "rewrite-doc-source") =>
   (selectById(id).props("options") as { key: string }[]).map((option) => option.key);
 
 async function fillPreAuth() {
-  await wrapper.find("#rewrite-doc-input-institution").setValue("003");
-  await wrapper.find("#rewrite-doc-input-account").setValue("1234567");
+  await wrapper.find('[id$="-input-institution"]').setValue("003");
+  await wrapper.find('[id$="-input-account"]').setValue("1234567");
   wrapper.findComponent(DatePicker).vm.$emit("update:modelValue", new Date(2026, 6, 1, 23, 30));
   await flushPromises();
 }
@@ -466,7 +470,7 @@ describe("generate document dialog", () => {
     ]);
     expect(wrapper.text()).toContain("Personal auto");
     wrapper.findComponent(RadioButton).vm.$emit("update:modelValue", "Auto");
-    await wrapper.find("#rewrite-doc-input-transit").setValue("00123");
+    await wrapper.find('[id$="-input-transit"]').setValue("00123");
     wrapper.findComponent(InputNumber).vm.$emit("update:modelValue", 32);
     await flushPromises();
     expect(wrapper.text()).toContain("Withdrawal day: maximum 31.");
@@ -584,9 +588,9 @@ describe("generate document dialog", () => {
       await open();
       await chooseTemplate(2);
 
-      const account = wrapper.find("#rewrite-doc-input-account");
+      const account = wrapper.find('[id$="-input-account"]');
       expect(account.attributes("type")).toBe("password");
-      expect(account.attributes("autocomplete")).toBe("off");
+      expect(account.attributes("autocomplete")).toBe("new-password");
       expect(wrapper.findAllComponents(Password)).toHaveLength(2);
       expect(wrapper.findAllComponents(DatePicker)).toHaveLength(1);
       expect(wrapper.findAllComponents(InputNumber)).toHaveLength(1);
@@ -599,7 +603,7 @@ describe("generate document dialog", () => {
       await open();
       await chooseTemplate(3);
 
-      expect(wrapper.find("#rewrite-doc-input-project").attributes("type")).not.toBe("password");
+      expect(wrapper.find('[id$="-input-project"]').attributes("type")).not.toBe("password");
       expect(wrapper.findAllComponents(Password)).toHaveLength(0);
     });
 
@@ -714,7 +718,7 @@ describe("generate document dialog", () => {
       expect(Object.keys(drafts())).toEqual(["holder", "insured", "project"]);
 
       await chooseTemplate(2);
-      expect(wrapper.find<HTMLInputElement>("#rewrite-doc-input-account").element.value).toBe("");
+      expect(wrapper.find<HTMLInputElement>('[id$="-input-account"]').element.value).toBe("");
     });
   });
 
@@ -731,8 +735,8 @@ describe("generate document dialog", () => {
       await wrapper.setProps({ modelValue: true });
       await flushPromises();
       await chooseTemplate(2);
-      expect(wrapper.find<HTMLInputElement>("#rewrite-doc-input-account").element.value).toBe("");
-      expect(wrapper.find<HTMLInputElement>("#rewrite-doc-input-institution").element.value).toBe(
+      expect(wrapper.find<HTMLInputElement>('[id$="-input-account"]').element.value).toBe("");
+      expect(wrapper.find<HTMLInputElement>('[id$="-input-institution"]').element.value).toBe(
         "",
       );
     });
@@ -761,7 +765,7 @@ describe("generate document dialog", () => {
       expect(wrapper.text()).toContain("Invalid inputs: Account number.");
       expect(wrapper.emitted("generated")).toBeUndefined();
       expect(wrapper.emitted("update:modelValue")).toBeUndefined();
-      expect(wrapper.find<HTMLInputElement>("#rewrite-doc-input-account").element.value).toBe(
+      expect(wrapper.find<HTMLInputElement>('[id$="-input-account"]').element.value).toBe(
         "1234567",
       );
       expect(generateButton().attributes("disabled")).toBeUndefined();

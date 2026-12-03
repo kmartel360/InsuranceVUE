@@ -236,7 +236,10 @@ class SettingsService:
 
 def get_app_timezone() -> ZoneInfo:
     """Return the brokerage's configured display timezone (System Settings → system.timezone)."""
-    tz_name = SettingsService.get('system.timezone', default='America/Toronto', category='system')
+    try:
+        tz_name = SettingsService.get('system.timezone', default='America/Toronto', category='system')
+    except sa.exc.UnboundExecutionError:
+        tz_name = 'America/Toronto'
     try:
         return ZoneInfo(tz_name)
     except (ZoneInfoNotFoundError, ValueError):

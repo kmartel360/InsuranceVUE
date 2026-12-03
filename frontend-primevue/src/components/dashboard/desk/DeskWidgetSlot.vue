@@ -8,17 +8,18 @@
     <!-- Crisp v2.0 Drag Handle Bar (only visible in Customize mode) -->
     <div
       v-if="editMode"
-      class="desk-drag-handle shrink-0 flex items-center justify-between gap-2 border border-b-0 border-surface-200 bg-surface-100 px-3 py-1.5 text-xs select-none cursor-grab active:cursor-grabbing"
+      class="desk-drag-handle shrink-0 flex items-center justify-between gap-2 border border-b-0 border-surface-200 bg-surface-100 px-3 py-1.5 text-xs select-none touch-none cursor-grab active:cursor-grabbing"
     >
       <div class="flex items-center gap-2 min-w-0">
         <i class="pi pi-bars text-[11px] text-surface-500 shrink-0" aria-hidden="true" />
         <span class="font-semibold text-surface-800 truncate">{{ title }}</span>
         <div
           v-if="size !== 'grow'"
-          class="inline-flex rounded border border-surface-200 bg-surface-200/70 dark:bg-surface-800 p-0.5 text-[10px] shrink-0"
+          class="desk-drag-ignore inline-flex rounded border border-surface-200 bg-surface-200/70 dark:bg-surface-800 p-0.5 text-[10px] shrink-0"
           role="group"
           :aria-label="`${title} height`"
           @mousedown.stop
+          @touchstart.stop
           @click.stop
         >
           <button
@@ -60,9 +61,11 @@
       </div>
       <button
         type="button"
-        class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-transparent bg-transparent text-surface-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+        class="desk-drag-ignore inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-transparent bg-transparent text-surface-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
         :aria-label="`Hide ${title}`"
         title="Hide card"
+        @mousedown.stop
+        @touchstart.stop
         @click.stop="emit('remove', widgetId)"
       >
         <i class="pi pi-times text-[11px]" />

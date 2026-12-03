@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from "vue";
+import { computed, onUnmounted, ref, useId, watch } from "vue";
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import Dialog from "primevue/dialog";
@@ -55,7 +55,17 @@ const descriptionLine1 = ref("");
 const descriptionLine2 = ref("");
 const cancellationNoticeDays = ref("");
 const deliveryEmail = ref("");
+const notes = ref("");
+const brokerFax = ref("");
+const deletedHolderSnapshotName = ref<string | null>(null);
+const deletedAdditionalInsuredSnapshotName = ref<string | null>(null);
 const supersedePrevious = ref(true);
+let activeRunId = 0;
+let disposed = false;
+onUnmounted(() => {
+  disposed = true;
+  activeRunId += 1;
+});
 const showCustomCoverages = ref(false);
 const custom1 = ref<{ description: string; deductible: string; limit: string }>({
   description: "",
@@ -100,14 +110,26 @@ function resetForm() {
   const src = props.reissueSource;
   if (src) {
     certificateHolder.value = toAdditionalInterest(src.certificate_holder_id, src.certificate_holder);
+    deletedHolderSnapshotName.value =
+      !src.certificate_holder_id && src.certificate_holder?.name
+        ? src.certificate_holder.name
+        : null;
     additionalInsuredSame.value = Boolean(src.additional_insured_same_as_holder);
     additionalInsured.value = src.additional_insured_same_as_holder
       ? null
       : toAdditionalInterest(src.additional_insured_id, src.additional_insured);
+    deletedAdditionalInsuredSnapshotName.value =
+      !src.additional_insured_same_as_holder &&
+      !src.additional_insured_id &&
+      src.additional_insured?.name
+        ? src.additional_insured.name
+        : null;
     descriptionLine1.value = src.description_line1 ?? "";
     descriptionLine2.value = src.description_line2 ?? "";
     cancellationNoticeDays.value = src.cancellation_notice_days ?? "";
     deliveryEmail.value = src.delivery_email ?? "";
+    notes.value = src.notes ?? "";
+    brokerFax.value = src.broker_fax ?? "";
     supersedePrevious.value = true;
     const customs = src.custom_coverages ?? [];
     custom1.value = {
@@ -124,12 +146,16 @@ function resetForm() {
     return;
   }
   certificateHolder.value = null;
+  deletedHolderSnapshotName.value = null;
   additionalInsuredSame.value = false;
   additionalInsured.value = null;
+  deletedAdditionalInsuredSnapshotName.value = null;
   descriptionLine1.value = "";
   descriptionLine2.value = "";
   cancellationNoticeDays.value = "";
   deliveryEmail.value = "";
+  notes.value = "";
+  brokerFax.value = "";
   supersedePrevious.value = true;
   showCustomCoverages.value = false;
   custom1.value = { description: "", deductible: "", limit: "" };
@@ -140,6 +166,7 @@ watch(
   () => [props.modelValue, props.customerCode, props.quoteId] as const,
   async ([visible, customerCode, quoteId], _previous, onCleanup) => {
     let active = true;
+    activeRunId += 1;
     onCleanup(() => {
       active = false;
     });
@@ -182,21 +209,27 @@ function close(visible: boolean) {
 
 async function openPdf() {
   if (!saved.value || opening.value) return;
+  const runId = activeRunId;
   opening.value = true;
   error.value = "";
   try {
     const document = saved.value;
-    await viewNative(
-      rewriteDocumentDisplayName(document.filename),
-      await policyRewriteDocumentsApi.viewDocument(document.id),
-    );
-    emit("update:modelValue", false);
+    const blob = await policyRewriteDocumentsApi.viewDocument(document.id);
+    if (disposed || runId !== activeRunId) return;
+    await viewNative(rewriteDocumentDisplayName(document.filename), blob);
+    if (!disposed && runId === activeRunId) {
+      emit("update:modelValue", false);
+    }
   } catch (cause) {
-    error.value =
-      documentErrorMessage(cause, "Could not open the PDF.") +
-      " The document was saved. Use Open PDF to retry without generating another copy.";
+    if (!disposed && runId === activeRunId) {
+      error.value =
+        documentErrorMessage(cause, "Could not open the PDF.") +
+        " The document was saved. Use Open PDF to retry without generating another copy.";
+    }
   } finally {
-    opening.value = false;
+    if (!disposed && runId === activeRunId) {
+      opening.value = false;
+    }
   }
 }
 
@@ -223,6 +256,9 @@ async function generate() {
   const version = quoteVersion.value;
   if (!ready.value || !chosen) return;
   if (chosen.kind === "quote" && version === null) return;
+  const runId = activeRunId;
+  const targetCustomerCode = props.customerCode;
+  const targetQuoteId = props.quoteId;
   submitting.value = true;
   error.value = "";
   try {
@@ -237,6 +273,8 @@ async function generate() {
       description_line2: descriptionLine2.value.trim() || null,
       cancellation_notice_days: cancellationNoticeDays.value.trim() || null,
       custom_coverages: buildCustomCoverages(),
+      ...(brokerFax.value.trim() ? { broker_fax: brokerFax.value.trim() } : {}),
+      ...(notes.value.trim() ? { notes: notes.value.trim() } : {}),
       ...(deliveryEmail.value.trim() ? { delivery_email: deliveryEmail.value.trim() } : {}),
       ...(props.reissueSource
         ? {
@@ -246,22 +284,27 @@ async function generate() {
         : {}),
     };
     const result = await policyRewriteDocumentsApi.generateCommercialLiabilityCertificate(
-      props.customerCode,
-      props.quoteId,
+      targetCustomerCode,
+      targetQuoteId,
       chosen.kind === "quote"
         ? { ...base, saved_quote: true, version: version! }
         : { ...base, revision_id: chosen.id },
     );
+    if (disposed || runId !== activeRunId) return;
     saved.value = result.document;
     emit("generated", result.document);
     await openPdf();
   } catch (cause) {
-    error.value = documentErrorMessage(
-      cause,
-      "Could not generate the certificate of liability. Check your inputs and try again.",
-    );
+    if (!disposed && runId === activeRunId) {
+      error.value = documentErrorMessage(
+        cause,
+        "Could not generate the certificate of liability. Check your inputs and try again.",
+      );
+    }
   } finally {
-    submitting.value = false;
+    if (!disposed && runId === activeRunId) {
+      submitting.value = false;
+    }
   }
 }
 </script>
@@ -323,8 +366,18 @@ async function generate() {
               v-model="certificateHolder"
               placeholder="Search certificate holder name (leave blank for general proof)..."
               show-full-address
+              :disabled="submitting"
             />
           </div>
+          <Message
+            v-if="deletedHolderSnapshotName && !certificateHolder"
+            severity="warn"
+            :closable="false"
+            class="mt-2"
+          >
+            Previous holder "{{ deletedHolderSnapshotName }}" was removed from Additional Interests.
+            Re-select or recreate this contact if you want them named on the reissued COI.
+          </Message>
         </div>
 
         <div class="space-y-2 rounded-[2px] border border-surface-200 p-3">
@@ -356,7 +409,17 @@ async function generate() {
               v-model="additionalInsured"
               placeholder="Search additional insured name (leave blank if none)..."
               show-full-address
+              :disabled="submitting"
             />
+            <Message
+              v-if="deletedAdditionalInsuredSnapshotName && !additionalInsured"
+              severity="warn"
+              :closable="false"
+              class="mt-2"
+            >
+              Previous Additional Insured "{{ deletedAdditionalInsuredSnapshotName }}" was removed
+              from Additional Interests. Re-select if still required.
+            </Message>
           </div>
           <p v-else class="m-0 text-xs text-surface-500">
             The Certificate Holder's name and mailing address will also appear in Box 7 (Additional
@@ -470,6 +533,7 @@ async function generate() {
                 <InputText
                   v-model="custom1.description"
                   placeholder="Custom coverage 1 description"
+                  aria-label="Custom coverage 1 description"
                   class="w-full"
                   size="small"
                   :disabled="submitting"
@@ -479,6 +543,7 @@ async function generate() {
                 <InputText
                   v-model="custom1.deductible"
                   placeholder="Deductible"
+                  aria-label="Custom coverage 1 deductible"
                   class="w-full"
                   size="small"
                   :disabled="submitting"
@@ -488,6 +553,7 @@ async function generate() {
                 <InputText
                   v-model="custom1.limit"
                   placeholder="Limit"
+                  aria-label="Custom coverage 1 limit"
                   class="w-full"
                   size="small"
                   :disabled="submitting"
@@ -499,6 +565,7 @@ async function generate() {
                 <InputText
                   v-model="custom2.description"
                   placeholder="Custom coverage 2 description"
+                  aria-label="Custom coverage 2 description"
                   class="w-full"
                   size="small"
                   :disabled="submitting"
@@ -508,6 +575,7 @@ async function generate() {
                 <InputText
                   v-model="custom2.deductible"
                   placeholder="Deductible"
+                  aria-label="Custom coverage 2 deductible"
                   class="w-full"
                   size="small"
                   :disabled="submitting"
@@ -517,6 +585,7 @@ async function generate() {
                 <InputText
                   v-model="custom2.limit"
                   placeholder="Limit"
+                  aria-label="Custom coverage 2 limit"
                   class="w-full"
                   size="small"
                   :disabled="submitting"

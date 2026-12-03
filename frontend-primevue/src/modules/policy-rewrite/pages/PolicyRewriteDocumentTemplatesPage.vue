@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onActivated, onMounted, ref, watch } from "vue";
+import { computed, onActivated, onMounted, ref, useId, watch } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Column from "primevue/column";
@@ -26,6 +26,7 @@ import RewriteTemplateUploadDialog from "../components/RewriteTemplateUploadDial
 const router = useRouter();
 const toast = useToast();
 
+const idPrefix = useId();
 const LIST_PATH = "/admin/policy-rewrite/document-templates";
 const purposeOptions = [...REWRITE_DOCUMENT_PURPOSES];
 
@@ -164,9 +165,9 @@ function created(template: RewriteDocumentTemplate) {
           class="w-56"
         />
         <div class="flex items-center gap-2">
-          <ToggleSwitch v-model="showInactive" input-id="rewrite-templates-show-inactive" />
+          <ToggleSwitch v-model="showInactive" :input-id="`${idPrefix}-show-inactive`" />
           <label
-            for="rewrite-templates-show-inactive"
+            :for="`${idPrefix}-show-inactive`"
             class="cursor-pointer select-none text-xs font-medium text-surface-700"
           >
             Show inactive templates

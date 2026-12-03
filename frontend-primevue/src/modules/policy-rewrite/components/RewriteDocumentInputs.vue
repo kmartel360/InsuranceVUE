@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useId } from "vue";
+import { computed, useId, type InputHTMLAttributes } from "vue";
 import Checkbox from "primevue/checkbox";
 import DatePicker from "primevue/datepicker";
 import InputNumber from "primevue/inputnumber";
@@ -20,6 +20,12 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ answer: [key: string, value: unknown] }>();
 const id = useId();
+const sensitiveInputProps = {
+  autocomplete: "new-password",
+  "data-lpignore": "true",
+  "data-1p-ignore": "true",
+  maxlength: 4000,
+} as unknown as InputHTMLAttributes;
 const groups = computed(() => {
   const result: { key: string; name: string; fields: RewriteDocumentInputField[] }[] = [];
   const namedSections = new Map<
@@ -113,7 +119,7 @@ function set(key: string, value: unknown) {
               v-if="field.type === 'text' && field.sensitive"
               :model-value="text(field.key)"
               :input-id="inputId(field)"
-              :input-props="{ autocomplete: 'off', maxlength: 4000 }"
+              :input-props="sensitiveInputProps"
               :feedback="false"
               toggle-mask
               fluid
@@ -176,6 +182,7 @@ function set(key: string, value: unknown) {
                 v-if="!preview"
                 :model-value="contact(field.key)"
                 :placeholder="`Search ${field.label.toLowerCase()}`"
+                :disabled="disabled || preview"
                 show-full-address
                 @update:model-value="set(field.key, $event)"
               />

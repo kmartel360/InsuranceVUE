@@ -30,6 +30,7 @@ from reportlab.platypus import (
 import models
 from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError, assigned_office_details
+from app.utils.core.settings_service import app_now
 
 # ─── Brand Palette & Constants ──────────────────────────────────────────────
 BRAND_BLUE = colors.HexColor("#009DDC")
@@ -369,7 +370,7 @@ def normalize_proposal_payload(
         "quote_id": quote_id,
         "quote_ref": policy_number or snapshot.get("policy_number") or f"Q-{quote_id}",
         "account_code": customer_code or "—",
-        "prepared_date": prepared_date or date.today().isoformat(),
+        "prepared_date": prepared_date or app_now().date().isoformat(),
         "effective_date": start_dt,
         "expiry_date": expiry_dt,
         "term_months": compute_term_months(start_dt, expiry_dt),
@@ -755,7 +756,7 @@ def _build_coverage_table(
 
     hdr_row = [Paragraph("COVERAGE / ENDORSEMENT", styles["tbl_hdr"])]
     for offset, v in enumerate(vehicles):
-        title = f"VEH {offset + 1} · {v.get('year') or ''} {_esc(v.get('make'))} {_esc(v.get('model'))}".strip()
+        title = f"VEH {offset + 1} · {_esc(v.get('year') or '')} {_esc(v.get('make'))} {_esc(v.get('model'))}".strip()
         hdr_row.append(Paragraph(title, hdr_style))
 
     rows: list[list] = [hdr_row]
@@ -937,7 +938,7 @@ def _build_vehicle_cards(
         else:
             cost_html = "<font color='#6B7280' size='7.5'>Included in policy total</font>"
 
-        veh_name = f"{veh.get('year') or ''} {_esc(veh.get('make'))} {_esc(veh.get('model'))}".strip()
+        veh_name = f"{_esc(veh.get('year') or '')} {_esc(veh.get('make'))} {_esc(veh.get('model'))}".strip()
         inner = Table(
             [[
                 [
@@ -1016,7 +1017,7 @@ def _build_vehicle_cards(
             if v_prem is not None
             else "<font color='#6B7280' size='7.8'>Included in policy total</font>"
         )
-        veh_name = f"{veh.get('year') or ''} {_esc(veh.get('make'))} {_esc(veh.get('model'))}".strip()
+        veh_name = f"{_esc(veh.get('year') or '')} {_esc(veh.get('make'))} {_esc(veh.get('model'))}".strip()
         card_body = [
             Paragraph(f"VEHICLE {idx + 1}", styles["veh_eyebrow"]),
             Paragraph(veh_name, styles["veh_title"]),
@@ -1077,8 +1078,8 @@ def _build_page1(data: dict[str, Any], styles: dict[str, ParagraphStyle]) -> lis
             styles["meta_right"],
         ),
         Paragraph(
-            f"Prepared {_fmt_date(data['prepared_date'])} · Effective "
-            f"{_fmt_date(data['effective_date'])} – {_fmt_date(data['expiry_date'])}",
+            f"Prepared {_esc(_fmt_date(data['prepared_date']))} · Effective "
+            f"{_esc(_fmt_date(data['effective_date']))} – {_esc(_fmt_date(data['expiry_date']))}",
             styles["meta_right"],
         ),
     ]
@@ -1132,7 +1133,7 @@ def _build_page1(data: dict[str, Any], styles: dict[str, ParagraphStyle]) -> lis
         Spacer(1, 4),
         Paragraph(
             f"<b>Insurer:</b> {_esc(data['carrier'])}  ·  <b>Term:</b> {term_months} Months "
-            f"({_fmt_date(data['effective_date'])} to {_fmt_date(data['expiry_date'])})",
+            f"({_esc(_fmt_date(data['effective_date']))} to {_esc(_fmt_date(data['expiry_date']))})",
             styles["hero_sub_bold"],
         ),
     ])
@@ -1174,13 +1175,24 @@ def _build_page1(data: dict[str, Any], styles: dict[str, ParagraphStyle]) -> lis
 
     story.append(Spacer(1, 6))
     ab_sum = sum((_ab_total(v) or 0.0) for v in vehicles)
+    opt_ab_sum = sum((_ab_breakdown(v).get("optional_total", 0.0)) for v in vehicles)
+    has_enhanced_ab = opt_ab_sum > 0 or any(
+        _ab_notes(v).get("med_rehab_upgrade") in ("130k", "1m")
+        or _ab_notes(v).get("income_replacement") not in (None, "none", "400")
+        for v in vehicles
+    )
+    ab_prefix = (
+        "Enhanced Ontario Accident Benefits are included"
+        if has_enhanced_ab
+        else "Ontario Statutory Accident Benefits are included"
+    )
     ab_note = (
         f" (total Accident Benefits: {_fmt_money(ab_sum)}/yr — see the Accident Benefits schedule for itemized pricing)"
         if ab_sum > 0
         else " — see the Accident Benefits schedule for full details"
     )
     story.append(Paragraph(
-        f"Enhanced Ontario Accident Benefits are included{ab_note}. Monthly estimates include the 1.3% carrier payment plan fee.",
+        f"{ab_prefix}{ab_note}. Monthly estimates include the 1.3% carrier payment plan fee.",
         styles["footnote"],
     ))
     story.append(Spacer(1, 6))
@@ -1248,8 +1260,10 @@ def _build_underwriting_table_block(
         )
         own = (v.get("ownership") or "Owned").title()
         use = (v.get("use_code") or "Pleasure").title()
-        ann = f"{int(v['annual_km']):,} km/yr" if v.get("annual_km") is not None else "—"
-        daily = f"{int(v['km_one_way'])} km one-way" if v.get("km_one_way") else "0 km commute"
+        ann_val = _to_float(v.get("annual_km"))
+        ann = f"{int(ann_val):,} km/yr" if ann_val is not None else "—"
+        daily_val = _to_float(v.get("km_one_way"))
+        daily = f"{int(daily_val)} km one-way" if daily_val else "0 km commute"
         v_prem = v.get("vehicle_premium")
         v_mo = monthly_with_fee(v_prem, term_months)
         cost_html = (
@@ -1257,7 +1271,7 @@ def _build_underwriting_table_block(
             if v_prem is not None
             else "—"
         )
-        veh_name = f"{v.get('year') or ''} {_esc(v.get('make'))} {_esc(v.get('model'))}".strip()
+        veh_name = f"{_esc(v.get('year') or '')} {_esc(v.get('make'))} {_esc(v.get('model'))}".strip()
         veh_html = (
             f"<b>Veh {i + 1} · {veh_name}</b><br/>"
             f"<font color='#6B7280' size='7.0'>Principal: {_esc(_principal_driver_name(v))}</font>"
@@ -1313,12 +1327,12 @@ def _build_drivers_table_block(data: dict[str, Any], styles: dict[str, Paragraph
         rel = drv.get("relationship") or "Insured"
         lic_class = drv.get("licence_class") or "G"
         lic_prov = drv.get("licence_province") or "ON"
-        g_dt = _fmt_date(drv.get("g_date"))
-        ins_since = _fmt_date(drv.get("continuously_insured_since"))
+        g_dt = _esc(_fmt_date(drv.get("g_date")))
+        ins_since = _esc(_fmt_date(drv.get("continuously_insured_since")))
         dob_html = (
-            f"DOB: {_fmt_date(drv.get('date_of_birth'))}<br/>"
+            f"DOB: {_esc(_fmt_date(drv.get('date_of_birth')))}<br/>"
             f"Class {_esc(lic_class)} ({_esc(lic_prov)}) · G: {g_dt}<br/>"
-            f"<font color='#6B7280' size='6.9'>Lic: {_mask_licence(drv.get('licence_number'))}"
+            f"<font color='#6B7280' size='6.9'>Lic: {_esc(_mask_licence(drv.get('licence_number')))}"
             + (f" · Insured since {ins_since}" if drv.get("continuously_insured_since") else "")
             + "</font>"
         )
@@ -1328,7 +1342,7 @@ def _build_drivers_table_block(data: dict[str, Any], styles: dict[str, Paragraph
             if found:
                 v_i, v = found
                 role_lbl = (asgn.get("role") or "principal").title()
-                v_name = f"{v.get('year') or ''} {_esc(v.get('make'))} {_esc(v.get('model'))}".strip()
+                v_name = f"{_esc(v.get('year') or '')} {_esc(v.get('make'))} {_esc(v.get('model'))}".strip()
                 assignments.append(f"<b>Veh {v_i}: {v_name}</b> ({_esc(role_lbl)})")
         assign_html = "<br/>".join(assignments) if assignments else "—"
 
@@ -1337,11 +1351,11 @@ def _build_drivers_table_block(data: dict[str, Any], styles: dict[str, Paragraph
         claims_sorted = sorted(drv.get("claims") or [], key=lambda x: str(x.get("date") or ""), reverse=True)
         for conv in convs_sorted:
             ct = conv.get("conviction_type") or conv.get("severity") or "Ticket"
-            spd = f" ({conv['speed_kmh']} km/h)" if conv.get("speed_kmh") else ""
-            hist_items.append(f"{_fmt_date(conv.get('date'))} - {_esc(ct)}{spd}")
+            spd = f" ({_esc(conv['speed_kmh'])} km/h)" if conv.get("speed_kmh") else ""
+            hist_items.append(f"{_esc(_fmt_date(conv.get('date')))} - {_esc(ct)}{spd}")
         for clm in claims_sorted:
             fault = "At-Fault" if clm.get("at_fault") else "Not At-Fault"
-            hist_items.append(f"{_fmt_date(clm.get('date'))} - {fault}")
+            hist_items.append(f"{_esc(_fmt_date(clm.get('date')))} - {fault}")
         hist_html = "<br/>".join(hist_items) if hist_items else "Clean record (0 claims, 0 convictions)"
 
         d_rows.append([
@@ -1363,7 +1377,7 @@ def build_review_items(data: dict[str, Any]) -> list[str]:
     bullets: list[str] = []
 
     def v_label(i: int, v: dict[str, Any]) -> str:
-        name = f"{v.get('year') or ''} {_esc(v.get('make'))} {_esc(v.get('model'))}".strip()
+        name = f"{_esc(v.get('year') or '')} {_esc(v.get('make'))} {_esc(v.get('model'))}".strip()
         return f"Vehicle {i} ({name})"
 
     if not data.get("address"):
@@ -1374,7 +1388,7 @@ def build_review_items(data: dict[str, Any]) -> list[str]:
         bullets.append(f"Provide the 17-character VIN for {', '.join(missing_vins)} prior to binding.")
 
     missing_lh = [
-        f"{v_label(i, v)} ({(v.get('ownership') or '').title()})"
+        f"{v_label(i, v)} ({_esc((v.get('ownership') or '').title())})"
         for i, v in enumerate(vehicles, 1)
         if (v.get("ownership") or "").lower() in ("leased", "financed") and not (v.get("lienholder_name") or "").strip()
     ]
@@ -1524,14 +1538,17 @@ def _build_review_checklist_block(data: dict[str, Any], styles: dict[str, Paragr
         if len(review_bullets) >= 5
         else styles["bullet"]
     )
-    review_box = Table([[[Paragraph(f"•  {item}", b_style) for item in review_bullets]]], colWidths=[CONTENT_W])
+    review_rows = [[Paragraph(f"•  {item}", b_style)] for item in review_bullets] or [[Paragraph("—", b_style)]]
+    review_box = Table(review_rows, colWidths=[CONTENT_W])
     review_box.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), BG_AMBER_TINT),
         ("BOX", (0, 0), (-1, -1), 0.7, BORDER_AMBER),
         ("LEFTPADDING", (0, 0), (-1, -1), 11),
         ("RIGHTPADDING", (0, 0), (-1, -1), 11),
-        ("TOPPADDING", (0, 0), (-1, -1), 7),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),
+        ("TOPPADDING", (0, 0), (-1, 0), 7),
+        ("BOTTOMPADDING", (0, -1), (-1, -1), 5),
     ]))
     story.append(review_box)
     return story
@@ -1641,14 +1658,28 @@ def _build_ab_pricing_page(data: dict[str, Any], styles: dict[str, ParagraphStyl
         styles,
     ))
 
-    reform = Table(
-        [[Paragraph(
+    eff_raw = str(data.get("effective_date") or "")[:10]
+    try:
+        is_post_reform = not eff_raw or date.fromisoformat(eff_raw) >= date(2026, 7, 1)
+    except ValueError:
+        is_post_reform = True
+
+    if is_post_reform:
+        reform_text = (
             "<b>Ontario Auto Reform Note (Effective July 1, 2026):</b> Medical, Rehabilitation &amp; Attendant Care "
             "($65,000 non-catastrophic / $1,000,000 catastrophic) remains mandatory, while Income Replacement, Non-Earner, "
             "Caregiver, Housekeeping, Death, Funeral, and Expense benefits are individually selectable optional benefits. "
-            "Costs below show what each selection adds to your annual premium.",
-            styles["callout"],
-        )]],
+            "Costs below show what each selection adds to your annual premium."
+        )
+    else:
+        reform_text = (
+            "<b>Ontario Statutory Accident Benefits Schedule (SABS):</b> Standard mandatory Accident Benefits are included "
+            "on every Ontario automobile policy, with optional enhancements available to increase Medical/Rehab, Income Replacement, "
+            "Caregiver, Housekeeping, Death, Funeral, and Indexation limits. Costs below show what each selection adds to your annual premium."
+        )
+
+    reform = Table(
+        [[Paragraph(reform_text, styles["callout"])]],
         colWidths=[CONTENT_W],
     )
     reform.setStyle(TableStyle([
@@ -1748,11 +1779,11 @@ def _build_ab_pricing_page(data: dict[str, Any], styles: dict[str, ParagraphStyl
         if field == "income_replacement":
             if not val or val == "none":
                 return "Not Included", False
-            return f"${val}/week", True
+            return f"${_esc(val)}/week", True
         if field == "non_earner":
             if not val or val == "none":
                 return "Not Included", False
-            return f"${val}/week", True
+            return f"${_esc(val)}/week", True
         if field == "death_benefit":
             if not val or val == "none":
                 return "Not Included", False
@@ -1762,11 +1793,12 @@ def _build_ab_pricing_page(data: dict[str, Any], styles: dict[str, ParagraphStyl
                 "50k_10k": "$50K Spouse / $10K Dep.",
                 "20k_10k": "$20K Spouse / $10K Dep.",
             }
-            return mapping.get(str(val), str(val)), True
+            return mapping.get(str(val), _esc(val)), True
         if field == "funeral":
             if not val or val == "none":
                 return "Not Included", False
-            return f"${int(float(val)):,}", True
+            f_val = _to_float(val)
+            return (f"${int(f_val):,}" if f_val is not None else _esc(val)), True
         if field == "indexation":
             return ("Included", True) if val else ("Not Included", False)
         if field == "lost_education":
@@ -1775,7 +1807,7 @@ def _build_ab_pricing_page(data: dict[str, Any], styles: dict[str, ParagraphStyl
             return "Up to $15,000", True
         if field in ("visitors_expenses", "personal_items"):
             return ("Included", True) if val else ("Not Included", False)
-        return str(val or "Not Included"), bool(val)
+        return _esc(val or "Not Included"), bool(val)
 
     def summarize_option(field: str) -> tuple[str, str, bool]:
         if field == "base":
@@ -1925,7 +1957,13 @@ def _build_final_coverage_guide_page(data: dict[str, Any], styles: dict[str, Par
         styles,
     ))
 
-    tpl_limits = sorted({_cov_map(v).get("tpl", {}).get("limit_amount") for v in vehicles if _cov_map(v).get("tpl")})
+    tpl_limits = sorted({
+        val
+        for v in vehicles
+        if _cov_map(v).get("tpl")
+        for val in (_to_float(_cov_map(v).get("tpl", {}).get("limit_amount")),)
+        if val is not None
+    })
     tpl_txt = _fmt_limit(tpl_limits[0]) if len(tpl_limits) == 1 else "your selected limit"
     full_nums = [i + 1 for i, v in enumerate(vehicles) if _has_physical_damage(v)[0]]
     liab_nums = [i + 1 for i, v in enumerate(vehicles) if not _has_physical_damage(v)[0]]
@@ -1936,9 +1974,11 @@ def _build_final_coverage_guide_page(data: dict[str, Any], styles: dict[str, Par
     dcpd_incl = [i + 1 for i, v in enumerate(vehicles) if _cov_included(_cov_map(v).get("dcpd"))]
     dcpd_decl = [i + 1 for i, v in enumerate(vehicles) if _cov_map(v).get("dcpd", {}).get("state") == "excluded"]
     dcpd_deds = sorted({
-        _cov_map(vehicles[n - 1]).get("dcpd", {}).get("deductible")
+        val
         for n in dcpd_incl
         if _cov_map(vehicles[n - 1]).get("dcpd")
+        for val in (_to_float(_cov_map(vehicles[n - 1]).get("dcpd", {}).get("deductible")),)
+        if val is not None
     })
 
     def veh_scope(nums: list[int]) -> str:
@@ -2408,7 +2448,7 @@ def _load_proposal_payload(
             }
 
     insurer = db.session.get(models.InsuranceCompany, quote.insurance_company_id) if quote.insurance_company_id else None
-    prepared_date = quote.created_at.date().isoformat() if getattr(quote, "created_at", None) else date.today().isoformat()
+    prepared_date = quote.created_at.date().isoformat() if getattr(quote, "created_at", None) else app_now().date().isoformat()
     payload = normalize_proposal_payload(
         quote_id=quote.id,
         customer_code=quote.client_customer_code,

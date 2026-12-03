@@ -7,6 +7,8 @@ from datetime import date
 import models
 from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError, assigned_office_details
+from app.services.policy.rewrite_change_service import local_time
+from app.utils.core.settings_service import app_now
 
 _PRIVATE_OR_INTERNAL_KEYS = {
     "account_number",
@@ -14,6 +16,7 @@ _PRIVATE_OR_INTERNAL_KEYS = {
     "bank_name",
     "bank_number",
     "branch_transit",
+    "commission_basis",
     "coverage_template_id",
     "id",
     "location_id",
@@ -28,7 +31,9 @@ _PRIVATE_OR_INTERNAL_KEYS = {
     "schema_version",
 }
 _SENSITIVE_KEY = re.compile(
-    r"bank|branch.?transit|transit.?(number|code)|institution|account.?number|account.?holder|routing", re.I,
+    r"bank|branch.?transit|transit.?(number|code)|institution|account.?number|account.?holder|routing"
+    r"|social.?insurance|\bsin\b|credit.?card|\bcvv\b|void.?cheque|\biban\b|\bswift\b|password|secret",
+    re.I,
 )
 _DATE_VALUE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -380,8 +385,15 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
             "broker_name": broker.get("broker_name"),
             "broker_phone": broker.get("broker_phone"),
             "broker_email": broker_email,
-            "generation_date": date.today().isoformat(),
-            "named_insured_company_name": insureds[0].get("company_name") if insureds else None,
+            "generation_date": app_now().date().isoformat(),
+            "named_insured_company_name": next(
+                (
+                    (row.get("company_name") or "").strip()
+                    for row in insureds
+                    if isinstance(row, dict) and (row.get("company_name") or "").strip()
+                ),
+                None,
+            ),
         },
         "insureds": deepcopy(snapshot.get("named_insureds") or []),
         "addresses": {
@@ -395,7 +407,6 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
             "name": line_name,
             "contract_type": adapter.key,
         },
-        "commission_basis": deepcopy(snapshot["commission_basis"]),
         "contract": contract_context,
     }
     if adapter.key == "auto":
@@ -404,8 +415,8 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
         data["change"] = deepcopy(snapshot.get("_change") or {})
     if cancellation is not None:
         data["cancellation"] = {
-            "effective_at": cancellation.effective_at.isoformat(),
-            "bound_at": cancellation.bound_at.isoformat() if cancellation.bound_at else None,
+            "effective_at": local_time(cancellation.effective_at),
+            "bound_at": local_time(cancellation.bound_at) if cancellation.bound_at else None,
             "cancellation_type": cancellation.cancellation_type,
             "reason": cancellation.reason,
         }
@@ -426,7 +437,7 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
     ):
         collection_rows = contract.get(collection)
         if collection == "locations" and not isinstance(collection_rows, list):
-            collection_rows = data["contract"].get("locations")
+            collection_rows = contract_context.get("locations")
         for index, row in enumerate(collection_rows or []):
             if collection == "vehicles":
                 description = " ".join(str(row.get(key) or "").strip() for key in ("year", "make", "model"))

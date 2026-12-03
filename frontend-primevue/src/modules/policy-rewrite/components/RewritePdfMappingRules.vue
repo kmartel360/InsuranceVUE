@@ -4,11 +4,14 @@ import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import InputText from "primevue/inputtext";
 import Select from "primevue/select";
-import type {
-  RewriteDocumentCatalogueField,
-  RewritePdfField,
-  RewritePdfMappingRule,
+import {
+  catalogueScopesForPurpose,
+  type RewriteDocumentCatalogueField,
+  type RewriteDocumentPurpose,
+  type RewritePdfField,
+  type RewritePdfMappingRule,
 } from "@/services/policyRewriteDocumentsApi";
+import { mappingOptionGroups } from "../services/documentTemplateEditor";
 
 type Rules = Omit<RewritePdfMappingRule, "source">;
 const props = defineProps<{
@@ -17,6 +20,7 @@ const props = defineProps<{
   sourceType?: string | undefined;
   repeated: boolean;
   catalogue: RewriteDocumentCatalogueField[];
+  purpose?: RewriteDocumentPurpose;
   disabled?: boolean;
   inline?: boolean;
   hideBlankIfMissing?: boolean;
@@ -54,9 +58,23 @@ const formats = computed(() => {
   });
 });
 
-const conditions = computed(() =>
-  props.catalogue.filter((field) => field.type !== "array" && !field.path.includes("[]")),
-);
+const conditions = computed(() => {
+  const allowedScopes = props.purpose ? new Set(catalogueScopesForPurpose(props.purpose)) : null;
+  const filtered = props.catalogue.filter(
+    (field) =>
+      field.type !== "array" &&
+      !field.path.includes("[]") &&
+      (!allowedScopes || allowedScopes.has(field.scope)),
+  );
+  const groups = mappingOptionGroups(filtered, props.purpose ?? "other", [], false);
+  return groups.flatMap((group) =>
+    group.items.map((item) => ({
+      path: item.path,
+      displayLabel: `${group.label} › ${item.label}`,
+    })),
+  );
+});
+
 const options = computed(() =>
   (props.pdfField?.options ?? []).filter((option) => option !== "Off"),
 );
@@ -66,21 +84,7 @@ const hasYesNoOptions = computed(() => {
 });
 const sourceAnswer = ref("");
 const pdfOption = ref<string | null>(null);
-const expanded = ref(false);
 
-const activeRuleCount = computed(() => {
-  let count = 0;
-  if (rules.value.format && rules.value.format !== "raw") count += 1;
-  if (rules.value.contains) count += 1;
-  if (rules.value.blank_if_missing && !props.hideBlankIfMissing) count += 1;
-  if (rules.value.when) count += 1;
-  if (rules.value.option_map && Object.keys(rules.value.option_map).length > 0) count += 1;
-  return count;
-});
-
-function toggle(event: Event) {
-  expanded.value = event.target instanceof HTMLDetailsElement && event.target.open;
-}
 function update(value: Partial<Rules>) {
   if (props.disabled) return;
   const next = { ...rules.value, ...value };
@@ -123,7 +127,7 @@ function removeOption(key: string) {
 </script>
 
 <template>
-  <div v-if="inline" class="space-y-3 rounded-[2px] border border-surface-200 bg-surface-50 p-3 text-xs text-surface-700">
+  <div class="space-y-3 rounded-[2px] border border-surface-200 bg-surface-50 p-3 text-xs text-surface-700">
     <div class="grid gap-3 sm:grid-cols-2">
       <label class="block space-y-1">
         <span class="block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
@@ -162,7 +166,7 @@ function removeOption(key: string) {
         <Select
           :model-value="rules.when ?? null"
           :options="conditions"
-          option-label="label"
+          option-label="displayLabel"
           option-value="path"
           placeholder="Always print"
           size="small"
@@ -268,130 +272,4 @@ function removeOption(key: string) {
       </div>
     </div>
   </div>
-
-  <details
-    v-else
-    class="rounded-[2px] border border-surface-200 bg-surface-50 p-2 text-sm text-surface-700"
-    @toggle="toggle"
-  >
-    <summary class="cursor-pointer text-xs font-medium text-surface-700">
-      Output rules<span v-if="activeRuleCount > 0"> ({{ activeRuleCount }} configured)</span>
-    </summary>
-    <div v-if="expanded" class="mt-3 space-y-3">
-      <label class="block space-y-1">
-        <span class="block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-          Output format
-        </span>
-        <Select
-          :model-value="rules.format ?? 'raw'"
-          :options="formats"
-          option-label="label"
-          option-value="value"
-          size="small"
-          class="w-full"
-          :disabled="disabled"
-          @update:model-value="update({ format: $event })"
-        />
-      </label>
-      <label v-if="sourceType === 'array'" class="block space-y-1">
-        <span class="block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-          Check this PDF box when the saved list contains
-        </span>
-        <InputText
-          :model-value="rules.contains ?? ''"
-          placeholder="e.g. occurrence"
-          size="small"
-          class="w-full"
-          :disabled="disabled"
-          @update:model-value="setOptional('contains', $event)"
-        />
-      </label>
-      <label v-if="repeated && !hideBlankIfMissing" class="flex items-center gap-2 text-xs">
-        <Checkbox
-          :model-value="rules.blank_if_missing ?? false"
-          binary
-          :disabled="disabled"
-          @update:model-value="update({ blank_if_missing: $event })"
-        />
-        Leave blank when this optional row does not exist
-      </label>
-      <label class="block space-y-1">
-        <span class="block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-          Print only when this saved field matches
-        </span>
-        <Select
-          :model-value="rules.when ?? null"
-          :options="conditions"
-          option-label="label"
-          option-value="path"
-          size="small"
-          filter
-          show-clear
-          class="w-full"
-          :disabled="disabled"
-          @update:model-value="setOptional('when', $event)"
-        />
-      </label>
-      <label v-if="rules.when" class="block space-y-1">
-        <span class="block text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-          Required saved value (leave empty for a checked checkbox)
-        </span>
-        <InputText
-          :model-value="rules.when_value ?? ''"
-          placeholder="e.g. actual_loss_sustained"
-          size="small"
-          class="w-full"
-          :disabled="disabled"
-          @update:model-value="setOptional('when_value', $event)"
-        />
-      </label>
-      <div v-if="options.length" class="space-y-2">
-        <p class="m-0 text-xs text-surface-500">
-          Translate saved answers to exact PDF options. Use <strong>true</strong> /
-          <strong>false</strong> for booleans. Unconfigured answers are rejected, not guessed.
-        </p>
-        <div
-          v-for="(option, answer) in rules.option_map"
-          :key="answer"
-          class="flex items-center gap-2"
-        >
-          <span class="min-w-0 flex-1 break-words text-xs">{{ answer }} → {{ option }}</span>
-          <Button
-            icon="pi pi-times"
-            :aria-label="`Remove option ${answer}`"
-            text
-            size="small"
-            :disabled="disabled"
-            @click="removeOption(String(answer))"
-          />
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <InputText
-            v-model="sourceAnswer"
-            aria-label="Saved answer"
-            placeholder="Saved answer"
-            size="small"
-            class="min-w-32 flex-1"
-            :disabled="disabled"
-          />
-          <Select
-            v-model="pdfOption"
-            aria-label="PDF stored option"
-            :options="options"
-            placeholder="PDF option"
-            size="small"
-            class="min-w-32 flex-1"
-            :disabled="disabled"
-          />
-          <Button
-            label="Add"
-            icon="pi pi-plus"
-            size="small"
-            :disabled="disabled || !sourceAnswer.trim() || !pdfOption"
-            @click="addOption"
-          />
-        </div>
-      </div>
-    </div>
-  </details>
 </template>

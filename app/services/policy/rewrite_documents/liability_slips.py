@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -150,10 +151,15 @@ def _build_overlay_page(chunk: list[dict[str, Any]]) -> bytes:
     return buf.getvalue()
 
 
+@lru_cache(maxsize=1)
+def _master_pdf_bytes() -> bytes:
+    return MASTER_PATH.read_bytes()
+
+
 def _render_slips(values: list[dict[str, Any]], output_path: Path | str) -> None:
     if not values:
         raise ValueError("At least one vehicle is required to render liability slips.")
-    master_bytes = MASTER_PATH.read_bytes()
+    master_bytes = _master_pdf_bytes()
     probe = PdfReader(io.BytesIO(master_bytes))
     if len(probe.pages) != 1:
         raise RuntimeError("The liability-slip master must contain exactly one Letter page.")
@@ -184,10 +190,20 @@ def _render_slips(values: list[dict[str, Any]], output_path: Path | str) -> None
 
 
 def generate_liability_slips(quote, vehicle_keys, *, revision=None, saved_quote=False, version=None):
-    if saved_quote and version != quote.version:
-        raise PolicyRewriteQuoteError(
-            "The saved policy or quote changed. Reload the source and select vehicles again.", 409,
-        )
+    if saved_quote:
+        locked_quote = db.session.execute(
+            sa.select(models.PolicyRewriteQuote)
+            .where(models.PolicyRewriteQuote.id == quote.id)
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if locked_quote is None:
+            raise PolicyRewriteQuoteError("Policy not found.", 404)
+        quote = locked_quote
+        if version != quote.version:
+            raise PolicyRewriteQuoteError(
+                "The saved policy or quote changed. Reload the source and select vehicles again.", 409,
+            )
     context = service.build_document_context(quote, revision, saved_quote=saved_quote)
     if context["contract_type"] != "auto":
         raise PolicyRewriteQuoteError("Liability slips are only available for Auto contracts.", 422)

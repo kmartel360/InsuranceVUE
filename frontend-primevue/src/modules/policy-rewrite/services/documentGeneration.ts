@@ -89,11 +89,14 @@ export function documentContextForQuote(
         ? "home"
         : quote.coverage_type === "garage_auto"
           ? "garage_auto"
-          : null);
+          : quote.coverage_type === "commercial"
+            ? "commercial"
+            : null);
   if (!contractType) return null;
   const context = { contractType, lineOfBusinessId: quote.line_of_business_id };
   if (contractType !== "form") return context;
   const data = quote.contract_data;
+  if (!data || typeof data !== "object") return null;
   const formId = "form_id" in data ? data.form_id : null;
   const formVersion = "form_version" in data ? data.form_version : null;
   if (

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
@@ -35,6 +35,7 @@ const emit = defineEmits<{
   created: [template: RewriteDocumentTemplate];
 }>();
 
+const idPrefix = useId();
 const NAME_MAX_LENGTH = 200;
 const DESCRIPTION_MAX_LENGTH = 2000;
 const TEMPLATE_FILE = /\.(docx|pdf)$/i;
@@ -51,6 +52,7 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const file = ref<File | null>(null);
 const fileProblem = ref("");
 const dragging = ref(false);
+let dragDepth = 0;
 const name = ref("");
 // The last name taken from a file name, so a later file can replace it but never a typed name.
 const suggestedName = ref("");
@@ -118,6 +120,7 @@ function resetForm() {
   file.value = null;
   fileProblem.value = "";
   dragging.value = false;
+  dragDepth = 0;
   name.value = "";
   suggestedName.value = "";
   description.value = "";
@@ -192,7 +195,18 @@ function pickFile(event: Event) {
   acceptPickedFile(picked);
 }
 
+function handleDragEnter() {
+  dragDepth += 1;
+  dragging.value = true;
+}
+
+function handleDragLeave() {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) dragging.value = false;
+}
+
 function handleDrop(event: DragEvent) {
+  dragDepth = 0;
   dragging.value = false;
   if (submitting.value) return;
   acceptPickedFile(event.dataTransfer?.files?.[0] ?? null);
@@ -288,8 +302,9 @@ async function submit() {
               ? 'border-primary bg-surface-100'
               : 'border-surface-300 bg-surface-50 hover:border-surface-400'
           "
+          @dragenter.prevent="handleDragEnter"
           @dragover.prevent="dragging = true"
-          @dragleave="dragging = false"
+          @dragleave.prevent="handleDragLeave"
           @drop.prevent="handleDrop"
         >
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -329,13 +344,13 @@ async function submit() {
 
       <div>
         <label
-          for="rewrite-template-name"
+          :for="`${idPrefix}-name`"
           class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >
           Name
         </label>
         <InputText
-          id="rewrite-template-name"
+          :id="`${idPrefix}-name`"
           v-model="name"
           size="small"
           class="w-full"
@@ -346,14 +361,14 @@ async function submit() {
 
       <div>
         <label
-          for="rewrite-template-description"
+          :for="`${idPrefix}-description`"
           class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >
           Description
           <span class="font-normal normal-case tracking-normal text-surface-400">(optional)</span>
         </label>
         <Textarea
-          id="rewrite-template-description"
+          :id="`${idPrefix}-description`"
           v-model="description"
           rows="2"
           class="w-full"
@@ -365,14 +380,14 @@ async function submit() {
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
           <label
-            for="rewrite-template-purpose"
+            :for="`${idPrefix}-purpose`"
             class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
           >
             Purpose
           </label>
           <Select
             v-model="purpose"
-            input-id="rewrite-template-purpose"
+            :input-id="`${idPrefix}-purpose`"
             :options="purposeOptions"
             option-label="label"
             option-value="value"
@@ -384,14 +399,14 @@ async function submit() {
         </div>
         <div>
           <label
-            for="rewrite-template-category"
+            :for="`${idPrefix}-category`"
             class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
           >
             Category
           </label>
           <Select
             v-model="categoryId"
-            input-id="rewrite-template-category"
+            :input-id="`${idPrefix}-category`"
             :options="categoryOptions"
             option-label="label"
             option-value="value"
@@ -405,14 +420,14 @@ async function submit() {
 
       <div>
         <label
-          for="rewrite-template-scope"
+          :for="`${idPrefix}-scope`"
           class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >
           Source
         </label>
         <Select
           v-model="scope"
-          input-id="rewrite-template-scope"
+          :input-id="`${idPrefix}-scope`"
           aria-label="Source"
           :options="scopeGroups"
           :overlay-style="{ maxWidth: 'calc(100vw - 2rem)' }"
@@ -430,14 +445,14 @@ async function submit() {
 
       <div v-if="printOptions.length > 1 || selectionType !== 'policy'">
         <label
-          for="rewrite-upload-print-for"
+          :for="`${idPrefix}-print-for`"
           class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >
           Print for
         </label>
         <Select
           v-model="selectionType"
-          input-id="rewrite-upload-print-for"
+          :input-id="`${idPrefix}-print-for`"
           aria-label="Print for"
           :options="printOptions"
           option-label="label"
@@ -453,7 +468,7 @@ async function submit() {
 
       <div v-if="replaceOptions.length > 0">
         <label
-          for="rewrite-template-replaces"
+          :for="`${idPrefix}-replaces`"
           class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-surface-500"
         >
           Replaces built-in template
@@ -461,7 +476,7 @@ async function submit() {
         </label>
         <Select
           :model-value="replacesId"
-          input-id="rewrite-template-replaces"
+          :input-id="`${idPrefix}-replaces`"
           :options="replaceOptions"
           option-label="label"
           option-value="value"

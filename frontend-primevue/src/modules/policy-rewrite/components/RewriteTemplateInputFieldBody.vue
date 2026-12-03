@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from "vue";
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import InputNumber from "primevue/inputnumber";
@@ -24,11 +25,27 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   replace: [field: RewriteDocumentInputField];
+  renameKey: [nextKey: string];
   suggestKey: [];
   sectionDraftChange: [value: string];
   commitSection: [];
   clearSection: [];
 }>();
+
+const keyDraft = ref(props.field.key);
+watch(
+  () => props.field.key,
+  (next) => {
+    keyDraft.value = next;
+  },
+);
+
+function commitKeyDraft() {
+  const trimmed = keyDraft.value.trim();
+  if (trimmed !== props.field.key) {
+    emit("renameKey", trimmed);
+  }
+}
 
 const inputId = (part: string) => `${props.idPrefix ?? "rewrite-input"}-${props.index}-${part}`;
 const wordExample = (field: RewriteDocumentInputField): string =>
@@ -325,7 +342,7 @@ const wordExample = (field: RewriteDocumentInputField): string =>
         </label>
         <InputText
           :id="inputId('key')"
-          :model-value="field.key"
+          :model-value="keyDraft"
           :maxlength="64"
           :invalid="Boolean(problem.key)"
           :aria-invalid="problem.key ? 'true' : undefined"
@@ -335,7 +352,9 @@ const wordExample = (field: RewriteDocumentInputField): string =>
           spellcheck="false"
           size="small"
           class="w-full max-w-sm"
-          @update:model-value="emit('replace', { ...field, key: $event ?? '' })"
+          @update:model-value="keyDraft = $event ?? ''"
+          @blur="commitKeyDraft"
+          @keyup.enter="commitKeyDraft"
         />
         <small
           v-if="problem.key"

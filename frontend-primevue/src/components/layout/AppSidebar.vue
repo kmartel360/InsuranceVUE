@@ -108,6 +108,45 @@
           </RouterLink>
         </li>
 
+        <!-- Template Management (non-admin roles with templates.manage) -->
+        <template v-if="!auth.isAdmin && canManageTemplates">
+          <li class="pt-3 pb-1">
+            <div
+              v-if="!collapsed"
+              class="text-[10px] font-semibold uppercase tracking-wider px-2.5 text-navy-400"
+            >
+              Templates
+            </div>
+            <div v-else class="border-t border-white/10 mx-1.5" />
+          </li>
+          <li v-for="tItem in templateManagerItems" :key="tItem.to">
+            <RouterLink :to="tItem.to" custom v-slot="{ navigate, isActive }">
+              <button
+                type="button"
+                :title="collapsed ? tItem.label : undefined"
+                :aria-current="isActive ? 'page' : undefined"
+                @click="onNavClick($event, tItem.to, navigate)"
+                @auxclick.middle.prevent="openPathInNewTab(tItem.to)"
+                :class="[
+                  'relative w-full flex items-center rounded-[2px] text-[13px] transition-colors cursor-pointer border-none text-left',
+                  collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-2',
+                  isActive
+                    ? 'bg-navy-700 text-white font-semibold'
+                    : 'bg-transparent text-navy-300 font-medium hover:bg-navy-800 hover:text-white',
+                ]"
+              >
+                <span
+                  v-if="isActive"
+                  class="absolute inset-y-1 left-0 w-[2px] bg-white"
+                  aria-hidden="true"
+                />
+                <i :class="['pi text-sm shrink-0', tItem.icon]" aria-hidden="true" />
+                <span v-if="!collapsed" class="truncate">{{ tItem.label }}</span>
+              </button>
+            </RouterLink>
+          </li>
+        </template>
+
         <!-- Admin item (admin-only) -->
         <template v-if="auth.isAdmin">
           <li class="pt-3 pb-1">
@@ -292,6 +331,15 @@ const navItems = computed(() =>
     return typeof auth.hasPermission === "function" ? auth.hasPermission(item.permission) : true;
   }),
 );
+
+const canManageTemplates = computed(() =>
+  typeof auth.hasPermission === "function" ? auth.hasPermission("templates.manage") : false,
+);
+
+const templateManagerItems: NavItem[] = [
+  { label: "Document Templates", to: "/admin/policy-rewrite/document-templates", icon: "pi-file-export" },
+  { label: "Document Categories", to: "/admin/document-categories", icon: "pi-folder" },
+];
 
 const adminItem = { label: "Admin", to: "/admin", icon: "pi-shield" };
 

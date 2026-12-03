@@ -18,6 +18,7 @@ vi.mock("@/services/policyRewriteApi", () => ({
 }));
 
 vi.mock("@/services/policyRewriteDocumentsApi", () => ({
+  rewriteDocumentDisplayName: (name: string) => name,
   policyRewriteDocumentsApi: {
     generatePolicyChangeLetter: mocks.generatePolicyChangeLetter,
     downloadDocument: mocks.downloadDocument,

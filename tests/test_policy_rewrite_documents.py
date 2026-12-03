@@ -849,14 +849,21 @@ def test_stored_template_names_are_safe_and_bounded(backend, db, admin_headers, 
 
 
 def test_pdf_uploads_keep_their_name_in_the_category_folder(backend, db, admin_headers, monkeypatch):
+    from pypdf import PdfWriter
+
     monkeypatch.setattr(service, "_validate_pdf_targets", lambda path, mappings: [])
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    buf = io.BytesIO()
+    writer.write(buf)
+    pdf_bytes = buf.getvalue()
     template = _saved_template(
-        db, _upload(backend, admin_headers, file=(io.BytesIO(b"%PDF-1.7\nform"), "certificate.pdf")),
+        db, _upload(backend, admin_headers, file=(io.BytesIO(pdf_bytes), "certificate.pdf")),
     )
     assert template.file_type == "pdf_form"
     assert template.original_filename == "certificate.pdf"
     assert re.fullmatch(rf"certificate{_SUFFIX}\.pdf", template.stored_filename)
-    assert service._template_path(template).read_bytes() == b"%PDF-1.7\nform"
+    assert service._template_path(template).read_bytes() == pdf_bytes
     assert service._template_path(template).parent == (backend.root / "templates" / "rewrite_documents").resolve()
 
 
@@ -966,10 +973,10 @@ def test_a_category_change_needs_the_template_file(backend, db, admin_headers):
 def test_a_category_change_never_deletes_files_outside_template_storage(backend, db, admin_headers, monkeypatch):
     monkeypatch.setattr(DocumentService, "PROJECT_ROOT", backend.root)
     template = _saved_template(db, _upload(backend, admin_headers))
-    outside = backend.root / "shipped" / "form.docx"
-    outside.parent.mkdir()
+    outside = backend.root / "docs" / "document_templates" / "form.docx"
+    outside.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(service._template_path(template), outside)
-    template.file_path = "shipped/form.docx"
+    template.file_path = "docs/document_templates/form.docx"
     db.session.commit()
     certificates = _category(db, "Certificates")
 
@@ -1004,7 +1011,7 @@ def test_bad_word_upload_and_bad_queries_fail_explicitly(backend, admin_headers)
 def test_shared_templates_are_available_for_every_contract_type(backend, db, admin_headers):
     uploaded = _upload(backend, admin_headers, metadata={"contract_type": None})
     assert uploaded.status_code == 201
-    for kind in ("auto", "home", "template"):
+    for kind in ("auto", "home", "commercial", "garage_auto", "form"):
         listed = backend.client.get(
             "/api/policy-rewrite/document-templates",
             query_string={"contract_type": kind},

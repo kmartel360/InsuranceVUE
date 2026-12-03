@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from datetime import date, datetime
+from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -32,8 +32,11 @@ from app.services.policy.rewrite_documents.auto_quote_proposal import (
     _format_address,
     _to_float,
 )
-from app.services.policy.rewrite_documents.home_quote_proposal import _risk_address_line
-from app.utils.core.settings_service import SettingsService
+from app.services.policy.rewrite_documents.home_quote_proposal import (
+    FRIENDLY_COVERAGE_LABELS as _HOME_COVERAGE_LABELS,
+    _risk_address_line,
+)
+from app.utils.core.settings_service import SettingsService, app_now
 
 # ─── All-Risks Executive Brand Palette (matches auto_binder.py / home_binder.py) ───
 BRAND_BLUE = colors.HexColor("#009DDC")
@@ -163,10 +166,17 @@ _COMMERCIAL_NON_LOC_LABELS: dict[str, str] = {
     "rented_borrowed_equipment": "Rented / Borrowed Equipment",
     "rental_charge_reimbursement": "Rental Charge Reimbursement",
     "contractors_loss_of_income": "Contractors Loss of Income",
+    "permission_to_rent": "Permission to Rent / Lease Equipment",
     "installation_floater": "Installation Floater",
+    "project_site": "Project Site Coverage",
     "builders_risk": "Builders Risk",
     "transit": "Transit",
+    "other_location": "Other / Unnamed Location",
+    "tool_floater": "Tools Floater",
     "tools_floater": "Tools Floater",
+    "tools_up_to_1000": "Tools Up to $1,000",
+    "tools_over_1000": "Tools Over $1,000",
+    "tools_replacement_cost": "Tools Replacement Cost",
     "miscellaneous_property": "Miscellaneous Property",
     "accounts_receivable": "Accounts Receivable",
     "valuable_papers": "Valuable Papers",
@@ -174,25 +184,65 @@ _COMMERCIAL_NON_LOC_LABELS: dict[str, str] = {
     "business_interruption_gross_earnings": "Business Interruption — Gross Earnings",
     "extra_expense": "Extra Expense",
     "rental_income": "Rental Income",
+    "comprehensive_3d": "Comprehensive 3D Crime",
     "employee_dishonesty": "Employee Dishonesty",
+    "form_a": "Employee Dishonesty — Form A",
+    "form_b": "Employee Dishonesty — Form B",
+    "third_party_extension": "Third-Party Crime Extension",
+    "inside_premises": "Money & Securities (Inside Premises)",
+    "outside_premises": "Money & Securities (Outside Premises)",
+    "money_orders_counterfeit": "Money Orders & Counterfeit Currency",
     "money_securities_inside": "Money & Securities (Inside)",
     "money_securities_outside": "Money & Securities (Outside)",
     "depositors_forgery": "Depositors Forgery",
+    "social_engineering": "Social Engineering Fraud",
     "computer_fraud": "Computer Fraud",
     "equipment_breakdown": "Equipment Breakdown",
 }
 
 _COMMERCIAL_LIABILITY_LABELS: dict[str, str] = {
+    "general_aggregate": "General Aggregate Limit",
+    "each_occurrence": "Each Occurrence Limit",
     "commercial_general_liability": "Commercial General Liability (CGL)",
     "products_completed_operations": "Products & Completed Operations",
+    "personal_injury": "Personal Injury",
+    "personal_advertising_injury": "Personal & Advertising Injury",
+    "medical_payments": "Medical Payments",
     "tenants_legal_liability": "Tenants Legal Liability",
+    "pollution_extension": "Pollution Liability Extension",
+    "non_owned_automobiles": "Non-Owned Automobile (SPF 6)",
     "non_owned_auto": "Non-Owned Automobile (SPF 6)",
+    "hired_automobiles": "Damage to Hired Automobiles (SEF 94)",
     "legal_liability_non_owned_auto": "Damage to Hired Automobiles (SEF 94)",
+    "contractors_pollution_liability": "Contractors Pollution Liability",
+    "umbrella_liability": "Umbrella / Excess Liability",
     "employers_liability": "Employers Liability",
     "employee_benefits_liability": "Employee Benefits Liability",
+    "employee_benefits_eo": "Employee Benefits E&O",
+    "cross_liability": "Cross Liability",
+    "waiver_of_subrogation": "Waiver of Subrogation",
+    "notice_30_days": "30 Days Notice of Cancellation",
+    "notice_60_days": "60 Days Notice of Cancellation",
+    "hold_harmless": "Hold Harmless Agreement",
+    "waiver_in_favour": "Waiver in Favour of Named Party",
+    "employers_bodily_injury": "Employers Bodily Injury",
+    "voluntary_compensation": "Voluntary Compensation",
+    "crane_hoist": "Crane / Hoist Operations",
+    "removal_of_xcu": "Removal of XCU Exclusion",
+    "rip_and_tear": "Rip & Tear Coverage",
+    "broad_form_completed_operations": "Broad Form Completed Operations",
+    "limited_pollution_liability": "Limited Pollution Liability",
+    "cyber_privacy_breach": "Cyber / Privacy Breach",
+    "legal_advice": "Legal Advice",
+    "legal_expense": "Legal Expense",
     "forest_fire_fighting": "Forest Fire Fighting Expenses",
     "limited_pollution": "Limited Pollution Liability",
     "umbrella_excess": "Umbrella / Excess Liability",
+    "combined_liability": "Commercial Auto — Combined Liability",
+    "bodily_injury_per_person": "Commercial Auto — Bodily Injury (Per Person)",
+    "bodily_injury_per_accident": "Commercial Auto — Bodily Injury (Per Accident)",
+    "property_damage": "Commercial Auto — Property Damage",
+    "aggregate": "Excess / Umbrella — Aggregate Limit",
 }
 
 
@@ -245,8 +295,9 @@ def _fmt_bool(value: Any) -> str:
 def _fmt_effective_dt(value: datetime | None) -> str:
     if value is None:
         return "—"
-    local = value.astimezone(TORONTO)
-    return local.strftime("%b %d, %Y at %I:%M %p").replace(" 0", " ")
+    aware = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+    local = aware.astimezone(TORONTO)
+    return local.strftime("%b %d, %Y at %I:%M %p %Z").replace(" 0", " ")
 
 
 def _fmt_title_label(raw: Any) -> str:
@@ -407,13 +458,32 @@ def _cov_included(cov: dict[str, Any] | None) -> bool:
     return not cov.get("is_waived", True)
 
 
+def _format_opcf43_term(cov: dict[str, Any]) -> str | None:
+    raw_notes = str(cov.get("notes") or "").strip()
+    if raw_notes and raw_notes.isdigit():
+        return f"{int(raw_notes)} Months"
+    if raw_notes and not raw_notes.startswith("{"):
+        return raw_notes
+    if cov.get("limit_amount") is not None:
+        months = _to_float(cov["limit_amount"])
+        if months is not None:
+            return f"{int(months)} Months"
+    return None
+
+
 def _format_auto_coverage_summary(cov: dict[str, Any] | None) -> str:
-    if not cov or not _cov_included(cov):
+    if not cov:
         return "Not Included"
     code = str(cov.get("coverage_code") or "")
+    if code == "dcpd" and cov.get("state") == "excluded":
+        return "Declined (OPCF 49)"
+    if not _cov_included(cov):
+        return "Not Included"
     parts: list[str] = []
-    if code == "opcf_43" and cov.get("limit_amount") is not None:
-        parts.append(f"{int(_to_float(cov['limit_amount']) or 0)} Months")
+    if code == "opcf_43":
+        term = _format_opcf43_term(cov)
+        if term:
+            parts.append(term)
     elif cov.get("limit_amount") is not None:
         parts.append(f"{_fmt_money(cov['limit_amount'])} Limit")
     if cov.get("deductible") is not None:
@@ -425,11 +495,9 @@ def _build_lienholder_line(vehicle: dict[str, Any]) -> str | None:
     name = _clean(vehicle.get("lienholder_name"))
     if not name:
         return None
-    street = ", ".join(
-        _clean(vehicle.get(k))
-        for k in ("lienholder_address", "lienholder_address1", "lienholder_address2")
-        if _clean(vehicle.get(k))
-    )
+    addr1 = _clean(vehicle.get("lienholder_address1")) or _clean(vehicle.get("lienholder_address"))
+    addr2 = _clean(vehicle.get("lienholder_address2"))
+    street = ", ".join(p for p in (addr1, addr2) if p)
     city = _clean(vehicle.get("lienholder_city"))
     prov = _clean(vehicle.get("lienholder_province")).upper()
     postal = _fmt_postal(vehicle.get("lienholder_postal") or vehicle.get("lienholder_postal_code"))
@@ -462,7 +530,7 @@ def _diff_policy_level(
 
     b_risk = _format_address_obj((before_snapshot.get("resolved_addresses") or {}).get("risk"))
     a_risk = _format_address_obj((after_snapshot.get("resolved_addresses") or {}).get("risk"))
-    if b_risk != a_risk and a_risk != a_mail:
+    if b_risk != a_risk:
         rows.append(("UPDATED", "Risk Address", b_risk or "—", a_risk or "—"))
     return rows
 
@@ -521,21 +589,31 @@ def _analyze_auto_change(
             diff_rows.append((action, f"Lienholder ({v_title})", b_lh or "None", a_lh or "Removed"))
 
         for field_key, field_lbl in (
+            ("vin", "VIN"),
+            ("year", "Year"),
+            ("make", "Make"),
+            ("model", "Model"),
             ("ownership", "Ownership"),
             ("use_code", "Use"),
             ("use_class", "Use Class"),
             ("annual_km", "Annual KM"),
+            ("km_one_way", "Commute One-Way KM"),
             ("business_km", "Business KM"),
+            ("business_pct", "Business %"),
+            ("pleasure_pct", "Pleasure %"),
+            ("winter_tires", "Winter Tires"),
             ("normal_radius", "Normal Radius"),
             ("max_radius", "Max Radius"),
             ("gvw", "GVW"),
         ):
             if b_veh.get(field_key) != a_veh.get(field_key):
+                b_raw = b_veh.get(field_key)
+                a_raw = a_veh.get(field_key)
                 diff_rows.append((
                     "UPDATED",
                     f"{field_lbl} ({v_title})",
-                    _clean(b_veh.get(field_key)) or "—",
-                    _clean(a_veh.get(field_key)) or "—",
+                    _fmt_bool(b_raw) if isinstance(b_raw, bool) else (_clean(b_raw) or "—"),
+                    _fmt_bool(a_raw) if isinstance(a_raw, bool) else (_clean(a_raw) or "—"),
                 ))
 
         b_cm = _cov_map(b_veh)
@@ -566,6 +644,7 @@ def _analyze_auto_change(
         diff_rows.append(("ADDED", "Driver", "—", _driver_summary_line(drv)))
 
     # Assignment diffs for all vehicles after change
+    common_vkeys = set(b_vmap) & set(a_vmap)
     for a_veh in a_vehicles:
         vk = _vehicle_identity(a_veh)
         prev_p = _principal_driver_for_vehicle(vk, b_drivers) if vk in b_vmap else None
@@ -578,6 +657,22 @@ def _analyze_auto_change(
                 curr_p or "Unassigned",
             ))
 
+    def _driver_role_map(drv: dict[str, Any]) -> dict[str, str]:
+        roles: dict[str, str] = {}
+        raw_list = drv.get("vehicle_assignments")
+        if isinstance(raw_list, list):
+            for entry in raw_list:
+                if not isinstance(entry, dict):
+                    continue
+                vkey = _clean(entry.get("vehicle_key"))
+                role = _clean(entry.get("role")).lower()
+                if vkey and role:
+                    roles[vkey] = role
+        elif drv.get("principal_vehicle_key") and drv.get("role"):
+            roles[_clean(drv.get("principal_vehicle_key"))] = _clean(drv.get("role")).lower()
+        return roles
+
+    has_non_principal_assignment_change = False
     for b_drv, a_drv in updated_drivers:
         d_name = _driver_name(a_drv)
         for fk, flbl in (
@@ -606,6 +701,29 @@ def _analyze_auto_change(
                 f"{len(b_drv.get('claims') or [])} recorded",
                 f"{len(a_drv.get('claims') or [])} recorded",
             ))
+        if (b_drv.get("suspensions") or []) != (a_drv.get("suspensions") or []):
+            diff_rows.append((
+                "UPDATED",
+                f"Suspensions ({d_name})",
+                f"{len(b_drv.get('suspensions') or [])} recorded",
+                f"{len(a_drv.get('suspensions') or [])} recorded",
+            ))
+        b_roles = _driver_role_map(b_drv)
+        a_roles = _driver_role_map(a_drv)
+        for vk in sorted((set(b_roles) | set(a_roles)) & common_vkeys):
+            b_role = b_roles.get(vk)
+            a_role = a_roles.get(vk)
+            if b_role == a_role:
+                continue
+            # Principal-to-unassigned or unassigned-to-principal already covered above
+            if {b_role, a_role} <= {"principal", None}:
+                continue
+            has_non_principal_assignment_change = True
+            v_lbl = _vehicle_label(a_vmap[vk])
+            b_rlbl = _DRIVER_ROLE_LABELS.get(b_role, _fmt_title_label(b_role)) if b_role else "Unassigned"
+            a_rlbl = _DRIVER_ROLE_LABELS.get(a_role, _fmt_title_label(a_role)) if a_role else "Unassigned"
+            action = "ADDED" if not b_role else ("REMOVED" if not a_role else "UPDATED")
+            diff_rows.append((action, f"Driver Assignment ({d_name} · {v_lbl})", b_rlbl, a_rlbl))
 
     # Choose crisp pill text (ignore driver assignment churn caused purely by vehicle substitution)
     has_veh = bool(added_vehicles or removed_vehicles or updated_vehicles)
@@ -614,7 +732,7 @@ def _analyze_auto_change(
         for b_d, a_d in updated_drivers
         for fk in ("licence_number", "licence_class", "occupation", "convictions", "claims", "suspensions")
     )
-    has_existing_veh_reassignment = any(
+    has_existing_veh_reassignment = has_non_principal_assignment_change or any(
         vk in b_vmap
         and _principal_driver_for_vehicle(vk, b_drivers)
         != _principal_driver_for_vehicle(vk, a_drivers)
@@ -725,7 +843,10 @@ def _analyze_commercial_change(
         diff_rows.append(("ADDED", "Location Coverages", "—", cov_summary))
 
     for b_loc, a_loc in updated_locations:
+        b_addr = _format_commercial_loc_address(b_loc)
         addr = _format_commercial_loc_address(a_loc)
+        if b_addr != addr:
+            diff_rows.append(("UPDATED", "Location Address", b_addr, addr))
         b_info = b_loc.get("information") or {}
         a_info = a_loc.get("information") or {}
         if b_info.get("annual_revenue") != a_info.get("annual_revenue"):
@@ -749,42 +870,155 @@ def _analyze_commercial_change(
                 _summarize_commercial_location_coverages(b_loc),
                 _summarize_commercial_location_coverages(a_loc),
             ))
-        elif b_info != a_info and b_info.get("annual_revenue") == a_info.get("annual_revenue") and b_info.get("occupied_as") == a_info.get("occupied_as"):
+        if b_info != a_info and b_info.get("annual_revenue") == a_info.get("annual_revenue") and b_info.get("occupied_as") == a_info.get("occupied_as"):
             diff_rows.append(("UPDATED", f"Location Details ({addr})", "Previous details", "Updated (see below)"))
 
-    # Non-location coverages diff
-    b_nl = ((before_contract.get("non_location_coverages") or {}).get("coverages") or {})
-    a_nl = ((after_contract.get("non_location_coverages") or {}).get("coverages") or {})
-    for key in sorted(set(b_nl) | set(a_nl)):
-        if b_nl.get(key) != a_nl.get(key):
-            lbl = _COMMERCIAL_NON_LOC_LABELS.get(key, _fmt_title_label(key))
-            b_e = b_nl.get(key) or {}
-            a_e = a_nl.get(key) or {}
-            b_txt = (
-                f"{_fmt_money(b_e.get('limit'))} (Ded {_fmt_money(b_e.get('deductible'))})"
-                if b_e.get("included") or b_e.get("limit") is not None
-                else "Not Included"
-            )
-            a_txt = (
-                f"{_fmt_money(a_e.get('limit'))} (Ded {_fmt_money(a_e.get('deductible'))})"
-                if a_e.get("included") or a_e.get("limit") is not None
-                else "Not Included"
-            )
-            action = "ADDED" if b_txt == "Not Included" else ("REMOVED" if a_txt == "Not Included" else "UPDATED")
-            diff_rows.append((action, lbl, b_txt, a_txt))
+    def _fmt_comm_amount_entry(entry: Any, *, show_deductible: bool = True) -> str:
+        if not isinstance(entry, dict):
+            return "Not Included"
+        included = entry.get("included")
+        if included is False:
+            return "Not Included"
+        if included is not True and entry.get("limit") is None and entry.get("deductible") is None:
+            return "Not Included"
+        limit_str = _fmt_money(entry.get("limit")) if entry.get("limit") is not None else "Included"
+        if show_deductible and entry.get("deductible") is not None:
+            return f"{limit_str} (Ded {_fmt_money(entry.get('deductible'))})"
+        return limit_str
 
-    # Commercial liability diff
-    b_liab = ((before_contract.get("commercial_liability") or {}).get("coverages") or {})
-    a_liab = ((after_contract.get("commercial_liability") or {}).get("coverages") or {})
-    for key in sorted(set(b_liab) | set(a_liab)):
-        if b_liab.get(key) != a_liab.get(key):
+    def _diff_comm_cov_map(
+        b_map: dict[str, Any],
+        a_map: dict[str, Any],
+        labels: dict[str, str],
+        *,
+        prefix: str = "",
+        show_deductible: bool = True,
+    ) -> None:
+        for key in sorted(set(b_map) | set(a_map)):
+            b_txt = _fmt_comm_amount_entry(b_map.get(key), show_deductible=show_deductible)
+            a_txt = _fmt_comm_amount_entry(a_map.get(key), show_deductible=show_deductible)
+            if b_txt != a_txt:
+                base_lbl = labels.get(key, _fmt_title_label(key))
+                lbl = f"{prefix} — {base_lbl}" if prefix else base_lbl
+                action = "ADDED" if b_txt == "Not Included" else ("REMOVED" if a_txt == "Not Included" else "UPDATED")
+                diff_rows.append((action, lbl, b_txt, a_txt))
+
+    def _diff_comm_schedule(
+        b_rows: list[dict[str, Any]],
+        a_rows: list[dict[str, Any]],
+        title: str,
+    ) -> None:
+        b_by_id = {_clean(r.get("id")) or str(i): r for i, r in enumerate(b_rows) if isinstance(r, dict)}
+        a_by_id = {_clean(r.get("id")) or str(i): r for i, r in enumerate(a_rows) if isinstance(r, dict)}
+
+        def _fmt_item(row: dict[str, Any]) -> str:
+            parts = [
+                _clean(row.get("year")),
+                _clean(row.get("description")),
+                f"S/N {_clean(row.get('serial_number'))}" if _clean(row.get("serial_number")) else "",
+                _fmt_money(row.get("limit")) if row.get("limit") is not None else "",
+            ]
+            return " · ".join(p for p in parts if p) or "Scheduled Item"
+
+        for k, row in b_by_id.items():
+            if k not in a_by_id:
+                diff_rows.append(("REMOVED", title, _fmt_item(row), "Deleted from schedule"))
+        for k, row in a_by_id.items():
+            if k not in b_by_id:
+                diff_rows.append(("ADDED", title, "—", _fmt_item(row)))
+            elif b_by_id[k] != row:
+                diff_rows.append(("UPDATED", title, _fmt_item(b_by_id[k]), _fmt_item(row)))
+
+    # Non-location coverages diff (multi_peril, crime, equipment_breakdown, business_interruption, schedules + legacy fallback)
+    b_nl_root = before_contract.get("non_location_coverages") or {}
+    a_nl_root = after_contract.get("non_location_coverages") or {}
+    _diff_comm_cov_map(b_nl_root.get("multi_peril") or {}, a_nl_root.get("multi_peril") or {}, _COMMERCIAL_NON_LOC_LABELS)
+    _diff_comm_cov_map(b_nl_root.get("crime") or {}, a_nl_root.get("crime") or {}, _COMMERCIAL_NON_LOC_LABELS)
+    if b_nl_root.get("coverages") or a_nl_root.get("coverages"):
+        _diff_comm_cov_map(b_nl_root.get("coverages") or {}, a_nl_root.get("coverages") or {}, _COMMERCIAL_NON_LOC_LABELS)
+
+    b_eb = b_nl_root.get("equipment_breakdown") or {}
+    a_eb = a_nl_root.get("equipment_breakdown") or {}
+    if b_eb != a_eb:
+        b_eb_txt = _fmt_comm_amount_entry(b_eb)
+        a_eb_txt = _fmt_comm_amount_entry(a_eb)
+        if b_eb_txt != a_eb_txt:
+            action = "ADDED" if b_eb_txt == "Not Included" else ("REMOVED" if a_eb_txt == "Not Included" else "UPDATED")
+            diff_rows.append((action, "Equipment Breakdown", b_eb_txt, a_eb_txt))
+        for eb_key, eb_lbl in (
+            ("spoilage_limit", "Equipment Breakdown — Spoilage Limit"),
+            ("production_machinery", "Equipment Breakdown — Production Machinery"),
+            ("consequential_loss", "Equipment Breakdown — Consequential Loss"),
+            ("business_interruption_follows_forms", "Equipment Breakdown — BI Follows Forms"),
+        ):
+            if b_eb.get(eb_key) != a_eb.get(eb_key):
+                bv, av = b_eb.get(eb_key), a_eb.get(eb_key)
+                b_s = _fmt_bool(bv) if isinstance(bv, bool) else (_fmt_money(bv) if eb_key.endswith("_limit") else (_clean(bv) or "—"))
+                a_s = _fmt_bool(av) if isinstance(av, bool) else (_fmt_money(av) if eb_key.endswith("_limit") else (_clean(av) or "—"))
+                diff_rows.append(("UPDATED", eb_lbl, b_s, a_s))
+
+    b_bi = b_nl_root.get("business_interruption") or {}
+    a_bi = a_nl_root.get("business_interruption") or {}
+    if b_bi != a_bi:
+        _flatten_generic_diff(b_bi, a_bi, prefix="Business Interruption", out=diff_rows, limit=len(diff_rows) + 12)
+
+    _diff_comm_schedule(
+        list(b_nl_root.get("equipment_schedule") or []),
+        list(a_nl_root.get("equipment_schedule") or []),
+        "Scheduled Equipment",
+    )
+    _diff_comm_schedule(
+        list(b_nl_root.get("tool_schedule") or []),
+        list(a_nl_root.get("tool_schedule") or []),
+        "Scheduled Tools",
+    )
+
+    # Commercial liability diff (coded `liability` block + legacy `commercial_liability` fallback)
+    b_liab_root = before_contract.get("liability") or before_contract.get("commercial_liability") or {}
+    a_liab_root = after_contract.get("liability") or after_contract.get("commercial_liability") or {}
+    _diff_comm_cov_map(
+        b_liab_root.get("coverages") or {},
+        a_liab_root.get("coverages") or {},
+        _COMMERCIAL_LIABILITY_LABELS,
+        show_deductible=True,
+    )
+    b_lopt = b_liab_root.get("options") or {}
+    a_lopt = a_liab_root.get("options") or {}
+    for key in sorted(set(b_lopt) | set(a_lopt)):
+        bv = bool(b_lopt.get(key))
+        av = bool(a_lopt.get(key))
+        if bv != av:
             lbl = _COMMERCIAL_LIABILITY_LABELS.get(key, _fmt_title_label(key))
-            b_e = b_liab.get(key) or {}
-            a_e = a_liab.get(key) or {}
-            b_txt = _fmt_money(b_e.get("limit")) if (b_e.get("included") or b_e.get("limit") is not None) else "Not Included"
-            a_txt = _fmt_money(a_e.get("limit")) if (a_e.get("included") or a_e.get("limit") is not None) else "Not Included"
-            action = "ADDED" if b_txt == "Not Included" else ("REMOVED" if a_txt == "Not Included" else "UPDATED")
-            diff_rows.append((action, lbl, b_txt, a_txt))
+            diff_rows.append(("ADDED" if av else "REMOVED", f"Liability Option — {lbl}", "Included" if bv else "Not Included", "Included" if av else "Not Included"))
+    for lkey, llbl in (
+        ("description_of_operations", "Liability — Description of Operations"),
+        ("commercial_liability_type", "Commercial Liability Form"),
+        ("deductible_basis", "Liability Deductible Basis"),
+    ):
+        bv = b_liab_root.get(lkey)
+        av = a_liab_root.get(lkey)
+        if bv != av:
+            b_s = ", ".join(_fmt_title_label(x) for x in bv) if isinstance(bv, list) else (_fmt_title_label(bv) if lkey == "deductible_basis" else _clean(bv))
+            a_s = ", ".join(_fmt_title_label(x) for x in av) if isinstance(av, list) else (_fmt_title_label(av) if lkey == "deductible_basis" else _clean(av))
+            diff_rows.append(("UPDATED", llbl, b_s or "—", a_s or "—"))
+
+    for sub_key, sub_lbl in (("auto_insurance", "Commercial Auto"), ("excess_insurance", "Excess / Umbrella")):
+        b_sub = b_liab_root.get(sub_key) or {}
+        a_sub = a_liab_root.get(sub_key) or {}
+        if b_sub != a_sub:
+            if bool(b_sub.get("included")) != bool(a_sub.get("included")):
+                av = bool(a_sub.get("included"))
+                diff_rows.append(("ADDED" if av else "REMOVED", sub_lbl, "Included" if b_sub.get("included") else "Not Included", "Included" if av else "Not Included"))
+            for sk, sl in (("insurer", "Insurer"), ("policy_number", "Policy #")):
+                if b_sub.get(sk) != a_sub.get(sk):
+                    diff_rows.append(("UPDATED", f"{sub_lbl} — {sl}", _clean(b_sub.get(sk)) or "—", _clean(a_sub.get(sk)) or "—"))
+            _diff_comm_cov_map(b_sub.get("coverages") or {}, a_sub.get("coverages") or {}, _COMMERCIAL_LIABILITY_LABELS, prefix=sub_lbl)
+            b_sopt = b_sub.get("options") or {}
+            a_sopt = a_sub.get("options") or {}
+            for key in sorted(set(b_sopt) | set(a_sopt)):
+                bv, av = bool(b_sopt.get(key)), bool(a_sopt.get(key))
+                if bv != av:
+                    diff_rows.append(("ADDED" if av else "REMOVED", f"{sub_lbl} — {_fmt_title_label(key)}", "Included" if bv else "Not Included", "Included" if av else "Not Included"))
 
     # Operations total annual revenue diff
     b_ops_rev = (before_contract.get("operations") or {}).get("annual_gross_revenue")
@@ -840,6 +1074,67 @@ def _home_locations_list(contract: dict[str, Any]) -> list[dict[str, Any]]:
     return []
 
 
+def _fmt_home_coverage_row(cov: dict[str, Any] | None) -> str:
+    if not isinstance(cov, dict) or cov.get("status") != "included":
+        return "Not Included"
+    parts: list[str] = []
+    if cov.get("limit_amount") not in (None, ""):
+        parts.append(f"{_fmt_money(cov['limit_amount'])} Limit")
+    if cov.get("deductible") not in (None, ""):
+        parts.append(f"{_fmt_money(cov['deductible'])} Ded.")
+    return " · ".join(parts) if parts else "Included"
+
+
+def _fmt_home_mortgage_row(mort: dict[str, Any]) -> str:
+    name = _clean(mort.get("name")) or "Mortgagee"
+    addr = ", ".join(
+        p for p in (
+            _clean(mort.get("address")),
+            _clean(mort.get("city")),
+            " ".join(x for x in (_clean(mort.get("province")).upper(), _fmt_postal(mort.get("postal_code"))) if x),
+        ) if p
+    )
+    return f"{name} ({addr})" if addr else name
+
+
+def _diff_home_location(
+    b_loc: dict[str, Any],
+    a_loc: dict[str, Any],
+    addr: str,
+    out: list[tuple[str, str, str, str]],
+) -> None:
+    # Diff structured Home v2 coverages cleanly (avoid raw Python list-of-dict repr)
+    b_covs = {str(c["code"]): c for c in (b_loc.get("coverages") or []) if isinstance(c, dict) and c.get("code")}
+    a_covs = {str(c["code"]): c for c in (a_loc.get("coverages") or []) if isinstance(c, dict) and c.get("code")}
+    for code in sorted(set(b_covs) | set(a_covs)):
+        b_txt = _fmt_home_coverage_row(b_covs.get(code))
+        a_txt = _fmt_home_coverage_row(a_covs.get(code))
+        if b_txt != a_txt:
+            lbl = _HOME_COVERAGE_LABELS.get(code, _fmt_title_label(code))
+            action = "ADDED" if b_txt == "Not Included" else ("REMOVED" if a_txt == "Not Included" else "UPDATED")
+            out.append((action, f"{addr} · {lbl}", b_txt, a_txt))
+
+    # Diff structured Home v2 mortgages cleanly
+    b_morts = list(b_loc.get("mortgages") or [])
+    a_morts = list(a_loc.get("mortgages") or [])
+    if b_morts != a_morts:
+        b_mmap = {_clean(m.get("id")) or _clean(m.get("name")) or str(i): m for i, m in enumerate(b_morts) if isinstance(m, dict)}
+        a_mmap = {_clean(m.get("id")) or _clean(m.get("name")) or str(i): m for i, m in enumerate(a_morts) if isinstance(m, dict)}
+        for k, m in b_mmap.items():
+            if k not in a_mmap:
+                out.append(("REMOVED", f"{addr} · Mortgagee", _fmt_home_mortgage_row(m), "Removed"))
+        for k, m in a_mmap.items():
+            if k not in b_mmap:
+                out.append(("ADDED", f"{addr} · Mortgagee", "—", _fmt_home_mortgage_row(m)))
+            elif b_mmap[k] != m:
+                out.append(("UPDATED", f"{addr} · Mortgagee", _fmt_home_mortgage_row(b_mmap[k]), _fmt_home_mortgage_row(m)))
+
+    # Diff remaining location fields (excluding already-handled coverages & mortgages)
+    b_rest = {k: v for k, v in b_loc.items() if k not in ("coverages", "mortgages")}
+    a_rest = {k: v for k, v in a_loc.items() if k not in ("coverages", "mortgages")}
+    _flatten_generic_diff(b_rest, a_rest, prefix=addr, out=out, limit=len(out) + 25)
+
+
 def _analyze_home_change(
     before_contract: dict[str, Any],
     after_contract: dict[str, Any],
@@ -863,7 +1158,7 @@ def _analyze_home_change(
         diff_rows.append(("ADDED", "Risk Location", "—", _format_home_loc_address(loc)))
     for b_loc, a_loc in updated_locations:
         addr = _format_home_loc_address(a_loc)
-        _flatten_generic_diff(b_loc, a_loc, prefix=addr, out=diff_rows, limit=25)
+        _diff_home_location(b_loc, a_loc, addr, diff_rows)
 
     if added_locations and not removed_locations:
         pill_text = "ADD LOCATION"
@@ -1054,6 +1349,21 @@ def _badge_cell(action: str, st: dict[str, ParagraphStyle]) -> tuple[Paragraph, 
 
 def _build_common_top(meta: dict[str, Any], st: dict[str, ParagraphStyle]) -> list:
     story: list = []
+    if meta.get("is_draft"):
+        draft_bar = Table(
+            [[Paragraph("DRAFT — NOT YET ISSUED (FOR REVIEW ONLY)", st["badge_upd"])]],
+            colWidths=[CONTENT_W],
+        )
+        draft_bar.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), BG_AMBER_TINT),
+            ("BOX", (0, 0), (-1, -1), 0.7, TEXT_AMBER),
+            ("LEFTPADDING", (0, 0), (-1, -1), 7),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ("TOPPADDING", (0, 0), (-1, -1), 3.0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3.0),
+        ]))
+        story.append(draft_bar)
+        story.append(Spacer(1, 4))
     policy_bar = Table(
         [[
             [Paragraph("INSURING COMPANY", st["lbl_blue"]), Spacer(1, 1), Paragraph(_esc(meta["insurer"]), st["kpi_carrier"])],
@@ -1422,8 +1732,8 @@ def _append_auto_vehicle_sections(
             continue
         code = str(cov.get("coverage_code") or "")
         name = _AUTO_COVERAGE_LABELS.get(code, _fmt_title_label(code))
-        if code == "opcf_43" and cov.get("limit_amount") is not None:
-            lim = f"{int(_to_float(cov['limit_amount']) or 0)} Months"
+        if code == "opcf_43":
+            lim = _format_opcf43_term(cov) or "Included"
         elif cov.get("limit_amount") is not None:
             lim = _fmt_money(cov["limit_amount"])
         else:
@@ -1934,7 +2244,8 @@ def build_policy_change_letter_payload(
         "contract_type": contract_type,
         "subtitle": subtitle_map.get(contract_type, "POLICY ENDORSEMENT REQUEST"),
         "pill_text": analysis["pill_text"],
-        "issue_date": _fmt_date(date.today().isoformat()),
+        "is_draft": change.status == "draft",
+        "issue_date": _fmt_date(app_now().date().isoformat()),
         "change_ref": f"PCH-{change.id}",
         "insurer": company_name,
         "policy_number": _clean(quote.policy_number) or f"Quote #{quote.id}",

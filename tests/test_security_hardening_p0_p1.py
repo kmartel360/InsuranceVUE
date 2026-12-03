@@ -83,7 +83,14 @@ def test_c1_docx_template_ssti_blocked_and_magic_bytes_validated(tmp_path):
     filename, ext, size = rewrite_doc_service._validate_file(valid_docx)
     assert filename == "ok.docx" and ext == "docx" and size > 0
 
-    valid_pdf = UploadedFile(stream=io.BytesIO(b"%PDF-1.4\n%%EOF\n"), filename="ok.pdf", content_type="application/pdf")
+    from pypdf import PdfWriter
+
+    pdf_buf = io.BytesIO()
+    pdf_writer = PdfWriter()
+    pdf_writer.add_blank_page(width=200, height=200)
+    pdf_writer.write(pdf_buf)
+    pdf_buf.seek(0)
+    valid_pdf = UploadedFile(stream=pdf_buf, filename="ok.pdf", content_type="application/pdf")
     filename, ext, size = rewrite_doc_service._validate_file(valid_pdf)
     assert filename == "ok.pdf" and ext == "pdf" and size > 0
 

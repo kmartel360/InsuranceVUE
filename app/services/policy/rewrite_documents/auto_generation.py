@@ -95,14 +95,21 @@ def generate_change_letters(quote, change):
             raise LookupError("The issued change revision was not found.")
         started = monotonic()
         for template in _most_specific_templates(quote, revision):
+            elapsed = monotonic() - started
             if template["needs_inputs"]:
                 result["skipped"].append(_entry(template, reason="requires_inputs"))
-            elif monotonic() - started > TIME_BUDGET_SECONDS:
+            elif elapsed > TIME_BUDGET_SECONDS:
                 result["skipped"].append(_entry(template, reason="time_limit"))
             else:
                 try:
+                    remaining_timeout = max(5, int(TIME_BUDGET_SECONDS - elapsed))
                     document = service.generate_document(
-                        quote, template["template_id"], revision=revision, inputs={}, automatic=True,
+                        quote,
+                        template["template_id"],
+                        revision=revision,
+                        inputs={},
+                        automatic=True,
+                        render_timeout=remaining_timeout,
                     )
                     result["generated"].append(_entry(template, document_id=document.id))
                 except Exception as error:

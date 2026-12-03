@@ -113,13 +113,13 @@ describe("document templates", () => {
 
   it("loads the field catalogue for a contract type and line", async () => {
     const catalogue = {
-      contract_type: "template",
+      contract_type: "commercial",
       line_of_business_id: 7,
       fields: [{ path: "contract.values.fleet[].unit", label: "Unit", type: "string" }],
     };
     mocks.get.mockResolvedValue(ok(catalogue));
 
-    const query = { contract_type: "template" as const, line_of_business_id: 7 };
+    const query = { contract_type: "commercial" as const, line_of_business_id: 7 };
     expect(await policyRewriteDocumentsApi.getFieldCatalogue(query)).toBe(catalogue);
     expect(mocks.get).toHaveBeenCalledExactlyOnceWith("/policy-rewrite/document-field-catalogue", {
       params: query,

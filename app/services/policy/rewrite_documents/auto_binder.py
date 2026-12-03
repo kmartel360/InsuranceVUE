@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -27,7 +26,7 @@ from app.services.policy.rewrite_documents.auto_quote_proposal import (
     _format_address,
     _to_float,
 )
-from app.utils.core.settings_service import SettingsService
+from app.utils.core.settings_service import SettingsService, app_now
 
 # ─── Brand Palette (Executive Certificate — Uniform #1B2430 Navy) ───────────
 BRAND_BLUE = colors.HexColor("#009DDC")
@@ -111,10 +110,15 @@ def _build_vehicle_coverages(vehicle: dict[str, Any]) -> list[dict[str, Any]]:
     # Third-Party Liability
     tpl = cm.get("tpl")
     tpl_inc = _cov_included(tpl) or tpl is None
+    tpl_limit = _to_float((tpl or {}).get("limit_amount"))
     rows.append({
         "name": "Third-Party Liability (BI & PD)",
         "included": tpl_inc,
-        "detail": _format_limit((tpl or {}).get("limit_amount")) if tpl_inc else "Not Included",
+        "detail": (
+            f"{_fmt_limit(tpl_limit)} Limit"
+            if tpl_inc and tpl_limit is not None
+            else ("Pending Confirmation" if tpl_inc else "Not Included")
+        ),
     })
 
     # Direct Compensation – Property Damage (DCPD)
@@ -238,11 +242,9 @@ def _build_lienholder(vehicle: dict[str, Any]) -> dict[str, str] | None:
     name = (vehicle.get("lienholder_name") or "").strip()
     if not name:
         return None
-    street = ", ".join(
-        str(vehicle.get(k) or "").strip()
-        for k in ("lienholder_address", "lienholder_address1", "lienholder_address2")
-        if str(vehicle.get(k) or "").strip()
-    )
+    addr1 = str(vehicle.get("lienholder_address1") or vehicle.get("lienholder_address") or "").strip()
+    addr2 = str(vehicle.get("lienholder_address2") or "").strip()
+    street = ", ".join(p for p in (addr1, addr2) if p)
     city = (vehicle.get("lienholder_city") or "").strip()
     prov = (vehicle.get("lienholder_province") or "").strip().upper()
     postal = _fmt_postal(vehicle.get("lienholder_postal") or vehicle.get("lienholder_postal_code"))
@@ -276,7 +278,7 @@ def build_auto_binder_payload(
         "address": branch_addr,
     }
 
-    issue_date_raw = policy.get("generation_date") or date.today().isoformat()
+    issue_date_raw = policy.get("generation_date") or app_now().date().isoformat()
 
     vehicle_records: list[dict[str, Any]] = []
     for vehicle in vehicles:
@@ -616,7 +618,11 @@ def _build_vehicle_binder_page(
 
     # 5. Loss Payee / Lienholder / Lessor Box (Matching Navy #1B2430 header)
     if lh:
-        lh_hdr_right = "OPCF 5A APPLICABLE" if veh["ownership"].lower() == "leased" else "OPCF 23A APPLICABLE"
+        included_opcf = {e["code"] for e in veh.get("endorsements") or []}
+        if veh["ownership"].lower() == "leased":
+            lh_hdr_right = "OPCF 5A APPLICABLE" if "OPCF 5A" in included_opcf else "LESSOR ON FILE"
+        else:
+            lh_hdr_right = "OPCF 23A APPLICABLE" if "OPCF 23A" in included_opcf else "LOSS PAYEE ON FILE"
         lh_body: list = [
             Paragraph(_esc(lh["name"]), ParagraphStyle("lcn", parent=st["val"], fontSize=10.0, leading=12.8)),
         ]
@@ -822,10 +828,22 @@ def generate_auto_binder(
     version: int | None = None,
 ):
     """Generate and persist an Executive Certificate Auto Binder PDF for selected vehicles."""
-    if saved_quote and version != quote.version:
-        raise PolicyRewriteQuoteError(
-            "The saved policy or quote changed. Reload the source and select vehicles again.", 409,
-        )
+    if saved_quote:
+        quote = db.session.execute(
+            sa.select(models.PolicyRewriteQuote)
+            .where(
+                models.PolicyRewriteQuote.id == quote.id,
+                models.PolicyRewriteQuote.client_customer_code == quote.client_customer_code,
+            )
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if quote is None:
+            raise PolicyRewriteQuoteError("The saved policy or quote is no longer available.", 404)
+        if version != quote.version:
+            raise PolicyRewriteQuoteError(
+                "The saved policy or quote changed. Reload the source and select vehicles again.", 409,
+            )
     context = service.build_document_context(quote, revision, saved_quote=saved_quote)
     if context["contract_type"] != "auto":
         raise PolicyRewriteQuoteError("Auto binders are only available for Auto contracts.", 422)

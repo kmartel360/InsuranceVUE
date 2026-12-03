@@ -12,15 +12,17 @@ from typing import Any
 import sqlalchemy as sa
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import NameObject
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas as rl_canvas
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 import models
 from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_documents import service
-from app.services.policy.rewrite_documents.auto_quote_proposal import _fmt_limit, _to_float
-from app.utils.core.settings_service import SettingsService
+from app.services.policy.rewrite_documents.auto_quote_proposal import _esc, _fmt_limit, _to_float
+from app.utils.core.settings_service import SettingsService, app_now
 
 MASTER_PATH = Path(__file__).with_name("assets") / "csio_cvs_ca3101e.pdf"
 DEFAULT_BROKERAGE_NAME = "All-Risks Insurance Brokers Limited"
@@ -81,7 +83,7 @@ def _fmt_money(raw: Any) -> str:
     return f"{val:,.2f}"
 
 
-def _wrap_lines(text: str, max_width: float, font_name: str, font_size: float, max_lines: int) -> list[str]:
+def _wrap_lines_all(text: str, max_width: float, font_name: str, font_size: float) -> list[str]:
     cleaned = " ".join(str(text or "").split())
     if not cleaned:
         return []
@@ -92,14 +94,21 @@ def _wrap_lines(text: str, max_width: float, font_name: str, font_size: float, m
         candidate = " ".join([*current, word])
         if current and stringWidth(candidate, font_name, font_size) > max_width:
             lines.append(" ".join(current))
-            if len(lines) >= max_lines:
-                return lines
             current = [word]
         else:
             current.append(word)
-    if current and len(lines) < max_lines:
+    if current:
         lines.append(" ".join(current))
     return lines
+
+
+def _wrap_lines(text: str, max_width: float, font_name: str, font_size: float, max_lines: int) -> list[str]:
+    return _wrap_lines_all(text, max_width, font_name, font_size)[:max_lines]
+
+
+@lru_cache(maxsize=1)
+def _master_pdf_bytes() -> bytes:
+    return MASTER_PATH.read_bytes()
 
 
 @lru_cache(maxsize=1)
@@ -108,7 +117,7 @@ def _master_geometry() -> tuple[
     dict[tuple[int, str, str], tuple[float, float, float, float]],
 ]:
     """Read text-field and button-state bounding boxes from the CSIO CA3101e master PDF."""
-    reader = PdfReader(str(MASTER_PATH))
+    reader = PdfReader(io.BytesIO(_master_pdf_bytes()))
     text_boxes: dict[tuple[int, str], tuple[float, float, float, float]] = {}
     button_boxes: dict[tuple[int, str, str], tuple[float, float, float, float]] = {}
     for page_idx, page in enumerate(reader.pages):
@@ -158,8 +167,15 @@ def _draw_text_in_box(
     width = stringWidth(cleaned, font, size)
     if width > box_w:
         size = max(min_size, math.floor(size * (box_w / width) * 100) / 100)
-        while len(cleaned) > 1 and stringWidth(cleaned, font, size) > box_w:
-            cleaned = cleaned[:-1]
+        if stringWidth(cleaned, font, size) > box_w:
+            lo, hi = 1, len(cleaned)
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if stringWidth(cleaned[:mid], font, size) <= box_w:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            cleaned = cleaned[:lo]
     c.setFont(font, size)
     baseline = y1 + (box_h - size * 0.72) / 2
     if center:
@@ -182,7 +198,7 @@ def _build_sheet_fields(
     *,
     sheet_index: int,
     sheet_count: int,
-) -> tuple[dict[tuple[int, str], str], list[tuple[int, str, str]]]:
+) -> tuple[dict[tuple[int, str], str], list[tuple[int, str, str]], list[tuple[str, str]]]:
     data = context["data"]
     policy = data["policy"]
     contract = data["contract"]
@@ -193,6 +209,7 @@ def _build_sheet_fields(
 
     texts: dict[tuple[int, str], str] = {}
     checks: list[tuple[int, str, str]] = []
+    overflow_sections: list[tuple[str, str]] = []
 
     def put(page_idx: int, name: str, value: Any) -> None:
         cleaned = _clean(value)
@@ -237,7 +254,12 @@ def _build_sheet_fields(
     if op_labels:
         bus_parts.append("Operations: " + ", ".join(op_labels))
     bus_text = " — ".join(bus_parts)
-    bus_lines = _wrap_lines(bus_text, 385.0, _FONT_REG, 7.6, 5)
+    all_bus_lines = _wrap_lines_all(bus_text, 385.0, _FONT_REG, 7.6)
+    bus_lines = all_bus_lines[:5]
+    if len(all_bus_lines) > 5:
+        bus_lines = [*all_bus_lines[:4], f"{all_bus_lines[4][:70]} (cont. on attached sheet)"]
+        if sheet_index == 0:
+            overflow_sections.append(("Section 1 — Business of Insured (Full Details)", bus_text))
     bus_field_names = ("Bus_of_insured", "Bus_of_insured2", "Bus_of_insured3", "Bus_of_insured4", "Bus_of_insured5")
     for idx, line in enumerate(bus_lines):
         put(0, bus_field_names[idx], line)
@@ -270,8 +292,9 @@ def _build_sheet_fields(
     us_dest_lines = _wrap_lines(str(cvs.get("us_destinations") or ""), 96.0, _FONT_REG, 7.0, 3)
     us_trips_mo = None
     if cvs.get("us_trips_per_year") is not None:
-        trips_yr = int(cvs["us_trips_per_year"])
-        us_trips_mo = str(max(1, round(trips_yr / 12))) if trips_yr > 0 else "0"
+        trips_yr = _to_float(cvs["us_trips_per_year"])
+        if trips_yr is not None:
+            us_trips_mo = str(max(1, round(trips_yr / 12))) if trips_yr > 0 else "0"
 
     equipment_rows = list(cvs.get("mounted_equipment") or [])
     normal_pct = None
@@ -303,14 +326,15 @@ def _build_sheet_fields(
         put(0, f"AutoLocNo{col_idx}", "1" if garaging_list else "")
 
         pleasure_pct = vehicle.get("pleasure_pct")
+        pleasure_val = _to_float(pleasure_pct)
         pleasure_yes = (
             True
-            if (pleasure_pct is not None and (_to_float(pleasure_pct) or 0) > 0) or cvs.get("artisan_pleasure_use") is True
+            if (pleasure_val is not None and pleasure_val > 0) or cvs.get("artisan_pleasure_use") is True
             else (False if cvs.get("artisan_pleasure_use") is False else None)
         )
         check_yn(0, f"AutoPleasere{col_idx}", pleasure_yes)
-        if pleasure_pct is not None:
-            put(0, f"AutoPleasurePerc{col_idx}", f"{_to_float(pleasure_pct):g}")
+        if pleasure_val is not None:
+            put(0, f"AutoPleasurePerc{col_idx}", f"{pleasure_val:g}")
 
         if cvs.get("artisan_sites_per_day") is not None:
             put(0, f"AutoArtisanUse{col_idx}", str(cvs["artisan_sites_per_day"]))
@@ -366,8 +390,8 @@ def _build_sheet_fields(
         put(1, f"MEAutoYear{col_idx}", year_str)
         put(1, f"MEAutomake{col_idx}", make_model)
 
-        # Match mounted equipment row for this slot on sheet 0 (or carry per unit)
-        eq_idx = (unit_num - 1) if sheet_index == 0 else (unit_num - 1)
+        # Match mounted equipment row for this unit
+        eq_idx = unit_num - 1
         if eq_idx < len(equipment_rows):
             eq = equipment_rows[eq_idx]
             desc_lines = _wrap_lines(str(eq.get("description") or ""), 94.0, _FONT_REG, 7.0, 3)
@@ -470,7 +494,7 @@ def _build_sheet_fields(
             "scheduled": "Scheduled Fleet",
         }
         basis_txt = basis_map.get(str(fleet.get("endorsement_basis") or ""), "")
-        lr = fleet_summary.get("aggregate_loss_ratio_pct")
+        lr = _to_float(fleet_summary.get("aggregate_loss_ratio_pct"))
         lr_txt = f", Aggregate Loss Ratio: {lr:.1f}%" if lr is not None else ""
         if basis_txt or lr_txt:
             remark_chunks.append(f"Fleet Schedule: {basis_txt or 'Fleet'}{lr_txt}.")
@@ -479,19 +503,21 @@ def _build_sheet_fields(
     if cvs.get("additional_notes"):
         remark_chunks.append(_clean(cvs["additional_notes"]))
 
-    remark_lines: list[str] = []
+    all_remark_lines: list[str] = []
     for chunk in remark_chunks:
-        remaining = 16 - len(remark_lines)
-        if remaining <= 0:
-            break
-        remark_lines.extend(_wrap_lines(chunk, 565.0, _FONT_REG, 7.6, remaining))
+        all_remark_lines.extend(_wrap_lines_all(chunk, 565.0, _FONT_REG, 7.6))
+    remark_lines = all_remark_lines[:16]
+    if len(all_remark_lines) > 16:
+        remark_lines = [*all_remark_lines[:15], "Additional remarks continued on attached continuation sheet."]
+        if sheet_index == 0:
+            overflow_sections.append(("Section 6 — Remarks (Full Continuation)", "\n".join(remark_chunks)))
     for idx, line in enumerate(remark_lines[:16], start=1):
         put(1, f"Remarks{idx}", line)
 
-    gen_date = _fmt_slash_date(policy.get("generation_date") or date.today())
+    gen_date = _fmt_slash_date(policy.get("generation_date") or app_now().date())
     put(1, "date1", gen_date)
 
-    return texts, checks
+    return texts, checks, overflow_sections
 
 
 def _render_overlay_page(
@@ -526,19 +552,50 @@ def _render_overlay_page(
     return buf.getvalue()
 
 
+def _render_continuation_pages(
+    policy: dict[str, Any],
+    overflow_sections: list[tuple[str, str]],
+) -> list:
+    if not overflow_sections:
+        return []
+    title_style = ParagraphStyle("CvsContTitle", fontName=_FONT_BOLD, fontSize=11, leading=14, spaceAfter=6)
+    head_style = ParagraphStyle("CvsContHead", fontName=_FONT_BOLD, fontSize=9, leading=12, spaceBefore=8, spaceAfter=3)
+    body_style = ParagraphStyle("CvsContBody", fontName=_FONT_REG, fontSize=8.5, leading=11.5)
+    policy_no = _clean(policy.get("policy_number")) or "Pending"
+    insured = _clean(policy.get("named_insureds_display")) or "Named Insured"
+    story = [
+        Paragraph(f"CSIO Commercial Vehicle Supplement (CA3101e) — Continuation", title_style),
+        Paragraph(f"<b>Named Insured:</b> {_esc(insured)} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Policy #:</b> {_esc(policy_no)}", body_style),
+        Spacer(1, 8),
+    ]
+    for heading, content in overflow_sections:
+        story.append(Paragraph(_esc(heading), head_style))
+        for line in content.splitlines():
+            if line.strip():
+                story.append(Paragraph(_esc(line), body_style))
+                story.append(Spacer(1, 3))
+    buf = io.BytesIO()
+    SimpleDocTemplate(buf, pagesize=(_PAGE_WIDTH, _PAGE_HEIGHT), leftMargin=42, rightMargin=42, topMargin=42, bottomMargin=42).build(story)
+    buf.seek(0)
+    return list(PdfReader(buf).pages)
+
+
 def render_commercial_vehicle_supplement(context: dict[str, Any]) -> io.BytesIO:
     """Render a flattened, pure-PDF CSIO Commercial Vehicle Supplement (CA3101e)."""
     text_boxes, button_boxes = _master_geometry()
+    master_bytes = _master_pdf_bytes()
     vehicles = list(context["data"]["contract"].get("vehicles") or [])
     indexed = list(enumerate(vehicles, start=1))
     chunks = [indexed[i : i + 4] for i in range(0, len(indexed), 4)] or [[]]
 
     writer = PdfWriter()
+    overflow_sections: list[tuple[str, str]] = []
     for sheet_idx, chunk in enumerate(chunks):
-        texts, checks = _build_sheet_fields(
+        texts, checks, sheet_overflow = _build_sheet_fields(
             context, chunk, sheet_index=sheet_idx, sheet_count=len(chunks),
         )
-        master = PdfReader(str(MASTER_PATH))
+        overflow_sections.extend(sheet_overflow)
+        master = PdfReader(io.BytesIO(master_bytes))
         for page_idx in (0, 1):
             page = writer.add_page(master.pages[page_idx])
             if "/Annots" in page:
@@ -546,6 +603,9 @@ def render_commercial_vehicle_supplement(context: dict[str, Any]) -> io.BytesIO:
             overlay_bytes = _render_overlay_page(page_idx, texts, checks, text_boxes, button_boxes)
             overlay_page = PdfReader(io.BytesIO(overlay_bytes)).pages[0]
             page.merge_page(overlay_page)
+
+    for cont_page in _render_continuation_pages(context["data"]["policy"], overflow_sections):
+        writer.add_page(cont_page)
 
     if "/AcroForm" in writer._root_object:
         del writer._root_object[NameObject("/AcroForm")]
@@ -596,10 +656,22 @@ def generate_commercial_vehicle_supplement(
     version: int | None = None,
 ):
     """Generate and persist a flattened CSIO Commercial Vehicle Supplement (CA3101e) PDF."""
-    if saved_quote and version != quote.version:
-        raise PolicyRewriteQuoteError(
-            "The saved policy or quote changed. Reload the source and try again.", 409,
-        )
+    if saved_quote:
+        quote = db.session.execute(
+            sa.select(models.PolicyRewriteQuote)
+            .where(
+                models.PolicyRewriteQuote.id == quote.id,
+                models.PolicyRewriteQuote.client_customer_code == quote.client_customer_code,
+            )
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if quote is None:
+            raise PolicyRewriteQuoteError("The saved policy or quote is no longer available.", 404)
+        if version != quote.version:
+            raise PolicyRewriteQuoteError(
+                "The saved policy or quote changed. Reload the source and try again.", 409,
+            )
     context = service.build_document_context(quote, revision, saved_quote=saved_quote)
     if context["contract_type"] != "auto":
         raise PolicyRewriteQuoteError(

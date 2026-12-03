@@ -19,7 +19,8 @@ from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_documents import service
 from app.services.policy.rewrite_documents.auto_quote_proposal import _fmt_limit, _fmt_postal, _to_float
-from app.utils.core.settings_service import SettingsService
+from app.utils.core.settings_service import SettingsService, app_now
+from app.utils.documents.document_service import DocumentService
 
 MASTER_PATH = Path(__file__).with_name("assets") / "commercial_liability.pdf"
 DEFAULT_BROKERAGE_NAME = "All-Risks Insurance Brokers Limited"
@@ -122,6 +123,8 @@ def _contact_dict(raw: dict[str, Any] | None) -> dict[str, str]:
 
 def _coverage_included(row: dict[str, Any] | None) -> bool:
     if not isinstance(row, dict):
+        return False
+    if row.get("included") is False:
         return False
     if row.get("included") is True:
         return True
@@ -257,7 +260,7 @@ def build_commercial_liability_cert_payload(
         "authorization_signature": broker_name,
         "broker_phone": _fmt_phone(policy.get("broker_phone")),
         "broker_fax": _fmt_phone(broker_fax),
-        "generation_date": _fmt_slash_date(policy.get("generation_date") or date.today().isoformat()),
+        "generation_date": _fmt_slash_date(policy.get("generation_date") or app_now().date().isoformat()),
         "broker_email": _clean(policy.get("broker_email")),
     }
 
@@ -278,7 +281,7 @@ def build_commercial_liability_cert_payload(
         inc = _coverage_included(row)
         if cov_key in ("personal_injury", "personal_advertising_injury"):
             fields[f"liability_coverages_{cov_key}_included"] = inc
-        if isinstance(row, dict) and (inc or row.get("deductible") is not None):
+        if isinstance(row, dict) and row.get("included") is not False and (inc or row.get("deductible") is not None):
             fields[f"liability_coverages_{cov_key}_deductible"] = _fmt_amount(row.get("deductible"))
             fields[f"liability_coverages_{cov_key}_limit"] = _fmt_amount(row.get("limit"))
 
@@ -298,7 +301,7 @@ def build_commercial_liability_cert_payload(
     # Automobile Liability section
     auto_opts = auto_ins.get("options") or {}
     auto_covs = auto_ins.get("coverages") or {}
-    auto_active = bool(
+    auto_active = auto_ins.get("included") is not False and bool(
         auto_ins.get("included")
         or _clean(auto_ins.get("insurer"))
         or _clean(auto_ins.get("policy_number"))
@@ -319,13 +322,17 @@ def build_commercial_liability_cert_payload(
             "property_damage",
         ):
             row = auto_covs.get(cov_key) if isinstance(auto_covs, dict) else None
-            if isinstance(row, dict) and (_coverage_included(row) or row.get("deductible") is not None):
+            if (
+                isinstance(row, dict)
+                and row.get("included") is not False
+                and (_coverage_included(row) or row.get("deductible") is not None)
+            ):
                 fields[f"liability_auto_insurance_coverages_{cov_key}_deductible"] = _fmt_amount(row.get("deductible"))
                 fields[f"liability_auto_insurance_coverages_{cov_key}_limit"] = _fmt_amount(row.get("limit"))
 
     # Excess Liability section
     excess_covs = excess_ins.get("coverages") or {}
-    excess_active = bool(
+    excess_active = excess_ins.get("included") is not False and bool(
         excess_ins.get("included")
         or _clean(excess_ins.get("insurer"))
         or _clean(excess_ins.get("policy_number"))
@@ -339,7 +346,11 @@ def build_commercial_liability_cert_payload(
         fields["liability_excess_insurance_expiry_date"] = _fmt_slash_date(excess_ins.get("expiry_date"))
         for cov_key in ("each_occurrence", "aggregate"):
             row = excess_covs.get(cov_key) if isinstance(excess_covs, dict) else None
-            if isinstance(row, dict) and (_coverage_included(row) or row.get("deductible") is not None):
+            if (
+                isinstance(row, dict)
+                and row.get("included") is not False
+                and (_coverage_included(row) or row.get("deductible") is not None)
+            ):
                 fields[f"liability_excess_insurance_coverages_{cov_key}_deductible"] = _fmt_amount(row.get("deductible"))
                 fields[f"liability_excess_insurance_coverages_{cov_key}_limit"] = _fmt_amount(row.get("limit"))
 
@@ -415,12 +426,11 @@ def _build_overlay(fields: dict[str, Any], geometry: dict[str, tuple[float, floa
         val = fields.get(name)
         if name == "authorization_signature":
             sig_name = _clean(val)
-            # Keep the embedded handwritten Kevin Martel signature when signing as Kevin Martel (or unset);
-            # for any other broker, mask the embedded signature image and draw their stylized signature.
-            if sig_name and sig_name.lower() != "kevin martel":
+            if sig_name:
                 c.saveState()
-                c.setFillColorRGB(1, 1, 1)
-                c.rect(x1 - 2, y1 - 1, (x2 - x1) + 4, (y2 - y1) + 2, stroke=0, fill=1)
+                clip = c.beginPath()
+                clip.rect(x1, y1, x2 - x1, y2 - y1)
+                c.clipPath(clip, stroke=0, fill=0)
                 c.setFillColorRGB(0.11, 0.14, 0.19)
                 sz = _fit_size(sig_name, _FONT_SIG, (x2 - x1) - 6, 13.5, min_size=8.0)
                 c.setFont(_FONT_SIG, sz)
@@ -443,39 +453,46 @@ def _build_overlay(fields: dict[str, Any], geometry: dict[str, tuple[float, floa
         avail_w = max(8.0, box_w - 2 * pad_x)
         font_name = _FONT_REG if name in _REGULAR_WEIGHT_FIELDS else _FONT_BOLD
 
-        if name in _MULTILINE_FIELDS and box_h >= 18.0:
-            base_sz = 7.4
-            lines = _wrap_two_lines(text, font_name, avail_w, base_sz)
-            if len(lines) == 1:
-                sz = _fit_size(lines[0], font_name, avail_w, base_sz, min_size=5.0)
-                c.setFont(font_name, sz)
-                baseline = y1 + (box_h - sz * 0.72) / 2
-                c.drawCentredString((x1 + x2) / 2, baseline, lines[0])
+        c.saveState()
+        clip = c.beginPath()
+        clip.rect(x1, y1 - 1, box_w, box_h + 2)
+        c.clipPath(clip, stroke=0, fill=0)
+        try:
+            if name in _MULTILINE_FIELDS and box_h >= 18.0:
+                base_sz = 7.4
+                lines = _wrap_two_lines(text, font_name, avail_w, base_sz)
+                if len(lines) == 1:
+                    sz = _fit_size(lines[0], font_name, avail_w, base_sz, min_size=5.0)
+                    c.setFont(font_name, sz)
+                    baseline = y1 + (box_h - sz * 0.72) / 2
+                    c.drawCentredString((x1 + x2) / 2, baseline, lines[0])
+                else:
+                    line_sz = min(
+                        _fit_size(lines[0], font_name, avail_w, 6.8, min_size=4.8),
+                        _fit_size(lines[1], font_name, avail_w, 6.8, min_size=4.8),
+                    )
+                    c.setFont(font_name, line_sz)
+                    gap = line_sz * 1.25
+                    mid_y = (y1 + y2) / 2
+                    c.drawCentredString((x1 + x2) / 2, mid_y + gap * 0.18, lines[0])
+                    c.drawCentredString((x1 + x2) / 2, mid_y - gap * 0.82, lines[1])
+                continue
+
+            base_sz = min(8.2, max(6.4, box_h * 0.64))
+            if name in _CENTER_FIELDS:
+                base_sz = min(7.6, base_sz)
+            sz = _fit_size(text, font_name, avail_w, base_sz, min_size=4.8)
+            c.setFont(font_name, sz)
+            baseline = y1 + (box_h - sz * 0.72) / 2
+
+            if name.endswith(_RIGHT_ALIGN_SUFFIXES):
+                c.drawRightString(x2 - pad_x, baseline, text)
+            elif name in _CENTER_FIELDS:
+                c.drawCentredString((x1 + x2) / 2, baseline, text)
             else:
-                line_sz = min(
-                    _fit_size(lines[0], font_name, avail_w, 6.8, min_size=4.8),
-                    _fit_size(lines[1], font_name, avail_w, 6.8, min_size=4.8),
-                )
-                c.setFont(font_name, line_sz)
-                gap = line_sz * 1.25
-                mid_y = (y1 + y2) / 2
-                c.drawCentredString((x1 + x2) / 2, mid_y + gap * 0.18, lines[0])
-                c.drawCentredString((x1 + x2) / 2, mid_y - gap * 0.82, lines[1])
-            continue
-
-        base_sz = min(8.2, max(6.4, box_h * 0.64))
-        if name in _CENTER_FIELDS:
-            base_sz = min(7.6, base_sz)
-        sz = _fit_size(text, font_name, avail_w, base_sz, min_size=4.8)
-        c.setFont(font_name, sz)
-        baseline = y1 + (box_h - sz * 0.72) / 2
-
-        if name.endswith(_RIGHT_ALIGN_SUFFIXES):
-            c.drawRightString(x2 - pad_x, baseline, text)
-        elif name in _CENTER_FIELDS:
-            c.drawCentredString((x1 + x2) / 2, baseline, text)
-        else:
-            c.drawString(x1 + pad_x, baseline, text)
+                c.drawString(x1 + pad_x, baseline, text)
+        finally:
+            c.restoreState()
 
     c.save()
     return buf.getvalue()
@@ -562,16 +579,28 @@ def generate_and_track_commercial_liability_cert(
     supersede_previous: bool = True,
     delivery_email: str | None = None,
     notes: str | None = None,
+    commit: bool = True,
 ):
-    """Generate a Commercial Liability COI PDF and record a tracked certificate entry."""
+    """Generate a Commercial Liability COI PDF and record a tracked certificate entry atomically."""
     from app.services.policy.rewrite_documents.certificate_service import (
         record_commercial_liability_certificate,
     )
 
-    if saved_quote and version != quote.version:
-        raise PolicyRewriteQuoteError(
-            "The saved policy or quote changed. Reload the source and try again.", 409,
-        )
+    if saved_quote:
+        locked_quote = db.session.execute(
+            sa.select(models.PolicyRewriteQuote)
+            .where(models.PolicyRewriteQuote.id == quote.id)
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if locked_quote is None:
+            raise PolicyRewriteQuoteError("Policy not found.", 404)
+        quote = locked_quote
+        if version != quote.version:
+            raise PolicyRewriteQuoteError(
+                "The saved policy or quote changed. Reload the source and try again.", 409,
+            )
+
     context = service.build_document_context(quote, revision, saved_quote=saved_quote)
     if context["contract_type"] != "commercial":
         raise PolicyRewriteQuoteError(
@@ -620,60 +649,36 @@ def generate_and_track_commercial_liability_cert(
             "additional_insured_id": certificate_holder_id if additional_insured_same_as_holder else additional_insured_id,
             "reissued_from_id": reissued_from_id,
         },
+        commit=False,
     )
 
-    cert = record_commercial_liability_certificate(
-        db.session,
-        quote=quote,
-        document=document,
-        certificate_holder_id=certificate_holder_id,
-        certificate_holder_snapshot=holder,
-        additional_insured_id=additional_insured_id,
-        additional_insured_same_as_holder=additional_insured_same_as_holder,
-        additional_insured_snapshot=add_insured,
-        description_line1=description_line1,
-        description_line2=description_line2,
-        cancellation_notice_days=cancellation_notice_days,
-        custom_coverages=custom_coverages,
-        broker_fax=broker_fax,
-        actor=actor,
-        reissued_from_id=reissued_from_id,
-        supersede_previous=supersede_previous,
-        delivery_email=delivery_email,
-        notes=notes,
-    )
-    db.session.commit()
-    return document, cert
-
-
-def generate_commercial_liability_cert(
-    quote,
-    *,
-    certificate_holder_id: int | None = None,
-    additional_insured_id: int | None = None,
-    additional_insured_same_as_holder: bool = False,
-    description_line1: str | None = None,
-    description_line2: str | None = None,
-    cancellation_notice_days: str | int | None = None,
-    custom_coverages: list[dict[str, Any]] | None = None,
-    broker_fax: str | None = None,
-    revision=None,
-    saved_quote: bool = False,
-    version: int | None = None,
-):
-    """Generate and persist a flattened Certificate of Liability Insurance PDF."""
-    document, _cert = generate_and_track_commercial_liability_cert(
-        quote,
-        certificate_holder_id=certificate_holder_id,
-        additional_insured_id=additional_insured_id,
-        additional_insured_same_as_holder=additional_insured_same_as_holder,
-        description_line1=description_line1,
-        description_line2=description_line2,
-        cancellation_notice_days=cancellation_notice_days,
-        custom_coverages=custom_coverages,
-        broker_fax=broker_fax,
-        revision=revision,
-        saved_quote=saved_quote,
-        version=version,
-    )
-    return document
+    try:
+        cert = record_commercial_liability_certificate(
+            db.session,
+            quote=quote,
+            document=document,
+            certificate_holder_id=certificate_holder_id,
+            certificate_holder_snapshot=holder,
+            additional_insured_id=additional_insured_id,
+            additional_insured_same_as_holder=additional_insured_same_as_holder,
+            additional_insured_snapshot=add_insured,
+            description_line1=description_line1,
+            description_line2=description_line2,
+            cancellation_notice_days=cancellation_notice_days,
+            custom_coverages=custom_coverages,
+            broker_fax=broker_fax,
+            actor=actor,
+            reissued_from_id=reissued_from_id,
+            supersede_previous=supersede_previous,
+            delivery_email=delivery_email,
+            notes=notes,
+        )
+        if commit:
+            db.session.commit()
+        return document, cert
+    except Exception:
+        if commit:
+            db.session.rollback()
+        if document.file_path:
+            DocumentService.resolve_stored_path(document.file_path).unlink(missing_ok=True)
+        raise

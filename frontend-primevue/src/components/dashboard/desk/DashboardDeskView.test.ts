@@ -2,6 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import PrimeVue from "primevue/config";
 import ToastService from "primevue/toastservice";
+import { VueDraggable } from "vue-draggable-plus";
 import DashboardDeskView from "@/components/dashboard/desk/DashboardDeskView.vue";
 import { dashboardDeskApi, type DeskDashboardSummary } from "@/services/dashboardDeskApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
@@ -593,6 +594,18 @@ describe("DashboardDeskView", () => {
     await flushPromises();
 
     expect(wrapper.find('[data-testid="desk-customize-banner"]').exists()).toBe(true);
+
+    // Every drag zone uses SortableJS pointer fallback so Windows Tauri WebView2
+    // (whose OLE IDropTarget is hooked for Outlook/Explorer file drops) can reorder cards.
+    const dragZones = wrapper.findAllComponents(VueDraggable);
+    expect(dragZones).toHaveLength(4);
+    for (const zone of dragZones) {
+      const props = zone.props() as Record<string, unknown>;
+      expect(props.forceFallback).toBe(true);
+      expect(props.fallbackOnBody).toBe(true);
+      expect(props.draggable).toBe(".desk-widget-item");
+      expect(props.disabled).toBe(false);
+    }
 
     // Non-scrollable cards offer Compact/Standard toggle; scrollable cards do not
     const monthlyStdBtn = wrapper.find('button[aria-label="Set Monthly Earnings to Standard"]');

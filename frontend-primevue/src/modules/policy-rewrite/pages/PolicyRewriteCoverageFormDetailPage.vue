@@ -52,6 +52,9 @@ const commercialContract = computed(() => {
   const value = commercialSnapshot.value?.contract_data;
   return isCommercialContract(value) ? value : null;
 });
+const canReadDocuments = computed(() =>
+  typeof auth.hasPermission === "function" ? auth.hasPermission("documents.read") : true,
+);
 const commercialLocationCount = computed(() => commercialContract.value?.locations?.length ?? 0);
 const activeTab = ref("policy-information");
 const documentsRefresh = ref(0);
@@ -508,17 +511,21 @@ onActivated(() => {
         <TabList class="overflow-x-auto">
           <Tab value="policy-information">Policy Information</Tab>
           <template v-if="!quote.is_historical_stub">
-            <Tab v-if="commercial" value="customer-information">Customer Information</Tab>
-            <template v-if="commercial">
+            <Tab v-if="commercialContract && commercialSnapshot" value="customer-information">
+              Customer Information
+            </Tab>
+            <template v-if="commercialContract">
               <Tab value="operations">Operations</Tab>
               <Tab value="location-information">Location Information</Tab>
               <Tab value="location-coverage">Location Coverage</Tab>
               <Tab value="non-location-coverages">Non-Location Coverages</Tab>
               <Tab value="liability">Liability</Tab>
             </template>
-            <Tab v-else value="coverage">Coverage</Tab>
-            <Tab v-if="commercial" value="certificates">Certificates (COIs)</Tab>
-            <Tab value="documents">Documents</Tab>
+            <Tab v-else-if="bundle?.contract_data" value="coverage">Coverage</Tab>
+            <Tab v-if="commercialContract && canReadDocuments" value="certificates">
+              Certificates (COIs)
+            </Tab>
+            <Tab v-if="canReadDocuments" value="documents">Documents</Tab>
           </template>
         </TabList>
         <TabPanels>
@@ -590,7 +597,7 @@ onActivated(() => {
               readonly
             />
           </TabPanel>
-          <TabPanel v-if="commercialContract" value="certificates" class="pt-4">
+          <TabPanel v-if="commercialContract && canReadDocuments" value="certificates" class="pt-4">
             <RewritePolicyCertificatesPanel
               v-if="activeTab === 'certificates'"
               :refresh-key="documentsRefresh"
@@ -600,10 +607,11 @@ onActivated(() => {
               :policy-number="quote.policy_number"
               :policy-start-date="quote.start_date"
               :policy-expiry-date="quote.expiry_date"
+              :policy-status="quote.recorded_status ?? quote.status"
               @changed="documentsRefresh++"
             />
           </TabPanel>
-          <TabPanel value="documents" class="pt-4">
+          <TabPanel v-if="canReadDocuments" value="documents" class="pt-4">
             <RewritePolicyDocumentsPanel
               v-if="activeTab === 'documents'"
               :refresh-key="documentsRefresh"

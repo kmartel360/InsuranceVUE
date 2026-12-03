@@ -18,6 +18,19 @@ class _StrictQueryModel(BaseModel):
 
 _INPUT_KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 _SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+_NOTICE_DAYS_RE = re.compile(r"^\d{1,3}$")
+
+
+def _validate_notice_days(value: str | int | None) -> str | int | None:
+    if value is None:
+        return None
+    raw = str(value).strip()
+    if not raw:
+        return None
+    if not _NOTICE_DAYS_RE.fullmatch(raw) or int(raw) > 180:
+        raise ValueError("Cancellation notice days must be a whole number between 0 and 180.")
+    return raw
+
 
 RewriteDocumentPurposeLiteral = Literal[
     "declarations",
@@ -29,7 +42,7 @@ RewriteDocumentPurposeLiteral = Literal[
     "insurer_form",
     "other",
 ]
-RewriteDocumentContractTypeLiteral = Literal["auto", "home", "commercial", "garage_auto", "form", "template"]
+RewriteDocumentContractTypeLiteral = Literal["auto", "home", "commercial", "garage_auto", "form"]
 RewriteDocumentSelectionTypeLiteral = Literal["policy", "vehicle", "location"]
 RewriteDocumentFileTypeLiteral = Literal["docx", "pdf_form"]
 RewriteDocumentInputTypeLiteral = Literal["text", "date", "number", "checkbox", "entity", "choice"]
@@ -158,8 +171,15 @@ class RewriteDocumentTemplateCreateRequest(StrictModel):
     ] = Field(default_factory=dict)
     input_fields: list[RewriteDocumentInputField] = Field(default_factory=list, max_length=100)
     blank_fields: list[Annotated[str, Field(min_length=1, max_length=256)]] = Field(
-        default_factory=list
+        default_factory=list, max_length=500
     )
+
+    @field_validator("field_mappings")
+    @classmethod
+    def _validate_mapping_count(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if len(value) > 500:
+            raise ValueError("A template can map at most 500 fields.")
+        return value
 
     @model_validator(mode="after")
     def _validate_unique_keys(self) -> RewriteDocumentTemplateCreateRequest:
@@ -184,8 +204,17 @@ class RewriteDocumentTemplateUpdateRequest(StrictModel):
         | None
     ) = None
     input_fields: list[RewriteDocumentInputField] | None = Field(default=None, max_length=100)
-    blank_fields: list[Annotated[str, Field(min_length=1, max_length=256)]] | None = None
+    blank_fields: list[Annotated[str, Field(min_length=1, max_length=256)]] | None = Field(
+        default=None, max_length=500
+    )
     is_active: bool | None = None
+
+    @field_validator("field_mappings")
+    @classmethod
+    def _validate_mapping_count(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        if value is not None and len(value) > 500:
+            raise ValueError("A template can map at most 500 fields.")
+        return value
 
     @model_validator(mode="after")
     def _validate_unique_keys(self) -> RewriteDocumentTemplateUpdateRequest:
@@ -206,6 +235,14 @@ class RewriteDocumentGenerateRequest(StrictModel):
     inputs: dict[str, Any] = Field(default_factory=dict)
     selection_key: str | None = Field(default=None, min_length=1, max_length=128)
     overflow_confirmation: str | None = None
+    version: PositiveStrictInt | None = None
+
+    @field_validator("inputs")
+    @classmethod
+    def _validate_inputs_size(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if len(value) > 200:
+            raise ValueError("At most 200 document inputs are allowed.")
+        return value
 
     @field_validator("overflow_confirmation")
     @classmethod
@@ -218,7 +255,9 @@ class RewriteDocumentGenerateRequest(StrictModel):
 
 
 class RewriteLiabilitySlipsGenerateRequest(StrictModel):
-    vehicle_keys: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(min_length=1)
+    vehicle_keys: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        min_length=1, max_length=200
+    )
     saved_quote: bool = False
     revision_id: PositiveStrictInt | None = None
     version: PositiveStrictInt | None = None
@@ -236,7 +275,9 @@ class RewriteLiabilitySlipsGenerateRequest(StrictModel):
 
 
 class RewriteAutoBinderGenerateRequest(StrictModel):
-    vehicle_keys: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(min_length=1)
+    vehicle_keys: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        min_length=1, max_length=200
+    )
     saved_quote: bool = False
     revision_id: PositiveStrictInt | None = None
     version: PositiveStrictInt | None = None
@@ -254,7 +295,9 @@ class RewriteAutoBinderGenerateRequest(StrictModel):
 
 
 class RewriteHomeBinderGenerateRequest(StrictModel):
-    location_keys: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(min_length=1)
+    location_keys: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        min_length=1, max_length=200
+    )
     saved_quote: bool = False
     revision_id: PositiveStrictInt | None = None
     version: PositiveStrictInt | None = None
@@ -303,10 +346,7 @@ class RewriteCommercialLiabilityCertGenerateRequest(StrictModel):
             raise ValueError("Select exactly one saved quote or issued revision.")
         if self.saved_quote and self.version is None:
             raise ValueError("Reload the saved source before generating a certificate of liability.")
-        if self.cancellation_notice_days is not None:
-            raw = str(self.cancellation_notice_days).strip()
-            if len(raw) > 10:
-                raise ValueError("Cancellation notice days must be 10 characters or fewer.")
+        self.cancellation_notice_days = _validate_notice_days(self.cancellation_notice_days)
         return self
 
 
@@ -594,7 +634,7 @@ class RewritePolicyImportFileItemRequest(LenientModel):
 
 
 class RewritePolicyDocumentImportRequest(LenientModel):
-    files: list[RewritePolicyImportFileItemRequest] = Field(min_length=1)
+    files: list[RewritePolicyImportFileItemRequest] = Field(min_length=1, max_length=100)
 
 
 class RewritePolicyDocumentImportData(LenientModel):
@@ -610,10 +650,17 @@ class RewritePolicyDocumentImportEnvelope(LenientModel):
 
 
 class RewritePolicyMergeDocumentsRequest(LenientModel):
-    document_ids: list[PositiveStrictInt] = Field(min_length=2)
+    document_ids: list[PositiveStrictInt] = Field(min_length=2, max_length=50)
     output_filename: str = Field(default="Merged_Document.pdf", min_length=1, max_length=255)
     category_id: PositiveStrictInt | None = None
-    notes: str = ""
+    notes: str = Field(default="", max_length=2000)
+
+    @field_validator("document_ids")
+    @classmethod
+    def _validate_unique_document_ids(cls, value: list[int]) -> list[int]:
+        if len(value) != len(set(value)):
+            raise ValueError("Each document can only be included once in a merge.")
+        return value
 
 
 # ---------------------------------------------------------------------------
@@ -706,6 +753,11 @@ class RewriteCertificateBatchReissueItem(StrictModel):
     notes: str | None = Field(default=None, max_length=2000)
     supersede_previous: bool = True
 
+    @model_validator(mode="after")
+    def _validate_item(self) -> RewriteCertificateBatchReissueItem:
+        self.cancellation_notice_days = _validate_notice_days(self.cancellation_notice_days)
+        return self
+
 
 class RewriteCertificateBatchReissueRequest(StrictModel):
     items: list[RewriteCertificateBatchReissueItem] = Field(min_length=1, max_length=50)
@@ -718,6 +770,9 @@ class RewriteCertificateBatchReissueRequest(StrictModel):
         has_revision = self.revision_id is not None
         if int(self.saved_quote) + int(has_revision) != 1:
             raise ValueError("Select exactly one saved quote or issued revision.")
+        source_ids = [item.source_certificate_id for item in self.items]
+        if len(source_ids) != len(set(source_ids)):
+            raise ValueError("Each source certificate can only be reissued once per batch.")
         return self
 
 
@@ -744,6 +799,39 @@ class RewriteCertificateDeliverRequest(StrictModel):
     subject: str | None = Field(default=None, max_length=250)
     body: str | None = Field(default=None, max_length=10000)
     use_branded_html: bool = True
+
+    @field_validator("to_email", "subject")
+    @classmethod
+    def _forbid_header_newlines(cls, value: str | None) -> str | None:
+        if value is not None and ("\r" in value or "\n" in value):
+            raise ValueError("Header values cannot contain line breaks.")
+        return value
+
+    @field_validator("to_email")
+    @classmethod
+    def _validate_to_email(cls, value: str) -> str:
+        addr = value.strip()
+        if not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", addr):
+            raise ValueError("Enter a valid recipient email address.")
+        return addr
+
+    @field_validator("cc_emails")
+    @classmethod
+    def _validate_cc_entries(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for entry in value:
+            if not isinstance(entry, str):
+                raise ValueError("CC entries must be email addresses.")
+            if any(ch in entry for ch in ("\r", "\n", ",", ";")):
+                raise ValueError("Provide each CC email as a separate list item without commas, semicolons, or line breaks.")
+            addr = entry.strip()
+            if addr:
+                if not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", addr):
+                    raise ValueError(f"Invalid CC email address: {addr}")
+                cleaned.append(addr)
+        if len(cleaned) > 10:
+            raise ValueError("At most 10 CC recipients are allowed.")
+        return cleaned
 
 
 class RewriteCertificateDeliverData(LenientModel):

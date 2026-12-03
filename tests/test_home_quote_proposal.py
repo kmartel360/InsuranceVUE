@@ -235,7 +235,7 @@ def test_condo_pdf_omits_premium_column_when_only_core_contents_has_premium():
 
     # No optional endorsement premiums exist, so OPT. PREMIUM column is hidden and base $254 is not shown in table
     assert "OPT. PREMIUM" not in p1
-    assert "Base $254.00 + $20.32 (8% ON RST)" in p1
+    assert "Base $254.00 + $20.32 (8% ON PST)" in p1
     assert "$274.32" in p1
     assert "TD Canada Trust" in p2
     assert "Condo Corp. Deductible Check" in p2

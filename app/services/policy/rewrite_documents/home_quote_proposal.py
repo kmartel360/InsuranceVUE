@@ -27,6 +27,7 @@ from reportlab.platypus import (
 import models
 from app.extensions import db
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError, assigned_office_details
+from app.utils.core.settings_service import app_now
 from app.services.policy.rewrite_documents.auto_quote_proposal import (
     BG_AMBER_TINT,
     BG_BLUE_TINT,
@@ -67,7 +68,8 @@ from app.services.policy.rewrite_documents.auto_quote_proposal import (
 
 # ─── Constants ──────────────────────────────────────────────────────────────
 HOME_PAYMENT_PLAN_FEE_RATE = 0.03  # 3% carrier monthly payment plan fee for property policies
-ONTARIO_RST_RATE = 0.08            # 8% Ontario Retail Sales Tax on property insurance
+ONTARIO_PST_RATE = 0.08            # 8% Ontario Provincial Sales Tax (PST) on property insurance
+ONTARIO_RST_RATE = ONTARIO_PST_RATE  # Backwards-compatible alias
 
 CORE_CODES_BY_TYPE: dict[str, tuple[str, ...]] = {
     "homeowner": ("dwelling", "detached_structures", "contents", "additional_living", "liability"),
@@ -194,17 +196,17 @@ def _tax_rate_for_payload(data: dict[str, Any]) -> float:
     }
     provinces.discard("")
     if not provinces or "ON" in provinces:
-        return ONTARIO_RST_RATE
+        return ONTARIO_PST_RATE
     return 0.0
 
 
 def compute_home_pricing(
     base_premium: Any,
     *,
-    tax_rate: float = ONTARIO_RST_RATE,
+    tax_rate: float = ONTARIO_PST_RATE,
     term_months: int = 12,
 ) -> dict[str, float | None]:
-    """Compute pre-tax base, Ontario 8% RST, tax-included total, and monthly estimate with 3% fee."""
+    """Compute pre-tax base, Ontario 8% PST, tax-included total, and monthly estimate with 3% fee."""
     base = _to_float(base_premium)
     if base is None:
         return {"base": None, "tax": None, "total": None, "monthly": None}
@@ -695,11 +697,12 @@ def _build_location_cards(locations: list[dict[str, Any]], styles: dict[str, Par
         if prop.get("structure_type"):
             meta_bits.append(_esc(prop["structure_type"]))
         if prop.get("year_built"):
-            meta_bits.append(f"Built {prop['year_built']}")
-        if prop.get("square_footage"):
-            meta_bits.append(f"{int(prop['square_footage']):,} sq. ft.")
+            meta_bits.append(f"Built {_esc(prop['year_built'])}")
+        sqft_val = _to_float(prop.get("square_footage"))
+        if sqft_val is not None:
+            meta_bits.append(f"{int(sqft_val):,} sq. ft.")
         if prop.get("occupancy_type"):
-            meta_bits.append(OCCUPANCY_LABELS.get(prop["occupancy_type"], prop["occupancy_type"]))
+            meta_bits.append(_esc(OCCUPANCY_LABELS.get(prop["occupancy_type"], prop["occupancy_type"])))
 
         base_ded = _base_deductible(loc)
         water_ded = _to_float(prop.get("water_damage_deductible"))
@@ -769,7 +772,11 @@ def _build_location_cards(locations: list[dict[str, Any]], styles: dict[str, Par
             base_ded = _base_deductible(loc)
             occ = OCCUPANCY_LABELS.get(prop.get("occupancy_type") or "", "")
             sub_bits = [
-                b for b in (_esc(prop["structure_type"]) if prop.get("structure_type") else "", f"Built {prop['year_built']}" if prop.get("year_built") else "", _esc(occ) if occ else "")
+                b for b in (
+                    _esc(prop["structure_type"]) if prop.get("structure_type") else "",
+                    f"Built {_esc(prop['year_built'])}" if prop.get("year_built") else "",
+                    _esc(occ) if occ else "",
+                )
                 if b
             ]
             ded_txt = f"Base Deductible: <b>{_fmt_limit(base_ded)}</b>" if base_ded is not None else ""
@@ -783,7 +790,7 @@ def _build_location_cards(locations: list[dict[str, Any]], styles: dict[str, Par
                 Paragraph(" · ".join(sub_bits) or "Residential Risk", styles["card_sub"]),
                 Paragraph(f"{ded_txt}{grc_txt}", styles["card_sub"]) if (ded_txt or grc_txt) else Spacer(1, 1),
                 Spacer(1, 4),
-                pill(ptype_label, tone="green", width=card_w - 18),
+                pill(_esc(ptype_label), tone="green", width=card_w - 18),
             ]
             card = Table([[body]], colWidths=[card_w])
             card.setStyle(TableStyle([
@@ -1001,6 +1008,8 @@ def _build_single_location_coverage_table(loc: dict[str, Any], styles: dict[str,
 
 def _build_multi_location_coverage_table(locations: list[dict[str, Any]], styles: dict[str, ParagraphStyle]) -> Table:
     n_loc = len(locations)
+    if n_loc == 0:
+        return Table([[Paragraph("No property locations recorded.", styles["tbl_cell"])]], colWidths=[CONTENT_W])
     label_w = CONTENT_W * (0.44 if n_loc == 2 else 0.36)
     loc_w = (CONTENT_W - label_w) / n_loc
     col_widths = [label_w] + [loc_w] * n_loc
@@ -1023,6 +1032,16 @@ def _build_multi_location_coverage_table(locations: list[dict[str, Any]], styles
         ("BOTTOMPADDING", (0, 0), (-1, 0), 5.5),
     ]
 
+    prop_fallback_map = {
+        "dwelling": "dwelling_limit",
+        "detached_structures": "detached_structures",
+        "contents": "contents_limit",
+        "additional_living": "additional_living",
+        "liability": "liability_limit",
+        "improvements": "improvements_limit",
+        "loss_assessment": "loss_assessment",
+    }
+
     def add_group(title: str):
         r_idx = len(rows)
         rows.append([Paragraph(title, styles["tbl_group"])] + [""] * n_loc)
@@ -1033,8 +1052,15 @@ def _build_multi_location_coverage_table(locations: list[dict[str, Any]], styles
 
     def cell_for(loc: dict[str, Any], code: str, *, include_opt_premium: bool = False) -> tuple[str, str]:
         cm = _cov_map(loc)
+        prop = loc.get("property") or {}
         row = cm.get(code)
         if not row:
+            if code == "unit_owners_protection" and prop.get("unit_owners_protection") is True:
+                return "Included", "green"
+            fallback_key = prop_fallback_map.get(code)
+            fallback_lim = _to_float(prop.get(fallback_key)) if fallback_key else None
+            if fallback_lim is not None:
+                return _fmt_limit(fallback_lim), "accent"
             return "—", "muted"
         st = row.get("status")
         if st == "unavailable":
@@ -1042,9 +1068,13 @@ def _build_multi_location_coverage_table(locations: list[dict[str, Any]], styles
         if st != "included":
             return "To Confirm", "muted"
         lim = _to_float(row.get("limit_amount"))
+        if lim is None and code in prop_fallback_map:
+            lim = _to_float(prop.get(prop_fallback_map[code]))
         ded = _to_float(row.get("deductible"))
         prem = _to_float(row.get("premium")) if include_opt_premium else None
         prem_suffix = f" · {_fmt_money(prem, cents=False)}/yr" if prem is not None else ""
+        if code == "unit_owners_protection":
+            return f"Included{prem_suffix}", "green"
         if lim is not None and ded is not None:
             return f"{_fmt_limit(lim)} ({_fmt_limit(ded)} ded.){prem_suffix}", "accent"
         if lim is not None:
@@ -1070,8 +1100,28 @@ def _build_multi_location_coverage_table(locations: list[dict[str, Any]], styles
         rows.append(cells)
         row_styles.append(("BACKGROUND", (0, r_idx), (-1, r_idx), WHITE if r_idx % 2 == 0 else BG_LIGHT))
 
-    all_core_order = ("dwelling", "detached_structures", "contents", "improvements", "loss_assessment", "additional_living", "liability")
-    present_core = [c for c in all_core_order if any(c in _cov_map(loc) for loc in locations)]
+    all_core_order = (
+        "dwelling",
+        "detached_structures",
+        "contents",
+        "improvements",
+        "loss_assessment",
+        "additional_living",
+        "liability",
+        "contingent_liability",
+        "unit_owners_protection",
+    )
+
+    def _loc_has_core(loc: dict[str, Any], code: str) -> bool:
+        if code in _cov_map(loc):
+            return True
+        prop = loc.get("property") or {}
+        if code == "unit_owners_protection" and prop.get("unit_owners_protection") is True:
+            return True
+        fb = prop_fallback_map.get(code)
+        return bool(fb and _to_float(prop.get(fb)) is not None)
+
+    present_core = [c for c in all_core_order if any(_loc_has_core(loc, c) for loc in locations)]
     add_group("CORE PROPERTY &amp; LIABILITY COVERAGES")
     for code in present_core:
         add_cov_row(code, include_opt_premium=False)
@@ -1118,8 +1168,8 @@ def _build_page1(data: dict[str, Any], styles: dict[str, ParagraphStyle]) -> lis
             styles["meta_right"],
         ),
         Paragraph(
-            f"Prepared {_fmt_date(data['prepared_date'])} · Effective "
-            f"{_fmt_date(data['effective_date'])} – {_fmt_date(data['expiry_date'])}",
+            f"Prepared {_esc(_fmt_date(data['prepared_date']))} · Effective "
+            f"{_esc(_fmt_date(data['effective_date']))} – {_esc(_fmt_date(data['expiry_date']))}",
             styles["meta_right"],
         ),
     ]
@@ -1173,7 +1223,7 @@ def _build_page1(data: dict[str, Any], styles: dict[str, ParagraphStyle]) -> lis
         Spacer(1, 4),
         Paragraph(
             f"<b>Insurer:</b> {_esc(data['carrier'])}  ·  <b>Term:</b> {term_months} Months "
-            f"({_fmt_date(data['effective_date'])} to {_fmt_date(data['expiry_date'])})",
+            f"({_esc(_fmt_date(data['effective_date']))} to {_esc(_fmt_date(data['expiry_date']))})",
             styles["hero_sub_bold"],
         ),
     ])
@@ -1194,7 +1244,7 @@ def _build_page1(data: dict[str, Any], styles: dict[str, ParagraphStyle]) -> lis
     if tax_rate > 0 and pricing["base"] is not None:
         right_hero.append(
             Paragraph(
-                f"Base {_fmt_money(pricing['base'])} + {_fmt_money(pricing['tax'])} (8% ON RST)",
+                f"Base {_fmt_money(pricing['base'])} + {_fmt_money(pricing['tax'])} (8% ON PST)",
                 styles["hero_tax_sub"],
             )
         )
@@ -1202,7 +1252,7 @@ def _build_page1(data: dict[str, Any], styles: dict[str, ParagraphStyle]) -> lis
         Spacer(1, 2),
         Paragraph(f"Est. {_fmt_money(pricing['monthly'])} / month", styles["hero_monthly"]),
         Paragraph(
-            "Includes 8% ON RST &amp; 3% monthly fee" if tax_rate > 0 else "Includes 3% monthly payment plan fee",
+            "Includes 8% ON PST &amp; 3% monthly fee" if tax_rate > 0 else "Includes 3% monthly payment plan fee",
             styles["hero_fee_note"],
         ),
     ])
@@ -1239,8 +1289,8 @@ def _build_page1(data: dict[str, Any], styles: dict[str, ParagraphStyle]) -> lis
     story.append(Spacer(1, 5))
     if tax_rate > 0:
         footnote_text = (
-            "Ontario property insurance is subject to 8% Retail Sales Tax (RST). Optional endorsement premiums shown above are pre-tax; "
-            "total annual and monthly estimates in the summary banner include 8% ON RST and the 3% carrier monthly payment plan fee."
+            "Ontario property insurance is subject to 8% Provincial Sales Tax (PST). Optional endorsement premiums shown above are pre-tax; "
+            "total annual and monthly estimates in the summary banner include 8% ON PST and the 3% carrier monthly payment plan fee."
         )
     else:
         footnote_text = (
@@ -1298,8 +1348,9 @@ def _property_kv_pairs(loc: dict[str, Any]) -> list[tuple[str, str]]:
             p for p in (prop.get("roof_type"), f"Updated {prop['roof_year']}" if prop.get("roof_year") else None) if p
         )
         add("Roof Type & Year", roof_txt)
-    if prop.get("square_footage"):
-        add("Living Area", f"{int(prop['square_footage']):,} sq. ft.")
+    sqft_val = _to_float(prop.get("square_footage"))
+    if sqft_val is not None:
+        add("Living Area", f"{int(sqft_val):,} sq. ft.")
     if prop.get("num_stories"):
         add("Stories", str(prop["num_stories"]))
     if prop.get("num_full_baths") is not None or prop.get("num_half_baths") is not None:
@@ -1308,10 +1359,12 @@ def _property_kv_pairs(loc: dict[str, Any]) -> list[tuple[str, str]]:
         add("Bathrooms", f"{fb} Full, {hb} Half")
     if prop.get("basement_area_sqft") or prop.get("finished_basement_percent") or prop.get("basement_present") is not None:
         b_parts = []
-        if prop.get("basement_area_sqft"):
-            b_parts.append(f"{int(prop['basement_area_sqft']):,} sq. ft.")
-        if prop.get("finished_basement_percent") is not None and (prop.get("basement_area_sqft") or prop.get("finished_basement_percent")):
-            b_parts.append(f"{int(prop['finished_basement_percent'])}% finished")
+        bsmt_sqft = _to_float(prop.get("basement_area_sqft"))
+        bsmt_fin = _to_float(prop.get("finished_basement_percent"))
+        if bsmt_sqft is not None and bsmt_sqft > 0:
+            b_parts.append(f"{int(bsmt_sqft):,} sq. ft.")
+        if bsmt_fin is not None and (bsmt_sqft or bsmt_fin):
+            b_parts.append(f"{int(bsmt_fin)}% finished")
         if not b_parts:
             b_parts.append("Yes" if prop.get("basement_present") else "None")
         add("Basement", " · ".join(b_parts))
@@ -1329,10 +1382,12 @@ def _property_kv_pairs(loc: dict[str, Any]) -> list[tuple[str, str]]:
         add("Occupancy Profile", " · ".join(u_parts))
     if prop.get("metres_to_hydrant") is not None or prop.get("kilometres_to_firehall") is not None:
         f_parts = []
-        if prop.get("metres_to_hydrant") is not None:
-            f_parts.append(f"Hydrant ≤ {int(prop['metres_to_hydrant'])} m")
-        if prop.get("kilometres_to_firehall") is not None:
-            f_parts.append(f"Fire Hall ≤ {prop['kilometres_to_firehall']:g} km")
+        hyd_val = _to_float(prop.get("metres_to_hydrant"))
+        fh_val = _to_float(prop.get("kilometres_to_firehall"))
+        if hyd_val is not None:
+            f_parts.append(f"Hydrant ≤ {int(hyd_val)} m")
+        if fh_val is not None:
+            f_parts.append(f"Fire Hall ≤ {fh_val:g} km")
         add("Fire Protection", " · ".join(f_parts))
     if prop.get("replacement_cost_guaranteed") is not None:
         add("Guaranteed Bldg. RC", "Yes" if prop["replacement_cost_guaranteed"] else "No")
@@ -1508,11 +1563,14 @@ def build_home_review_items(data: dict[str, Any]) -> list[str]:
                     f"<b>{loc_prefix(idx)}Guaranteed Replacement Cost:</b> Not currently shown as included — confirm your dwelling rebuild limit "
                     f"({_fmt_limit_or(prop.get('dwelling_limit'), 'as quoted')}) is sufficient to reconstruct the home at current construction costs."
                 )
-            yr = prop.get("year_built")
-            roof_yr = prop.get("roof_year")
-            if (yr and yr <= 1980) or (roof_yr and date.today().year - roof_yr >= 15) or not roof_yr:
+            yr_val = _to_float(prop.get("year_built"))
+            yr = int(yr_val) if yr_val is not None else None
+            roof_val = _to_float(prop.get("roof_year"))
+            roof_yr = int(roof_val) if roof_val is not None else None
+            current_year = app_now().date().year
+            if (yr and yr <= 1980) or (roof_yr and current_year - roof_yr >= 15) or not roof_yr:
                 bullets.append(
-                    f"<b>{loc_prefix(idx)}Home Systems &amp; Roof Updates:</b> Because this home was built in {yr or 'an earlier year'}, "
+                    f"<b>{loc_prefix(idx)}Home Systems &amp; Roof Updates:</b> Because this home was built in {_esc(yr or 'an earlier year')}, "
                     "please confirm update years for the roof, plumbing (no Kitec, Poly-B, or galvanized pipes), electrical (no knob-and-tube or 60-amp service), and heating."
                 )
 
@@ -1532,7 +1590,8 @@ def build_home_review_items(data: dict[str, Any]) -> list[str]:
         if loc.get("policy_type") in ("homeowner", "condo"):
             prop = loc.get("property") or {}
             morts = loc.get("mortgages") or []
-            m_count = prop.get("mortgage_count")
+            m_count_val = _to_float(prop.get("mortgage_count"))
+            m_count = int(m_count_val) if m_count_val is not None else None
             if m_count and m_count > 0 and not morts:
                 bullets.append(
                     f"<b>{loc_prefix(idx)}Mortgagee / Loss Payee Pending:</b> {m_count} mortgage(s) indicated — please provide your lender's full name, "
@@ -1552,7 +1611,7 @@ def build_home_review_items(data: dict[str, Any]) -> list[str]:
     for idx, loc in enumerate(locations, 1):
         prop = loc.get("property") or {}
         if prop.get("occupancy_type") in ("tenant_occupied", "seasonal") or prop.get("in_law_suite") is True:
-            occ_lbl = OCCUPANCY_LABELS.get(prop.get("occupancy_type") or "", "special occupancy")
+            occ_lbl = _esc(OCCUPANCY_LABELS.get(prop.get("occupancy_type") or "", "special occupancy"))
             bullets.append(
                 f"<b>{loc_prefix(idx)}Occupancy &amp; Usage Confirmation:</b> Quoted as {occ_lbl}"
                 + (" with an in-law suite" if prop.get("in_law_suite") else "")
@@ -1566,7 +1625,7 @@ def build_home_review_items(data: dict[str, Any]) -> list[str]:
     )
 
     # 8. Payment plan & multi-policy bundle (3% fee)
-    tax_clause = "; 8% ON RST applies to property premiums" if tax_rate > 0 else ""
+    tax_clause = "; 8% ON PST applies to property premiums" if tax_rate > 0 else ""
     bullets.append(
         f"<b>Payment Plan &amp; Bundling:</b> Confirm annual vs. monthly payment preference (monthly includes 3% carrier fee{tax_clause}) "
         "and let us know if you would like to bundle with your Auto policy."
@@ -1588,23 +1647,24 @@ def _build_page2(data: dict[str, Any], styles: dict[str, ParagraphStyle]) -> lis
         if len(review_bullets) >= 6
         else styles["bullet"]
     )
-    review_box = Table([[[Paragraph(f"•  {item}", b_style) for item in review_bullets]]], colWidths=[CONTENT_W])
+    review_rows = [[Paragraph(f"•  {item}", b_style)] for item in review_bullets] or [[Paragraph("—", b_style)]]
+    review_box = Table(review_rows, colWidths=[CONTENT_W])
     review_box.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), BG_AMBER_TINT),
         ("BOX", (0, 0), (-1, -1), 0.7, BORDER_AMBER),
         ("LEFTPADDING", (0, 0), (-1, -1), 11),
         ("RIGHTPADDING", (0, 0), (-1, -1), 11),
-        ("TOPPADDING", (0, 0), (-1, -1), 6.5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),
+        ("TOPPADDING", (0, 0), (-1, 0), 6.5),
+        ("BOTTOMPADDING", (0, -1), (-1, -1), 4.5),
     ]))
-    story.append(KeepTogether([
-        *_section_header(
-            "Items to Review &amp; Confirm Before Binding",
-            "Quick checklist of details to confirm so your final policy matches your property and coverage expectations.",
-            styles,
-        ),
-        review_box,
-    ]))
+    story.extend(_section_header(
+        "Items to Review &amp; Confirm Before Binding",
+        "Quick checklist of details to confirm so your final policy matches your property and coverage expectations.",
+        styles,
+    ))
+    story.append(review_box)
     story.append(Spacer(1, 9))
 
     ptypes = {loc.get("policy_type") for loc in (data.get("locations") or [])}
@@ -1677,7 +1737,7 @@ def _build_page2(data: dict[str, Any], styles: dict[str, ParagraphStyle]) -> lis
     ]))
 
     tax_disclosure = (
-        "Ontario property insurance is subject to 8% Retail Sales Tax (RST), and monthly payment estimates include the standard "
+        "Ontario property insurance is subject to 8% Provincial Sales Tax (PST), and monthly payment estimates include the standard "
         "3% carrier payment plan fee. "
         if tax_rate > 0
         else "Monthly payment estimates include the standard 3% carrier payment plan fee. "
@@ -1949,14 +2009,15 @@ def build_home_quote_email_draft(
     prop_addresses = [_risk_address_line(loc.get("property") or {}) for loc in locations]
     prop_summary = "; ".join(a for a in prop_addresses if a) or "Quoted property"
 
+    term_label = "Annual" if term_months == 12 else f"{term_months}-Month"
     if tax_rate > 0 and pricing["base"] is not None:
         prem_line = (
-            f"Estimated Annual Total: {_fmt_money(pricing['total'])} "
-            f"(Base {_fmt_money(pricing['base'])} + {_fmt_money(pricing['tax'])} 8% ON RST)"
+            f"Estimated {term_label} Total: {_fmt_money(pricing['total'])} "
+            f"(Base {_fmt_money(pricing['base'])} + {_fmt_money(pricing['tax'])} 8% ON PST)"
         )
-        monthly_note = "includes 8% ON RST and the 3% monthly payment plan fee"
+        monthly_note = "includes 8% ON PST and the 3% monthly payment plan fee"
     else:
-        prem_line = f"Estimated Annual Premium: {_fmt_money(pricing['total'])}"
+        prem_line = f"Estimated {term_label} Premium: {_fmt_money(pricing['total'])}"
         monthly_note = "includes the 3% monthly payment plan fee"
 
     review_lines = [f"• {_strip_markup(item)}" for item in build_home_review_items(payload)]
@@ -2080,7 +2141,7 @@ def _load_home_proposal_payload(
         doc_details["broker_information"] = broker_information(branch_id, agent_id)
 
     insurer = db.session.get(models.InsuranceCompany, quote.insurance_company_id) if quote.insurance_company_id else None
-    prepared_date = quote.created_at.date().isoformat() if getattr(quote, "created_at", None) else date.today().isoformat()
+    prepared_date = quote.created_at.date().isoformat() if getattr(quote, "created_at", None) else app_now().date().isoformat()
     payload = normalize_home_proposal_payload(
         quote_id=quote.id,
         customer_code=quote.client_customer_code,

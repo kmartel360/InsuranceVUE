@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -13,7 +12,7 @@ from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfgen import canvas as pdfcanvas
-from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Flowable, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 import models
 from app.extensions import db
@@ -55,7 +54,7 @@ from app.services.policy.rewrite_documents.home_quote_proposal import (
     _base_deductible,
     _risk_address_line,
 )
-from app.utils.core.settings_service import SettingsService
+from app.utils.core.settings_service import SettingsService, app_now
 
 HOME_BINDER_LEGAL = (
     "This Confirmation of Property Insurance serves as temporary proof of insurance coverage bound on the insured location "
@@ -139,7 +138,6 @@ def _build_location_coverages(location: dict[str, Any]) -> list[dict[str, Any]]:
     base_ded = _base_deductible(location)
     if base_ded is None:
         base_ded = _to_float(location.get("base_deductible"))
-    base_ded_str = _fmt_deductible_cell(base_ded)
 
     rows: list[dict[str, Any]] = []
 
@@ -159,7 +157,7 @@ def _build_location_coverages(location: dict[str, Any]) -> list[dict[str, Any]]:
         if cov is None:
             if only_if_limit and raw_limit is None:
                 return
-            included = raw_limit is not None or is_boolean
+            included = raw_limit is not None
         else:
             included = cov.get("status") == "included"
             if only_if_limit and (not included or raw_limit is None):
@@ -225,9 +223,11 @@ def _build_location_coverages(location: dict[str, Any]) -> list[dict[str, Any]]:
 def _build_location_endorsements(location: dict[str, Any]) -> list[dict[str, str]]:
     """Build included water & property endorsements (excludes Claims Forgiveness)."""
     cm = _cov_map(location)
+    prop = location.get("property") or {}
     base_ded = _base_deductible(location)
     if base_ded is None:
         base_ded = _to_float(location.get("base_deductible"))
+    water_ded = _to_float(prop.get("water_damage_deductible"))
 
     rows: list[dict[str, str]] = []
     for code in _BINDER_ENDORSEMENT_CODES:
@@ -237,7 +237,12 @@ def _build_location_endorsements(location: dict[str, Any]) -> list[dict[str, str
         label = FRIENDLY_COVERAGE_LABELS.get(code, cov.get("label") or code.replace("_", " ").title())
         limit_str = _fmt_money_or(cov.get("limit_amount"), "Included")
         cov_ded = _to_float(cov.get("deductible"))
-        ded_val = cov_ded if cov_ded is not None else base_ded
+        if cov_ded is not None:
+            ded_val = cov_ded
+        elif code in WATER_CODES and water_ded is not None:
+            ded_val = water_ded
+        else:
+            ded_val = base_ded
         rows.append({
             "name": label,
             "limit": limit_str,
@@ -289,7 +294,7 @@ def build_home_binder_payload(
         "address": branch_addr,
     }
 
-    issue_date_raw = policy.get("generation_date") or date.today().isoformat()
+    issue_date_raw = policy.get("generation_date") or app_now().date().isoformat()
 
     location_records: list[dict[str, Any]] = []
     for loc in locations:
@@ -322,6 +327,19 @@ def build_home_binder_payload(
     }
 
 
+class _LocationSubtitleMarker(Flowable):
+    """Zero-height flowable that updates the active page subtitle on the canvas."""
+
+    def __init__(self, subtitle: str):
+        super().__init__()
+        self.subtitle = subtitle
+        self.width = 0
+        self.height = 0
+
+    def draw(self):
+        self.canv._current_subtitle = self.subtitle
+
+
 # ─── Two-Pass Canvas (Executive Navy Header & Footer on Every Page) ─────────
 class _ExecutiveHomeBinderCanvas(pdfcanvas.Canvas):
     meta: dict[str, Any] = {}
@@ -329,6 +347,7 @@ class _ExecutiveHomeBinderCanvas(pdfcanvas.Canvas):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._saved_page_states: list[dict[str, Any]] = []
+        self._current_subtitle: str = "TEMPORARY PROPERTY INSURANCE BINDER"
 
     def showPage(self):
         self._saved_page_states.append(dict(self.__dict__))
@@ -345,12 +364,7 @@ class _ExecutiveHomeBinderCanvas(pdfcanvas.Canvas):
     def _draw_chrome(self, page_num: int, total_pages: int):
         self.saveState()
         brk = self.meta["broker"]
-        subtitles = self.meta.get("page_subtitles") or []
-        subtitle = (
-            subtitles[page_num - 1]
-            if page_num - 1 < len(subtitles)
-            else "TEMPORARY PROPERTY INSURANCE BINDER"
-        )
+        subtitle = self._current_subtitle or "TEMPORARY PROPERTY INSURANCE BINDER"
         hdr_h = 74
 
         # Full-bleed dark navy top header band + All-Risks blue accent stripe
@@ -851,15 +865,13 @@ def render_home_binder(data: dict[str, Any]) -> BytesIO:
     for idx, loc in enumerate(locations):
         if idx > 0:
             story.append(PageBreak())
+        subtitle = _SUBTITLES_BY_TYPE.get(loc["policy_type"], "TEMPORARY PROPERTY INSURANCE BINDER")
+        story.append(_LocationSubtitleMarker(subtitle))
         story.extend(_build_location_binder_page(data, loc, styles))
 
     meta = {
         "broker": data["broker"],
         "issue_date": data["issue_date"],
-        "page_subtitles": [
-            _SUBTITLES_BY_TYPE.get(loc["policy_type"], "TEMPORARY PROPERTY INSURANCE BINDER")
-            for loc in locations
-        ],
     }
     doc.build(story, canvasmaker=_make_canvas_class(meta))
     output.seek(0)
@@ -894,10 +906,22 @@ def generate_home_binder(
     version: int | None = None,
 ):
     """Generate and persist an Executive Certificate Home Binder PDF for selected locations."""
-    if saved_quote and version != quote.version:
-        raise PolicyRewriteQuoteError(
-            "The saved policy or quote changed. Reload the source and select locations again.", 409,
-        )
+    if saved_quote:
+        quote = db.session.execute(
+            sa.select(models.PolicyRewriteQuote)
+            .where(
+                models.PolicyRewriteQuote.id == quote.id,
+                models.PolicyRewriteQuote.client_customer_code == quote.client_customer_code,
+            )
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if quote is None:
+            raise PolicyRewriteQuoteError("The saved policy or quote is no longer available.", 404)
+        if version != quote.version:
+            raise PolicyRewriteQuoteError(
+                "The saved policy or quote changed. Reload the source and select locations again.", 409,
+            )
     context = service.build_document_context(quote, revision, saved_quote=saved_quote)
     if context["contract_type"] != "home":
         raise PolicyRewriteQuoteError("Home binders are only available for Home contracts.", 422)

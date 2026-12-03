@@ -15,9 +15,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import sqlalchemy as sa
+from sqlalchemy.orm import joinedload
 from docxtpl import DocxTemplate
 from jinja2 import StrictUndefined
 from jinja2.sandbox import SandboxedEnvironment
+from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 import models
@@ -39,7 +41,7 @@ from app.services.policy.rewrite_documents.mapping import (
     value_key,
 )
 from app.utils.core.audit import create_audit_log, get_operator
-from app.utils.core.settings_service import SettingsService
+from app.utils.core.settings_service import SettingsService, app_now
 from app.utils.documents.document_service import DocumentService
 from app.utils.documents.pdf_conversion import convert_docx_to_pdf
 from app.utils.documents.pdf_forms import fill_pdf_form, inspect_pdf
@@ -51,9 +53,14 @@ logger = logging.getLogger(__name__)
 _ENTITY_FIELDS = ("name", "address1", "address2", "city", "province", "postal_code")
 _MAPPING_PATH = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\[\d+\])?(?:\.[A-Za-z][A-Za-z0-9_]*(?:\[\d+\])?)*")
 _CONTEXT_ROOTS = {
-    "policy", "insureds", "addresses", "company", "line", "commission_basis",
+    "policy", "insureds", "addresses", "company", "line",
     "contract", "change", "cancellation", "input", "selected_vehicle", "selected_location",
 }
+_DOCX_EXTERNAL_RELS_RE = re.compile(rb'TargetMode\s*=\s*["\']External["\']', re.I)
+_DOCX_DANGEROUS_FIELD_RE = re.compile(rb'\b(?:INCLUDETEXT|INCLUDEPICTURE|DDEAUTO|DDE)\b', re.I)
+_MAX_DOCX_ZIP_ENTRIES = 2000
+_MAX_PDF_TEMPLATE_PAGES = 200
+_PDF_ACTIVE_CONTENT_KEYS = ("/JS", "/JavaScript", "/Launch", "/OpenAction")
 # Keeps "<base>_<uuid12>.pdf" well inside the 255-character limit of the filename columns and filesystems.
 _MAX_FILENAME_BASE = 120
 _MAX_CATEGORY_FOLDER = 100
@@ -76,12 +83,24 @@ def _template_directory():
     return (root / configured).resolve()
 
 
+def _allowed_template_roots():
+    root = Path(DocumentService.PROJECT_ROOT).resolve()
+    return (
+        _template_directory(),
+        (root / "docs" / "document_templates").resolve(),
+        (root / "instance" / "document_templates").resolve(),
+    )
+
+
+def _is_under_template_roots(path: Path) -> bool:
+    return any(path.is_relative_to(allowed) for allowed in _allowed_template_roots())
+
+
 def _template_path(template):
     root = Path(DocumentService.PROJECT_ROOT).resolve()
     raw = str(template.file_path or "").replace("\\", "/")
     path = (root / raw).resolve()
-    template_dir = _template_directory()
-    if not path.is_relative_to(root) and not path.is_relative_to(template_dir):
+    if not _is_under_template_roots(path):
         raise PolicyRewriteQuoteError("The stored document template path is invalid.", 409)
     if path.is_file():
         return path
@@ -100,7 +119,7 @@ def _template_path(template):
             rel_tail = raw[len(prefix):]
             break
 
-    if rel_tail:
+    if rel_tail and ".." not in Path(rel_tail).parts:
         for candidate_prefix in (
             "docs/document_templates/",
             "instance/document_templates/policy_rewrite/",
@@ -108,7 +127,7 @@ def _template_path(template):
             "instance/document_templates/",
         ):
             alt = (root / (candidate_prefix + rel_tail)).resolve()
-            if (alt.is_relative_to(root) or alt.is_relative_to(template_dir)) and alt.is_file():
+            if _is_under_template_roots(alt) and alt.is_file():
                 return alt
     return path
 
@@ -328,18 +347,63 @@ def _validate_file(file):
 
     header = file.stream.read(8)
     file.stream.seek(0)
-    if extension == ".pdf" and not header.startswith(b"%PDF-"):
-        raise PolicyRewriteQuoteError("The uploaded file is not a valid PDF.", 422)
+    if extension == ".pdf":
+        if not header.startswith(b"%PDF-"):
+            raise PolicyRewriteQuoteError("The uploaded file is not a valid PDF.", 422)
+        try:
+            reader = PdfReader(file.stream)
+            if len(reader.pages) > _MAX_PDF_TEMPLATE_PAGES:
+                raise PolicyRewriteQuoteError(
+                    f"PDF templates cannot exceed {_MAX_PDF_TEMPLATE_PAGES} pages.", 422,
+                )
+            root_obj = reader.trailer.get("/Root")
+            if hasattr(root_obj, "get_object"):
+                root_obj = root_obj.get_object()
+            if isinstance(root_obj, dict):
+                for key in _PDF_ACTIVE_CONTENT_KEYS:
+                    if key in root_obj:
+                        raise PolicyRewriteQuoteError(
+                            "PDF templates containing JavaScript or active launch actions are not allowed.", 422,
+                        )
+                names = root_obj.get("/Names")
+                if hasattr(names, "get_object"):
+                    names = names.get_object()
+                if isinstance(names, dict) and "/JavaScript" in names:
+                    raise PolicyRewriteQuoteError(
+                        "PDF templates containing JavaScript are not allowed.", 422,
+                    )
+        except PolicyRewriteQuoteError:
+            raise
+        except Exception as error:
+            raise PolicyRewriteQuoteError("The uploaded file is not a valid PDF.", 422) from error
+        finally:
+            file.stream.seek(0)
     if extension == ".docx":
         if not header.startswith(b"PK"):
             raise PolicyRewriteQuoteError("The uploaded file is not a valid Word document.", 422)
         try:
             with zipfile.ZipFile(file.stream) as archive:
-                names = set(archive.namelist())
+                infos = archive.infolist()
+                if len(infos) > _MAX_DOCX_ZIP_ENTRIES:
+                    raise PolicyRewriteQuoteError("The Word template contains too many archive entries.", 422)
+                names = {item.filename for item in infos}
                 if "[Content_Types].xml" not in names or "word/document.xml" not in names:
                     raise PolicyRewriteQuoteError("The uploaded file is not a valid Word document.", 422)
-                if sum(item.file_size for item in archive.infolist()) > 50 * 1024 * 1024:
+                if sum(item.file_size for item in infos) > 50 * 1024 * 1024:
                     raise PolicyRewriteQuoteError("The expanded Word template exceeds 50 MB.", 413)
+                for item in infos:
+                    if item.filename.endswith(".rels"):
+                        rels_bytes = archive.read(item.filename)
+                        if _DOCX_EXTERNAL_RELS_RE.search(rels_bytes):
+                            raise PolicyRewriteQuoteError(
+                                "Word templates cannot contain external linked resources.", 422,
+                            )
+                    elif item.filename.startswith("word/") and item.filename.endswith(".xml"):
+                        xml_bytes = archive.read(item.filename)
+                        if _DOCX_DANGEROUS_FIELD_RE.search(xml_bytes):
+                            raise PolicyRewriteQuoteError(
+                                "Word templates cannot contain dynamic include or DDE fields.", 422,
+                            )
         except zipfile.BadZipFile as error:
             raise PolicyRewriteQuoteError("The uploaded file is not a valid Word document.", 422) from error
         finally:
@@ -366,7 +430,10 @@ def _validate_pdf_targets(file_path, mappings):
         if field["type"] == "Signature":
             raise PolicyRewriteQuoteError(f"PDF field {target} is a signature field, not a fillable text field.", 422)
         if isinstance(mapping, dict) and field["type"] in {"Button", "Choice"}:
-            if any(option not in field["options"] for option in mapping.get("option_map", {}).values()):
+            allowed_options = set(field["options"])
+            if field["type"] == "Button":
+                allowed_options.add("Off")
+            if any(option not in allowed_options for option in mapping.get("option_map", {}).values()):
                 raise PolicyRewriteQuoteError(f"PDF field {target}: an output option is not in the uploaded PDF.", 422)
     return available
 
@@ -462,6 +529,16 @@ def create_template(data, file, uploaded_by):
 
 
 def update_template(template, data):
+    locked = db.session.execute(
+        sa.select(models.PolicyRewriteDocumentTemplate)
+        .where(models.PolicyRewriteDocumentTemplate.id == template.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    if locked is None:
+        raise PolicyRewriteQuoteError("Document template not found.", 404)
+    template = locked
+
     merged = {
         "document_category_id": data.get("document_category_id", template.document_category_id),
         "purpose": data.get("purpose", template.purpose),
@@ -471,6 +548,25 @@ def update_template(template, data):
         "form_version": data.get("form_version", template.form_version),
         "selection_type": data.get("selection_type", template.selection_type),
     }
+    if template.is_builtin and (
+        merged["purpose"] != template.purpose
+        or merged["contract_type"] != template.contract_type
+        or merged["line_of_business_id"] != template.line_of_business_id
+        or merged["form_id"] != template.form_id
+        or merged["form_version"] != template.form_version
+        or merged["selection_type"] != template.selection_type
+    ):
+        has_active_replacement = db.session.execute(
+            sa.select(models.PolicyRewriteDocumentTemplate.id).where(
+                models.PolicyRewriteDocumentTemplate.replaces_template_id == template.id,
+                models.PolicyRewriteDocumentTemplate.is_active.is_(True),
+            )
+        ).first() is not None
+        if has_active_replacement:
+            raise PolicyRewriteQuoteError(
+                "Deactivate the branded replacement before changing this built-in template's scope.", 409,
+            )
+
     replacement = (
         db.session.get(models.PolicyRewriteDocumentTemplate, template.replaces_template_id)
         if template.replaces_template_id else None
@@ -522,6 +618,7 @@ def update_template(template, data):
         create_audit_log(db, "update", "policy_rewrite_document_template", template.id)
         db.session.commit()
     except Exception:
+        db.session.rollback()
         if moved_path is not None:
             moved_path.unlink(missing_ok=True)
         raise
@@ -536,7 +633,11 @@ def list_templates(*, purpose=None, contract_type=None, line_of_business_id=None
         form_id is not None and contract_type != "form"
     ):
         raise PolicyRewriteQuoteError("Form template filters require the Forms source and a form/version pair.", 422)
-    stmt = sa.select(models.PolicyRewriteDocumentTemplate)
+    stmt = sa.select(models.PolicyRewriteDocumentTemplate).options(
+        joinedload(models.PolicyRewriteDocumentTemplate.form_source),
+        joinedload(models.PolicyRewriteDocumentTemplate.line_of_business),
+        joinedload(models.PolicyRewriteDocumentTemplate.category),
+    )
     if active_only:
         stmt = stmt.where(models.PolicyRewriteDocumentTemplate.is_active.is_(True))
         # A built-in with an active branded replacement is generated from the replacement
@@ -564,6 +665,8 @@ def list_templates(*, purpose=None, contract_type=None, line_of_business_id=None
             | ((models.PolicyRewriteDocumentTemplate.form_id == form_id)
                & (models.PolicyRewriteDocumentTemplate.form_version == form_version))
         )
+    elif contract_type == "form":
+        stmt = stmt.where(models.PolicyRewriteDocumentTemplate.form_id.is_(None))
     return db.session.execute(
         stmt.order_by(
             models.PolicyRewriteDocumentTemplate.purpose,
@@ -714,10 +817,14 @@ def _resolve_path(data, path, *, blank_if_missing=False):
             index = int(part[1:-1])
             if isinstance(current, list) and index >= len(current) and blank_if_missing:
                 return None
+            if current is None and blank_if_missing:
+                return None
             if not isinstance(current, list) or index >= len(current):
                 raise PolicyRewriteQuoteError("A document mapping references a missing list item.", 422)
             current = current[index]
         else:
+            if (current is None or (isinstance(current, dict) and part not in current)) and blank_if_missing:
+                return None
             if not isinstance(current, dict) or part not in current:
                 raise PolicyRewriteQuoteError("A document mapping references an unavailable field.", 422)
             current = current[part]
@@ -763,7 +870,7 @@ def _word_environment():
     )
 
 
-def _render_pdf(template, context, output_path):
+def _render_pdf(template, context, output_path, *, timeout: int | None = None):
     if template.file_type == "pdf_form":
         if not template.field_mappings:
             raise PolicyRewriteQuoteError("Map at least one PDF field before generating this document.", 422)
@@ -786,7 +893,12 @@ def _render_pdf(template, context, output_path):
             autoescape=True,
         )
         docx.save(str(source_path))
-        if not convert_docx_to_pdf(source_path, output_path) or not output_path.is_file():
+        converted = (
+            convert_docx_to_pdf(source_path, output_path, timeout=timeout)
+            if timeout is not None
+            else convert_docx_to_pdf(source_path, output_path)
+        )
+        if not converted or not output_path.is_file():
             raise RuntimeError("The Word template could not be rendered to PDF.")
     finally:
         source_path.unlink(missing_ok=True)
@@ -799,7 +911,7 @@ def _document_category(template):
     return category
 
 
-def _check_template_for_policy(template, context, quote, *, cancellation):
+def _check_template_for_policy(template, context, quote, *, cancellation, allow_quote_preview=False):
     if template.line_of_business_id not in (None, quote.line_of_business_id):
         raise PolicyRewriteQuoteError("This template is not available for the policy's line of business.", 422)
     if template.contract_type not in (None, context["contract_type"]):
@@ -857,7 +969,8 @@ def check_row_overflow(template, context, quote, confirmation, selection_key=Non
 
 
 def generate_document(quote, template_id, *, revision=None, cancellation=None, inputs=None, automatic=False,
-                      saved_quote=False, selection_key=None, overflow_confirmation=None):
+                      saved_quote=False, selection_key=None, overflow_confirmation=None,
+                      render_timeout: int = 60):
     if cancellation is not None and cancellation.restored_at is not None:
         raise PolicyRewriteQuoteError(
             "This cancellation has been reversed, so a cancellation letter can no longer be generated.", 409,
@@ -878,10 +991,19 @@ def generate_document(quote, template_id, *, revision=None, cancellation=None, i
                 raise PolicyRewriteQuoteError("The template has an invalid field mapping.", 409)
         check_row_overflow(template, context, quote, overflow_confirmation, selection_key)
 
+    def _render_output(output_path):
+        if render_timeout is not None:
+            try:
+                return _render_pdf(template, context, output_path, timeout=render_timeout)
+            except TypeError as exc:
+                if "timeout" not in str(exc):
+                    raise
+        return _render_pdf(template, context, output_path)
+
     return store_document(
         quote, context, name=template.name, category=_document_category(template),
         template_id=template.id,
-        render=lambda output_path: _render_pdf(template, context, output_path),
+        render=_render_output,
         audit_changes={
             **({"selection_type": template.selection_type, "selection_key": selection_key}
                if selection_key is not None else {}),
@@ -896,7 +1018,17 @@ def generate_document(quote, template_id, *, revision=None, cancellation=None, i
     )
 
 
-def store_document(quote, context, *, name, category, render, template_id=None, audit_changes=None):
+def store_document(
+    quote,
+    context,
+    *,
+    name,
+    category,
+    render,
+    template_id=None,
+    audit_changes=None,
+    commit: bool = True,
+):
     """Persist one rewrite PDF and its source audit, removing the file on failure."""
     account = db.session.get(models.Account, quote.client_customer_code)
     if account is None:
@@ -932,7 +1064,7 @@ def store_document(quote, context, *, name, category, render, template_id=None, 
             file_size=output_path.stat().st_size,
             mime_type="application/pdf",
             uploaded_by=get_operator(),
-            uploaded_at=date.today(),
+            uploaded_at=app_now().date(),
         )
         db.session.add(document)
         db.session.flush()
@@ -951,10 +1083,12 @@ def store_document(quote, context, *, name, category, render, template_id=None, 
                 **(audit_changes or {}),
             },
         )
-        db.session.commit()
+        if commit:
+            db.session.commit()
         return document
     except Exception:
-        db.session.rollback()
+        if commit:
+            db.session.rollback()
         output_path.unlink(missing_ok=True)
         raise
 
@@ -962,6 +1096,7 @@ def store_document(quote, context, *, name, category, render, template_id=None, 
 def list_generated_documents(quote):
     return db.session.execute(
         sa.select(models.Document)
+        .options(joinedload(models.Document.category))
         .where(
             models.Document.document_type == "client",
             models.Document.policy_rewrite_quote_id == quote.id,
@@ -983,7 +1118,7 @@ def list_test_sources(
     limit=25,
 ):
     """Return recent saved quotes/policies compatible with a template for read-only test previews."""
-    from app.services.auth.rbac import account_in_scope
+    from app.services.auth.rbac import account_in_scope, apply_account_visibility
     from app.services.policy import rewrite_lines
 
     target_contract_type = contract_type if use_draft_scope else template.contract_type
@@ -1007,16 +1142,18 @@ def list_test_sources(
         )
         .order_by(models.PolicyRewriteQuote.updated_at.desc(), models.PolicyRewriteQuote.id.desc())
     )
+    stmt = apply_account_visibility(stmt, user)
     if target_line_id is not None:
         stmt = stmt.where(models.PolicyRewriteQuote.line_of_business_id == target_line_id)
     if q and q.strip():
-        pattern = f"%{q.strip()}%"
+        escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
         stmt = stmt.where(
             sa.or_(
-                models.Account.name.ilike(pattern),
-                models.Account.customer_code.ilike(pattern),
-                models.PolicyRewriteQuote.policy_number.ilike(pattern),
-                models.LineOfBusiness.name.ilike(pattern),
+                models.Account.name.ilike(pattern, escape="\\"),
+                models.Account.customer_code.ilike(pattern, escape="\\"),
+                models.PolicyRewriteQuote.policy_number.ilike(pattern, escape="\\"),
+                models.LineOfBusiness.name.ilike(pattern, escape="\\"),
             )
         )
 
@@ -1145,14 +1282,14 @@ def render_test_preview(
         preview_template.field_mappings,
         preview_template.input_fields,
     )
+    _validate_blank_fields(
+        preview_template.blank_fields,
+        preview_template.field_mappings,
+        preview_template.file_type,
+        path,
+    )
     if preview_template.file_type == "pdf_form":
         _validate_pdf_targets(path, preview_template.field_mappings)
-        _validate_blank_fields(
-            preview_template.blank_fields,
-            preview_template.field_mappings,
-            preview_template.file_type,
-            path,
-        )
         _validate_input_choices(path, preview_template.field_mappings, preview_template.input_fields)
 
     context = build_document_context(
@@ -1163,7 +1300,13 @@ def render_test_preview(
         selection_type=preview_template.selection_type,
         selection_key=selection_key,
     )
-    _check_template_for_policy(preview_template, context, quote, cancellation=cancellation is not None)
+    _check_template_for_policy(
+        preview_template,
+        context,
+        quote,
+        cancellation=cancellation is not None,
+        allow_quote_preview=True,
+    )
     runtime_inputs = _validate_inputs(preview_template, {} if inputs is None else inputs)
     context["data"]["input"] = runtime_inputs
     valid_paths = _valid_paths(context, preview_template)

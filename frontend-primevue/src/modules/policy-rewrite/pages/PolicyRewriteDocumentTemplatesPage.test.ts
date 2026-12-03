@@ -400,11 +400,13 @@ describe("PolicyRewriteDocumentTemplatesPage", () => {
     it("labels the switch for inactive templates", async () => {
       await open();
 
-      const input = wrapper.find("#rewrite-templates-show-inactive");
-      expect(input.exists()).toBe(true);
-      expect(wrapper.find('label[for="rewrite-templates-show-inactive"]').text()).toBe(
-        "Show inactive templates",
-      );
+      const label = wrapper
+        .findAll("label")
+        .find((el) => el.text().trim() === "Show inactive templates");
+      expect(label?.exists()).toBe(true);
+      const targetId = label?.attributes("for");
+      expect(targetId).toBeTruthy();
+      expect(wrapper.find(`#${CSS.escape(targetId!)}`).exists()).toBe(true);
     });
 
     it("asks for inactive templates only while the switch is on", async () => {

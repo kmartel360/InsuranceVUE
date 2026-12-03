@@ -22,8 +22,8 @@ class DocumentCategory(db.Model):
     # Relationships
     documents = db.relationship('Document', back_populates='category', lazy='dynamic')
 
-    def to_dict(self):
-        return {
+    def to_dict(self, *, include_count: bool = True):
+        data = {
             'id': self.id,
             'name': self.name,
             'description': self.description,
@@ -31,10 +31,12 @@ class DocumentCategory(db.Model):
             'requires_policy': self.requires_policy,
             'sort_order': self.sort_order,
             'is_active': self.is_active,
-            'document_count': self.documents.count(),
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
         }
+        if include_count:
+            data['document_count'] = self.documents.count()
+        return data
 
     def __repr__(self):
         return f"<DocumentCategory {self.name}>"
@@ -100,7 +102,8 @@ class Document(db.Model):
     document_category_id = db.Column(
         db.Integer,
         db.ForeignKey("document_categories.id"),
-        nullable=False
+        nullable=False,
+        index=True,
     )
     document_type = db.Column(db.String(50), nullable=False, default='client', index=True)
     filename = db.Column(db.String(255), nullable=False)
@@ -194,9 +197,9 @@ class Document(db.Model):
                     'category_group': self.tax_category.category_group,
                 }
 
-        # Add category details
+        # Add category details (omit per-row COUNT(*) N+1)
         if self.category:
-            result['category'] = self.category.to_dict()
+            result['category'] = self.category.to_dict(include_count=False)
             result['category_name'] = self.category.name
             result['document_category_id'] = self.document_category_id
 

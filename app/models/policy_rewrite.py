@@ -328,6 +328,11 @@ class PolicyRewriteDocumentTemplate(db.Model):
             postgresql_where=db.text("is_active IS TRUE AND replaces_template_id IS NOT NULL"),
             sqlite_where=db.text("is_active = 1 AND replaces_template_id IS NOT NULL"),
         ),
+        db.Index(
+            "ix_policy_rewrite_document_templates_form_version",
+            "form_id",
+            "form_version",
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)

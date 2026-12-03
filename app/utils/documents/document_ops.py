@@ -23,6 +23,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 import models
+from app.utils.core.settings_service import app_now
 from app.utils.documents.document_service import DocumentService
 from app.utils.documents.pdf_conversion import convert_docx_to_pdf, convert_image_to_pdf
 from app.utils.uploads import secure_filename
@@ -166,10 +167,11 @@ def import_untracked_files(
                 errors.append(f"Path outside {outside_dir_label}: {item.filename}")
                 continue
 
-            validate_import_filename(item.filename)
+            safe_disk_name = validate_import_filename(full_path.name)
+            safe_display_name = validate_import_filename(item.filename)
 
             if not full_path.is_file():
-                errors.append(f"File not found: {item.filename}")
+                errors.append(f"File not found: {safe_display_name}")
                 continue
 
             normalized_rel = DocumentService.to_stored_path(full_path)
@@ -182,13 +184,17 @@ def import_untracked_files(
                 )
             ).scalars().first()
             if existing is not None:
-                errors.append(f"Already imported: {item.filename}")
+                errors.append(f"Already imported: {safe_display_name}")
                 continue
 
             category = session.get(models.DocumentCategory, item.document_category_id)
-            if category is None:
+            if (
+                category is None
+                or getattr(category, "is_active", True) is False
+                or getattr(category, "category_type", "client_document") != "client_document"
+            ):
                 errors.append(
-                    f"Category {item.document_category_id} not found for {item.filename}"
+                    f"Category {item.document_category_id} is unavailable for {safe_display_name}"
                 )
                 continue
 
@@ -202,13 +208,13 @@ def import_untracked_files(
                 client_customer_code=customer_code,
                 policy_rewrite_quote_id=target_quote_id,
                 document_category_id=item.document_category_id,
-                filename=item.filename,
-                stored_filename=item.filename,
+                filename=safe_display_name,
+                stored_filename=safe_disk_name,
                 file_path=normalized_rel,
                 file_size=os.path.getsize(full_path),
                 mime_type=DocumentService.resolve_safe_mime_type(full_path.suffix, full_path),
                 uploaded_by=actor_label,
-                uploaded_at=date.today(),
+                uploaded_at=app_now().date(),
                 notes=item.notes,
             )
             session.add(doc)

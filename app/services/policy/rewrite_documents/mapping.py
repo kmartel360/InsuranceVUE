@@ -82,8 +82,13 @@ def transform_value(value, rule, target):
         return "Yes" if value else "No"
     if kind in {"day", "month", "year", "date"}:
         try:
-            text = str(value)
-            parsed = date.fromisoformat(text + "-01" if re.fullmatch(r"\d{4}-\d{2}", text) else text)
+            text = str(value).strip()
+            if re.fullmatch(r"\d{4}-\d{2}", text):
+                parsed = date.fromisoformat(text + "-01")
+            elif re.match(r"^\d{4}-\d{2}-\d{2}[T ]", text):
+                parsed = date.fromisoformat(text[:10])
+            else:
+                parsed = date.fromisoformat(text)
         except ValueError:
             fail(f"{kind} formatting requires a valid date or year-month.")
         return {"day": f"{parsed.day:02}", "month": f"{parsed.month:02}",
@@ -92,8 +97,8 @@ def transform_value(value, rule, target):
         if isinstance(value, bool):
             fail("numeric formatting requires a number, not a boolean.")
         amount = Decimal(str(value))
-        if not amount.is_finite():
-            fail("numeric formatting requires a finite number.")
+        if not amount.is_finite() or abs(amount.adjusted()) > 24:
+            fail("numeric formatting requires a finite number within bounds.")
     except (InvalidOperation, ValueError):
         fail("numeric formatting requires a number.")
     return f"{amount:,.2f}" if kind == "currency" else f"{amount:,f}"

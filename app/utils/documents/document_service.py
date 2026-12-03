@@ -476,44 +476,61 @@ class DocumentService(FileStorageService):
         active_session.delete(document)
         active_session.flush()
 
-        if file_path_raw:
-            resolved = cls.resolve_stored_path(file_path_raw)
-            if resolved.is_file():
-                resolved.unlink()
-
+        should_unlink_pdf = False
         if pdf_version_raw:
             still_used = active_session.execute(
                 sa.select(sa.func.count(Document.id)).where(
                     Document.pdf_version_path == pdf_version_raw
                 )
             ).scalar()
-            if not still_used:
-                resolved_pdf = cls.resolve_stored_path(pdf_version_raw)
-                if resolved_pdf.is_file():
-                    resolved_pdf.unlink()
+            should_unlink_pdf = not still_used
 
         active_session.commit()
+
+        if file_path_raw:
+            resolved = cls.resolve_stored_path(file_path_raw)
+            if resolved.is_file():
+                try:
+                    resolved.unlink()
+                except OSError:
+                    pass
+
+        if pdf_version_raw and should_unlink_pdf:
+            resolved_pdf = cls.resolve_stored_path(pdf_version_raw)
+            if resolved_pdf.is_file():
+                try:
+                    resolved_pdf.unlink()
+                except OSError:
+                    pass
 
     @classmethod
     def _move_document_files(cls, document: Document, target_dir: Path) -> None:
         """Move *document*'s primary file and optional preview PDF into *target_dir*."""
         cls.ensure_directory(target_dir)
+        resolved_target = target_dir.resolve()
 
         old_path = cls.resolve_stored_path(document.file_path)
-        new_path = target_dir / document.stored_filename
-        if old_path.is_file() and old_path != new_path.resolve():
+        safe_name = Path(document.stored_filename or old_path.name).name
+        new_path = (resolved_target / safe_name).resolve()
+        if not cls.path_is_under(new_path, resolved_target):
+            raise ValueError("Invalid stored filename for document move.")
+        if old_path.is_file() and old_path != new_path:
             shutil.move(str(old_path), str(new_path))
             cls.set_file_permissions(new_path)
         document.file_path = cls.to_stored_path(new_path)
+        document.stored_filename = safe_name
 
         if document.pdf_version_path:
             old_pdf = cls.resolve_stored_path(document.pdf_version_path)
-            pdf_name = document.pdf_version_filename or old_pdf.name
-            new_pdf = target_dir / pdf_name
-            if old_pdf.is_file() and old_pdf != new_pdf.resolve():
+            pdf_name = Path(document.pdf_version_filename or old_pdf.name).name
+            new_pdf = (resolved_target / pdf_name).resolve()
+            if not cls.path_is_under(new_pdf, resolved_target):
+                raise ValueError("Invalid preview PDF filename for document move.")
+            if old_pdf.is_file() and old_pdf != new_pdf:
                 shutil.move(str(old_pdf), str(new_pdf))
                 cls.set_file_permissions(new_pdf)
             document.pdf_version_path = cls.to_stored_path(new_pdf)
+            document.pdf_version_filename = pdf_name
 
     @classmethod
     def update_document_metadata(

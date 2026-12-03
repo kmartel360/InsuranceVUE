@@ -115,7 +115,7 @@ const retiredLineCertificate = template({
   id: 32,
   name: "Cargo certificate",
   purpose: "certificate",
-  contract_type: "template",
+  contract_type: "commercial",
   line_of_business_id: 99,
   line_of_business_name: "Retired cargo",
 });
@@ -171,14 +171,17 @@ async function open(visible = true) {
   });
   await flushPromises();
 }
+const suffixFor = (id: string) => id.replace(/^rewrite-(?:template|upload)-/, "");
 const findSelect = (id: string) =>
-  wrapper.findAllComponents(Select).find((select) => select.props("inputId") === id);
+  wrapper
+    .findAllComponents(Select)
+    .find((select) => select.props("inputId")?.endsWith(`-${suffixFor(id)}`));
 const selectById = (id: string) => findSelect(id)!;
 async function choose(id: string, value: unknown) {
   selectById(id).vm.$emit("update:modelValue", value);
   await flushPromises();
 }
-const field = (id: string) => wrapper.find(`#${id}`);
+const field = (id: string) => wrapper.find(`[id$="-${suffixFor(id)}"]`);
 const nameValue = () => (field("rewrite-template-name").element as HTMLInputElement).value;
 const button = (label: string) =>
   wrapper.findAllComponents(Button).find((candidate) => candidate.props("label") === label)!;
@@ -682,11 +685,11 @@ describe("RewriteTemplateUploadDialog", () => {
         items: { label: string; value: string }[];
       }[];
       expect(groups.flatMap((group) => group.items)).toContainEqual({
-        label: "Legacy coverage-template lines · Retired cargo",
-        value: "type:template:line:99",
+        label: "Commercial (prebuilt) · Retired cargo",
+        value: "type:commercial:line:99",
       });
       expect(selectById("rewrite-template-scope").props("modelValue")).toBe(
-        "type:template:line:99",
+        "type:commercial:line:99",
       );
     });
 

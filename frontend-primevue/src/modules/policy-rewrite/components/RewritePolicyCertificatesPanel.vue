@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onActivated, ref, useId, watch } from "vue";
+import { getActivePinia } from "pinia";
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import Dialog from "primevue/dialog";
@@ -17,8 +18,10 @@ import {
   type RewriteCertificateDeliveryMethod,
   type RewriteCertificateStatus,
 } from "@/services/policyRewriteDocumentsApi";
+import { useAuthStore } from "@/stores/auth";
 import { formatDate } from "@/utils/formatters";
 import { downloadNative, viewNative } from "@/utils/native";
+import { documentErrorMessage } from "../services/documentGeneration";
 import RewriteCommercialLiabilityCertDialog from "./RewriteCommercialLiabilityCertDialog.vue";
 
 const props = defineProps<{
@@ -28,12 +31,38 @@ const props = defineProps<{
   policyNumber?: string | null | undefined;
   policyStartDate?: string | null | undefined;
   policyExpiryDate?: string | null | undefined;
+  policyStatus?: string | null | undefined;
+  accountOwnerId?: number | null | undefined;
   refreshKey?: number | undefined;
 }>();
 
 const emit = defineEmits<{
   changed: [];
 }>();
+
+const idPrefix = useId();
+const authStore = getActivePinia() ? useAuthStore() : null;
+function canCert(permissionKey: string): boolean {
+  if (!authStore) return true;
+  if (typeof authStore.canManageOwned === "function") {
+    return authStore.canManageOwned(permissionKey, props.accountOwnerId);
+  }
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission(permissionKey)
+    : true;
+}
+const canGenerateDocuments = computed(() => canCert("documents.generate"));
+
+const policyStatusWarning = computed(() => {
+  const s = (props.policyStatus ?? "").toLowerCase();
+  if (s === "cancelled") {
+    return "This policy is cancelled. You can still review or generate certificates if needed for historical proof, but verify coverage status before issuing new COIs.";
+  }
+  if (s === "expired") {
+    return "This policy term has expired. Verify whether a renewal policy should be used before issuing new Certificates of Insurance.";
+  }
+  return "";
+});
 
 let toast: ReturnType<typeof useToast> | null = null;
 try {
@@ -73,7 +102,8 @@ const deliverTo = ref("");
 const deliverCc = ref("");
 const deliverSubject = ref("");
 const deliverBody = ref("");
-const deliverSubmitting = ref(false);
+const deliverMethodBusy = ref<RewriteCertificateDeliveryMethod | null>(null);
+const deliverSubmitting = computed(() => deliverMethodBusy.value !== null);
 const deliverError = ref("");
 
 const busyCertId = ref<number | null>(null);
@@ -146,7 +176,25 @@ function deliveryMethodLabel(method: string | null): string {
   return "Delivered";
 }
 
+async function parseErrorMessage(cause: unknown, fallback: string): Promise<string> {
+  const blob = (cause as { response?: { data?: unknown } })?.response?.data;
+  if (blob instanceof Blob) {
+    try {
+      const text = await blob.text();
+      const parsed = JSON.parse(text) as { message?: unknown };
+      if (typeof parsed.message === "string" && parsed.message.trim()) {
+        return parsed.message;
+      }
+    } catch {
+      // Fall through to generic message extraction
+    }
+  }
+  return documentErrorMessage(cause, fallback);
+}
+
+let latestRequest = 0;
 async function load() {
+  const request = ++latestRequest;
   loading.value = true;
   error.value = "";
   try {
@@ -154,16 +202,29 @@ async function load() {
       props.customerCode,
       props.quoteId,
     );
+    if (request !== latestRequest) return;
     certificates.value = res.certificates;
     priorTermCertificates.value = res.prior_term_certificates;
     smtpConfigured.value = res.smtp_configured;
   } catch (cause: unknown) {
-    const resp = cause as { response?: { data?: { message?: string } } };
-    error.value = resp.response?.data?.message || "Could not load tracked certificates.";
+    if (request !== latestRequest) return;
+    error.value = documentErrorMessage(cause, "Could not load tracked certificates.");
   } finally {
-    loading.value = false;
+    if (request === latestRequest) loading.value = false;
   }
 }
+
+watch(
+  () => [props.customerCode, props.quoteId] as const,
+  () => {
+    certificates.value = [];
+    priorTermCertificates.value = [];
+    error.value = "";
+    showIssueDialog.value = false;
+    showBatchDialog.value = false;
+    showDeliverDialog.value = false;
+  },
+);
 
 watch(
   () => [props.customerCode, props.quoteId, props.refreshKey] as const,
@@ -172,6 +233,15 @@ watch(
   },
   { immediate: true },
 );
+
+let firstActivation = true;
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+  } else {
+    void load();
+  }
+});
 
 function openNewCertificate() {
   reissueSource.value = null;
@@ -229,9 +299,10 @@ async function submitBatchReissue() {
     emit("changed");
     await load();
   } catch (cause: unknown) {
-    const resp = cause as { response?: { data?: { message?: string } } };
-    batchError.value =
-      resp.response?.data?.message || "Could not reissue the selected certificates.";
+    batchError.value = documentErrorMessage(
+      cause,
+      "Could not reissue the selected certificates.",
+    );
   } finally {
     batchSubmitting.value = false;
   }
@@ -280,11 +351,10 @@ async function toggleActiveStatus(cert: RewriteCertificate) {
     });
     await load();
   } catch (cause: unknown) {
-    const resp = cause as { response?: { data?: { message?: string } } };
     toast?.add({
       severity: "error",
       summary: "Update failed",
-      detail: resp.response?.data?.message || "Could not update certificate status.",
+      detail: documentErrorMessage(cause, "Could not update certificate status."),
       life: 5000,
     });
   } finally {
@@ -325,7 +395,7 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
     .map((v) => v.trim())
     .filter(Boolean);
 
-  deliverSubmitting.value = true;
+  deliverMethodBusy.value = method;
   deliverError.value = "";
   try {
     if (method === "outlook_eml") {
@@ -375,23 +445,29 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
     showDeliverDialog.value = false;
     await load();
   } catch (cause: unknown) {
-    const resp = cause as { response?: { data?: { message?: string } } };
-    deliverError.value =
-      resp.response?.data?.message || "Could not deliver this certificate right now.";
+    deliverError.value = await parseErrorMessage(
+      cause,
+      "Could not deliver this certificate right now.",
+    );
   } finally {
-    deliverSubmitting.value = false;
+    deliverMethodBusy.value = null;
   }
 }
 </script>
 
 <template>
   <div class="space-y-4" data-testid="rewrite-certificates-panel">
+    <Message v-if="policyStatusWarning" severity="warn" :closable="false" data-testid="coi-policy-status-warning">
+      {{ policyStatusWarning }}
+    </Message>
+
     <!-- Top Controls -->
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2">
         <InputText
           v-model="searchQuery"
           placeholder="Search holder, wording, or email..."
+          aria-label="Search certificates"
           size="small"
           class="w-64"
           data-testid="coi-search-input"
@@ -401,6 +477,7 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
           :options="statusFilterOptions"
           option-label="label"
           option-value="value"
+          aria-label="Filter certificates by status"
           size="small"
           class="w-44"
           data-testid="coi-status-filter"
@@ -410,7 +487,7 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
         </span>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div v-if="canGenerateDocuments" class="flex items-center gap-2">
         <Button
           v-if="priorTermCertificates.length > 0"
           :label="`Carry Over Prior COIs (${priorTermCertificates.length})`"
@@ -433,7 +510,7 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
 
     <!-- Renewal Carryover Prompt Banner -->
     <Message
-      v-if="priorTermCertificates.length > 0"
+      v-if="canGenerateDocuments && priorTermCertificates.length > 0"
       severity="info"
       :closable="false"
       data-testid="coi-renewal-banner"
@@ -563,7 +640,7 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
               @click="openPdf(cert)"
             />
             <Button
-              v-if="cert.document_id"
+              v-if="cert.document_id && canGenerateDocuments"
               :label="cert.sent_at ? 'Resend' : 'Email COI'"
               icon="pi pi-envelope"
               severity="secondary"
@@ -573,6 +650,7 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
               @click="openDeliverDialog(cert)"
             />
             <Button
+              v-if="canGenerateDocuments"
               label="Reissue"
               icon="pi pi-refresh"
               severity="secondary"
@@ -582,7 +660,7 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
               @click="openReissueCertificate(cert)"
             />
             <Button
-              v-if="cert.status === 'active' || cert.status === 'inactive'"
+              v-if="canGenerateDocuments && (cert.status === 'active' || cert.status === 'inactive')"
               :label="cert.status === 'active' ? 'Mark Job Done' : 'Reactivate'"
               :icon="cert.status === 'active' ? 'pi pi-check' : 'pi pi-replay'"
               severity="secondary"
@@ -614,6 +692,7 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
       modal
       :style="{ width: '780px', maxWidth: 'calc(100vw - 2rem)' }"
       :closable="!batchSubmitting"
+      :close-on-escape="!batchSubmitting"
       data-testid="coi-batch-dialog"
     >
       <div class="space-y-3">
@@ -640,14 +719,14 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
               <Checkbox
                 v-model="row.selected"
                 binary
-                :input-id="`batch-coi-${row.cert.id}`"
+                :input-id="`${idPrefix}-batch-coi-${row.cert.id}`"
                 :disabled="batchSubmitting"
                 class="mt-0.5"
               />
               <div class="min-w-0 flex-1 space-y-2">
                 <div class="flex flex-wrap items-center gap-2">
                   <label
-                    :for="`batch-coi-${row.cert.id}`"
+                    :for="`${idPrefix}-batch-coi-${row.cert.id}`"
                     class="text-sm font-semibold text-surface-900 cursor-pointer"
                   >
                     {{ holderDisplayName(row.cert) }}
@@ -667,10 +746,14 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
 
                 <div v-if="row.selected" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <div>
-                    <label class="mb-0.5 block text-[11px] font-medium text-surface-500">
+                    <label
+                      :for="`${idPrefix}-batch-wording-${row.cert.id}`"
+                      class="mb-0.5 block text-[11px] font-medium text-surface-500"
+                    >
                       Job / Certificate Wording (Line 2)
                     </label>
                     <InputText
+                      :id="`${idPrefix}-batch-wording-${row.cert.id}`"
                       v-model="row.descriptionLine1"
                       size="small"
                       class="w-full"
@@ -679,10 +762,14 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
                     />
                   </div>
                   <div>
-                    <label class="mb-0.5 block text-[11px] font-medium text-surface-500">
+                    <label
+                      :for="`${idPrefix}-batch-email-${row.cert.id}`"
+                      class="mb-0.5 block text-[11px] font-medium text-surface-500"
+                    >
                       Delivery Email
                     </label>
                     <InputText
+                      :id="`${idPrefix}-batch-email-${row.cert.id}`"
                       v-model="row.deliveryEmail"
                       type="email"
                       size="small"
@@ -724,6 +811,7 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
       modal
       :style="{ width: '620px', maxWidth: 'calc(100vw - 2rem)' }"
       :closable="!deliverSubmitting"
+      :close-on-escape="!deliverSubmitting"
       data-testid="coi-deliver-dialog"
     >
       <div class="space-y-3">
@@ -731,10 +819,14 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">
+            <label
+              :for="`${idPrefix}-deliver-to`"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+            >
               Recipient Email *
             </label>
             <InputText
+              :id="`${idPrefix}-deliver-to`"
               v-model="deliverTo"
               type="email"
               size="small"
@@ -745,10 +837,14 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
             />
           </div>
           <div>
-            <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">
+            <label
+              :for="`${idPrefix}-deliver-cc`"
+              class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+            >
               CC (Optional)
             </label>
             <InputText
+              :id="`${idPrefix}-deliver-cc`"
               v-model="deliverCc"
               size="small"
               class="w-full"
@@ -759,10 +855,14 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
         </div>
 
         <div>
-          <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">
+          <label
+            :for="`${idPrefix}-deliver-subject`"
+            class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+          >
             Subject
           </label>
           <InputText
+            :id="`${idPrefix}-deliver-subject`"
             v-model="deliverSubject"
             size="small"
             class="w-full"
@@ -771,10 +871,14 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
         </div>
 
         <div>
-          <label class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500">
+          <label
+            :for="`${idPrefix}-deliver-body`"
+            class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
+          >
             Message
           </label>
           <Textarea
+            :id="`${idPrefix}-deliver-body`"
             v-model="deliverBody"
             rows="5"
             class="w-full text-sm"
@@ -803,7 +907,8 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
             severity="secondary"
             outlined
             size="small"
-            :loading="deliverSubmitting"
+            :loading="deliverMethodBusy === 'external'"
+            :disabled="deliverSubmitting"
             data-testid="coi-deliver-external-btn"
             @click="submitDeliver('external')"
           />
@@ -812,7 +917,8 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
             icon="pi pi-download"
             severity="secondary"
             size="small"
-            :loading="deliverSubmitting"
+            :loading="deliverMethodBusy === 'outlook_eml'"
+            :disabled="deliverSubmitting"
             data-testid="coi-deliver-eml-btn"
             @click="submitDeliver('outlook_eml')"
           />
@@ -821,7 +927,8 @@ async function submitDeliver(method: RewriteCertificateDeliveryMethod) {
             label="Send Email Now"
             icon="pi pi-send"
             size="small"
-            :loading="deliverSubmitting"
+            :loading="deliverMethodBusy === 'smtp'"
+            :disabled="deliverSubmitting"
             data-testid="coi-deliver-smtp-btn"
             @click="submitDeliver('smtp')"
           />

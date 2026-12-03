@@ -60,6 +60,13 @@ const error = ref("");
 const rendering = ref(false);
 const boxes = ref<AnnotationBox[]>([]);
 let observer: ResizeObserver | null = null;
+let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+let activeRenderTask: RenderTask | null = null;
+
+function destroyPdfProxy(proxy: PDFDocumentProxy | null) {
+  const destroy = (proxy as { destroy?: () => Promise<void> } | null)?.destroy;
+  if (typeof destroy === "function") void destroy.call(proxy);
+}
 
 const fieldLookup = computed(() => new Map(props.fields.map((field) => [field.name, field])));
 const hasOverlays = computed(() => props.interactive && props.fields.length > 0);
@@ -95,22 +102,52 @@ watch(
 
 onMounted(() => {
   observer = new ResizeObserver(([entry]) => {
-    if (entry && entry.contentRect.width > 0) width.value = Math.floor(entry.contentRect.width);
+    if (!entry || entry.contentRect.width <= 0) return;
+    const nextWidth = Math.floor(entry.contentRect.width);
+    if (nextWidth === width.value) return;
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      resizeTimer = null;
+      width.value = nextWidth;
+    }, 120);
   });
   if (host.value) observer.observe(host.value);
 });
-onUnmounted(() => observer?.disconnect());
+onUnmounted(() => {
+  if (resizeTimer) clearTimeout(resizeTimer);
+  observer?.disconnect();
+  activeRenderTask?.cancel();
+  activeRenderTask = null;
+  if (document.value) {
+    destroyPdfProxy(document.value);
+    document.value = null;
+  }
+  if (canvas.value) {
+    canvas.value.width = 0;
+    canvas.value.height = 0;
+  }
+});
 
 watch(
   () => props.src,
   async (src, _previous, onCleanup) => {
     let active = true;
     let task: PDFDocumentLoadingTask | undefined;
+    let loadedProxy: PDFDocumentProxy | null = null;
     onCleanup(() => {
       active = false;
-      if (task) void task.destroy();
+      if (task) {
+        void task.destroy();
+        task = undefined;
+      } else if (loadedProxy) {
+        destroyPdfProxy(loadedProxy);
+      }
+      loadedProxy = null;
     });
-    document.value = null;
+    if (document.value) {
+      destroyPdfProxy(document.value);
+      document.value = null;
+    }
     boxes.value = [];
     pageNumber.value = props.page ?? 1;
     error.value = "";
@@ -129,14 +166,17 @@ watch(
         task = pdf.getDocument({ url: src, enableXfa: false });
       }
       const loaded = await task.promise;
-      if (active) {
-        document.value = loaded;
-        if (pageNumber.value > loaded.numPages) {
-          pageNumber.value = 1;
-          emit("update:page", 1);
-        }
-        emit("pages-loaded", loaded.numPages);
+      if (!active) {
+        destroyPdfProxy(loaded);
+        return;
       }
+      loadedProxy = loaded;
+      document.value = loaded;
+      if (pageNumber.value > loaded.numPages) {
+        pageNumber.value = 1;
+        emit("update:page", 1);
+      }
+      emit("pages-loaded", loaded.numPages);
     } catch (cause) {
       if (active)
         error.value = documentErrorMessage(
@@ -214,7 +254,15 @@ watch(
     });
     rendering.value = true;
     error.value = "";
+    boxes.value = [];
     try {
+      if (activeRenderTask) {
+        const previousTask = activeRenderTask;
+        previousTask.cancel();
+        await previousTask.promise.catch(() => {});
+        if (activeRenderTask === previousTask) activeRenderTask = null;
+      }
+      if (!active) return;
       const page = await pdf.getPage(number);
       if (!active) return;
       const base = page.getViewport({ scale: 1 });
@@ -225,13 +273,18 @@ watch(
       element.width = Math.ceil(viewport.width);
       element.height = Math.ceil(viewport.height);
       task = page.render({ canvas: element, viewport });
+      activeRenderTask = task;
       const annotationsPromise =
-        typeof page.getAnnotations === "function" ? page.getAnnotations().catch(() => []) : Promise.resolve([]);
+        typeof page.getAnnotations === "function"
+          ? page.getAnnotations().catch(() => [])
+          : Promise.resolve([]);
       const [, rawAnnotations] = await Promise.all([task.promise, annotationsPromise]);
+      if (activeRenderTask === task) activeRenderTask = null;
       if (active) {
         boxes.value = extractAnnotationBoxes(rawAnnotations as unknown[], base);
       }
     } catch (cause) {
+      if (activeRenderTask === task) activeRenderTask = null;
       if (active) error.value = documentErrorMessage(cause, "Could not render this PDF page.");
     } finally {
       if (active) rendering.value = false;

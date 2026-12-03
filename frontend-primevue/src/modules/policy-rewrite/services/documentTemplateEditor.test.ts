@@ -233,8 +233,8 @@ describe("template scope", () => {
     expect(scopeLabel({ contract_type: null, line_of_business_id: null }, null)).toBe(
       "Shared / all sources",
     );
-    expect(scopeLabel({ contract_type: "template", line_of_business_id: null }, null)).toBe(
-      "Legacy coverage-template lines",
+    expect(scopeLabel({ contract_type: "commercial", line_of_business_id: null }, null)).toBe(
+      "Commercial (prebuilt)",
     );
     expect(scopeLabel({ contract_type: null, line_of_business_id: 5 }, "Farm")).toBe("Farm");
     expect(scopeLabel({ contract_type: null, line_of_business_id: 5 }, null)).toBe("Line #5");

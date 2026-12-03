@@ -9588,6 +9588,7 @@
             "title": "Description"
           },
           "document_count": {
+            "default": 0,
             "title": "Document Count",
             "type": "integer"
           },
@@ -9631,7 +9632,6 @@
           "requires_policy",
           "sort_order",
           "is_active",
-          "document_count",
           "created_at",
           "updated_at"
         ],
@@ -19519,6 +19519,7 @@
               "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "minItems": 1,
             "title": "Vehicle Keys",
             "type": "array"
@@ -21061,8 +21062,7 @@
                   "home",
                   "commercial",
                   "garage_auto",
-                  "form",
-                  "template"
+                  "form"
                 ],
                 "type": "string"
               },
@@ -21158,6 +21158,19 @@
             "minimum": 1.0,
             "title": "Template Id",
             "type": "integer"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
@@ -21371,8 +21384,7 @@
                   "home",
                   "commercial",
                   "garage_auto",
-                  "form",
-                  "template"
+                  "form"
                 ],
                 "type": "string"
               },
@@ -21651,8 +21663,7 @@
                   "home",
                   "commercial",
                   "garage_auto",
-                  "form",
-                  "template"
+                  "form"
                 ],
                 "type": "string"
               },
@@ -21892,6 +21903,7 @@
                   "minLength": 1,
                   "type": "string"
                 },
+                "maxItems": 500,
                 "type": "array"
               },
               {
@@ -21908,8 +21920,7 @@
                   "home",
                   "commercial",
                   "garage_auto",
-                  "form",
-                  "template"
+                  "form"
                 ],
                 "type": "string"
               },
@@ -22718,6 +22729,7 @@
               "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "minItems": 1,
             "title": "Location Keys",
             "type": "array"
@@ -22787,6 +22799,7 @@
               "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "minItems": 1,
             "title": "Vehicle Keys",
             "type": "array"
@@ -23102,6 +23115,7 @@
             "items": {
               "$ref": "#/components/schemas/RewritePolicyImportFileItemRequest"
             },
+            "maxItems": 100,
             "minItems": 1,
             "title": "Files",
             "type": "array"
@@ -23351,12 +23365,14 @@
               "minimum": 1.0,
               "type": "integer"
             },
+            "maxItems": 50,
             "minItems": 2,
             "title": "Document Ids",
             "type": "array"
           },
           "notes": {
             "default": "",
+            "maxLength": 2000,
             "title": "Notes",
             "type": "string"
           },
@@ -24000,8 +24016,7 @@
                   "home",
                   "commercial",
                   "garage_auto",
-                  "form",
-                  "template"
+                  "form"
                 ],
                 "type": "string"
               },
@@ -44998,8 +45013,7 @@
                     "home",
                     "commercial",
                     "garage_auto",
-                    "form",
-                    "template"
+                    "form"
                   ],
                   "type": "string"
                 },
@@ -45147,8 +45161,7 @@
                     "home",
                     "commercial",
                     "garage_auto",
-                    "form",
-                    "template"
+                    "form"
                   ],
                   "type": "string"
                 },
@@ -45512,8 +45525,7 @@
                     "home",
                     "commercial",
                     "garage_auto",
-                    "form",
-                    "template"
+                    "form"
                   ],
                   "type": "string"
                 },

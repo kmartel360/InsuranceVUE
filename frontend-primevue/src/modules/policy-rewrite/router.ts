@@ -196,7 +196,7 @@ const routes: RouteRecordRaw[] = [
     path: "admin/policy-rewrite/document-templates",
     name: "admin-policy-rewrite-document-templates",
     component: () => import("./pages/PolicyRewriteDocumentTemplatesPage.vue"),
-    meta: { title: "Rewrite Document Templates", icon: "pi-file-export", requiresAdmin: true },
+    meta: { title: "Rewrite Document Templates", icon: "pi-file-export", permission: "templates.manage" },
   },
   {
     path: "admin/policy-rewrite/document-templates/:templateId",
@@ -206,7 +206,7 @@ const routes: RouteRecordRaw[] = [
       templateId: route.params.templateId,
       tab: typeof route.query.tab === "string" ? route.query.tab : undefined,
     }),
-    meta: { title: "Document Template", icon: "pi-file-export", requiresAdmin: true },
+    meta: { title: "Document Template", icon: "pi-file-export", permission: "templates.manage" },
   },
 ];
 
