@@ -362,11 +362,16 @@
     </div>
 
     <!-- ── Dialogs ────────────────────────────────────────────────────────── -->
-    <ClientFormDialog v-model="showAddClientDialog" :initial-data="null" />
+    <ClientFormDialog
+      v-model="showAddClientDialog"
+      :initial-data="null"
+      @saved="onAccountCreated"
+    />
     <ClientFormDialog
       v-model="showAddProspectDialog"
       :initial-data="null"
       :default-is-prospect="true"
+      @saved="onAccountCreated"
     />
     <ActivityDialog
       v-model:visible="showActivityDialog"
@@ -399,11 +404,13 @@
 
 <script setup lang="ts">
 import { computed, onActivated, onMounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import { VueDraggable } from "vue-draggable-plus";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import Message from "primevue/message";
 import ClientFormDialog from "@/components/accounts/ClientFormDialog.vue";
+import type { Client } from "@/services/accountsApi";
 import ActivityDialog from "@/components/ActivityDialog.vue";
 import CloseActivityDialog, {
   type CloseActivityTarget,
@@ -429,7 +436,13 @@ import { prospectsApi, type XDateAction } from "@/services/prospectsApi";
 import { notifyWorkQueueUpdated } from "@/services/workQueueApi";
 import { getRecentClients, type RecentClientRecord } from "@/utils/recentClients";
 
+const router = useRouter();
 const toast = useToast();
+
+function onAccountCreated(newClient: Client) {
+  void loadSummary();
+  router.push(`/accounts/${newClient.customer_code}`);
+}
 
 // ─── Desk Widget Registry & Persistent Drag-and-Drop Layout ──────────────────
 

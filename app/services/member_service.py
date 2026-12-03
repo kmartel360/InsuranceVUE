@@ -282,7 +282,10 @@ def end_link(customer_code, member_id, account_version):
     ).scalars().first()
     if link is None:
         raise MemberLinkNotFoundError("Member link not found.")
-    link.end_date = date.today()
+    from app.utils.core.settings_service import app_now
+
+    link.end_date = app_now().date()
+    link.is_primary = False
     db.session.flush()
     projection_changes = sync_account(account, clear_missing_address=had_address_source)
     if not projection_changes:

@@ -843,6 +843,7 @@ import AddressAutocomplete from "@/components/ui/AddressAutocomplete.vue";
 import { buildCommercialMemberPayload } from "./clientFormPayload";
 import { useAuthStore } from "@/stores/auth";
 import { branchesApi, type Branch } from "@/services/organizationsApi";
+import { formatLocalDate } from "@/utils/datetime";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -1304,7 +1305,7 @@ async function submit() {
         relationship: newMember.value.relationship ?? "primary",
         first_name: newMember.value.first_name.trim() || null,
         last_name: newMember.value.last_name.trim() || null,
-        dob: newMember.value.dob ? (newMember.value.dob as Date).toISOString().slice(0, 10) : null,
+        dob: formatLocalDate(newMember.value.dob as Date | null),
         phones: normalizePhones(newMember.value.phones),
         emails: normalizeEmails(newMember.value.emails),
         addresses: memberAddressEntry,
@@ -1342,7 +1343,7 @@ async function submit() {
             relationship: am.relationship ?? "spouse",
             first_name: am.first_name.trim() || null,
             last_name: am.last_name.trim() || null,
-            dob: am.dob ? (am.dob as Date).toISOString().slice(0, 10) : null,
+            dob: formatLocalDate(am.dob as Date | null),
             phones: normalizePhones(am.phones),
             emails: normalizeEmails(am.emails),
             addresses: amAddr,

@@ -3,13 +3,14 @@
 import hashlib
 import json
 from copy import deepcopy
-from datetime import date
 
 import sqlalchemy as sa
+from sqlalchemy.orm.attributes import flag_modified
 
 import models
 from app.extensions import db
 from app.utils.core.audit import create_audit_log, log_merge
+from app.utils.core.settings_service import app_now
 from app.validation import DomainValidationError as ValidationError
 
 
@@ -25,10 +26,55 @@ ACCOUNT_REFERENCES = (
     (models.Referral, "referrer_customer_code", "referrals_given"),
     (models.Referral, "converted_customer_code", "referrals_converted"),
     (models.PolicyRewriteQuote, "client_customer_code", "rewrite_quotes"),
+    (models.PolicyRewriteCertificate, "client_customer_code", "certificates"),
     (models.GoogleContact, "matched_client_id", "google_matches"),
     (models.GoogleContact, "best_candidate_id", "google_candidates"),
 )
 CONTACT_FIELDS = ("phones", "emails", "addresses")
+_MEMBER_TYPE_RANK = {"contact": 0, "insured": 1, "entity": 2}
+
+
+def _is_member_id(value, target_id: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value == target_id
+
+
+def _quote_member_roles(quote, member_id: int) -> tuple[bool, bool]:
+    raw_named = quote.named_insureds if isinstance(quote.named_insureds, list) else []
+    is_insured = any(
+        _is_member_id(entry, member_id)
+        or (isinstance(entry, dict) and _is_member_id(entry.get("member_id"), member_id))
+        for entry in raw_named
+    )
+    contract = quote.contract_data if isinstance(quote.contract_data, dict) else {}
+    drivers = contract.get("drivers") if isinstance(contract.get("drivers"), list) else []
+    is_driver = any(
+        isinstance(drv, dict) and _is_member_id(drv.get("member_id"), member_id)
+        for drv in drivers
+    )
+    return is_insured, is_driver
+
+
+def _rewrite_quotes_referencing_members(member_ids: list[int], *, lock: bool = False):
+    if not member_ids:
+        return []
+    predicates = []
+    for mid in member_ids:
+        token = str(mid)
+        predicates.append(sa.cast(models.PolicyRewriteQuote.named_insureds, sa.Text).contains(token))
+        predicates.append(sa.cast(models.PolicyRewriteQuote.contract_data, sa.Text).contains(token))
+    stmt = (
+        sa.select(models.PolicyRewriteQuote)
+        .where(sa.or_(*predicates))
+        .order_by(models.PolicyRewriteQuote.id)
+    )
+    if lock:
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    candidates = db.session.execute(stmt).scalars().all()
+    matched = []
+    for quote in candidates:
+        if any(any(_quote_member_roles(quote, mid)) for mid in member_ids):
+            matched.append(quote)
+    return matched
 
 
 def snapshot(row):
@@ -49,7 +95,9 @@ def _token(value):
 
 
 def _check_token(provided, expected):
-    if provided is not None and provided != expected:
+    if not provided:
+        raise MergePreviewChanged("Preview token is required. Load the merge preview before executing.")
+    if provided != expected:
         raise MergePreviewChanged("Merge data changed. Reload the preview and review it again.")
 
 
@@ -138,7 +186,7 @@ def merge_accounts(target, source, plan, preview_token=None):
         if row.customer_code != source.customer_code:
             continue
         if row.id in preview["member_links_ended_ids"]:
-            row.end_date = date.today()
+            row.end_date = app_now().date()
         if row.id in preview["member_links_demoted_ids"]:
             row.is_primary = False
         row.client = target
@@ -239,9 +287,31 @@ def member_merge_plan(survivor, duplicate, lock=False):
     ).order_by(models.GoogleContact.id)
     if lock:
         google_stmt = google_stmt.with_for_update().execution_options(populate_existing=True)
+    rewrite_quotes = _rewrite_quotes_referencing_members(ids, lock=lock)
+    dup_insured_count = 0
+    dup_driver_count = 0
+    role_collisions = []
+    for quote in rewrite_quotes:
+        dup_ins, dup_drv = _quote_member_roles(quote, duplicate.id)
+        surv_ins, surv_drv = _quote_member_roles(quote, survivor.id)
+        if dup_ins:
+            dup_insured_count += 1
+        if dup_drv:
+            dup_driver_count += 1
+        if (dup_ins and surv_ins) or (dup_drv and surv_drv):
+            role_collisions.append(
+                {
+                    "policy_id": quote.id,
+                    "policy_number": quote.policy_number,
+                    "customer_code": quote.client_customer_code,
+                    "both_insured": bool(dup_ins and surv_ins),
+                    "both_driver": bool(dup_drv and surv_drv),
+                }
+            )
     references = {
         "account_links": _rows(models.AccountMemberLink, "member_id", ids, lock),
         "google_contacts": db.session.execute(google_stmt).scalars().all(),
+        "rewrite_quotes": rewrite_quotes,
     }
     originals = {
         "survivor": snapshot(survivor), "duplicate": snapshot(duplicate),
@@ -250,7 +320,81 @@ def member_merge_plan(survivor, duplicate, lock=False):
     return {
         "contact_merge": contact_merge_plan(survivor, duplicate),
         "preview_token": _token(originals),
+        "duplicate_policy_insured_count": dup_insured_count,
+        "duplicate_policy_driver_count": dup_driver_count,
+        "role_collisions": role_collisions,
     }, originals, references
+
+
+def _repoint_quote_member_id(quote, duplicate_id: int, survivor_id: int) -> bool:
+    """Re-point duplicate_id -> survivor_id in named_insureds and contract_data['drivers']."""
+    changed = False
+    raw_named = quote.named_insureds
+    if isinstance(raw_named, list):
+        new_named = []
+        seen_ids: set[int] = set()
+        for entry in raw_named:
+            if _is_member_id(entry, duplicate_id):
+                changed = True
+                if survivor_id not in seen_ids:
+                    new_named.append(survivor_id)
+                    seen_ids.add(survivor_id)
+            elif isinstance(entry, dict) and _is_member_id(entry.get("member_id"), duplicate_id):
+                changed = True
+                if survivor_id not in seen_ids:
+                    updated_entry = deepcopy(entry)
+                    updated_entry["member_id"] = survivor_id
+                    new_named.append(updated_entry)
+                    seen_ids.add(survivor_id)
+            else:
+                eid = (
+                    entry
+                    if isinstance(entry, int) and not isinstance(entry, bool)
+                    else (
+                        entry.get("member_id")
+                        if isinstance(entry, dict)
+                        and isinstance(entry.get("member_id"), int)
+                        and not isinstance(entry.get("member_id"), bool)
+                        else None
+                    )
+                )
+                if eid is not None:
+                    if eid in seen_ids:
+                        changed = True
+                        continue
+                    seen_ids.add(eid)
+                new_named.append(entry)
+        if changed:
+            quote.named_insureds = new_named
+            flag_modified(quote, "named_insureds")
+
+    contract = quote.contract_data
+    if isinstance(contract, dict) and isinstance(contract.get("drivers"), list):
+        drivers_changed = False
+        new_drivers = []
+        survivor_present = any(
+            isinstance(d, dict) and _is_member_id(d.get("member_id"), survivor_id)
+            for d in contract["drivers"]
+        )
+        for drv in contract["drivers"]:
+            if isinstance(drv, dict) and _is_member_id(drv.get("member_id"), duplicate_id):
+                drivers_changed = True
+                if survivor_present:
+                    # Survivor already listed as driver on this policy; drop duplicate entry.
+                    continue
+                updated_drv = deepcopy(drv)
+                updated_drv["member_id"] = survivor_id
+                new_drivers.append(updated_drv)
+                survivor_present = True
+            else:
+                new_drivers.append(drv)
+        if drivers_changed:
+            updated_contract = deepcopy(contract)
+            updated_contract["drivers"] = new_drivers
+            quote.contract_data = updated_contract
+            flag_modified(quote, "contract_data")
+            changed = True
+    return changed
 
 
 def merge_members(survivor, duplicate, plan, overrides, primary_choices, preview_token=None):
@@ -285,20 +429,38 @@ def merge_members(survivor, duplicate, plan, overrides, primary_choices, preview
     for field, value in {**overrides, **contacts}.items():
         setattr(survivor, field, value)
     links = references["account_links"]
-    active_codes = {
-        row.customer_code for row in links if row.member_id == survivor.id and row.end_date is None
+    survivor_active_by_code = {
+        row.customer_code: row
+        for row in links
+        if row.member_id == survivor.id and row.end_date is None
     }
     affected_codes = set()
+    today_local = app_now().date()
     for row in links:
         if row.member_id != duplicate.id:
             continue
-        if row.end_date is None and row.customer_code in active_codes:
-            row.end_date = date.today()
+        if row.end_date is None and row.customer_code in survivor_active_by_code:
+            surv_link = survivor_active_by_code[row.customer_code]
+            dup_rank = _MEMBER_TYPE_RANK.get(row.member_type or "contact", 0)
+            surv_rank = _MEMBER_TYPE_RANK.get(surv_link.member_type or "contact", 0)
+            if dup_rank > surv_rank:
+                surv_link.member_type = row.member_type
+            if row.is_primary and not surv_link.is_primary:
+                surv_link.is_primary = True
+            if not surv_link.relationship and row.relationship:
+                surv_link.relationship = row.relationship
+            row.is_primary = False
+            row.end_date = today_local
+            affected_codes.add(row.customer_code)
         row.member = survivor
         if row.end_date is None:
             affected_codes.add(row.customer_code)
     # Profile changes can also affect accounts linked only to the survivor.
     affected_codes.update(row.customer_code for row in links if row.end_date is None)
+    repointed_quote_ids = []
+    for quote in references.get("rewrite_quotes", ()):
+        if _repoint_quote_member_id(quote, duplicate.id, survivor.id):
+            repointed_quote_ids.append(quote.id)
     for row in references["google_contacts"]:
         if row.matched_member_id != survivor.id:
             row.matched_member = survivor
@@ -322,7 +484,8 @@ def merge_members(survivor, duplicate, plan, overrides, primary_choices, preview
         changes=_json_value({
             **originals, "after": snapshot(survivor), "primary_choices": primary_choices,
             "affected_account_codes": sorted(affected_codes),
+            "repointed_quote_ids": repointed_quote_ids,
         }),
-        note="Member merge; distinct contacts retained; original identities and link/role metadata recorded.",
+        note="Member merge; distinct contacts retained; policy references repointed; original identities and link/role metadata recorded.",
     )
     db.session.flush()

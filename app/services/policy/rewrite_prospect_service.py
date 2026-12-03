@@ -66,10 +66,15 @@ def quotes_for_accounts(accounts):
     return grouped
 
 
-def upcoming_x_dates(options, user):
-    from app.services.auth.rbac import apply_account_visibility
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
-    today = date.today()
+
+def upcoming_x_dates(options, user, *, today: date | None = None, writing_user_id: int | None = None):
+    from app.services.auth.rbac import apply_account_visibility
+    from app.utils.core.settings_service import app_now
+
+    today = today or app_now().date()
     x_date_col = effective_x_date_expr()
     stmt = (
         _quotes_stmt()
@@ -80,14 +85,18 @@ def upcoming_x_dates(options, user):
         .add_columns(models.Account)
         .where(
             models.Account.is_prospect.is_(True),
+            models.Account.active.is_(True),
             models.PolicyRewriteQuote.x_date_dismissed_at.is_(None),
             x_date_col >= today - timedelta(days=14),
             x_date_col <= today + timedelta(days=options["days"]),
         )
     )
     stmt = apply_account_visibility(stmt, user)
+    if writing_user_id is not None:
+        stmt = stmt.where(models.Account.writing_user_id == writing_user_id)
     if options.get("lob"):
-        stmt = stmt.where(models.LineOfBusiness.name.ilike(f'%{options["lob"]}%'))
+        escaped_lob = _escape_like(str(options["lob"]).strip())
+        stmt = stmt.where(models.LineOfBusiness.name.ilike(f"%{escaped_lob}%", escape="\\"))
     if options.get("status"):
         stmt = stmt.where(models.Account.lifecycle_status == options["status"])
     else:
@@ -127,17 +136,34 @@ def upcoming_x_dates(options, user):
 def apply_x_date_action(quote_id, data, user):
     """Dismiss an X-date or push its follow-up date forward by 1 year without altering quote dates."""
     from app.services.auth.rbac import account_in_scope
+    from app.utils.core.settings_service import app_now
 
+    # Lock Account BEFORE PolicyRewriteQuote (same order as log_email) to prevent deadlocks.
+    customer_code = db.session.execute(
+        sa.select(models.PolicyRewriteQuote.client_customer_code).where(
+            models.PolicyRewriteQuote.id == quote_id
+        )
+    ).scalar_one_or_none()
+    if customer_code is None:
+        raise PolicyRewriteQuoteError("X-date quote not found.", 404)
+    account = db.session.execute(
+        sa.select(models.Account)
+        .where(models.Account.customer_code == customer_code)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    if account is None or not account.is_prospect or not account_in_scope(user, account):
+        raise PolicyRewriteQuoteError("X-date quote not found.", 404)
     quote = db.session.execute(
         sa.select(models.PolicyRewriteQuote)
-        .where(models.PolicyRewriteQuote.id == quote_id)
+        .where(
+            models.PolicyRewriteQuote.id == quote_id,
+            models.PolicyRewriteQuote.client_customer_code == customer_code,
+        )
         .with_for_update()
         .execution_options(populate_existing=True)
     ).scalar_one_or_none()
     if quote is None:
-        raise PolicyRewriteQuoteError("X-date quote not found.", 404)
-    account = db.session.get(models.Account, quote.client_customer_code)
-    if account is None or not account.is_prospect or not account_in_scope(user, account):
         raise PolicyRewriteQuoteError("X-date quote not found.", 404)
     check_version(quote, data["version"])
     if quote.status != "quote":
@@ -160,7 +186,7 @@ def apply_x_date_action(quote_id, data, user):
         quote.x_date_follow_up_date = next_date
         quote.x_date_dismissed_at = None
         account.follow_up_date = next_date
-        account.updated_at = date.today()
+        account.updated_at = app_now().date()
         note = "Deferred prospect X-date by 1 year; quote dates and saved reviews unchanged."
     else:
         quote.x_date_dismissed_at = datetime.now(UTC)
@@ -219,11 +245,14 @@ def log_email(account, data):
         if follow_up is None:
             raise PolicyRewriteQuoteError("The next-year follow-up date is outside the supported range.", 422)
         account.follow_up_date = follow_up
+    from app.utils.core.settings_service import app_now
+
+    today_local = app_now().date()
     subject = data["subject"].strip()
-    note = f"[{date.today().isoformat()}] Mail app opened" + (f": {subject}" if subject else "")
+    note = f"[{today_local.isoformat()}] Mail app opened" + (f": {subject}" if subject else "")
     existing = (account.notes or "").rstrip()
     account.notes = f"{existing}\n{note}" if existing else note
-    account.updated_at = date.today()
+    account.updated_at = today_local
     create_audit_log(
         db, operation="update", entity_type="account", entity_id=account.customer_code,
         changes={

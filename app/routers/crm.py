@@ -1,7 +1,7 @@
-"""FastAPI router for Track A CRM Slice A1: Global Search, Dashboard Card Stats, Additional Interests & Referrals.
+"""FastAPI router for Track A CRM Slice A1: Global Search, Additional Interests & Referrals.
 
 Replaces the legacy Flask ``app/api/search.py``, ``app/api/additional_interests.py``,
-``app/api/referral.py``, and ``/api/dashboard/card-stats`` from ``app/api/dashboard.py``.
+and ``app/api/referral.py``.
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ from app.schemas.crm import (
     AdditionalInterestResponse,
     AdditionalInterestsListResponse,
     AdditionalInterestUpdateRequest,
-    DashboardCardStatsResponse,
     GlobalSearchResponse,
 )
 from app.services.auth.rate_limit import rate_limit
@@ -29,7 +28,6 @@ from app.services.crm import (
     create_additional_interest,
     delete_additional_interest,
     get_additional_interest,
-    get_dashboard_card_stats,
     list_additional_interests,
     run_global_search,
     update_additional_interest,
@@ -58,19 +56,6 @@ def global_search(
     session: Session = Depends(get_db),
 ) -> Any:
     return run_global_search(session, user, q)
-
-
-# ===========================================================================
-# Dashboard Card Stats (/api/dashboard/card-stats)
-# ===========================================================================
-
-
-@router.get("/dashboard/card-stats", response_model=DashboardCardStatsResponse)
-def dashboard_card_stats(
-    user: models.User = Depends(get_current_user),
-    session: Session = Depends(get_db),
-) -> Any:
-    return get_dashboard_card_stats(session, user)
 
 
 # ===========================================================================

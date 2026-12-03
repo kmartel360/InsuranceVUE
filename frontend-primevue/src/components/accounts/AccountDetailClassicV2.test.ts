@@ -83,7 +83,6 @@ function makeClient(overrides: Partial<Client> = {}): Client {
     is_prospect: false,
     lifecycle_status: "client",
     source: null,
-    prospect_stage: null,
     do_not_solicit: false,
     follow_up_date: null,
     estimated_annual_premium: null,

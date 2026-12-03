@@ -45,7 +45,9 @@ def _rewrite_prospect_service() -> Any:
 
 
 def _today_utc() -> date:
-    return datetime.now(UTC).date()
+    from app.utils.core.settings_service import app_now
+
+    return app_now().date()
 
 
 def _assigned_user_name(client: Any) -> str | None:
@@ -86,7 +88,6 @@ def serialize_prospect(
         "source": client.source,
         "status": client.lifecycle_status or ("new" if client.is_prospect else "client"),
         "lifecycle_status": client.lifecycle_status or ("prospect" if client.is_prospect else "client"),
-        "prospect_stage": client.prospect_stage,
         "is_prospect": bool(client.is_prospect),
         "do_not_solicit": bool(client.do_not_solicit),
         "notes": client.notes,
@@ -176,12 +177,13 @@ def list_prospects(
     if branch_id is not None:
         stmt = stmt.where(models.Account.branch_id == branch_id)
     if search and search.strip():
-        like = f"%{search.strip()}%"
+        escaped = search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        like = f"%{escaped}%"
         stmt = stmt.where(
             sa.or_(
-                models.Account.name.ilike(like),
-                models.Account.contact.ilike(like),
-                models.Account.address1.ilike(like),
+                models.Account.name.ilike(like, escape="\\"),
+                models.Account.contact.ilike(like, escape="\\"),
+                models.Account.address1.ilike(like, escape="\\"),
             )
         )
 
@@ -258,32 +260,41 @@ def create_prospect(
     est_premium = payload.get("estimated_annual_premium")
     est_val = float(est_premium) if isinstance(est_premium, Decimal) else est_premium
 
-    client = _AccountModel(
-        customer_code=models.Account.generate_customer_code(),
-        customer_type=customer_type,
-        name=display_name,
-        contact=payload.get("contact"),
-        phones=payload.get("phones") or [],
-        emails=payload.get("emails") or [],
-        address1=payload.get("address"),
-        city=payload.get("city"),
-        province=payload.get("province"),
-        postal_code=payload.get("postal_code"),
-        notes=payload.get("notes"),
-        active=bool(payload.get("active", True)),
-        is_prospect=True,
-        lifecycle_status=lifecycle,
-        source=payload.get("source"),
-        prospect_stage=payload.get("prospect_stage"),
-        do_not_solicit=bool(payload.get("do_not_solicit", False)),
-        follow_up_date=payload.get("follow_up_date"),
-        estimated_annual_premium=est_val,
-        **ownership,
-    )
-
-    assign_creation_ownership(client, actor)
-    session.add(client)
-    session.flush()
+    client: Any = None
+    for attempt in range(5):
+        client = _AccountModel(
+            customer_code=models.Account.generate_customer_code(),
+            customer_type=customer_type,
+            name=display_name[:128],
+            contact=payload.get("contact"),
+            phones=payload.get("phones") or [],
+            emails=payload.get("emails") or [],
+            address1=payload.get("address"),
+            city=payload.get("city"),
+            province=payload.get("province"),
+            postal_code=payload.get("postal_code"),
+            notes=payload.get("notes"),
+            active=bool(payload.get("active", True)),
+            is_prospect=True,
+            lifecycle_status=lifecycle,
+            source=payload.get("source"),
+            do_not_solicit=bool(payload.get("do_not_solicit", False)),
+            follow_up_date=payload.get("follow_up_date"),
+            estimated_annual_premium=est_val,
+            **ownership,
+        )
+        assign_creation_ownership(client, actor)
+        try:
+            with session.begin_nested():
+                session.add(client)
+                session.flush()
+            break
+        except IntegrityError as exc:
+            constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+            if constraint == "account_pkey" and attempt < 4:
+                continue
+            raise
+    assert client is not None
     create_audit_log(
         db,
         operation="create",
@@ -309,10 +320,37 @@ def update_prospect(
     prospect_id: str,
     updates: dict[str, Any],
 ) -> dict[str, Any]:
+    from app.services.auth.permissions import user_has_permission
+    from app.services.member_service import validate_account_edit
+
     client = _get_scoped_prospect(session, actor, prospect_id, lock=True)
 
-    if "version" in updates and updates["version"] is not None:
-        check_version(client, int(updates["version"]))
+    if "version" not in updates or updates["version"] is None:
+        raise DomainValidationError({"version": ["version is required to update a prospect."]})
+    check_version(client, int(updates["version"]))
+
+    if (
+        "active" in updates
+        and updates["active"] is not None
+        and bool(updates["active"]) != bool(client.active)
+        and not user_has_permission(actor, "clients.delete")
+    ):
+        raise CrmServiceError(
+            "Permission 'clients.delete' required to change prospect active status.",
+            status_code=403,
+        )
+
+    # Enforce Member-derived field protection (name, address1..postal_code)
+    derived_check: dict[str, Any] = {}
+    if "name" in updates and updates["name"] is not None:
+        derived_check["name"] = str(updates["name"]).strip()
+    if "address" in updates:
+        derived_check["address1"] = updates["address"]
+    for addr_key in ("city", "province", "postal_code"):
+        if addr_key in updates:
+            derived_check[addr_key] = updates[addr_key]
+    if derived_check:
+        validate_account_edit(client, derived_check)
 
     ownership_changes: dict[str, Any] = {}
     if any(key in updates for key in (*OWNERSHIP_FIELDS, "assigned_user_id")):
@@ -326,50 +364,57 @@ def update_prospect(
         for key in ownership_changes:
             setattr(client, key, ownership[key])
 
+    field_changes: dict[str, Any] = {}
+
+    def _set_audited(attr: str, new_val: Any) -> None:
+        old_val = getattr(client, attr)
+        if old_val != new_val:
+            field_changes[attr] = {"old": old_val, "new": new_val}
+            setattr(client, attr, new_val)
+
     if "name" in updates and updates["name"] is not None:
         cleaned = str(updates["name"]).strip()
         if cleaned:
-            client.name = cleaned
+            _set_audited("name", cleaned)
     if "contact" in updates:
-        client.contact = updates["contact"]
+        _set_audited("contact", updates["contact"])
     if "phones" in updates:
-        client.phones = updates["phones"] or []
+        _set_audited("phones", updates["phones"] or [])
     if "emails" in updates:
-        client.emails = updates["emails"] or []
+        _set_audited("emails", updates["emails"] or [])
     if "address" in updates:
-        client.address1 = updates["address"]
+        _set_audited("address1", updates["address"])
     if "city" in updates:
-        client.city = updates["city"]
+        _set_audited("city", updates["city"])
     if "province" in updates:
-        client.province = updates["province"]
+        _set_audited("province", updates["province"])
     if "postal_code" in updates:
-        client.postal_code = updates["postal_code"]
+        _set_audited("postal_code", updates["postal_code"])
     if "notes" in updates:
-        client.notes = updates["notes"]
+        _set_audited("notes", updates["notes"])
     if "active" in updates and updates["active"] is not None:
-        client.active = bool(updates["active"])
+        _set_audited("active", bool(updates["active"]))
     if "status" in updates and updates["status"] is not None:
         cleaned_status = str(updates["status"]).strip()
         if cleaned_status:
-            client.lifecycle_status = cleaned_status
+            _set_audited("lifecycle_status", cleaned_status)
     if "lifecycle_status" in updates and updates["lifecycle_status"] is not None:
         cleaned_lc = str(updates["lifecycle_status"]).strip()
         if cleaned_lc:
-            client.lifecycle_status = cleaned_lc
+            _set_audited("lifecycle_status", cleaned_lc)
     if "source" in updates:
-        client.source = updates["source"]
-    if "prospect_stage" in updates:
-        client.prospect_stage = updates["prospect_stage"]
+        _set_audited("source", updates["source"])
     if "customer_type" in updates and updates["customer_type"] in ("personal", "commercial"):
-        client.customer_type = updates["customer_type"]
+        _set_audited("customer_type", updates["customer_type"])
     if "do_not_solicit" in updates and updates["do_not_solicit"] is not None:
-        client.do_not_solicit = bool(updates["do_not_solicit"])
+        _set_audited("do_not_solicit", bool(updates["do_not_solicit"]))
     if "follow_up_date" in updates:
-        client.follow_up_date = updates["follow_up_date"]
+        _set_audited("follow_up_date", updates["follow_up_date"])
     if "estimated_annual_premium" in updates:
         est_val = updates["estimated_annual_premium"]
-        client.estimated_annual_premium = (
-            float(est_val) if isinstance(est_val, Decimal) else est_val
+        _set_audited(
+            "estimated_annual_premium",
+            float(est_val) if isinstance(est_val, Decimal) else est_val,
         )
 
     client.updated_at = _today_utc()
@@ -381,6 +426,15 @@ def update_prospect(
             entity_id=client.customer_code,
             changes=ownership_changes,
             note="Prospect ownership assignment.",
+        )
+    if field_changes:
+        create_audit_log(
+            db,
+            operation="update",
+            entity_type="account",
+            entity_id=client.customer_code,
+            changes=field_changes,
+            note=f"Updated {len(field_changes)} prospect field(s).",
         )
 
     session.commit()
@@ -441,12 +495,23 @@ def convert_prospect(
     prospect_id: str,
     version: int,
 ) -> dict[str, Any]:
+    from app.utils.documents.document_service import DocumentService
+
     client = _get_scoped_prospect(session, actor, prospect_id, lock=True)
     check_version(client, version)
+    if not client.active:
+        raise CrmServiceError(
+            "Inactive prospects cannot be converted. Reactivate the prospect first.",
+            status_code=409,
+        )
+    if (client.lifecycle_status or "").lower() == "lost":
+        raise CrmServiceError(
+            "Lost prospects cannot be converted directly. Reopen the prospect stage first.",
+            status_code=409,
+        )
 
     client.is_prospect = False
     client.lifecycle_status = "client"
-    client.prospect_stage = "converted"
     client.updated_at = _today_utc()
     session.flush()
 
@@ -463,6 +528,7 @@ def convert_prospect(
         note="Converted prospect to active client.",
     )
     session.commit()
+    DocumentService.ensure_account_directories(client.customer_code, client.name)
 
     logger.info(
         "crm.prospect.converted",
@@ -486,6 +552,11 @@ def log_prospect_email(
     data: dict[str, Any],
 ) -> dict[str, Any]:
     client = _get_scoped_prospect(session, actor, prospect_id, lock=True)
+    if client.do_not_solicit:
+        raise CrmServiceError(
+            "This prospect is marked Do Not Solicit (CASL). Outreach emails are blocked.",
+            status_code=403,
+        )
     _rewrite_prospect_service().log_email(client, data)
     session.commit()
     logger.info(

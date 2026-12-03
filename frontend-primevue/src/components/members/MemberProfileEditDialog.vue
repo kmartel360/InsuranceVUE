@@ -216,6 +216,7 @@ import Tag from "primevue/tag";
 import Button from "primevue/button";
 import { membersApi, type AccountMember } from "@/services/membersApi";
 import type { AddressEntry } from "@/services/accountsApi";
+import { formatLocalDate, parseLocalDate } from "@/utils/datetime";
 
 const props = defineProps<{
   visible: boolean;
@@ -296,7 +297,7 @@ function populateFrom(member: AccountMember) {
     company_name: member.company_name ?? "",
     first_name: member.first_name ?? "",
     last_name: member.last_name ?? "",
-    dob: member.dob ? new Date(member.dob) : null,
+    dob: parseLocalDate(member.dob),
     notes: member.notes ?? "",
   };
   formPhones.value = member.phones?.map((phone) => ({ ...phone })) ?? [];
@@ -325,7 +326,7 @@ async function save() {
       company_name: isEntity ? form.value.company_name.trim() || null : null,
       first_name: isEntity ? null : form.value.first_name.trim() || null,
       last_name: isEntity ? null : form.value.last_name.trim() || null,
-      dob: form.value.dob ? form.value.dob.toISOString().slice(0, 10) : null,
+      dob: isEntity ? null : formatLocalDate(form.value.dob),
       phones: formPhones.value.filter((phone) => phone.number.trim()),
       emails: formEmails.value.filter((email) => email.email.trim()),
       addresses: formAddresses.value.filter((address) => address.address1.trim()),

@@ -9,6 +9,10 @@
     @hide="reset"
   >
     <div class="flex flex-col gap-3.5 pt-1">
+      <Message v-if="isDoNotSolicit" severity="error" :closable="false">
+        This prospect is marked <strong>Do Not Solicit (CASL)</strong>. Outreach emails are blocked.
+      </Message>
+
       <!-- To -->
       <div>
         <label class="text-[11px] font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
@@ -139,7 +143,7 @@
             severity="secondary"
             outlined
             size="small"
-            :disabled="!form.to || sending || conflict || loadingTemplates"
+            :disabled="isDoNotSolicit || !form.to || sending || conflict || loadingTemplates"
             @click="sendViaOutlookWeb"
           />
           <Button
@@ -150,7 +154,7 @@
             outlined
             size="small"
             :loading="exportingEml"
-            :disabled="!form.subject || sending || conflict || loadingTemplates || exportingEml"
+            :disabled="isDoNotSolicit || !form.subject || sending || conflict || loadingTemplates || exportingEml"
             @click="sendViaEml"
           />
           <Button
@@ -158,7 +162,7 @@
             label="Send In-App"
             icon="pi pi-send"
             size="small"
-            :disabled="!form.to || !form.subject || !form.body || sending || conflict || loadingTemplates"
+            :disabled="isDoNotSolicit || !form.to || !form.subject || !form.body || sending || conflict || loadingTemplates"
             :loading="sending"
             @click="sendViaSmtp"
           />
@@ -168,7 +172,7 @@
             :severity="capabilities?.smtp_configured && !mailOpened ? 'secondary' : undefined"
             :outlined="Boolean(capabilities?.smtp_configured && !mailOpened)"
             size="small"
-            :disabled="!form.to || sending || conflict || loadingTemplates"
+            :disabled="isDoNotSolicit || !form.to || sending || conflict || loadingTemplates"
             :loading="sending"
             @click="send"
           />
@@ -203,6 +207,7 @@ const props = defineProps<{ modelValue: boolean; record: XDateRecord }>();
 const emit = defineEmits<{ "update:modelValue": [val: boolean]; sent: [] }>();
 
 const toast = useToast();
+const isDoNotSolicit = computed(() => Boolean(props.record.prospect.do_not_solicit));
 const visible = ref(props.modelValue);
 watch(
   () => props.modelValue,
@@ -376,8 +381,10 @@ watch(
       }
     } else {
       await Promise.all(metaTasks);
-      const tpl = templates.value.find((t) => t.key === selectedTemplateKey.value);
+      const targetKey = selectedTemplateKey.value ?? "prospect_xdate_30";
+      const tpl = templates.value.find((t) => t.key === targetKey);
       if (tpl) {
+        selectedTemplateKey.value = tpl.key;
         form.value.subject = substituteVars(tpl.subject);
         form.value.body = substituteVars(tpl.body);
       }

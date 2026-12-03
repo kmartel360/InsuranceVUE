@@ -40,7 +40,6 @@ class AccountRecordResponse(LenientModel):
     is_prospect: bool | None = None
     lifecycle_status: str | None = None
     source: str | None = None
-    prospect_stage: str | None = None
     created_at: str | None = None
     updated_at: str | None = None
     version: int | None = None
@@ -51,7 +50,6 @@ class AccountRecordResponse(LenientModel):
     follow_up_date: str | None = None
     do_not_solicit: bool | None = None
     estimated_annual_premium: float | None = None
-    converted_from_prospect_id: int | None = None
     policy_rewrite_enabled: bool | None = None
     policy_rewrite_available: bool | None = None
     policy_rewrite_global_enabled: bool | None = None

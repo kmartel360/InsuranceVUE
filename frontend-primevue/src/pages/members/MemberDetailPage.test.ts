@@ -20,7 +20,7 @@ vi.mock("@/services/googleCalendarApi", () => ({
 }));
 vi.mock("vue-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue-router")>()),
-  useRoute: () => ({ params: { id: "1" } }),
+  useRoute: () => ({ params: { id: "1" }, fullPath: "/members/1", path: "/members/1" }),
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
 }));
 
@@ -68,7 +68,7 @@ async function renderRoles(roles: MemberPolicyRole[]) {
 }
 
 describe("Member policy roles", () => {
-  it("links a standalone Auto role to the Auto identifier, never to a null account", async () => {
+  it("renders a standalone Auto role without linking to retired /auto-policies or a null account", async () => {
     const page = await renderRoles([
       {
         policy_id: null,
@@ -85,8 +85,9 @@ describe("Member policy roles", () => {
       },
     ]);
     const links = page.findAllComponents(RouterLinkStub).map((link) => link.props("to"));
-    expect(links).toContain("/auto-policies/91");
+    expect(links).not.toContain("/auto-policies/91");
     expect(links).not.toContain("/accounts/null");
+    expect(page.text()).toContain("AUTO-91");
     expect(page.text()).toContain("No linked account");
   });
 
@@ -94,8 +95,8 @@ describe("Member policy roles", () => {
     const page = await renderRoles([
       {
         policy_id: 12,
-        policy_kind: "policy_term",
-        auto_policy_id: 91,
+        policy_kind: "policy_rewrite",
+        auto_policy_id: null,
         policy_number: "BOUND-12",
         customer_code: "112233",
         client_name: "Jane",
@@ -107,7 +108,7 @@ describe("Member policy roles", () => {
       },
     ]);
     const links = page.findAllComponents(RouterLinkStub).map((link) => link.props("to"));
-    expect(links).toContain("/auto-policies/91");
+    expect(links).not.toContain("/auto-policies/91");
     expect(links).toContain("/accounts/112233");
     expect(page.text()).toContain("Removed");
   });

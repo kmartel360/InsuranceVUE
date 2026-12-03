@@ -10,6 +10,7 @@
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <Button
+          v-if="canImportPdf"
           label="Import PDF"
           icon="pi pi-file-import"
           severity="secondary"
@@ -18,6 +19,7 @@
           @click="router.push({ name: 'prospect-quote-intake' })"
         />
         <Button
+          v-if="canWriteProspects"
           label="New Prospect"
           icon="pi pi-plus"
           size="small"
@@ -280,7 +282,7 @@
                       @click="router.push(`/accounts/${data.customer_code}`)"
                     />
                     <Button
-                      v-if="data.status !== 'won' && data.status !== 'lost'"
+                      v-if="canWriteProspects && data.status !== 'won' && data.status !== 'lost'"
                       icon="pi pi-arrow-right-arrow-left"
                       text
                       size="small"
@@ -291,6 +293,7 @@
                       @click="confirmConvert(data)"
                     />
                     <Button
+                      v-if="canDeleteProspects"
                       icon="pi pi-trash"
                       text
                       size="small"
@@ -350,7 +353,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onActivated } from "vue";
+import { ref, computed, watch, onMounted, onActivated } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -378,22 +381,40 @@ import {
   type ProspectStatus,
   type ProspectSource,
 } from "@/services/prospectsApi";
+import { useAuthStore } from "@/stores/auth";
+import { parseLocalDate, todayAppDateIso } from "@/utils/datetime";
 
 const router = useRouter();
 const route = useRoute();
 const toast = useToast();
 const confirm = useConfirm();
+const authStore = useAuthStore();
+const canPerm = (key: string) =>
+  authStore.isAdmin || (typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true);
+const canWriteProspects = computed(() => canPerm("clients.write"));
+const canDeleteProspects = computed(() => canPerm("clients.delete"));
+const canImportPdf = computed(() => canPerm("clients.write") && canPerm("policies.write"));
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
 const loading = ref(false);
-const prospects = ref<Prospect[]>([]);
+const allProspects = ref<Prospect[]>([]);
 const search = ref("");
 const filterSource = ref<ProspectSource | null>(null);
 const activeStatus = ref<ProspectStatus | null>(null);
 const showNewProspectDialog = ref(false);
 const activeTab = ref<"prospects" | "x-dates">(
   route.query.tab === "x-dates" ? "x-dates" : "prospects",
+);
+let loadSeq = 0;
+let firstActivation = true;
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab === "x-dates") activeTab.value = "x-dates";
+    else if (tab === "prospects") activeTab.value = "prospects";
+  },
 );
 
 function onProspectCreated(newClient: Client) {
@@ -449,11 +470,17 @@ const stages = [
 
 const stageCounts = computed(() => {
   const counts: Record<string, number> = {};
-  for (const p of prospects.value) {
+  for (const p of allProspects.value) {
     counts[p.status] = (counts[p.status] ?? 0) + 1;
   }
   return counts;
 });
+
+const prospects = computed(() =>
+  activeStatus.value
+    ? allProspects.value.filter((p) => p.status === activeStatus.value)
+    : allProspects.value,
+);
 
 // ─── Source options ───────────────────────────────────────────────────────────
 
@@ -468,15 +495,17 @@ const sourceOptions = [
 // ─── Data loading ─────────────────────────────────────────────────────────────
 
 async function loadProspects() {
+  const seq = ++loadSeq;
   loading.value = true;
   try {
     const params: Record<string, unknown> = { per_page: 500 };
-    if (activeStatus.value) params.status = activeStatus.value;
     if (filterSource.value) params.source = filterSource.value;
     if (search.value.trim()) params.search = search.value.trim();
     const res = await prospectsApi.list(params as never);
-    prospects.value = res.data;
+    if (seq !== loadSeq) return;
+    allProspects.value = res.data;
   } catch {
+    if (seq !== loadSeq) return;
     toast.add({
       severity: "error",
       summary: "Error",
@@ -484,7 +513,7 @@ async function loadProspects() {
       life: 3000,
     });
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 
@@ -495,7 +524,6 @@ function onSearchInput() {
 
 function toggleStatus(status: ProspectStatus) {
   activeStatus.value = activeStatus.value === status ? null : status;
-  loadProspects();
 }
 
 function clearFilters() {
@@ -520,7 +548,7 @@ function formatDate(d: string | null) {
 }
 function isPast(d: string | null) {
   if (!d) return false;
-  return new Date(d) < new Date();
+  return d.slice(0, 10) < todayAppDateIso();
 }
 function sourceLabel(s: string | null) {
   return sourceOptions.find((o) => o.value === s)?.label ?? s ?? "—";
@@ -543,7 +571,7 @@ function statusSeverity(
 
 /** Return the earliest upcoming x-date (an open quote's start_date) across all quotes, or null. */
 function earliestXDate(p: Prospect): string | null {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayAppDateIso();
   const dates = (p.quotes ?? [])
     .map((q) => q.start_date)
     .filter((d): d is string => !!d && d >= today)
@@ -554,7 +582,10 @@ function earliestXDate(p: Prospect): string | null {
 function daysUntilXDate(p: Prospect): number | null {
   const xd = earliestXDate(p);
   if (!xd) return null;
-  const ms = new Date(xd).getTime() - new Date().setHours(0, 0, 0, 0);
+  const target = parseLocalDate(xd);
+  const todayDate = parseLocalDate(todayAppDateIso());
+  if (!target || !todayDate) return null;
+  const ms = target.getTime() - todayDate.getTime();
   return Math.round(ms / 86_400_000);
 }
 
@@ -598,7 +629,7 @@ function confirmDelete(p: Prospect) {
     accept: async () => {
       try {
         await prospectsApi.delete(p.id);
-        prospects.value = prospects.value.filter((x) => x.id !== p.id);
+        allProspects.value = allProspects.value.filter((x) => x.id !== p.id);
         toast.add({
           severity: "success",
           summary: "Deleted",
@@ -622,5 +653,11 @@ function confirmDelete(p: Prospect) {
 // ─── Init ─────────────────────────────────────────────────────────────────────
 
 onMounted(loadProspects);
-onActivated(loadProspects);
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+    return;
+  }
+  void loadProspects();
+});
 </script>

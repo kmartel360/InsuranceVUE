@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, RouterLinkStub, type VueWrapper } from "@vue/test-utils";
+import { createPinia } from "pinia";
 import PrimeVue from "primevue/config";
 import Button from "primevue/button";
 import ToggleSwitch from "primevue/toggleswitch";
@@ -81,7 +82,6 @@ const prospect: Prospect = {
   source: null,
   status: "quoted",
   lifecycle_status: "quoted",
-  prospect_stage: null,
   is_prospect: true,
   lines_of_business_interest: ["Auto"],
   estimated_annual_premium: null,
@@ -92,7 +92,7 @@ const prospect: Prospect = {
   quotes: [record],
 };
 const global = {
-  plugins: [PrimeVue],
+  plugins: [createPinia(), PrimeVue],
   directives: { tooltip: () => {} },
   stubs: { teleport: true, RouterLink: RouterLinkStub },
 };

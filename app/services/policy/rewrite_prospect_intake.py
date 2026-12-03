@@ -28,14 +28,20 @@ def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
         account = db.session.get(models.Account, codes[0])
         if account is None or not account_in_scope(user, account):
             raise PolicyRewriteQuoteError("The selected account is no longer available.", 404)
+        if not account.active:
+            raise PolicyRewriteQuoteError("Cannot import a quote onto an inactive account.", 409)
+        if account.customer_type and account.customer_type != "personal":
+            raise PolicyRewriteQuoteError(
+                "Auto/Home PDF quote intake only supports personal accounts.", 400
+            )
     else:
         if not is_policy_rewrite_globally_enabled(lock=True):
             raise PolicyRewriteQuoteError("Policy rewrite is globally disabled for new quotes.", 409)
         account = models.Account(
             customer_code=models.Account.generate_customer_code(),
             customer_type="personal", name=data["account_name"].strip(),
-            phones=[], emails=[], is_prospect=True, lifecycle_status="new",
-            prospect_stage="new", source="other",
+            phones=[], emails=[], is_prospect=True, lifecycle_status="quoted",
+            source="other",
         )
         assign_creation_ownership(account, user)
         db.session.add(account)
@@ -69,12 +75,26 @@ def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
         if command["merge_contacts"]:
             check_version(member, command["member_version"])
 
+    # Protect active live client accounts from having their primary insured overwritten by PDF import.
+    protect_existing_primary = False
+    if codes and not account.is_prospect:
+        existing_primary = db.session.execute(
+            sa.select(models.AccountMemberLink.id).where(
+                models.AccountMemberLink.customer_code == account.customer_code,
+                models.AccountMemberLink.end_date.is_(None),
+                models.AccountMemberLink.member_type == "insured",
+                models.AccountMemberLink.is_primary.is_(True),
+            )
+        ).first()
+        protect_existing_primary = existing_primary is not None
+
     resolved = {}
     for command in data["members"]:
         named = command["key"] == data["named_insured_key"]
+        should_be_primary = named and not protect_existing_primary
         link_command = {
             "member_type": "insured" if named else "contact",
-            "relationship": command["relationship"], "is_primary": named,
+            "relationship": command["relationship"], "is_primary": should_be_primary,
         }
         if command["member_id"]:
             link_command["member_id"] = command["member_id"]
@@ -84,7 +104,7 @@ def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
                 if command.get(key) is not None
             })
         member, link = member_service.create_link(account.customer_code, link_command, account.version)
-        if link is None and named:
+        if link is None and named and not protect_existing_primary:
             active = db.session.execute(
                 sa.select(models.AccountMemberLink).where(
                     models.AccountMemberLink.customer_code == account.customer_code,
@@ -108,6 +128,9 @@ def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
                 )
         db.session.flush()
         resolved[command["key"]] = member
+
+    if codes and account.is_prospect and account.lifecycle_status in (None, "new", "contacted", "lost"):
+        account.lifecycle_status = "quoted"
 
     quote_data = deepcopy(data["quote"])
     quote_data["named_insured_ids"] = [resolved[data["named_insured_key"]].id]

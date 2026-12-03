@@ -183,8 +183,14 @@
               size="small"
               severity="secondary"
               class="h-7! w-7!"
-              v-tooltip.top="'Send email'"
-              :disabled="!firstEmail(r.prospect.emails)"
+              v-tooltip.top="
+                r.prospect.do_not_solicit
+                  ? 'Blocked: Do Not Solicit (CASL)'
+                  : !firstEmail(r.prospect.emails)
+                    ? 'No email on file'
+                    : 'Send email'
+              "
+              :disabled="r.prospect.do_not_solicit || !firstEmail(r.prospect.emails)"
               @click="openEmailDialog(r)"
             />
             <Button

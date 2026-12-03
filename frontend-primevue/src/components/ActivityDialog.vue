@@ -531,6 +531,7 @@ async function handleSave() {
     let saved: ClientActivity;
     if (isEditMode.value) {
       saved = await activitiesApi.update(props.activity!.id, {
+        ...(props.activity?.source === "manual" ? { activity_type: form.value.activity_type } : {}),
         title: form.value.title,
         client_customer_code: clientCode,
         description: form.value.description || null,

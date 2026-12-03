@@ -10,7 +10,7 @@ import pytest
 from app.validation import DomainValidationError as ValidationError
 
 import models
-from app.schemas.crm_internal import validate_prospect_auto_quote_intake
+from app.schemas.crm_internal import validate_rewrite_prospect_quote_intake
 from tests.auth_support import established_session_headers as headers_for
 from tests.factories import make_account, make_branch
 from tests.factories import make_member
@@ -366,9 +366,10 @@ def test_prospect_rewrite_history_is_preserved_on_delete_and_conversion(rewrite_
     assert ctx.quote.status == "quote"
 
 
-def _auto_quote_intake_payload(**overrides):
+def _rewrite_quote_intake_payload(**overrides):
     payload = {
         "account_name": "Jordan Lee",
+        "coverage_type": "auto",
         "members": [
             {"key": "named", "first_name": "Jordan", "last_name": "Lee"},
             {
@@ -381,27 +382,23 @@ def _auto_quote_intake_payload(**overrides):
         ],
         "named_insured_key": "named",
         "driver_member_keys": ["driver"],
-        "extracted": {
-            "insured_name": "Jordan Lee",
-            "effective_date": "2024-02-29",
-            "carrier": "Intake Test Carrier",
-            "vehicles": [],
-            "drivers": [{
-                "first_name": "Alex",
-                "last_name": "Lee",
-                "date_of_birth": "1990-04-03",
-                "relationship": "spouse",
-            }],
-            "premium": 1200,
+        "quote": {
+            "insurance_company_id": 1,
+            "line_of_business_id": 1,
+            "commission_agreement_id": 1,
+            "start_date": "2026-06-01",
+            "expiry_date": "2027-06-01",
+            "premium": "1200.00",
+            "contract_data": {"vehicles": [], "drivers": []},
         },
     }
     payload.update(overrides)
     return payload
 
 
-def test_auto_quote_intake_schema_rejects_unresolved_driver():
+def test_rewrite_quote_intake_schema_rejects_unresolved_driver():
     with pytest.raises(ValidationError, match="Remove people"):
-        validate_prospect_auto_quote_intake(
-            _auto_quote_intake_payload(driver_member_keys=[]),
+        validate_rewrite_prospect_quote_intake(
+            _rewrite_quote_intake_payload(driver_member_keys=[]),
         )
 

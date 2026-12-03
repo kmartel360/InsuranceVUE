@@ -271,7 +271,6 @@ export interface Account {
   is_prospect: boolean;
   lifecycle_status: string | null;
   source: "referral" | "cold_call" | "web" | "walk_in" | "other" | null;
-  prospect_stage: string | null;
   do_not_solicit: boolean;
   follow_up_date: string | null;
   estimated_annual_premium: number | null;

@@ -53,20 +53,6 @@ class GlobalSearchResponse(LenientModel):
 
 
 # ---------------------------------------------------------------------------
-# Dashboard Card Stats (/api/dashboard/card-stats)
-# ---------------------------------------------------------------------------
-
-
-class DashboardCardStatsResponse(LenientModel):
-    totalClients: int
-    activeClients: int
-    totalPolicies: int
-    activePolicies: int
-    openActivities: int
-    overdueFollowups: int
-
-
-# ---------------------------------------------------------------------------
 # Additional Interests (/api/additional-interests/*)
 # ---------------------------------------------------------------------------
 

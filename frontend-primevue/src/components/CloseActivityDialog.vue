@@ -95,9 +95,10 @@ async function confirm() {
   if (!props.activity) return;
   saving.value = true;
   try {
+    const trimmedNote = closingNote.value.trim();
     await activitiesApi.update(props.activity.id, {
       status: "closed",
-      notes: closingNote.value.trim() || null,
+      ...(trimmedNote ? { notes: trimmedNote } : {}),
     });
     toast.add({ severity: "success", summary: "Activity closed", life: 2500 });
     emit("closed", props.activity.id);

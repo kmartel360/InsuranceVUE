@@ -217,9 +217,9 @@ class MergePreviewResponse(LenientModel):
 
 
 class MemberMergeOverrides(StrictModel):
-    company_name: str | None = None
-    first_name: str | None = None
-    last_name: str | None = None
+    company_name: str | None = Field(default=None, max_length=128)
+    first_name: str | None = Field(default=None, max_length=64)
+    last_name: str | None = Field(default=None, max_length=64)
     dob: date | None = None
     notes: str | None = None
 

@@ -118,6 +118,7 @@ def _dump_quote_payload(payload: PolicyRewriteQuoteCreateRequest) -> dict[str, A
     "/policy-rewrite/prospects/import-quote",
     response_model=RewriteEnvelope,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("clients.write"))],
 )
 def import_policy_rewrite_prospect_quote_route(
     payload: dict[str, Any] = Body(...),

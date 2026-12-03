@@ -10,9 +10,9 @@
   >
     <div class="flex flex-col gap-4">
       <Message severity="warn" :closable="false">
-        For fake test data only. This permanently deletes the account, its legacy and rewrite quotes
-        and issued policies, financial records, owned documents and files, and exclusive Members.
-        This cannot be undone.
+        For fake test data only. This permanently deletes the account, its quotes and issued
+        policies, financial records, owned documents and files, and exclusive Members. This cannot
+        be undone.
       </Message>
       <p class="text-sm text-surface-700 m-0">
         Shared Members, Google contacts, audit history, insurers and agreements are preserved.

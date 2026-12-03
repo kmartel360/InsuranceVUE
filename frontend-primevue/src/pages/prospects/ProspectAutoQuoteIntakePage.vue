@@ -1378,6 +1378,12 @@ function resetIntake() {
   people.value = [];
   selectedAccount.value = null;
   accountMode.value = "unselected";
+  accountQuery.value = "";
+  accountName.value = "";
+  startDate.value = "";
+  expiryDate.value = "";
+  premium.value = "";
+  insurerName.value = "";
   accountResults.value = [];
   accountSearchDone.value = false;
   accountSearchError.value = "";

@@ -59,7 +59,9 @@ ACCOUNT_SORT_FIELDS = {
 
 
 def _today_utc() -> date:
-    return datetime.now(UTC).date()
+    from app.utils.core.settings_service import app_now
+
+    return app_now().date()
 
 
 def _account_fields_to_include(
@@ -86,7 +88,6 @@ def _account_fields_to_include(
         "is_prospect",
         "lifecycle_status",
         "source",
-        "prospect_stage",
         "created_at",
         "updated_at",
         "version",
@@ -101,7 +102,6 @@ def _account_fields_to_include(
                 "follow_up_date",
                 "do_not_solicit",
                 "estimated_annual_premium",
-                "converted_from_prospect_id",
                 "policy_rewrite_enabled",
                 "policy_rewrite_available",
                 "policy_rewrite_global_enabled",
@@ -299,7 +299,7 @@ def list_accounts(
             },
         }
 
-    items = list(session.execute(ordered).scalars().all())
+    items = list(session.execute(ordered.limit(1000)).scalars().all())
     serialized = _dump_accounts(
         items,
         many=True,
@@ -322,7 +322,8 @@ def search_accounts(
         return []
 
     safe_limit = max(1, min(limit, 50))
-    search_term = f"%{cleaned}%"
+    escaped = cleaned.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    search_term = f"%{escaped}%"
     digits_only = re.sub(r"\D", "", cleaned)
 
     normalized_phone = sa.func.replace(
@@ -340,17 +341,17 @@ def search_accounts(
     )
 
     direct_predicates: list[Any] = [
-        models.Account.name.ilike(search_term),
-        models.Account.customer_code.ilike(search_term),
-        sa.cast(models.Account.phones, sa.Text).ilike(search_term),
-        sa.cast(models.Account.emails, sa.Text).ilike(search_term),
+        models.Account.name.ilike(search_term, escape="\\"),
+        models.Account.customer_code.ilike(search_term, escape="\\"),
+        sa.cast(models.Account.phones, sa.Text).ilike(search_term, escape="\\"),
+        sa.cast(models.Account.emails, sa.Text).ilike(search_term, escape="\\"),
     ]
     if len(digits_only) >= 4:
-        direct_predicates.append(normalized_phone.ilike(f"%{digits_only}%"))
+        direct_predicates.append(normalized_phone.ilike(f"%{digits_only}%", escape="\\"))
 
     rewrite_policy_codes = sa.select(_QuoteModel.client_customer_code).where(
         _QuoteModel.policy_number.is_not(None),
-        _QuoteModel.policy_number.ilike(search_term),
+        _QuoteModel.policy_number.ilike(search_term, escape="\\"),
     )
 
     stmt = apply_account_visibility(sa.select(models.Account), user).where(
@@ -477,7 +478,20 @@ def create_account(
                 }
             },
         )
+        from app.services.crm.member_crm_service import _member_accessible
+
         for index, member_command in enumerate(member_commands):
+            raw_mid = member_command.get("member_id") if isinstance(member_command, dict) else None
+            if isinstance(raw_mid, int) and not isinstance(raw_mid, bool):
+                existing_member = session.get(models.AccountMember, raw_mid)
+                if existing_member is None or not _member_accessible(actor, existing_member, session=session):
+                    session.rollback()
+                    raise CrmServiceError(
+                        "The Account and its initial Members were not saved.",
+                        status_code=404,
+                        error="Not found",
+                        details={"members": {index: ["Member not found."]}},
+                    )
             _member, link = member_service.create_link(
                 client.customer_code, member_command, client.version
             )
@@ -537,6 +551,8 @@ def update_account(
     if not request_data:
         raise CrmServiceError("No data provided", status_code=400)
 
+    from app.services.auth.permissions import user_has_permission
+
     try:
         expected_version = required_version(request_data)
         data = validate_account_update(
@@ -544,6 +560,17 @@ def update_account(
         )
         lock_context(account_codes=[customer_code])
         check_version(existing_client, expected_version)
+        if (
+            "active" in data
+            and data["active"] is not None
+            and data["active"] != existing_client.active
+            and not user_has_permission(actor, "clients.delete")
+        ):
+            raise CrmServiceError(
+                "Permission 'clients.delete' required to change account active status.",
+                status_code=403,
+                error="Forbidden",
+            )
         validate_account_edit(existing_client, data)
         ownership = validated_ownership_update(existing_client, data, actor)
         data.update(ownership)
@@ -569,11 +596,17 @@ def update_account(
         "city",
         "province",
         "postal_code",
+        "notes",
         "active",
+        "lifecycle_status",
+        "source",
+        "do_not_solicit",
+        "follow_up_date",
+        "estimated_annual_premium",
     ):
-        if field in request_data:
+        if field in data:
             old_value = getattr(existing_client, field)
-            new_value = request_data[field]
+            new_value = data[field]
             if field in ("phones", "emails") or old_value != new_value:
                 changes[field] = {"old": old_value, "new": new_value}
 
@@ -598,6 +631,15 @@ def update_account(
                 setattr(existing_client, field, value)
             if "customer_type" in data:
                 sync_account(existing_client, clear_missing_address=had_address_source)
+        if changes:
+            create_audit_log(
+                db,
+                operation="update",
+                entity_type="client",
+                entity_id=customer_code,
+                changes=changes,
+                note=f"Updated {len(changes)} field(s)",
+            )
         session.commit()
     except DomainValidationError:
         session.rollback()
@@ -616,17 +658,6 @@ def update_account(
         DocumentService.ensure_account_directories(customer_code, new_name)
         if updated_docs:
             session.commit()
-
-    if changes:
-        create_audit_log(
-            db,
-            operation="update",
-            entity_type="client",
-            entity_id=customer_code,
-            changes=changes,
-            note=f"Updated {len(changes)} field(s)",
-        )
-        session.commit()
 
     logger.info("crm.account.updated", customer_code=customer_code, actor_id=actor.id)
     return dump_account(existing_client)
@@ -758,6 +789,18 @@ def merge_or_preview_accounts(
         raise CrmServiceError("Client not found.", status_code=404)
 
     target, source = by_code[customer_code], by_code[other_code]
+    if target.brokerage_id != source.brokerage_id:
+        session.rollback()
+        raise CrmServiceError(
+            "Cannot merge accounts from different brokerages.",
+            status_code=400,
+        )
+    if bool(target.is_test_data) != bool(source.is_test_data):
+        session.rollback()
+        raise CrmServiceError(
+            "Cannot merge a test account with a production account.",
+            status_code=400,
+        )
     plan = account_merge_plan(target, source, lock=True)
     if dry_run:
         return {"dry_run": True, "preview": plan[0]}
@@ -895,11 +938,6 @@ def change_account_customer_code(
         sa.delete(models.Account).where(models.Account.customer_code == old_customer_code)
     )
 
-    dirs_renamed = DocumentService.rename_client_directory(
-        old_customer_code, new_customer_code, client_name=client_name, session=session
-    )
-    affected_records["directories_renamed"] = int(dirs_renamed or 0)
-
     create_audit_log(
         db,
         operation="customer_code_change",
@@ -913,6 +951,14 @@ def change_account_customer_code(
         note=f"Changed customer code from {old_customer_code} to {new_customer_code}",
     )
     session.commit()
+
+    # Perform filesystem rename only after DB commit succeeds so rollback cannot orphan disk paths.
+    dirs_renamed = DocumentService.rename_client_directory(
+        old_customer_code, new_customer_code, client_name=client_name, session=session
+    )
+    affected_records["directories_renamed"] = int(dirs_renamed or 0)
+    if dirs_renamed:
+        session.commit()
     DocumentService.ensure_account_directories(new_customer_code, client_name)
 
     logger.info(

@@ -68,7 +68,14 @@
           class="h-8!"
           @click="openCreateGcalEvent()"
         />
-        <Button label="New Activity" icon="pi pi-plus" size="small" class="h-8!" @click="openCreate()" />
+        <Button
+          v-if="canWriteActivities"
+          label="New Activity"
+          icon="pi pi-plus"
+          size="small"
+          class="h-8!"
+          @click="openCreate()"
+        />
       </div>
     </div>
 
@@ -485,7 +492,8 @@ import "@fullcalendar/vue3/themes/breezy/palettes/indigo.css";
 import { activitiesApi, type ClientActivity } from "@/services/activitiesApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 import { isGoogleReauthError } from "@/utils/googleReauth";
-import { fmtDate, fmtDateTime } from "@/utils/datetime";
+import { fmtDate, fmtDateTime, todayAppDateIso } from "@/utils/datetime";
+import { useAuthStore } from "@/stores/auth";
 import ActivityDialog from "@/components/ActivityDialog.vue";
 import GoogleEventDialog, {
   type EditableGoogleEvent,
@@ -496,6 +504,11 @@ import { notifyWorkQueueUpdated } from "@/services/workQueueApi";
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const authStore = useAuthStore();
+const canWriteActivities = computed(() =>
+  authStore.isAdmin ||
+  (typeof authStore.hasPermission === "function" ? authStore.hasPermission("clients.write") : true),
+);
 
 // ─── View mode ────────────────────────────────────────────────────────────────
 
@@ -1010,7 +1023,7 @@ function priorityDotClass(priority: string): string {
 }
 
 function isOverdue(dateStr: string): boolean {
-  return new Date(dateStr) < new Date();
+  return dateStr.slice(0, 10) < todayAppDateIso();
 }
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
@@ -1143,6 +1156,8 @@ watch(viewMode, (mode) => {
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
+let firstActivation = true;
+
 onMounted(async () => {
   // Load cached connection state immediately (before async status check).
   // Connecting/disconnecting Google Calendar is managed on the Account
@@ -1155,6 +1170,10 @@ onMounted(async () => {
 });
 
 onActivated(async () => {
+  if (firstActivation) {
+    firstActivation = false;
+    return;
+  }
   // Re-check Google status in case user connected / disconnected in another tab
   await checkGcalStatus();
   if (viewMode.value === "queue") void workQueueRef.value?.refresh();

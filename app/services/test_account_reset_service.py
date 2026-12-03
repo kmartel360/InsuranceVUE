@@ -92,7 +92,8 @@ def _rows(name, condition):
 
 def _member_ids(value):
     if isinstance(value, dict):
-        result = {value["member_id"]} if isinstance(value.get("member_id"), int) else set()
+        mid = value.get("member_id")
+        result = {mid} if isinstance(mid, int) and not isinstance(mid, bool) else set()
         return result | set().union(*(_member_ids(item) for item in value.values()))
     if isinstance(value, list):
         return set().union(*(_member_ids(item) for item in value))
@@ -215,7 +216,11 @@ def preview(account):
         candidates |= _member_ids(row["contract_snapshot"])
     external_members = set()
     for quote in _rows("policy_rewrite_quotes", tables["policy_rewrite_quotes"].c.client_customer_code != code):
-        external_members |= _member_ids(quote["named_insureds"]) | _member_ids(quote["contract_data"])
+        external_members |= (
+            _member_ids(quote["named_insureds"])
+            | _member_ids(quote["contract_data"])
+            | _member_ids(quote["renewal_source_snapshot"])
+        )
     external_revisions = db.session.execute(
         sa.select(models.PolicyRewriteRevision.contract_snapshot).join(
             models.PolicyRewriteQuote, models.PolicyRewriteRevision.quote_id == models.PolicyRewriteQuote.id,
@@ -229,6 +234,13 @@ def preview(account):
         ).where(models.PolicyRewriteQuote.client_customer_code != code)
     ).scalars()
     for snapshot in external_changes:
+        external_members |= _member_ids(snapshot)
+    external_cancellations = db.session.execute(
+        sa.select(models.PolicyRewriteCancellation.contract_snapshot).join(
+            models.PolicyRewriteQuote, models.PolicyRewriteCancellation.quote_id == models.PolicyRewriteQuote.id,
+        ).where(models.PolicyRewriteQuote.client_customer_code != code)
+    ).scalars()
+    for snapshot in external_cancellations:
         external_members |= _member_ids(snapshot)
     preserved = []
     plan["account_members"] = []
@@ -330,8 +342,15 @@ def delete_rows(account, expected_token):
 
 
 def cleanup_files(receipt):
-    if receipt.completed_at:
+    locked_receipt = db.session.execute(
+        sa.select(models.TestAccountReset)
+        .where(models.TestAccountReset.id == receipt.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    if locked_receipt is None or locked_receipt.completed_at:
         return
+    receipt = locked_receipt
     manifest = receipt.file_manifest
     root = Path(manifest["root"])
     if root.is_symlink() or root.resolve() != root:

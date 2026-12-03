@@ -813,6 +813,7 @@ def _book_growth(writing_user_id: int, today: date):
         .filter(
             models.PolicyRewriteQuote.writing_user_id == writing_user_id,
             models.PolicyRewriteQuote.is_historical_stub.is_(False),
+            models.PolicyRewriteTransaction.status == "confirmed",
             models.PolicyRewriteTransaction.effective_date >= earliest,
             models.PolicyRewriteTransaction.effective_date <= today,
             ~and_(
@@ -839,6 +840,7 @@ def _book_growth(writing_user_id: int, today: date):
         .filter(
             models.PolicyRewriteQuote.writing_user_id == writing_user_id,
             models.PolicyRewriteQuote.is_historical_stub.is_(False),
+            models.PolicyRewriteLifecycleTransaction.status == "confirmed",
             models.PolicyRewriteLifecycleTransaction.effective_date >= earliest,
             models.PolicyRewriteLifecycleTransaction.effective_date <= today,
         )
@@ -860,12 +862,25 @@ def _book_growth(writing_user_id: int, today: date):
             elif tx_type == "RWL":
                 rwl_count += 1
                 rwl_prem += prem
-            elif tx_type in ("PCH", "PCH_REV"):
+            elif tx_type == "PCH":
                 pch_count += 1
+                pch_prem += prem
+            elif tx_type == "PCH_REV":
+                pch_prem += prem
+            elif tx_type == "PCH_VOID":
+                pch_count = max(0, pch_count - 1)
+                pch_prem += prem
+            elif tx_type == "PCH_RESTORE":
+                pch_count += 1
+                pch_prem += prem
+            elif tx_type == "ADJ":
                 pch_prem += prem
             elif tx_type == "XLC":
                 xlc_count += 1
                 xlc_prem += -abs(prem) if prem > 0 else prem
+            elif tx_type == "XLC_REV":
+                xlc_count = max(0, xlc_count - 1)
+                xlc_prem += abs(prem) if prem < 0 else prem
         return {
             "nbs_count": nbs_count,
             "nbs_premium": round(nbs_prem, 2),
@@ -930,7 +945,7 @@ def _prospect_pipeline(user, today: date):
             new_contacted_count += 1
             new_contacted_est += est
 
-    xdates_raw = upcoming_x_dates({"days": 45}, user)
+    xdates_raw = upcoming_x_dates({"days": 45}, user, today=today, writing_user_id=user.id)
     overdue_xdates = sum(1 for row in xdates_raw if row["overdue"])
     upcoming = [
         {
@@ -959,14 +974,48 @@ def _prospect_pipeline(user, today: date):
     }
 
 
-def _book_hygiene(active_rows, work_queue: dict, commission_watch: dict, today: date):
+def _book_hygiene(active_rows, work_queue: dict, commission_watch: dict, today: date, *, writing_user_id: int | None = None):
     """Actionable broker-desk servicing and data-hygiene counts."""
-    pending_14d = sum(
-        1
-        for item in work_queue.get("items", [])
-        if item.get("kind") == "pending_financial"
-        and int((item.get("meta") or {}).get("days_pending") or 0) >= 14
-    )
+    if writing_user_id is not None:
+        cutoff_14d = today - timedelta(days=14)
+        pending_primary_14d = (
+            db.session.query(func.count(models.PolicyRewriteTransaction.id))
+            .join(
+                models.PolicyRewriteQuote,
+                models.PolicyRewriteTransaction.quote_id == models.PolicyRewriteQuote.id,
+            )
+            .filter(
+                models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+                models.PolicyRewriteQuote.is_historical_stub.is_(False),
+                models.PolicyRewriteTransaction.status == "pending",
+                models.PolicyRewriteTransaction.effective_date <= cutoff_14d,
+            )
+            .scalar()
+            or 0
+        )
+        pending_lifecycle_14d = (
+            db.session.query(func.count(models.PolicyRewriteLifecycleTransaction.id))
+            .join(
+                models.PolicyRewriteQuote,
+                models.PolicyRewriteLifecycleTransaction.quote_id == models.PolicyRewriteQuote.id,
+            )
+            .filter(
+                models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+                models.PolicyRewriteQuote.is_historical_stub.is_(False),
+                models.PolicyRewriteLifecycleTransaction.status == "pending",
+                models.PolicyRewriteLifecycleTransaction.effective_date <= cutoff_14d,
+            )
+            .scalar()
+            or 0
+        )
+        pending_14d = int(pending_primary_14d) + int(pending_lifecycle_14d)
+    else:
+        pending_14d = sum(
+            1
+            for item in work_queue.get("items", [])
+            if item.get("kind") == "pending_financial"
+            and int((item.get("meta") or {}).get("days_pending") or 0) >= 14
+        )
 
     cutoff_30d = today + timedelta(days=30)
     uncontacted_renewals_30d = 0
@@ -1059,7 +1108,9 @@ def _book_breakdown(book: dict):
 
 def dashboard_summary(user, *, today: date | None = None) -> dict:
     """Return all rewrite-only operational and financial data for the New Desk dashboard."""
-    today = today or date.today()
+    from app.utils.core.settings_service import app_now
+
+    today = today or app_now().date()
     work_queue = get_work_queue(user, limit=25, today=today)
     counts = analytics.policy_counts(user.id)
     book = analytics.book_of_business(user.id, active_only=True)
@@ -1076,7 +1127,9 @@ def dashboard_summary(user, *, today: date | None = None) -> dict:
     renewal_wave = _renewal_wave(user.id, today)
     book_growth = _book_growth(user.id, today)
     prospect_pipeline = _prospect_pipeline(user, today)
-    book_hygiene = _book_hygiene(active_rows, work_queue, commission_watch, today)
+    book_hygiene = _book_hygiene(
+        active_rows, work_queue, commission_watch, today, writing_user_id=user.id
+    )
 
     return {
         "as_of": today.isoformat(),

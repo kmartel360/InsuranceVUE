@@ -70,7 +70,6 @@ const prospect: Client = {
   is_prospect: true,
   lifecycle_status: "new",
   source: null,
-  prospect_stage: null,
   do_not_solicit: false,
   follow_up_date: null,
   estimated_annual_premium: null,

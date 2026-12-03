@@ -9,8 +9,14 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from app.validation import DomainValidationError
 
-def _convert_single_value(raw: str, column: Any, operator: str) -> Any:
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _convert_single_value(raw: str, column: Any, operator: str, *, field_name: str = "filter") -> Any:
     lowered = raw.strip().lower()
     if operator == "isnull":
         return lowered in ("true", "1", "yes")
@@ -25,33 +31,34 @@ def _convert_single_value(raw: str, column: Any, operator: str) -> Any:
             return True
         if lowered in ("false", "0", "no"):
             return False
+        raise DomainValidationError({field_name: ["Expected a boolean filter value."]})
     if isinstance(sql_type, sa.Integer):
         try:
             return int(raw.strip())
-        except ValueError:
-            return raw
+        except ValueError as exc:
+            raise DomainValidationError({field_name: ["Expected an integer filter value."]}) from exc
     if isinstance(sql_type, (sa.Numeric, sa.Float)):
         try:
             return Decimal(raw.strip())
-        except InvalidOperation:
-            return raw
+        except InvalidOperation as exc:
+            raise DomainValidationError({field_name: ["Expected a numeric filter value."]}) from exc
     if isinstance(sql_type, sa.DateTime):
         try:
             return datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
-        except ValueError:
-            return raw
+        except ValueError as exc:
+            raise DomainValidationError({field_name: ["Expected an ISO datetime filter value."]}) from exc
     if isinstance(sql_type, sa.Date):
         try:
             return date.fromisoformat(raw.strip()[:10])
-        except ValueError:
-            return raw
+        except ValueError as exc:
+            raise DomainValidationError({field_name: ["Expected an ISO date (YYYY-MM-DD) filter value."]}) from exc
     return raw
 
 
-def _apply_operator(column: Any, operator: str, raw_value: str) -> Any | None:
+def _apply_operator(column: Any, operator: str, raw_value: str, *, field_name: str = "filter") -> Any | None:
     if operator in ("in", "notin"):
         parts = [
-            _convert_single_value(part, column, "eq")
+            _convert_single_value(part, column, "eq", field_name=field_name)
             for part in raw_value.split(",")
             if part.strip() != ""
         ]
@@ -59,7 +66,7 @@ def _apply_operator(column: Any, operator: str, raw_value: str) -> Any | None:
             return None
         return column.in_(parts) if operator == "in" else ~column.in_(parts)
 
-    val = _convert_single_value(raw_value, column, operator)
+    val = _convert_single_value(raw_value, column, operator, field_name=field_name)
     if operator == "eq":
         return column == val
     if operator == "ne":
@@ -73,17 +80,17 @@ def _apply_operator(column: Any, operator: str, raw_value: str) -> Any | None:
     if operator == "lte":
         return column <= val
     if operator == "contains":
-        return column.contains(str(val))
+        return column.like(f"%{_escape_like(str(val))}%", escape="\\")
     if operator == "icontains":
-        return column.ilike(f"%{val}%")
+        return column.ilike(f"%{_escape_like(str(val))}%", escape="\\")
     if operator == "startswith":
-        return column.startswith(str(val))
+        return column.like(f"{_escape_like(str(val))}%", escape="\\")
     if operator == "endswith":
-        return column.endswith(str(val))
+        return column.like(f"%{_escape_like(str(val))}", escape="\\")
     if operator == "istartswith":
-        return column.ilike(f"{val}%")
+        return column.ilike(f"{_escape_like(str(val))}%", escape="\\")
     if operator == "iendswith":
-        return column.ilike(f"%{val}")
+        return column.ilike(f"%{_escape_like(str(val))}", escape="\\")
     if operator == "isnull":
         return column.is_(None) if val else column.is_not(None)
     return None
@@ -112,7 +119,7 @@ def apply_query_filters(
         column = getattr(model, field_name, None)
         if column is None:
             continue
-        expr = _apply_operator(column, operator, value)
+        expr = _apply_operator(column, operator, value, field_name=field_name)
         if expr is not None:
             stmt = stmt.where(expr)
     return stmt

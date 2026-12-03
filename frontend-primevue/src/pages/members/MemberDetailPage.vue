@@ -48,6 +48,7 @@
         </div>
         <div class="flex items-center gap-2">
           <Button
+            v-if="canWriteMember"
             label="Edit"
             icon="pi pi-pencil"
             severity="secondary"
@@ -56,7 +57,7 @@
             @click="editVisible = true"
           />
           <Button
-            v-if="auth.isAdmin"
+            v-if="canDeleteMember"
             label="Delete Member"
             icon="pi pi-trash"
             severity="danger"
@@ -418,8 +419,8 @@
           <Column header="Policy #" style="width: 140px">
             <template #body="{ data }: { data: MemberPolicyRole }">
               <RouterLink
-                v-if="data.auto_policy_id"
-                :to="`/auto-policies/${data.auto_policy_id}`"
+                v-if="data.customer_code"
+                :to="`/accounts/${data.customer_code}`"
                 class="text-sm font-semibold tabular-nums text-surface-900 no-underline hover:text-primary hover:underline"
                 >{{ data.policy_number }}</RouterLink
               >
@@ -486,7 +487,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from "vue";
+import { ref, computed, watch, onMounted, onActivated } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -520,6 +521,12 @@ const router = useRouter();
 const toast = useToast();
 const confirm = useConfirm();
 const auth = useAuthStore();
+const canWriteMember = computed(() =>
+  auth.isAdmin || (typeof auth.hasPermission === "function" ? auth.hasPermission("clients.write") : true),
+);
+const canDeleteMember = computed(() =>
+  auth.isAdmin || (typeof auth.hasPermission === "function" ? auth.hasPermission("clients.delete") : false),
+);
 const { setTabTitle } = usePageTab();
 
 const member = ref<MemberDetail | null>(null);
@@ -816,7 +823,18 @@ async function load() {
   }
 }
 
+let firstActivation = true;
+
 onMounted(async () => {
+  await Promise.all([load(), checkGcalStatus()]);
+  await loadLinkedContact();
+});
+
+onActivated(async () => {
+  if (firstActivation) {
+    firstActivation = false;
+    return;
+  }
   await Promise.all([load(), checkGcalStatus()]);
   await loadLinkedContact();
 });

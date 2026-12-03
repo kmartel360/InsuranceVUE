@@ -551,6 +551,13 @@ def send_email_route(
     )
     if err is not None:
         return err
+    if client is not None and client.is_prospect and client.do_not_solicit:
+        return JSONResponse(
+            status_code=403,
+            content={
+                "error": "This prospect is marked Do Not Solicit (CASL). Outreach emails are blocked."
+            },
+        )
 
     try:
         attachments = _collect_attachments(
@@ -658,6 +665,13 @@ def export_eml_draft_route(
     )
     if err is not None:
         return err
+    if client is not None and client.is_prospect and client.do_not_solicit:
+        return JSONResponse(
+            status_code=403,
+            content={
+                "error": "This prospect is marked Do Not Solicit (CASL). Outreach emails are blocked."
+            },
+        )
 
     try:
         attachments = _collect_attachments(
@@ -725,6 +739,13 @@ def log_external_email_route(
     )
     if err is not None:
         return err
+    if client is not None and client.is_prospect and client.do_not_solicit:
+        return JSONResponse(
+            status_code=403,
+            content={
+                "error": "This prospect is marked Do Not Solicit (CASL). Outreach emails are blocked."
+            },
+        )
 
     effective_customer_code = (
         payload.customer_code or (client.customer_code if client is not None else None)

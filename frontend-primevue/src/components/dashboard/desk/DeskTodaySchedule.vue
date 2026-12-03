@@ -130,7 +130,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onActivated, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Skeleton from "primevue/skeleton";
@@ -186,13 +186,30 @@ function localDateKey(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-const todayDate = new Date();
-const tomorrowDate = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() + 1);
-const todayIso = localDateKey(todayDate);
-const tomorrowIso = localDateKey(tomorrowDate);
+const clockNow = ref(new Date());
+watch(
+  () => [props.queueItems, props.gcalEvents, props.loading],
+  () => {
+    clockNow.value = new Date();
+  },
+);
+onActivated(() => {
+  clockNow.value = new Date();
+});
 
-const todayLabel = todayDate.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
-const tomorrowLabel = tomorrowDate.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
+const todayDate = computed(() => clockNow.value);
+const tomorrowDate = computed(
+  () => new Date(todayDate.value.getFullYear(), todayDate.value.getMonth(), todayDate.value.getDate() + 1),
+);
+const todayIso = computed(() => localDateKey(todayDate.value));
+const tomorrowIso = computed(() => localDateKey(tomorrowDate.value));
+
+const todayLabel = computed(() =>
+  todayDate.value.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" }),
+);
+const tomorrowLabel = computed(() =>
+  tomorrowDate.value.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" }),
+);
 
 function formatTime(iso: string): string {
   const dt = new Date(iso);
@@ -210,8 +227,8 @@ const allEntries = computed<ScheduleEntry[]>(() => {
     if (item.kind === "activity" && item.meta.google_event_id) {
       linkedGcalIds.add(item.meta.google_event_id);
     }
-    if (item.due_date !== todayIso && item.due_date !== tomorrowIso) continue;
-    const day = item.due_date === todayIso ? "today" : "tomorrow";
+    if (item.due_date !== todayIso.value && item.due_date !== tomorrowIso.value) continue;
+    const day = item.due_date === todayIso.value ? "today" : "tomorrow";
     if (item.kind === "activity") {
       out.push({
         key: `task-${item.meta.activity_id}`,
@@ -253,10 +270,10 @@ const allEntries = computed<ScheduleEntry[]>(() => {
     const gcalId = ev.extendedProps?.gcal_id;
     if (gcalId && linkedGcalIds.has(gcalId)) continue;
     const startKey = ev.allDay ? ev.start.slice(0, 10) : localDateKey(new Date(ev.start));
-    if (startKey !== todayIso && startKey !== tomorrowIso) continue;
+    if (startKey !== todayIso.value && startKey !== tomorrowIso.value) continue;
     out.push({
       key: ev.id,
-      day: startKey === todayIso ? "today" : "tomorrow",
+      day: startKey === todayIso.value ? "today" : "tomorrow",
       sortOrder: ev.allDay ? "00:00-allday" : new Date(ev.start).toISOString(),
       source: "google",
       title: ev.title,

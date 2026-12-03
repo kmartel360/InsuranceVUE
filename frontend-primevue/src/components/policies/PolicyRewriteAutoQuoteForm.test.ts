@@ -222,7 +222,6 @@ const account: Account = {
   is_prospect: false,
   lifecycle_status: null,
   source: null,
-  prospect_stage: null,
   do_not_solicit: false,
   follow_up_date: null,
   estimated_annual_premium: null,

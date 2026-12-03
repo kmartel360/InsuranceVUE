@@ -34,6 +34,13 @@ const canWriteClient = computed(() => {
     : true;
 });
 
+const canDeleteClient = computed(() => {
+  if (authStore.isAdmin) return true;
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission("clients.delete")
+    : true;
+});
+
 const accountMembers = ref<AccountMember[]>([]);
 const membersLoading = ref(false);
 const expandedIds = ref<Record<number, boolean>>({});
@@ -366,7 +373,7 @@ defineExpose({ accountMembers, loadMembers });
               Full Profile
             </button>
             <button
-              v-if="canWriteClient"
+              v-if="canDeleteClient"
               type="button"
               class="border-none bg-transparent p-0 text-xs font-medium text-red-600 hover:underline cursor-pointer"
               @click="confirmRemoveMember(m)"

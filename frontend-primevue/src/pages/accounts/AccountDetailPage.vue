@@ -289,6 +289,10 @@ const isAdmin = computed(
     authStore.isAdmin ||
     (authStore.user?.roles ?? []).some((role) => role.name.toLowerCase() === "admin"),
 );
+const canDirectPermission = (key: string) => {
+  if (isAdmin.value) return true;
+  return typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
+};
 const canPermission = (key: string) => {
   const ownerId = client.value?.writing_user_id ?? null;
   if (typeof authStore.canManageOwned === "function") {
@@ -443,13 +447,17 @@ const overflowActionItems = computed(() => {
   ];
 
   const adminItems = [
-    ...(canPermission("clients.write")
+    ...(canPermission("clients.write") && client.value?.is_prospect
       ? [
           {
-            label: client.value?.is_prospect ? "Convert to Client" : "Mark as Prospect",
-            icon: client.value?.is_prospect ? "pi pi-arrow-right-arrow-left" : "pi pi-user-plus",
+            label: "Convert to Client",
+            icon: "pi pi-arrow-right-arrow-left",
             command: () => toggleProspectStatus(),
           },
+        ]
+      : []),
+    ...(isAdmin.value
+      ? [
           {
             label: "Change Customer Code",
             icon: "pi pi-hashtag",
@@ -457,7 +465,7 @@ const overflowActionItems = computed(() => {
           },
         ]
       : []),
-    ...(canPermission("clients.merge")
+    ...(canDirectPermission("clients.merge")
       ? [
           {
             label: "Merge Client",
@@ -468,13 +476,24 @@ const overflowActionItems = computed(() => {
           },
         ]
       : []),
-    ...(canPermission("clients.delete")
+    ...(canDirectPermission("clients.delete")
       ? [
           {
             label: client.value?.active ? "Deactivate Client" : "Activate Client",
             icon: client.value?.active ? "pi pi-user-minus" : "pi pi-user-plus",
             command: () =>
               client.value?.active ? (showDeactivateDialog.value = true) : toggleClientActive(),
+          },
+        ]
+      : []),
+    ...(isAdmin.value
+      ? [
+          {
+            label: "Test Account Reset…",
+            icon: "pi pi-replay",
+            command: () => {
+              showTestResetDialog.value = true;
+            },
           },
         ]
       : []),
@@ -649,25 +668,15 @@ function openChangeCodeDialog() {
 }
 
 async function toggleProspectStatus() {
-  if (!client.value) return;
-  const wasProspect = client.value.is_prospect;
+  if (!client.value || !client.value.is_prospect) return;
   try {
-    if (wasProspect) {
-      // Converting a prospect to a client is a pure state flip on the same record.
-      await prospectsApi.convert(client.value.customer_code, client.value.version);
-    } else {
-      await accountsApi.update(client.value.customer_code, {
-        is_prospect: true,
-        lifecycle_status: "new",
-        prospect_stage: null,
-        version: client.value.version,
-      });
-    }
+    // Converting a prospect to a client is a pure state flip on the same record.
+    await prospectsApi.convert(client.value.customer_code, client.value.version);
     await load();
     toast.add({
       severity: "success",
-      summary: wasProspect ? "Converted to Client" : "Marked as Prospect",
-      detail: `${client.value.name} is now ${wasProspect ? "a client" : "a prospect"}.`,
+      summary: "Converted to Client",
+      detail: `${client.value.name} is now a client.`,
       life: 3000,
     });
   } catch (err) {
@@ -686,11 +695,11 @@ async function toggleClientActive() {
   const willBeActive = !client.value.active;
   deactivateLoading.value = true;
   try {
-    await accountsApi.update(client.value.customer_code, {
+    const updated = await accountsApi.update(client.value.customer_code, {
       active: willBeActive,
       version: client.value.version,
     });
-    client.value.active = willBeActive;
+    client.value = { ...client.value, ...updated };
     showDeactivateDialog.value = false;
     toast.add({
       severity: willBeActive ? "success" : "warn",

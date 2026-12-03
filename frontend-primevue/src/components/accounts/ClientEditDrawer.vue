@@ -29,18 +29,21 @@ const toast = useToast();
 const authStore = useAuthStore();
 const saving = ref(false);
 
-const canPermission = (key: string) => {
-  const ownerId = props.client?.writing_user_id ?? null;
-  if (typeof authStore.canManageOwned === "function") {
-    return authStore.canManageOwned(key, ownerId);
-  }
-  if (ownerId != null && authStore.user?.id === ownerId) return true;
+import { formatLocalDate, parseLocalDate } from "@/utils/datetime";
+
+const isAdmin = computed(
+  () =>
+    authStore.isAdmin ||
+    (authStore.user?.roles ?? []).some((role) => role.name.toLowerCase() === "admin"),
+);
+const canDirectPermission = (key: string) => {
+  if (isAdmin.value) return true;
   return typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
 };
-const canAssignOwner = computed(() => canPermission("clients.assign_owner"));
-const canMergeClient = computed(() => canPermission("clients.merge"));
-const canDeleteClient = computed(() => canPermission("clients.delete"));
-const canChangeCode = computed(() => canPermission("clients.write"));
+const canAssignOwner = computed(() => canDirectPermission("clients.assign_owner"));
+const canMergeClient = computed(() => canDirectPermission("clients.merge"));
+const canDeleteClient = computed(() => canDirectPermission("clients.delete"));
+const canChangeCode = computed(() => isAdmin.value);
 
 // ── Form state ───────────────────────────────────────────────────────────────
 
@@ -91,7 +94,7 @@ function fromClient(c: Client): FormData {
     writing_user_id: c.writing_user_id ?? null,
     is_prospect: c.is_prospect ?? false,
     source: c.source ?? null,
-    follow_up_date: c.follow_up_date ? new Date(c.follow_up_date) : null,
+    follow_up_date: parseLocalDate(c.follow_up_date),
     do_not_solicit: c.do_not_solicit ?? false,
     estimated_annual_premium: c.estimated_annual_premium ?? null,
   };
@@ -220,34 +223,34 @@ async function save() {
   if (!props.client) return;
   const c = props.client;
   saving.value = true;
+  let convertedClient: Client | null = null;
   try {
     let version = c.version;
     // Converting a prospect to a client goes through the dedicated convert endpoint
     // (keeps parity with the Prospects page conversion flow); everything else is a
-    // plain client update, including flipping a client to prospect.
+    // plain client update.
     if (c.is_prospect && !form.value.is_prospect) {
       const converted = await prospectsApi.convert(c.customer_code, version);
       version = converted.version;
+      convertedClient = { ...c, ...converted, is_prospect: false, lifecycle_status: "client" };
     }
 
     const payload: Partial<Omit<Client, "version">> & { version: number } = {
       version,
-      active: form.value.active,
       notes: form.value.notes.trim() || null,
-      brokerage_id: form.value.brokerage_id,
-      branch_id: form.value.branch_id,
-      writing_user_id: form.value.writing_user_id,
-      is_prospect: form.value.is_prospect,
+      ...(canAssignOwner.value
+        ? {
+            brokerage_id: form.value.brokerage_id,
+            branch_id: form.value.branch_id,
+            writing_user_id: form.value.writing_user_id,
+          }
+        : {}),
       lifecycle_status: form.value.is_prospect
-        ? c.is_prospect
-          ? (c.lifecycle_status ?? "new")
-          : "new"
+        ? (c.lifecycle_status ?? "new")
         : "client",
       source: form.value.is_prospect ? form.value.source : null,
       follow_up_date: form.value.is_prospect
-        ? form.value.follow_up_date
-          ? form.value.follow_up_date.toISOString().slice(0, 10)
-          : null
+        ? formatLocalDate(form.value.follow_up_date)
         : null,
       do_not_solicit: form.value.is_prospect ? form.value.do_not_solicit : false,
       estimated_annual_premium: form.value.is_prospect ? form.value.estimated_annual_premium : null,
@@ -257,12 +260,22 @@ async function save() {
     toast.add({ severity: "success", summary: "Saved", detail: "Client updated", life: 2500 });
     emit("saved", saved);
   } catch {
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: "Failed to save changes",
-      life: 3000,
-    });
+    if (convertedClient) {
+      emit("saved", convertedClient);
+      toast.add({
+        severity: "warn",
+        summary: "Converted, but remaining edits failed",
+        detail: "The prospect was converted to a client, but additional field updates did not save. Please retry.",
+        life: 5000,
+      });
+    } else {
+      toast.add({
+        severity: "error",
+        summary: "Error",
+        detail: "Failed to save changes",
+        life: 3000,
+      });
+    }
   } finally {
     saving.value = false;
   }
@@ -297,13 +310,6 @@ async function save() {
               :severity="client.customer_type === 'commercial' ? 'warn' : 'info'"
               class="capitalize"
             />
-          </div>
-
-          <div class="flex items-center gap-3">
-            <ToggleSwitch v-model="form.active" inputId="drawer-client-active" />
-            <label for="drawer-client-active" class="text-sm text-surface-700 cursor-pointer">
-              Client is active
-            </label>
           </div>
 
           <!-- Read-only account name (computed from members) -->
@@ -398,11 +404,12 @@ async function save() {
           >
 
           <div
+            v-if="client.is_prospect"
             class="flex items-center justify-between rounded-[2px] border border-surface-200 px-4 py-3"
           >
             <div>
               <p class="text-sm font-semibold text-surface-900 m-0">Prospect</p>
-              <p class="text-xs text-surface-400 m-0 mt-0.5">Not yet converted to a client</p>
+              <p class="text-xs text-surface-400 m-0 mt-0.5">Toggle off to convert to a client</p>
             </div>
             <ToggleSwitch v-model="form.is_prospect" inputId="drawer-client-prospect" />
           </div>

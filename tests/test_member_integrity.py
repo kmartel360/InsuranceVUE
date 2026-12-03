@@ -470,9 +470,14 @@ def test_member_merge_refreshes_both_profiles_without_touching_ended_account(asg
         member_type="insured", end_date=date(2025, 1, 1),
     ))
     db.session.commit()
+    preview = asgi_client.get(
+        f"/api/members/{member.id}/merge-preview/{duplicate.id}", headers=headers,
+    )
+    assert preview.status_code == 200
     response = asgi_client.post(f"/api/members/{member.id}/merge", headers=headers, json={
         "duplicate_id": duplicate.id, "overrides": {"first_name": "Merged"},
         "survivor_version": member.version, "duplicate_version": duplicate.version,
+        "preview_token": preview.json()["data"]["preview_token"],
     })
     assert response.status_code == 200, response.json()
     db.session.expire_all()
@@ -484,9 +489,18 @@ def test_account_merge_refreshes_derived_name_and_preserves_independent_fields(a
     accounts, _, headers = member_context
     target = make_account(db, name="Original target", notes="Keep target metadata")
     target_code = target.customer_code
+    preview = asgi_client.post(
+        f"/api/accounts/{target_code}/merge/{accounts[0].customer_code}", headers=headers,
+        json={"dry_run": True},
+    )
+    assert preview.status_code == 200
     response = asgi_client.post(
         f"/api/accounts/{target_code}/merge/{accounts[0].customer_code}", headers=headers,
-        json={"target_version": target.version, "source_version": accounts[0].version},
+        json={
+            "target_version": target.version,
+            "source_version": accounts[0].version,
+            "preview_token": preview.json()["preview"]["preview_token"],
+        },
     )
     assert response.status_code == 200, response.json()
     db.session.expire_all()

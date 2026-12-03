@@ -27,7 +27,6 @@ from .additional_interest_service import (
     list_additional_interests,
     update_additional_interest,
 )
-from .dashboard_service import get_dashboard_card_stats
 from .member_crm_service import (
     audit_members,
     create_or_link_account_member,
@@ -89,7 +88,6 @@ __all__ = [
     "get_account_detail",
     "get_activity",
     "get_additional_interest",
-    "get_dashboard_card_stats",
     "get_member_detail",
     "get_prospect",
     "inspect_test_reset",

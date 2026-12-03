@@ -82,18 +82,156 @@ def _get_scoped_account(session: Session, *, user: models.User, customer_code: s
     return account
 
 
-def _member_accessible(user: models.User, member: Any) -> bool:
+def _is_exact_member_id(value: Any, member_id: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value == member_id
+
+
+def _snapshot_contains_member_id(node: Any, member_id: int) -> bool:
+    if isinstance(node, dict):
+        if _is_exact_member_id(node.get("member_id"), member_id):
+            return True
+        return any(_snapshot_contains_member_id(v, member_id) for v in node.values())
+    if isinstance(node, list):
+        return any(_snapshot_contains_member_id(item, member_id) for item in node)
+    return False
+
+
+def _rewrite_quotes_for_member(session: Session, member_id: int) -> list[Any]:
+    """Return PolicyRewriteQuote rows referencing ``member_id`` as named insured or driver."""
+    token = str(member_id)
+    candidates = (
+        session.execute(
+            sa.select(models.PolicyRewriteQuote)
+            .where(
+                sa.or_(
+                    sa.cast(models.PolicyRewriteQuote.named_insureds, sa.Text).contains(token),
+                    sa.cast(models.PolicyRewriteQuote.contract_data, sa.Text).contains(token),
+                )
+            )
+            .order_by(
+                models.PolicyRewriteQuote.updated_at.desc(),
+                models.PolicyRewriteQuote.id.desc(),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    matched: list[Any] = []
+    for quote in candidates:
+        raw_named = quote.named_insureds if isinstance(quote.named_insureds, list) else []
+        is_named = any(
+            _is_exact_member_id(entry, member_id)
+            or (isinstance(entry, dict) and _is_exact_member_id(entry.get("member_id"), member_id))
+            for entry in raw_named
+        )
+        contract = quote.contract_data if isinstance(quote.contract_data, dict) else {}
+        drivers = contract.get("drivers") if isinstance(contract.get("drivers"), list) else []
+        is_driver = any(
+            isinstance(d, dict) and _is_exact_member_id(d.get("member_id"), member_id)
+            for d in drivers
+        )
+        if is_named or is_driver:
+            matched.append(quote)
+    return matched
+
+
+def _member_rewrite_history_counts(session: Session, member_id: int) -> tuple[int, int]:
+    """Count rewrite policy insured & driver references (including immutable snapshots)."""
+    quotes = _rewrite_quotes_for_member(session, member_id)
+    insured_count = 0
+    driver_count = 0
+    for quote in quotes:
+        raw_named = quote.named_insureds if isinstance(quote.named_insureds, list) else []
+        if any(
+            _is_exact_member_id(entry, member_id)
+            or (isinstance(entry, dict) and _is_exact_member_id(entry.get("member_id"), member_id))
+            for entry in raw_named
+        ):
+            insured_count += 1
+        contract = quote.contract_data if isinstance(quote.contract_data, dict) else {}
+        drivers = contract.get("drivers") if isinstance(contract.get("drivers"), list) else []
+        if any(
+            isinstance(d, dict) and _is_exact_member_id(d.get("member_id"), member_id)
+            for d in drivers
+        ):
+            driver_count += 1
+
+    if insured_count or driver_count:
+        return insured_count, driver_count
+
+    token = str(member_id)
+    for snap_model in (
+        models.PolicyRewriteRevision,
+        models.PolicyRewriteChange,
+        models.PolicyRewriteCancellation,
+    ):
+        rows = (
+            session.execute(
+                sa.select(snap_model.contract_snapshot).where(
+                    sa.cast(snap_model.contract_snapshot, sa.Text).contains(token)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for snap in rows:
+            if _snapshot_contains_member_id(snap, member_id):
+                return 1, 0
+    return 0, 0
+
+
+def _member_accessible(
+    user: models.User,
+    member: Any,
+    *,
+    session: Session | None = None,
+    require_all_links: bool = False,
+) -> bool:
     """Admins and unrestricted users see every member.
 
-    Scoped users may access a member if the member has no active account links
-    (e.g. standalone driver) or has at least one active link to an in-scope account.
+    Scoped users may read/link a member if at least one active link (or, when
+    there are no active links, at least one historical link or rewrite policy
+    account) is in scope. Truly orphaned members are fail-closed for non-admins.
+    Global mutations/merges require ``require_all_links=True`` so a scoped user
+    cannot mutate accounts outside their scope via shared-member sync.
     """
     if user_is_admin(user) or bool(getattr(user, "can_view_all_clients", False)):
         return True
-    active_links = [link for link in member.account_links if link.end_date is None and link.client is not None]
-    if not active_links:
-        return True
-    return any(account_in_scope(user, link.client) for link in active_links)
+
+    active_accounts = [
+        link.client
+        for link in member.account_links
+        if link.end_date is None and link.client is not None
+    ]
+    all_linked_accounts = [link.client for link in member.account_links if link.client is not None]
+    active_session = session if session is not None else db.session
+
+    policy_accounts: list[Any] = []
+    if require_all_links or not active_accounts:
+        quotes = _rewrite_quotes_for_member(active_session, member.id)
+        codes = {q.client_customer_code for q in quotes if q.client_customer_code}
+        if codes:
+            policy_accounts = list(
+                active_session.execute(
+                    sa.select(models.Account).where(models.Account.customer_code.in_(codes))
+                )
+                .scalars()
+                .all()
+            )
+
+    if require_all_links:
+        all_refs = {acct.customer_code: acct for acct in (*all_linked_accounts, *policy_accounts)}
+        if not all_refs:
+            return False
+        return all(account_in_scope(user, acct) for acct in all_refs.values())
+
+    if active_accounts:
+        return any(account_in_scope(user, acct) for acct in active_accounts)
+
+    fallback_refs = {acct.customer_code: acct for acct in (*all_linked_accounts, *policy_accounts)}
+    if not fallback_refs:
+        return False
+    return any(account_in_scope(user, acct) for acct in fallback_refs.values())
 
 
 def _active_accounts_for(member: Any, *, user: models.User | None = None) -> list[dict[str, Any]]:
@@ -153,20 +291,21 @@ def search_members(
         return []
 
     effective_limit = min(max(1, limit), 50)
-    term = f"%{q}%"
+    escaped_q = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    term = f"%{escaped_q}%"
 
     stmt = sa.select(models.AccountMember).where(
         sa.or_(
-            models.AccountMember.first_name.ilike(term),
-            models.AccountMember.last_name.ilike(term),
-            models.AccountMember.company_name.ilike(term),
-            sa.cast(models.AccountMember.phones, sa.Text).ilike(term),
-            sa.cast(models.AccountMember.emails, sa.Text).ilike(term),
+            models.AccountMember.first_name.ilike(term, escape="\\"),
+            models.AccountMember.last_name.ilike(term, escape="\\"),
+            models.AccountMember.company_name.ilike(term, escape="\\"),
+            sa.cast(models.AccountMember.phones, sa.Text).ilike(term, escape="\\"),
+            sa.cast(models.AccountMember.emails, sa.Text).ilike(term, escape="\\"),
             sa.func.concat(
                 sa.func.coalesce(models.AccountMember.first_name, ""),
                 " ",
                 sa.func.coalesce(models.AccountMember.last_name, ""),
-            ).ilike(term),
+            ).ilike(term, escape="\\"),
         )
     )
 
@@ -180,46 +319,56 @@ def search_members(
             )
         )
 
-    members = (
-        session.execute(
-            stmt.order_by(models.AccountMember.last_name, models.AccountMember.first_name)
-            .options(
-                selectinload(cast(Any, _MemberModel.account_links)).selectinload(
-                    cast(Any, _LinkModel.client)
-                )
-            )
-            .limit(effective_limit)
+    base_ordered = (
+        stmt.order_by(
+            models.AccountMember.last_name,
+            models.AccountMember.first_name,
+            models.AccountMember.id,
         )
-        .scalars()
-        .all()
+        .options(
+            selectinload(cast(Any, _MemberModel.account_links)).selectinload(
+                cast(Any, _LinkModel.client)
+            )
+        )
     )
 
     results: list[dict[str, Any]] = []
-    for raw_member in members:
-        member: Any = raw_member
-        if not _member_accessible(user, member):
-            continue
-        d = _dump_member(member)
-        accounts: list[dict[str, Any]] = []
-        for link in member.account_links:
-            if link.end_date is not None:
+    batch_size = max(effective_limit * 2, 50)
+    offset = 0
+    while len(results) < effective_limit:
+        batch = session.execute(base_ordered.offset(offset).limit(batch_size)).scalars().all()
+        if not batch:
+            break
+        offset += len(batch)
+        for raw_member in batch:
+            member: Any = raw_member
+            if not _member_accessible(user, member, session=session):
                 continue
-            acct = link.client
-            if acct is None or not account_in_scope(user, acct):
-                continue
-            accounts.append(
-                {
-                    "customer_code": acct.customer_code,
-                    "name": acct.name,
-                    "customer_type": acct.customer_type,
-                    "active": acct.active,
-                    "member_type": link.member_type,
-                    "relationship": link.relationship,
-                    "is_primary": link.is_primary,
-                }
-            )
-        d["accounts"] = accounts
-        results.append(d)
+            d = _dump_member(member)
+            accounts: list[dict[str, Any]] = []
+            for link in member.account_links:
+                if link.end_date is not None:
+                    continue
+                acct = link.client
+                if acct is None or not account_in_scope(user, acct):
+                    continue
+                accounts.append(
+                    {
+                        "customer_code": acct.customer_code,
+                        "name": acct.name,
+                        "customer_type": acct.customer_type,
+                        "active": acct.active,
+                        "member_type": link.member_type,
+                        "relationship": link.relationship,
+                        "is_primary": link.is_primary,
+                    }
+                )
+            d["accounts"] = accounts
+            results.append(d)
+            if len(results) >= effective_limit:
+                break
+        if len(batch) < batch_size:
+            break
     return results
 
 
@@ -482,7 +631,7 @@ def get_member_detail(
     member_id: int,
 ) -> dict[str, Any]:
     member: Any = session.get(models.AccountMember, member_id)
-    if member is None or not _member_accessible(user, member):
+    if member is None or not _member_accessible(user, member, session=session):
         raise CrmServiceError("Member not found.", status_code=404)
 
     data = _dump_member(member)
@@ -508,44 +657,61 @@ def get_member_detail(
     data["accounts"] = accounts
 
     policy_roles: list[dict[str, Any]] = []
-    rewrite_quotes = (
-        session.execute(
-            sa.select(models.PolicyRewriteQuote).order_by(
-                models.PolicyRewriteQuote.updated_at.desc(),
-                models.PolicyRewriteQuote.id.desc(),
+    rewrite_quotes = _rewrite_quotes_for_member(session, member_id)
+    lob_ids = {q.line_of_business_id for q in rewrite_quotes if q.line_of_business_id}
+    lobs_by_id = (
+        {
+            lob.id: lob
+            for lob in session.execute(
+                sa.select(models.LineOfBusiness).where(models.LineOfBusiness.id.in_(lob_ids))
             )
-        )
-        .scalars()
-        .all()
+            .scalars()
+            .all()
+        }
+        if lob_ids
+        else {}
+    )
+    acct_codes = {q.client_customer_code for q in rewrite_quotes if q.client_customer_code}
+    accts_by_code = (
+        {
+            a.customer_code: a
+            for a in session.execute(
+                sa.select(models.Account).where(models.Account.customer_code.in_(acct_codes))
+            )
+            .scalars()
+            .all()
+        }
+        if acct_codes
+        else {}
     )
     for quote in rewrite_quotes:
         raw_named = quote.named_insureds if isinstance(quote.named_insureds, list) else []
         named_ids: list[int] = []
         for entry in raw_named:
-            if isinstance(entry, int):
+            if isinstance(entry, int) and not isinstance(entry, bool):
                 named_ids.append(entry)
-            elif isinstance(entry, dict) and isinstance(entry.get("member_id"), int):
+            elif (
+                isinstance(entry, dict)
+                and isinstance(entry.get("member_id"), int)
+                and not isinstance(entry.get("member_id"), bool)
+            ):
                 named_ids.append(int(entry["member_id"]))
         is_named = member_id in named_ids
-        lob = (
-            session.get(models.LineOfBusiness, quote.line_of_business_id)
-            if quote.line_of_business_id
-            else None
-        )
+        lob = lobs_by_id.get(quote.line_of_business_id) if quote.line_of_business_id else None
         coverage_type = (lob.coverage_type or "").lower() if lob else ""
         contract = quote.contract_data if isinstance(quote.contract_data, dict) else {}
         matched_drivers = (
             [
                 d
                 for d in (contract.get("drivers") or [])
-                if isinstance(d, dict) and d.get("member_id") == member_id
+                if isinstance(d, dict) and _is_exact_member_id(d.get("member_id"), member_id)
             ]
             if coverage_type == "auto"
             else []
         )
         if not is_named and not matched_drivers:
             continue
-        acct = session.get(models.Account, quote.client_customer_code)
+        acct = accts_by_code.get(quote.client_customer_code)
         if acct is not None and not account_in_scope(user, acct):
             continue
         lob_name = lob.name if lob else (coverage_type.title() if coverage_type else None)
@@ -595,7 +761,7 @@ def update_member_global(
     body: dict[str, Any],
 ) -> dict[str, Any]:
     existing = session.get(models.AccountMember, member_id)
-    if existing is None or not _member_accessible(actor, existing):
+    if existing is None or not _member_accessible(actor, existing, session=session, require_all_links=True):
         raise CrmServiceError("Member not found.", status_code=404)
 
     profile_payload = {k: body[k] for k in _PROFILE_FIELDS if k in body}
@@ -639,8 +805,8 @@ def preview_member_merge(
     if (
         survivor is None
         or duplicate is None
-        or not _member_accessible(user, survivor)
-        or not _member_accessible(user, duplicate)
+        or not _member_accessible(user, survivor, session=session, require_all_links=True)
+        or not _member_accessible(user, duplicate, session=session, require_all_links=True)
     ):
         raise CrmServiceError("Member not found.", status_code=404)
 
@@ -668,9 +834,9 @@ def preview_member_merge(
         "field_diffs": field_diffs,
         "duplicate_accounts": duplicate_accounts,
         "overlapping_account_codes": overlapping,
-        "duplicate_policy_insured_count": 0,
-        "duplicate_policy_driver_count": 0,
-        "role_collisions": [],
+        "duplicate_policy_insured_count": contact_preview["duplicate_policy_insured_count"],
+        "duplicate_policy_driver_count": contact_preview["duplicate_policy_driver_count"],
+        "role_collisions": contact_preview["role_collisions"],
         "duplicate_has_google_contact": duplicate.google_contact_id is not None,
         "survivor_has_google_contact": survivor.google_contact_id is not None,
     }
@@ -720,7 +886,10 @@ def execute_member_merge(
         raise CrmServiceError("Member not found.", status_code=404)
 
     survivor, duplicate = by_id[survivor_id], by_id[duplicate_id]
-    if not _member_accessible(actor, survivor) or not _member_accessible(actor, duplicate):
+    if (
+        not _member_accessible(actor, survivor, session=session, require_all_links=True)
+        or not _member_accessible(actor, duplicate, session=session, require_all_links=True)
+    ):
         session.rollback()
         raise CrmServiceError("Member not found.", status_code=404)
 
@@ -781,14 +950,13 @@ def delete_member_global(
         .execution_options(populate_existing=True)
         .with_for_update()
     ).scalar_one_or_none()
-    if member is None or not _member_accessible(actor, member):
+    if member is None or not _member_accessible(actor, member, session=session, require_all_links=True):
         raise CrmServiceError("Member not found.", status_code=404)
 
     check_version(member, expected_version)
 
     account_link_count = len(member.account_links)
-    policy_insured_count = 0
-    driver_count = 0
+    policy_insured_count, driver_count = _member_rewrite_history_counts(session, member.id)
     if account_link_count or policy_insured_count or driver_count:
         raise CrmServiceError(
             "This member has account, policy, or driver history and cannot be permanently deleted.",
@@ -848,6 +1016,12 @@ def create_or_link_account_member(
 ) -> dict[str, Any]:
     _get_scoped_account(session, user=actor, customer_code=customer_code)
 
+    raw_member_id = body.get("member_id")
+    if isinstance(raw_member_id, int) and not isinstance(raw_member_id, bool):
+        existing_member = session.get(models.AccountMember, raw_member_id)
+        if existing_member is None or not _member_accessible(actor, existing_member, session=session):
+            raise CrmServiceError("Member not found.", status_code=404)
+
     try:
         account_version = required_version(body, "account_version")
         member, link = member_service.create_link(customer_code, body, account_version)
@@ -891,11 +1065,20 @@ def update_account_member(
             models.AccountMemberLink.end_date.is_(None),
         )
     ).scalar_one_or_none()
-    if link is None or session.get(models.AccountMember, member_id) is None:
+    existing_member = session.get(models.AccountMember, member_id)
+    if link is None or existing_member is None:
         raise CrmServiceError("Member link not found.", status_code=404)
 
     profile_payload = {k: body[k] for k in _PROFILE_FIELDS if k in body}
     link_payload = {k: body[k] for k in _LINK_FIELDS if k in body}
+    if profile_payload and not _member_accessible(
+        actor, existing_member, session=session, require_all_links=True
+    ):
+        raise CrmServiceError(
+            "Cannot modify profile of a member shared with accounts outside your scope.",
+            status_code=403,
+            error="Forbidden",
+        )
 
     try:
         member_version = required_version(body, "member_version") if profile_payload else None

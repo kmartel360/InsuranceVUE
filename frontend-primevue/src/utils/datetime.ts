@@ -101,3 +101,50 @@ export function fmtDateShort(val: string | null | undefined): string {
   if (isNaN(d.getTime())) return "—";
   return d.toLocaleDateString("en-CA", { timeZone: appTimezone });
 }
+
+/**
+ * Parse a calendar date string ("YYYY-MM-DD" or ISO prefix) into a local-midnight Date
+ * suitable for PrimeVue DatePicker without UTC-midnight off-by-one shifts.
+ */
+export function parseLocalDate(val: string | null | undefined): Date | null {
+  if (!val) return null;
+  const datePart = val.trim().slice(0, 10);
+  if (!DATE_ONLY_RE.test(datePart)) {
+    const parsed = new Date(val);
+    return isNaN(parsed.getTime()) ? null : parsed;
+  }
+  const [y, m, d] = datePart.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+}
+
+/**
+ * Format a DatePicker local Date as "YYYY-MM-DD" using local calendar components
+ * (avoids UTC shifts from `.toISOString().slice(0, 10)`).
+ */
+export function formatLocalDate(val: Date | string | null | undefined): string | null {
+  if (!val) return null;
+  if (typeof val === "string") {
+    const trimmed = val.trim().slice(0, 10);
+    return DATE_ONLY_RE.test(trimmed) ? trimmed : null;
+  }
+  if (isNaN(val.getTime())) return null;
+  const y = val.getFullYear();
+  const m = String(val.getMonth() + 1).padStart(2, "0");
+  const d = String(val.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/** Return today's calendar date as "YYYY-MM-DD" in the configured brokerage timezone. */
+export function todayAppDateIso(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: appTimezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === "year")?.value ?? "";
+  const m = parts.find((p) => p.type === "month")?.value ?? "";
+  const d = parts.find((p) => p.type === "day")?.value ?? "";
+  return `${y}-${m}-${d}`;
+}

@@ -37,8 +37,6 @@ class Account(VersionedMixin, db.Model):
     is_prospect = db.Column(db.Boolean, nullable=False, default=False, index=True)
     lifecycle_status = db.Column(db.String(32), nullable=True, default='client')
     source = db.Column(db.String(64), nullable=True)
-    prospect_stage = db.Column(db.String(64), nullable=True)
-    converted_from_prospect_id = db.Column(db.Integer, nullable=True)
     do_not_solicit = db.Column(db.Boolean, nullable=False, default=False)
     follow_up_date = db.Column(db.Date, nullable=True)
     estimated_annual_premium = db.Column(db.Numeric(12, 2), nullable=True)
@@ -93,14 +91,24 @@ class Account(VersionedMixin, db.Model):
 
     @staticmethod
     def generate_customer_code():
-        """Generate a unique 6-digit customer code"""
+        """Generate a unique 6-digit customer code (excluding pending test-reset receipts)."""
         import random
+        from app.models.auth_system import TestAccountReset
 
         while True:
             code = str(random.randint(100000, 999999))
-            if not db.session.execute(
+            exists_account = db.session.execute(
                 db.select(Account.customer_code).where(Account.customer_code == code)
-            ).first():
+            ).first()
+            if exists_account:
+                continue
+            pending_reset = db.session.execute(
+                db.select(TestAccountReset.id).where(
+                    TestAccountReset.customer_code == code,
+                    TestAccountReset.completed_at.is_(None),
+                )
+            ).first()
+            if not pending_reset:
                 return code
 
     @validates('customer_code')
@@ -609,18 +617,3 @@ class GoogleContactClient(db.Model):
     __table_args__ = (
         db.UniqueConstraint('google_contact_id', 'customer_code', name='uq_gc_client_link'),
     )
-
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'policy_id': self.policy_id,
-            'policy_event_id': self.policy_event_id,
-            'insurance_company_id': self.insurance_company_id,
-            'entry_type': self.entry_type,
-            'amount': float(self.amount),
-            'entry_date': self.entry_date.isoformat() if self.entry_date else None,
-            'statement_month': self.statement_month,
-            'reconciled': self.reconciled,
-            'notes': self.notes,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-        }

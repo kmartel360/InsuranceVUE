@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from pydantic import Field, field_validator
 
+from app.schemas.crm_internal import EmailEntryModel, PhoneEntryModel
 from app.validation import LenientModel, PositiveStrictInt, StrictModel
 
 ProspectStatusLiteral = Literal["new", "contacted", "quoted", "won", "lost"]
@@ -55,7 +56,6 @@ class ProspectResponse(LenientModel):
     source: str | None
     status: str
     lifecycle_status: str | None
-    prospect_stage: str | None
     is_prospect: bool
     do_not_solicit: bool
     notes: str | None
@@ -95,24 +95,23 @@ class ProspectDeleteResponse(LenientModel):
 
 
 class ProspectCreateRequest(StrictModel):
-    name: str | None = Field(default=None, max_length=256)
-    first_name: str | None = Field(default=None, max_length=128)
-    last_name: str | None = Field(default=None, max_length=128)
-    company_name: str | None = Field(default=None, max_length=256)
-    contact: str | None = Field(default=None, max_length=256)
+    name: str | None = Field(default=None, max_length=128)
+    first_name: str | None = Field(default=None, max_length=64)
+    last_name: str | None = Field(default=None, max_length=64)
+    company_name: str | None = Field(default=None, max_length=128)
+    contact: str | None = Field(default=None, max_length=128)
     customer_type: CustomerTypeLiteral = "personal"
-    phones: list[dict[str, Any]] | None = None
-    emails: list[dict[str, Any]] | None = None
-    address: str | None = Field(default=None, max_length=512)
+    phones: list[PhoneEntryModel] | None = None
+    emails: list[EmailEntryModel] | None = None
+    address: str | None = Field(default=None, max_length=256)
     city: str | None = Field(default=None, max_length=128)
     province: str | None = Field(default=None, max_length=64)
     postal_code: str | None = Field(default=None, max_length=32)
     notes: str | None = None
     active: bool = True
-    status: str | None = Field(default=None, max_length=64)
-    lifecycle_status: str | None = Field(default=None, max_length=64)
+    status: ProspectStatusLiteral | None = None
+    lifecycle_status: ProspectStatusLiteral | None = None
     source: str | None = Field(default=None, max_length=64)
-    prospect_stage: str | None = Field(default=None, max_length=64)
     do_not_solicit: bool = False
     follow_up_date: date | None = None
     estimated_annual_premium: Decimal | None = Field(default=None, ge=Decimal("0"))
@@ -128,25 +127,24 @@ class ProspectCreateRequest(StrictModel):
 
 
 class ProspectUpdateRequest(StrictModel):
-    version: PositiveStrictInt | None = None
-    name: str | None = Field(default=None, max_length=256)
-    first_name: str | None = Field(default=None, max_length=128)
-    last_name: str | None = Field(default=None, max_length=128)
-    company_name: str | None = Field(default=None, max_length=256)
-    contact: str | None = Field(default=None, max_length=256)
+    version: PositiveStrictInt
+    name: str | None = Field(default=None, max_length=128)
+    first_name: str | None = Field(default=None, max_length=64)
+    last_name: str | None = Field(default=None, max_length=64)
+    company_name: str | None = Field(default=None, max_length=128)
+    contact: str | None = Field(default=None, max_length=128)
     customer_type: CustomerTypeLiteral | None = None
-    phones: list[dict[str, Any]] | None = None
-    emails: list[dict[str, Any]] | None = None
-    address: str | None = Field(default=None, max_length=512)
+    phones: list[PhoneEntryModel] | None = None
+    emails: list[EmailEntryModel] | None = None
+    address: str | None = Field(default=None, max_length=256)
     city: str | None = Field(default=None, max_length=128)
     province: str | None = Field(default=None, max_length=64)
     postal_code: str | None = Field(default=None, max_length=32)
     notes: str | None = None
     active: bool | None = None
-    status: str | None = Field(default=None, max_length=64)
-    lifecycle_status: str | None = Field(default=None, max_length=64)
+    status: ProspectStatusLiteral | None = None
+    lifecycle_status: ProspectStatusLiteral | None = None
     source: str | None = Field(default=None, max_length=64)
-    prospect_stage: str | None = Field(default=None, max_length=64)
     do_not_solicit: bool | None = None
     follow_up_date: date | None = None
     estimated_annual_premium: Decimal | None = Field(default=None, ge=Decimal("0"))

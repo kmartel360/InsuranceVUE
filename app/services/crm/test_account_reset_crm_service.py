@@ -69,7 +69,6 @@ def mark_test_account(
     is_test_data: bool,
 ) -> dict[str, Any]:
     reset_service.require_enabled(lock=True)
-    reset_service.lock_reset_tables()
     account = _load_account(session, actor=actor, customer_code=customer_code, lock=True)
     check_version(account, version)
     if confirmation_code != customer_code:

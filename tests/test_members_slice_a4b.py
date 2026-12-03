@@ -26,7 +26,7 @@ def _assign_role(db, user: models.User, role_name: str, permissions: list[str]) 
     role = models.Role(name=role_name, description=role_name, permissions=permissions)
     db.session.add(role)
     db.session.flush()
-    user.roles.append(role)
+    user.roles = [role]
     db.session.commit()
 
 

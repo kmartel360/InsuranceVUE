@@ -81,6 +81,11 @@ const can = (key: string) => {
   if (ownerId != null && authStore.user?.id === ownerId) return true;
   return typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
 };
+const isAdmin = computed(
+  () =>
+    authStore.isAdmin ||
+    (authStore.user?.roles ?? []).some((role) => role.name.toLowerCase() === "admin"),
+);
 const canWriteClient = computed(() => can("clients.write"));
 const canWritePolicies = computed(() => can("policies.write"));
 
@@ -295,7 +300,9 @@ function focusPendingAttention() {
 // ── Live Open Activities (KPI + Right Rail Follow-Ups) ───────────────────────
 
 const openActivities = ref<ClientActivity[]>([]);
+const openActivitiesTotal = ref(0);
 const openActivitiesLoading = ref(false);
+let openActivitiesSeq = 0;
 const showActivityDialog = ref(false);
 const showCloseActivityDialog = ref(false);
 const activityToClose = ref<{ id: number; title: string; client_name?: string | null } | null>(
@@ -310,11 +317,12 @@ const railFollowUps = computed(() => openActivities.value.slice(0, 3));
 const showAttentionBanner = computed(
   () =>
     !props.rewriteLoading &&
-    (attentionItems.value.count > 0 || openActivities.value.length > 0),
+    (attentionItems.value.count > 0 || openActivitiesTotal.value > 0),
 );
 
 async function loadOpenActivities() {
   if (!props.customerCode) return;
+  const seq = ++openActivitiesSeq;
   openActivitiesLoading.value = true;
   try {
     const res = await activitiesApi.list({
@@ -324,11 +332,15 @@ async function loadOpenActivities() {
       order: "desc",
       limit: 25,
     });
+    if (seq !== openActivitiesSeq) return;
     openActivities.value = res.data ?? [];
+    openActivitiesTotal.value = res.total ?? openActivities.value.length;
   } catch {
+    if (seq !== openActivitiesSeq) return;
     openActivities.value = [];
+    openActivitiesTotal.value = 0;
   } finally {
-    openActivitiesLoading.value = false;
+    if (seq === openActivitiesSeq) openActivitiesLoading.value = false;
   }
 }
 
@@ -569,7 +581,7 @@ defineExpose({
                 Prospect
               </span>
               <button
-                v-if="canWriteClient"
+                v-if="isAdmin"
                 type="button"
                 class="cursor-pointer rounded-[2px] border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-surface-600 transition-colors hover:border-surface-300 hover:bg-surface-100 hover:text-surface-900"
                 v-tooltip.top="'Change customer code'"
@@ -734,14 +746,14 @@ defineExpose({
           </span>
           <span
             class="h-1.5 w-1.5 shrink-0 rounded-none"
-            :class="openActivities.length ? 'bg-amber-500' : 'bg-emerald-600'"
+            :class="openActivitiesTotal ? 'bg-amber-500' : 'bg-emerald-600'"
           />
         </div>
         <div class="mt-1 text-xl font-bold tabular-nums text-surface-900">
-          {{ openActivitiesLoading ? "—" : `${openActivities.length} open` }}
+          {{ openActivitiesLoading ? "—" : `${openActivitiesTotal} open` }}
         </div>
         <div class="mt-0.5 text-xs text-surface-500 truncate">
-          <template v-if="openActivities.length">
+          <template v-if="openActivitiesTotal">
             {{
               priorityOpenCount
                 ? `${priorityOpenCount} high/urgent priority`
@@ -827,10 +839,10 @@ defineExpose({
             <Tab value="activities">
               <i class="pi pi-list-check mr-1.5 text-xs" />Activities
               <span
-                v-if="openActivities.length"
+                v-if="openActivitiesTotal"
                 class="ml-1.5 rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300"
               >
-                {{ openActivities.length }}
+                {{ openActivitiesTotal }}
               </span>
             </Tab>
             <Tab value="documents">

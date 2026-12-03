@@ -2097,23 +2097,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dashboard/card-stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Dashboard Card Stats */
-        get: operations["dashboard_card_stats_api_dashboard_card_stats_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/debts": {
         parameters: {
             query?: never;
@@ -5266,8 +5249,6 @@ export interface components {
             city?: string | null;
             /** Contact */
             contact?: string | null;
-            /** Converted From Prospect Id */
-            converted_from_prospect_id?: number | null;
             /** Created At */
             created_at?: string | null;
             /** Customer Code */
@@ -5314,8 +5295,6 @@ export interface components {
             primary_email?: string | null;
             /** Primary Phone */
             primary_phone?: string | null;
-            /** Prospect Stage */
-            prospect_stage?: string | null;
             /** Province */
             province?: string | null;
             /** Quotes */
@@ -7777,21 +7756,6 @@ export interface components {
             /** Permissions */
             permissions?: string[];
         };
-        /** DashboardCardStatsResponse */
-        DashboardCardStatsResponse: {
-            /** Activeclients */
-            activeClients: number;
-            /** Activepolicies */
-            activePolicies: number;
-            /** Openactivities */
-            openActivities: number;
-            /** Overduefollowups */
-            overdueFollowups: number;
-            /** Totalclients */
-            totalClients: number;
-            /** Totalpolicies */
-            totalPolicies: number;
-        };
         /** DeactivateUserResponse */
         DeactivateUserResponse: {
             /** Message */
@@ -8418,6 +8382,18 @@ export interface components {
         EmailEntry: {
             /** Email */
             email: string;
+            /** Type */
+            type: string;
+        };
+        /** EmailEntryModel */
+        EmailEntryModel: {
+            /** Email */
+            email: string;
+            /**
+             * Is Primary
+             * @default false
+             */
+            is_primary: boolean;
             /** Type */
             type: string;
         };
@@ -10171,6 +10147,18 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** PhoneEntryModel */
+        PhoneEntryModel: {
+            /**
+             * Is Primary
+             * @default false
+             */
+            is_primary: boolean;
+            /** Number */
+            number: string;
+            /** Type */
+            type: string;
+        };
         /** PolicyRewriteAdjustmentRequest */
         PolicyRewriteAdjustmentRequest: {
             financials: components["schemas"]["PolicyRewriteFinancialInput"] | null;
@@ -10532,9 +10520,7 @@ export interface components {
              */
             do_not_solicit: boolean;
             /** Emails */
-            emails?: {
-                [key: string]: unknown;
-            }[] | null;
+            emails?: components["schemas"]["EmailEntryModel"][] | null;
             /** Estimated Annual Premium */
             estimated_annual_premium?: number | string | null;
             /** First Name */
@@ -10544,25 +10530,21 @@ export interface components {
             /** Last Name */
             last_name?: string | null;
             /** Lifecycle Status */
-            lifecycle_status?: string | null;
+            lifecycle_status?: ("new" | "contacted" | "quoted" | "won" | "lost") | null;
             /** Name */
             name?: string | null;
             /** Notes */
             notes?: string | null;
             /** Phones */
-            phones?: {
-                [key: string]: unknown;
-            }[] | null;
+            phones?: components["schemas"]["PhoneEntryModel"][] | null;
             /** Postal Code */
             postal_code?: string | null;
-            /** Prospect Stage */
-            prospect_stage?: string | null;
             /** Province */
             province?: string | null;
             /** Source */
             source?: string | null;
             /** Status */
-            status?: string | null;
+            status?: ("new" | "contacted" | "quoted" | "won" | "lost") | null;
             /** Writing User Id */
             writing_user_id?: number | null;
         };
@@ -10702,8 +10684,6 @@ export interface components {
             }[];
             /** Postal Code */
             postal_code: string | null;
-            /** Prospect Stage */
-            prospect_stage: string | null;
             /** Province */
             province: string | null;
             /** Quotes */
@@ -10740,9 +10720,7 @@ export interface components {
             /** Do Not Solicit */
             do_not_solicit?: boolean | null;
             /** Emails */
-            emails?: {
-                [key: string]: unknown;
-            }[] | null;
+            emails?: components["schemas"]["EmailEntryModel"][] | null;
             /** Estimated Annual Premium */
             estimated_annual_premium?: number | string | null;
             /** First Name */
@@ -10752,27 +10730,23 @@ export interface components {
             /** Last Name */
             last_name?: string | null;
             /** Lifecycle Status */
-            lifecycle_status?: string | null;
+            lifecycle_status?: ("new" | "contacted" | "quoted" | "won" | "lost") | null;
             /** Name */
             name?: string | null;
             /** Notes */
             notes?: string | null;
             /** Phones */
-            phones?: {
-                [key: string]: unknown;
-            }[] | null;
+            phones?: components["schemas"]["PhoneEntryModel"][] | null;
             /** Postal Code */
             postal_code?: string | null;
-            /** Prospect Stage */
-            prospect_stage?: string | null;
             /** Province */
             province?: string | null;
             /** Source */
             source?: string | null;
             /** Status */
-            status?: string | null;
+            status?: ("new" | "contacted" | "quoted" | "won" | "lost") | null;
             /** Version */
-            version?: number | null;
+            version: number;
             /** Writing User Id */
             writing_user_id?: number | null;
         };
@@ -19224,26 +19198,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    dashboard_card_stats_api_dashboard_card_stats_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DashboardCardStatsResponse"];
                 };
             };
         };

@@ -125,13 +125,16 @@ def _validate_client_and_links(
     assigned_to_user_id: int | None,
     related_policy_id: int | None,
     related_document_id: int | None,
-) -> tuple[str | None, int | None]:
+) -> tuple[str | None, int | None, int | None]:
+    from app.services.auth.rbac import user_is_admin
+
     clean_code = (
         client_customer_code.strip()
         if isinstance(client_customer_code, str) and client_customer_code.strip()
         else None
     )
     resolved_policy_id = related_policy_id
+    resolved_document_id = related_document_id
     if clean_code is not None:
         acct = session.get(models.Account, clean_code)
         if acct is None or not account_in_scope(user, acct):
@@ -139,14 +142,45 @@ def _validate_client_and_links(
     else:
         resolved_policy_id = None
 
-    if assigned_to_user_id is not None and session.get(models.User, assigned_to_user_id) is None:
-        raise CrmServiceError(f"Assigned user {assigned_to_user_id} not found.", status_code=404)
-    if resolved_policy_id is not None and session.get(models.PolicyRewriteQuote, resolved_policy_id) is None:
-        raise CrmServiceError(f"Related policy {resolved_policy_id} not found.", status_code=404)
-    if related_document_id is not None and session.get(models.Document, related_document_id) is None:
-        raise CrmServiceError(f"Related document {related_document_id} not found.", status_code=404)
+    if assigned_to_user_id is not None:
+        assignee = session.get(models.User, assigned_to_user_id)
+        if assignee is None or not assignee.active:
+            raise CrmServiceError(f"Assigned user {assigned_to_user_id} not found.", status_code=404)
+        if not user_is_admin(user) and assignee.id != user.id:
+            if not user.brokerage_id or assignee.brokerage_id != user.brokerage_id:
+                raise CrmServiceError(
+                    f"Assigned user {assigned_to_user_id} not found.",
+                    status_code=404,
+                )
 
-    return clean_code, resolved_policy_id
+    if resolved_policy_id is not None:
+        policy = session.get(models.PolicyRewriteQuote, resolved_policy_id)
+        if policy is None or policy.client_customer_code != clean_code:
+            raise CrmServiceError(f"Related policy {resolved_policy_id} not found.", status_code=404)
+
+    if resolved_document_id is not None:
+        doc = session.get(models.Document, resolved_document_id)
+        if doc is None:
+            raise CrmServiceError(
+                f"Related document {resolved_document_id} not found.",
+                status_code=404,
+            )
+        if clean_code is not None:
+            if doc.client_customer_code != clean_code:
+                raise CrmServiceError(
+                    f"Related document {resolved_document_id} not found.",
+                    status_code=404,
+                )
+        else:
+            if doc.client_customer_code is not None or (
+                not user_is_admin(user) and doc.user_id != user.id
+            ):
+                raise CrmServiceError(
+                    f"Related document {resolved_document_id} not found.",
+                    status_code=404,
+                )
+
+    return clean_code, resolved_policy_id, resolved_document_id
 
 
 def list_activities(
@@ -240,11 +274,13 @@ def create_activity(
     reminder_sent: bool = False,
     sync_to_google: bool | None = None,
 ) -> dict[str, Any]:
+    from app.services.auth.rbac import user_is_admin
+
     clean_title = title.strip()
     if not clean_title:
         raise CrmServiceError("Title is required.", status_code=422)
 
-    clean_code, resolved_policy_id = _validate_client_and_links(
+    clean_code, resolved_policy_id, resolved_document_id = _validate_client_and_links(
         session,
         user=actor,
         client_customer_code=client_customer_code,
@@ -253,12 +289,13 @@ def create_activity(
         related_document_id=related_document_id,
     )
 
+    effective_source = source if user_is_admin(actor) else "manual"
     closed_at = _now_utc_naive() if status == "closed" else None
     closed_by = actor.id if status == "closed" else None
 
     row = _ActivityModel(
         activity_type=activity_type,
-        source=source,
+        source=effective_source,
         title=clean_title,
         description=description,
         notes=notes,
@@ -266,7 +303,7 @@ def create_activity(
         priority=priority,
         client_customer_code=clean_code,
         related_policy_id=resolved_policy_id,
-        related_document_id=related_document_id,
+        related_document_id=resolved_document_id,
         created_by_user_id=actor.id,
         assigned_to_user_id=assigned_to_user_id,
         closed_at=closed_at,
@@ -328,15 +365,35 @@ def update_activity(
     if row is None or not activity_in_scope(actor, row):
         raise CrmServiceError("Activity not found.", status_code=404)
 
+    from app.services.auth.rbac import user_is_admin
+
     before_status = row.status
     before_title = row.title
+    is_admin = user_is_admin(actor)
+
+    if row.source == "system" and not is_admin:
+        _protected_fields = (
+            "title",
+            "activity_type",
+            "source",
+            "description",
+            "client_customer_code",
+            "related_policy_id",
+            "related_document_id",
+        )
+        for pfield in _protected_fields:
+            if pfield in updates and updates[pfield] != getattr(row, pfield):
+                raise CrmServiceError(
+                    "System-generated activity details cannot be modified by non-administrators.",
+                    status_code=403,
+                )
 
     next_code = updates.get("client_customer_code", row.client_customer_code)
     next_assigned = updates.get("assigned_to_user_id", row.assigned_to_user_id)
     next_policy = updates.get("related_policy_id", row.related_policy_id)
     next_doc = updates.get("related_document_id", row.related_document_id)
 
-    clean_code, resolved_policy_id = _validate_client_and_links(
+    clean_code, resolved_policy_id, resolved_document_id = _validate_client_and_links(
         session,
         user=actor,
         client_customer_code=next_code,
@@ -352,7 +409,7 @@ def update_activity(
         row.title = clean_title
     if "activity_type" in updates and updates["activity_type"] is not None:
         row.activity_type = updates["activity_type"]
-    if "source" in updates and updates["source"] is not None:
+    if "source" in updates and updates["source"] is not None and is_admin:
         row.source = updates["source"]
     if "description" in updates:
         row.description = updates["description"]
@@ -366,8 +423,8 @@ def update_activity(
         row.reminder_sent = bool(updates["reminder_sent"])
     if "assigned_to_user_id" in updates:
         row.assigned_to_user_id = next_assigned
-    if "related_document_id" in updates:
-        row.related_document_id = next_doc
+    if "related_document_id" in updates or clean_code is None:
+        row.related_document_id = resolved_document_id
 
     row.client_customer_code = clean_code
     row.related_policy_id = resolved_policy_id
@@ -415,9 +472,16 @@ def update_activity(
 
 
 def delete_activity(session: Session, *, actor: models.User, activity_id: int) -> None:
+    from app.services.auth.rbac import user_is_admin
+
     row = session.get(models.ClientActivity, activity_id)
     if row is None or not activity_in_scope(actor, row):
         raise CrmServiceError("Activity not found.", status_code=404)
+    if row.source == "system" and not user_is_admin(actor):
+        raise CrmServiceError(
+            "System-generated activities can only be deleted by an administrator.",
+            status_code=403,
+        )
 
     snapshot = {"id": row.id, "title": row.title, "client_customer_code": row.client_customer_code}
     calendar_service.delete_activity_google_event(actor, row)

@@ -335,17 +335,6 @@
             ],
             "title": "Contact"
           },
-          "converted_from_prospect_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Converted From Prospect Id"
-          },
           "created_at": {
             "anyOf": [
               {
@@ -563,17 +552,6 @@
               }
             ],
             "title": "Primary Phone"
-          },
-          "prospect_stage": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Prospect Stage"
           },
           "province": {
             "anyOf": [
@@ -9275,44 +9253,6 @@
         "title": "CreateRoleRequest",
         "type": "object"
       },
-      "DashboardCardStatsResponse": {
-        "properties": {
-          "activeClients": {
-            "title": "Activeclients",
-            "type": "integer"
-          },
-          "activePolicies": {
-            "title": "Activepolicies",
-            "type": "integer"
-          },
-          "openActivities": {
-            "title": "Openactivities",
-            "type": "integer"
-          },
-          "overdueFollowups": {
-            "title": "Overduefollowups",
-            "type": "integer"
-          },
-          "totalClients": {
-            "title": "Totalclients",
-            "type": "integer"
-          },
-          "totalPolicies": {
-            "title": "Totalpolicies",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "totalClients",
-          "activeClients",
-          "totalPolicies",
-          "activePolicies",
-          "openActivities",
-          "overdueFollowups"
-        ],
-        "title": "DashboardCardStatsResponse",
-        "type": "object"
-      },
       "DeactivateUserResponse": {
         "properties": {
           "message": {
@@ -11331,6 +11271,34 @@
           "email"
         ],
         "title": "EmailEntry",
+        "type": "object"
+      },
+      "EmailEntryModel": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "minLength": 1,
+            "title": "Email",
+            "type": "string"
+          },
+          "is_primary": {
+            "default": false,
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "type": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "email"
+        ],
+        "title": "EmailEntryModel",
         "type": "object"
       },
       "EmailExportEmlRequest": {
@@ -15274,6 +15242,7 @@
           "company_name": {
             "anyOf": [
               {
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -15297,6 +15266,7 @@
           "first_name": {
             "anyOf": [
               {
+                "maxLength": 64,
                 "type": "string"
               },
               {
@@ -15308,6 +15278,7 @@
           "last_name": {
             "anyOf": [
               {
+                "maxLength": 64,
                 "type": "string"
               },
               {
@@ -16860,6 +16831,34 @@
         "title": "PhoneEntry",
         "type": "object"
       },
+      "PhoneEntryModel": {
+        "additionalProperties": false,
+        "properties": {
+          "is_primary": {
+            "default": false,
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "number": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Number",
+            "type": "string"
+          },
+          "type": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "number"
+        ],
+        "title": "PhoneEntryModel",
+        "type": "object"
+      },
       "PolicyRewriteAdjustmentRequest": {
         "additionalProperties": false,
         "properties": {
@@ -18030,7 +18029,7 @@
           "address": {
             "anyOf": [
               {
-                "maxLength": 512,
+                "maxLength": 256,
                 "type": "string"
               },
               {
@@ -18090,7 +18089,7 @@
           "company_name": {
             "anyOf": [
               {
-                "maxLength": 256,
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -18102,7 +18101,7 @@
           "contact": {
             "anyOf": [
               {
-                "maxLength": 256,
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -18129,8 +18128,7 @@
             "anyOf": [
               {
                 "items": {
-                  "additionalProperties": true,
-                  "type": "object"
+                  "$ref": "#/components/schemas/EmailEntryModel"
                 },
                 "type": "array"
               },
@@ -18158,7 +18156,7 @@
           "first_name": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 64,
                 "type": "string"
               },
               {
@@ -18182,7 +18180,7 @@
           "last_name": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 64,
                 "type": "string"
               },
               {
@@ -18194,7 +18192,13 @@
           "lifecycle_status": {
             "anyOf": [
               {
-                "maxLength": 64,
+                "enum": [
+                  "new",
+                  "contacted",
+                  "quoted",
+                  "won",
+                  "lost"
+                ],
                 "type": "string"
               },
               {
@@ -18206,7 +18210,7 @@
           "name": {
             "anyOf": [
               {
-                "maxLength": 256,
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -18230,8 +18234,7 @@
             "anyOf": [
               {
                 "items": {
-                  "additionalProperties": true,
-                  "type": "object"
+                  "$ref": "#/components/schemas/PhoneEntryModel"
                 },
                 "type": "array"
               },
@@ -18252,18 +18255,6 @@
               }
             ],
             "title": "Postal Code"
-          },
-          "prospect_stage": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Prospect Stage"
           },
           "province": {
             "anyOf": [
@@ -18292,7 +18283,13 @@
           "status": {
             "anyOf": [
               {
-                "maxLength": 64,
+                "enum": [
+                  "new",
+                  "contacted",
+                  "quoted",
+                  "won",
+                  "lost"
+                ],
                 "type": "string"
               },
               {
@@ -18746,17 +18743,6 @@
             ],
             "title": "Postal Code"
           },
-          "prospect_stage": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Prospect Stage"
-          },
           "province": {
             "anyOf": [
               {
@@ -18824,7 +18810,6 @@
           "source",
           "status",
           "lifecycle_status",
-          "prospect_stage",
           "is_prospect",
           "do_not_solicit",
           "notes",
@@ -18859,7 +18844,7 @@
           "address": {
             "anyOf": [
               {
-                "maxLength": 512,
+                "maxLength": 256,
                 "type": "string"
               },
               {
@@ -18919,7 +18904,7 @@
           "company_name": {
             "anyOf": [
               {
-                "maxLength": 256,
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -18931,7 +18916,7 @@
           "contact": {
             "anyOf": [
               {
-                "maxLength": 256,
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -18970,8 +18955,7 @@
             "anyOf": [
               {
                 "items": {
-                  "additionalProperties": true,
-                  "type": "object"
+                  "$ref": "#/components/schemas/EmailEntryModel"
                 },
                 "type": "array"
               },
@@ -18999,7 +18983,7 @@
           "first_name": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 64,
                 "type": "string"
               },
               {
@@ -19023,7 +19007,7 @@
           "last_name": {
             "anyOf": [
               {
-                "maxLength": 128,
+                "maxLength": 64,
                 "type": "string"
               },
               {
@@ -19035,7 +19019,13 @@
           "lifecycle_status": {
             "anyOf": [
               {
-                "maxLength": 64,
+                "enum": [
+                  "new",
+                  "contacted",
+                  "quoted",
+                  "won",
+                  "lost"
+                ],
                 "type": "string"
               },
               {
@@ -19047,7 +19037,7 @@
           "name": {
             "anyOf": [
               {
-                "maxLength": 256,
+                "maxLength": 128,
                 "type": "string"
               },
               {
@@ -19071,8 +19061,7 @@
             "anyOf": [
               {
                 "items": {
-                  "additionalProperties": true,
-                  "type": "object"
+                  "$ref": "#/components/schemas/PhoneEntryModel"
                 },
                 "type": "array"
               },
@@ -19093,18 +19082,6 @@
               }
             ],
             "title": "Postal Code"
-          },
-          "prospect_stage": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Prospect Stage"
           },
           "province": {
             "anyOf": [
@@ -19133,7 +19110,13 @@
           "status": {
             "anyOf": [
               {
-                "maxLength": 64,
+                "enum": [
+                  "new",
+                  "contacted",
+                  "quoted",
+                  "won",
+                  "lost"
+                ],
                 "type": "string"
               },
               {
@@ -19143,16 +19126,9 @@
             "title": "Status"
           },
           "version": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Version"
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
           },
           "writing_user_id": {
             "anyOf": [
@@ -19167,6 +19143,9 @@
             "title": "Writing User Id"
           }
         },
+        "required": [
+          "version"
+        ],
         "title": "ProspectUpdateRequest",
         "type": "object"
       },
@@ -38302,27 +38281,6 @@
         "summary": "Get Source Context Route",
         "tags": [
           "coverage-builder-rewrite"
-        ]
-      }
-    },
-    "/api/dashboard/card-stats": {
-      "get": {
-        "operationId": "dashboard_card_stats_api_dashboard_card_stats_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DashboardCardStatsResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Dashboard Card Stats",
-        "tags": [
-          "CRM Core"
         ]
       }
     },

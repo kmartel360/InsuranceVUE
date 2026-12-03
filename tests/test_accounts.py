@@ -100,10 +100,22 @@ def test_merge_accounts_moves_member_links(asgi_client, auth_headers, db):
     link = models.AccountMemberLink.query.filter_by(member_id=member.id).first()
     link_id = link.id
 
+    preview = asgi_client.post(
+        f"/api/accounts/{target_code}/merge/{source_code}",
+        headers=auth_headers,
+        json={"dry_run": True},
+    )
+    assert preview.status_code == 200
+    preview_token = preview.json()["preview"]["preview_token"]
+
     resp = asgi_client.post(
         f"/api/accounts/{target_code}/merge/{source_code}",
         headers=auth_headers,
-        json={"target_version": target.version, "source_version": source.version},
+        json={
+            "target_version": target.version,
+            "source_version": source.version,
+            "preview_token": preview_token,
+        },
     )
     assert resp.status_code == 200
 

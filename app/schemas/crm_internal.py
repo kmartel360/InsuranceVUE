@@ -284,7 +284,6 @@ def dump_member(member: Any) -> dict[str, Any]:
 
 
 class AccountUpdateModel(LenientModel):
-    customer_code: StrictStr = Field(default="000000", min_length=6, max_length=6)
     customer_type: Literal["personal", "commercial"] | None = None
     name: StrictStr = Field(default="placeholder", min_length=1, max_length=128)
     contact: StrictStr | None = Field(default=None, max_length=128)
@@ -297,11 +296,8 @@ class AccountUpdateModel(LenientModel):
     postal_code: StrictStr | None = Field(default=None, max_length=32)
     notes: StrictStr | None = None
     active: bool | None = None
-    is_prospect: bool = False
     lifecycle_status: StrictStr | None = Field(default=None, max_length=32)
     source: StrictStr | None = Field(default=None, max_length=64)
-    prospect_stage: StrictStr | None = Field(default=None, max_length=64)
-    converted_from_prospect_id: NonBoolInt | None = None
     do_not_solicit: bool = False
     follow_up_date: StrictIsoDate | None = None
     estimated_annual_premium: NonNegativeFiniteDecimal | None = None
@@ -311,7 +307,7 @@ class AccountUpdateModel(LenientModel):
 
 
 class AccountCreateModel(LenientModel):
-    customer_code: StrictStr = Field(min_length=6, max_length=6)
+    customer_code: StrictStr = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
     customer_type: Literal["personal", "commercial"] | None = None
     name: StrictStr = Field(min_length=1, max_length=128)
     contact: StrictStr | None = Field(default=None, max_length=128)
@@ -327,8 +323,6 @@ class AccountCreateModel(LenientModel):
     is_prospect: bool = False
     lifecycle_status: StrictStr | None = Field(default=None, max_length=32)
     source: StrictStr | None = Field(default=None, max_length=64)
-    prospect_stage: StrictStr | None = Field(default=None, max_length=64)
-    converted_from_prospect_id: NonBoolInt | None = None
     do_not_solicit: bool = False
     follow_up_date: StrictIsoDate | None = None
     estimated_annual_premium: NonNegativeFiniteDecimal | None = None
@@ -398,8 +392,6 @@ _ACCOUNT_DEFAULT_FIELDS: tuple[str, ...] = (
     "is_prospect",
     "lifecycle_status",
     "source",
-    "prospect_stage",
-    "converted_from_prospect_id",
     "do_not_solicit",
     "follow_up_date",
     "estimated_annual_premium",
@@ -445,8 +437,6 @@ def dump_account(
             "is_prospect",
             "lifecycle_status",
             "source",
-            "prospect_stage",
-            "converted_from_prospect_id",
             "do_not_solicit",
             "brokerage_id",
             "branch_id",
@@ -671,23 +661,6 @@ def _validate_intake_references(
         )
 
 
-class ProspectAutoQuoteIntakeModel(StrictModel):
-    existing_customer_code: StrictStr | None = Field(default=None, pattern=_CUSTOMER_CODE_RE)
-    account_name: StrictStr | None = Field(default=None, max_length=128)
-    members: list[ProspectAutoQuoteMemberCommandModel] = Field(min_length=1, max_length=50)
-    named_insured_key: StrictStr = Field(pattern=_KEY_RE)
-    driver_member_keys: list[Annotated[StrictStr, Field(pattern=_KEY_RE)]] = Field(
-        default_factory=list, max_length=50
-    )
-    extracted: dict[str, Any]
-    start_date: StrictIsoDate | None = None
-    expiry_date: StrictIsoDate | None = None
-    premium: NonNegativeFiniteDecimal | None = None
-    insurer_name: StrictStr | None = Field(default=None, max_length=255)
-    insurance_company_id: PositiveStrictInt | None = None
-    line_of_business_id: PositiveStrictInt | None = None
-
-
 class RewriteProspectQuoteIntakeModel(StrictModel):
     existing_customer_code: StrictStr | None = Field(default=None, pattern=_CUSTOMER_CODE_RE)
     account_name: StrictStr | None = Field(default=None, max_length=128)
@@ -698,35 +671,6 @@ class RewriteProspectQuoteIntakeModel(StrictModel):
     )
     coverage_type: Literal["auto", "home"]
     quote: dict[str, Any]
-
-
-def validate_prospect_auto_quote_intake(payload: Any) -> dict[str, Any]:
-    """Validate a prospect auto-quote intake command."""
-    model = validate_payload(ProspectAutoQuoteIntakeModel, payload)
-    _validate_member_commands(model.members)
-    _validate_intake_references(
-        members=model.members,
-        named_insured_key=model.named_insured_key,
-        driver_member_keys=model.driver_member_keys,
-        existing_customer_code=model.existing_customer_code,
-        account_name=model.account_name,
-        start_date=model.start_date,
-        expiry_date=model.expiry_date,
-    )
-    return {
-        "existing_customer_code": model.existing_customer_code,
-        "account_name": model.account_name,
-        "members": [member.to_command_dict() for member in model.members],
-        "named_insured_key": model.named_insured_key,
-        "driver_member_keys": list(model.driver_member_keys),
-        "extracted": dict(model.extracted),
-        "start_date": model.start_date,
-        "expiry_date": model.expiry_date,
-        "premium": model.premium,
-        "insurer_name": model.insurer_name,
-        "insurance_company_id": model.insurance_company_id,
-        "line_of_business_id": model.line_of_business_id,
-    }
 
 
 def validate_rewrite_prospect_quote_intake(payload: Any) -> dict[str, Any]:

@@ -162,6 +162,7 @@ export const useAuthStore = defineStore("auth", {
       clearRecentClients();
       localStorage.removeItem("operator");
       localStorage.removeItem("csrf_token");
+      localStorage.removeItem("gcal_state");
     },
   },
 });

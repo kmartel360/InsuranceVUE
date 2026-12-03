@@ -1,7 +1,6 @@
 import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
-import type { AddressEntry, EmailEntry, PhoneEntry, Policy } from "@/services/accountsApi";
-import type { AppliedQuoteResult } from "@/modules/policy-rewrite/services/autoEditor";
+import type { AddressEntry, EmailEntry, PhoneEntry } from "@/services/accountsApi";
 import type { PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
 
 type ApiSchemas = components["schemas"];
@@ -77,7 +76,6 @@ export interface Prospect {
   source: ProspectSource | null;
   status: ProspectStatus;
   lifecycle_status: string | null;
-  prospect_stage: string | null;
   is_prospect: boolean;
   /** Derived from this prospect's open quotes' LOBs — not independently editable. */
   lines_of_business_interest: string[];
@@ -89,28 +87,6 @@ export interface Prospect {
   updated_at: string;
   /** Open rewrite drafts for this prospect (excludes issued and withdrawn terms). */
   quotes: ProspectQuote[];
-}
-
-export interface ProspectInput {
-  customer_type?: CustomerType;
-  status?: ProspectStatus;
-  source?: ProspectSource | null;
-  first_name?: string | null;
-  last_name?: string | null;
-  company_name?: string | null;
-  phones?: Array<{ type: string; number: string }>;
-  emails?: Array<{ type: string; email: string }>;
-  address?: string | null;
-  city?: string | null;
-  province?: string | null;
-  postal_code?: string | null;
-  estimated_annual_premium?: number | null;
-  do_not_solicit?: boolean;
-  notes?: string | null;
-  follow_up_date?: string | null;
-  brokerage_id?: number | null;
-  branch_id?: number | null;
-  assigned_user_id?: number | null;
 }
 
 export interface ProspectAutoQuoteMemberCommand {
@@ -127,30 +103,6 @@ export interface ProspectAutoQuoteMemberCommand {
   member_version?: number;
 }
 
-export interface ProspectAutoQuoteIntakePayload {
-  existing_customer_code?: string | null;
-  account_name?: string | null;
-  members: ProspectAutoQuoteMemberCommand[];
-  named_insured_key: string;
-  driver_member_keys: string[];
-  extracted: AppliedQuoteResult;
-  start_date?: string | null;
-  expiry_date?: string | null;
-  premium?: number | null;
-  insurer_name?: string | null;
-  insurance_company_id?: number | null;
-  line_of_business_id?: number | null;
-}
-
-export interface ProspectAutoQuoteIntakeResult {
-  customer_code: string;
-  account_name: string;
-  policy: Policy;
-  auto_policy_id: number;
-  quote_type: "auto";
-  premium: number | null;
-}
-
 export interface ProspectsListResponse {
   success: boolean;
   data: Prospect[];
@@ -165,15 +117,6 @@ export interface ProspectsListResponse {
 // ─── API ──────────────────────────────────────────────────────────────────────
 
 export const prospectsApi = {
-  importAutoQuote(payload: ProspectAutoQuoteIntakePayload): Promise<ProspectAutoQuoteIntakeResult> {
-    return api
-      .post<{ success: boolean; data: ProspectAutoQuoteIntakeResult }>(
-        "/prospects/import-auto-quote",
-        payload,
-      )
-      .then((r) => r.data.data);
-  },
-
   list(
     params: {
       status?: ProspectStatus;
@@ -192,18 +135,6 @@ export const prospectsApi = {
   get(id: string): Promise<Prospect> {
     return api
       .get<{ success: boolean; data: Prospect }>(`/prospects/${id}`)
-      .then((r) => r.data.data);
-  },
-
-  create(data: ProspectInput): Promise<Prospect> {
-    return api
-      .post<{ success: boolean; data: Prospect }>("/prospects", data)
-      .then((r) => r.data.data);
-  },
-
-  update(id: string, data: ProspectInput): Promise<Prospect> {
-    return api
-      .put<{ success: boolean; data: Prospect }>(`/prospects/${id}`, data)
       .then((r) => r.data.data);
   },
 

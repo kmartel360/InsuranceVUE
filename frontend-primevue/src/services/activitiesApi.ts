@@ -74,6 +74,7 @@ export interface CreateActivityPayload {
 }
 
 export interface UpdateActivityPayload {
+  activity_type?: ActivityType;
   title?: string;
   client_customer_code?: string | null;
   description?: string | null;

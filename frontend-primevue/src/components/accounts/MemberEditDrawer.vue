@@ -96,6 +96,7 @@ import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import Button from "primevue/button";
 import { membersApi, type AccountMember, type MemberRelationshipType } from "@/services/membersApi";
+import { formatLocalDate, parseLocalDate } from "@/utils/datetime";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -171,7 +172,7 @@ function populateForNew() {
   if (props.createSeed) {
     form.value.first_name = props.createSeed.first_name;
     form.value.last_name = props.createSeed.last_name;
-    form.value.dob = props.createSeed.dob ? new Date(props.createSeed.dob) : null;
+    form.value.dob = parseLocalDate(props.createSeed.dob);
   }
 }
 
@@ -195,8 +196,8 @@ async function save() {
       company_name: isEntity.value ? form.value.company_name.trim() || null : null,
       first_name: isEntity.value ? null : form.value.first_name.trim() || null,
       last_name: isEntity.value ? null : form.value.last_name.trim() || null,
-      dob: form.value.dob ? form.value.dob.toISOString().slice(0, 10) : null,
-      is_primary: form.value.is_primary,
+      dob: isEntity.value ? null : formatLocalDate(form.value.dob),
+      is_primary: isEntity.value ? false : form.value.is_primary,
       account_version: props.accountVersion,
     };
     const result = await membersApi.linkToAccount(props.customerCode, payload);
