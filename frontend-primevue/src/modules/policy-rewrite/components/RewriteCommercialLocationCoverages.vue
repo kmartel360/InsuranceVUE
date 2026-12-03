@@ -70,7 +70,7 @@ const groups: Array<{ key: string; title: string; coInsuranceLabel?: string; row
       }),
       row("sewer_backup", "Sewer Back-Up", { amounts: false }),
       row("flood", "Flood", { amounts: false }),
-      row("earthquake", "Earth Quake", { amounts: false }),
+      row("earthquake", "Earthquake", { amounts: false }),
       { kind: "spacer" },
       row("blanket_coverage", "Blanket Coverage Required"),
       row("stated_amount", "Stated Amount/Waiver of Co-Insurance"),
@@ -113,11 +113,26 @@ const groups: Array<{ key: string; title: string; coInsuranceLabel?: string; row
   },
 ];
 
+const checkboxRowKeys = new Set(
+  groups.flatMap((group) =>
+    group.rows
+      .filter((item): item is Extract<typeof item, { kind: "coverage" }> => item.kind === "coverage" && item.checkbox)
+      .map((item) => item.key),
+  ),
+);
+
 function updateCoverage(
   key: RewriteCommercialLocationCoverageKey,
   changes: Partial<RewriteCommercialLocationCoverage>,
 ) {
   if (props.readonly) return;
+  if (
+    changes.included === undefined &&
+    checkboxRowKeys.has(key) &&
+    !props.modelValue.coverages[key]?.included
+  ) {
+    return;
+  }
   emit("update:modelValue", {
     ...props.modelValue,
     coverages: {

@@ -35,7 +35,7 @@ export interface RewriteRenewalTerm {
   expiry_date: string;
   line_of_business: string | null;
   coverage_type: string | null;
-  contract_type?: "auto" | "home" | "template" | "form" | "commercial" | "garage_auto" | null;
+  contract_type?: "auto" | "home" | "form" | "commercial" | "garage_auto" | null;
   insurance_company: string | null;
   premium: number | null;
   commission_rate: number | null;

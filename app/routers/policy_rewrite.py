@@ -426,14 +426,15 @@ def get_quote_coverage_form_route(
             "This policy does not use a Coverage Builder Rewrite form.", 409
         )
 
-    contract_data = quote.contract_data
-    if quote.status == "issued":
-        from app.services.policy import rewrite_change_service as changes
-
-        current = changes.issued_snapshot(quote, changes.active_tip(quote))
-        contract_data = current["contract_data"]
-
     try:
+        contract_data = quote.contract_data
+        if quote.status == "issued":
+            from app.services.policy import rewrite_change_service as changes
+
+            current = changes.issued_snapshot(quote, changes.active_tip(quote))
+            contract_data = current["contract_data"]
+        if not isinstance(contract_data, dict):
+            return _error_response("The saved Coverage Builder Rewrite contract is invalid.", 409)
         data = serialize_policy_form_for_account(
             account,
             contract_data.get("form_id"),
@@ -605,12 +606,31 @@ def update_account_quote_route(
             return _error_response("An issued policy quote cannot be edited.", 409)
         line = session.get(models.LineOfBusiness, quote.line_of_business_id)
         stored_type = rewrite_lines.contract_type(line, quote.contract_data)
+        submitted_line = session.get(models.LineOfBusiness, data.get("line_of_business_id"))
         if stored_type == "commercial":
             data["contract_type"] = "commercial"
         elif data.get("contract_type") == "commercial":
             raise PolicyRewriteQuoteError(
                 "Existing quotes cannot be converted to the coded commercial contract.", 409
             )
+        elif stored_type == "form":
+            if data.get("line_of_business_id") != quote.line_of_business_id:
+                raise PolicyRewriteQuoteError(
+                    "Existing Coverage Builder Rewrite quotes cannot switch lines of business.", 409
+                )
+            data["contract_type"] = "form"
+            if isinstance(quote.contract_data, dict) and isinstance(data.get("contract_data"), dict):
+                data["contract_data"] = {
+                    **data["contract_data"],
+                    "form_id": quote.contract_data.get("form_id"),
+                    "form_version": quote.contract_data.get("form_version"),
+                }
+        else:
+            target_type = rewrite_lines.contract_type(submitted_line, None)
+            if submitted_line is not None and target_type != stored_type:
+                raise PolicyRewriteQuoteError(
+                    "Existing quotes cannot be converted to a different contract type here.", 409
+                )
         if quote.renewal_of_id:
             from app.services.policy.rewrite_renewal_service import validate_draft
 
@@ -740,6 +760,8 @@ def correct_quote_assets_route(
         else:
             adapter.validate_contract(account, quote.named_insureds, corrected, False)
         corrected = adapter.snapshot_contract(account, corrected)
+        if adapter.key == "commercial" and isinstance(current_contract.get("postal_address"), dict):
+            corrected["postal_address"] = deepcopy(current_contract["postal_address"])
         corrected = rewrite_lines.freeze_locked_values(account, line, corrected)
 
         assets_were_unrecorded = quote.assets_unrecorded
@@ -748,7 +770,7 @@ def correct_quote_assets_route(
             next_assets_unrecorded = not bool(corrected.get("locations"))
         elif adapter.key == "auto":
             next_assets_unrecorded = False if (corrected.get("vehicles") or corrected.get("drivers")) else quote.assets_unrecorded
-        elif adapter.key == "commercial":
+        elif adapter.key in ("commercial", "form"):
             next_assets_unrecorded = False
         else:
             next_assets_unrecorded = quote.assets_unrecorded

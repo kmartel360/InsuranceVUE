@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, useId, watch } from "vue";
 import Button from "primevue/button";
 import Message from "primevue/message";
 import Select from "primevue/select";
@@ -28,9 +28,17 @@ const props = withDefaults(
     specialtyPageIds?: string[];
     context?: SourceContext | null;
     readonly?: boolean;
+    mode?: "preview" | "policy";
   }>(),
-  { context: null, lockedAnswers: () => ({}), specialtyPageIds: () => [], readonly: false },
+  {
+    context: null,
+    lockedAnswers: () => ({}),
+    specialtyPageIds: () => [],
+    readonly: false,
+    mode: "preview",
+  },
 );
+const specialtySelectId = `form-preview-add-specialty-${useId()}`;
 const emit = defineEmits<{
   "update:modelValue": [Record<string, PageAnswers>];
   "update:specialtyPageIds": [string[]];
@@ -90,7 +98,7 @@ watch(
 );
 // The picker shows its placeholder again after each choice so several pages can be added.
 watch(picker, async (id) => {
-  if (id === null) return;
+  if (props.readonly || id === null) return;
   added.value = [...added.value, id];
   emit("update:specialtyPageIds", added.value);
   active.value = id;
@@ -101,6 +109,7 @@ watch(picker, async (id) => {
 const without = (id: string) =>
   Object.fromEntries(Object.entries(props.modelValue).filter(([key]) => key !== id));
 async function removeCurrent() {
+  if (props.readonly) return;
   const tab = current.value;
   if (!tab?.specialty) return;
   const index = tabs.value.findIndex((item) => item.id === tab.id);
@@ -109,33 +118,42 @@ async function removeCurrent() {
   emit("update:modelValue", without(tab.id));
   active.value = tabs.value[index - 1]?.id ?? "";
   await nextTick();
-  document.getElementById("form-preview-add-specialty")?.focus();
+  document.getElementById(specialtySelectId)?.focus();
 }
 function setAnswers(id: string, value: PageAnswers) {
-  emit("update:modelValue", { ...props.modelValue, [id]: value });
+  if (props.readonly) return;
+  const plain = JSON.parse(JSON.stringify({ ...props.modelValue, [id]: value })) as Record<
+    string,
+    PageAnswers
+  >;
+  emit("update:modelValue", plain);
 }
 </script>
 <template>
   <div>
-    <div v-if="specialty.length" class="flex flex-wrap items-end gap-2 mb-3">
+    <div v-if="specialty.length && !readonly" class="flex flex-wrap items-end gap-2 mb-3">
       <div class="min-w-0 flex-1 specialty-picker">
-        <label for="form-preview-add-specialty" class="builder-label"
-          >Add specialty page to preview</label
-        >
+        <label :for="specialtySelectId" class="builder-label">{{
+          mode === "policy" ? "Add specialty page" : "Add specialty page to preview"
+        }}</label>
         <Select
           v-model="picker"
-          input-id="form-preview-add-specialty"
+          :input-id="specialtySelectId"
           :options="addable"
           option-label="name"
           option-value="id"
           placeholder="Choose a specialty page"
-          empty-message="Every offered specialty page is in the preview."
+          :empty-message="
+            mode === 'policy'
+              ? 'Every offered specialty page has been added.'
+              : 'Every offered specialty page is in the preview.'
+          "
           class="w-full"
         />
       </div>
       <Button
         v-if="current?.specialty"
-        label="Remove from preview"
+        :label="mode === 'policy' ? 'Remove page' : 'Remove from preview'"
         icon="pi pi-times"
         severity="secondary"
         size="small"
@@ -185,7 +203,11 @@ function setAnswers(id: string, value: PageAnswers) {
             :context="context"
             :readonly="readonly"
             :scope="current.id"
-            note="Test answers stay in this editor only. They are never saved with the form."
+            :note="
+              mode === 'policy'
+                ? ''
+                : 'Test answers stay in this editor only. They are never saved with the form.'
+            "
             failure-action="reload this form"
             @update:model-value="setAnswers(current.id, $event)"
           />

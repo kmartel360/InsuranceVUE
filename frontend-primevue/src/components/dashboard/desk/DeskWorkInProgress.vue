@@ -156,8 +156,8 @@ defineProps<{
 
 const tab = ref<"quotes" | "changes">("quotes");
 
-type RewriteContract = "auto" | "home" | "template" | "form" | "commercial";
-const VALID_CONTRACTS: RewriteContract[] = ["auto", "home", "template", "form", "commercial"];
+type RewriteContract = "auto" | "home" | "form" | "commercial" | "garage_auto";
+const VALID_CONTRACTS: RewriteContract[] = ["auto", "home", "form", "commercial", "garage_auto"];
 
 function routePolicyTarget(row: { contract_type: string | null; coverage_type: string | null }) {
   const contractType = VALID_CONTRACTS.find((c) => c === row.contract_type);

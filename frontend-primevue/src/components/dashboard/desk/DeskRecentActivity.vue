@@ -94,8 +94,8 @@ defineProps<{
   loading: boolean;
 }>();
 
-type RewriteContract = "auto" | "home" | "template" | "form" | "commercial";
-const VALID_CONTRACTS: RewriteContract[] = ["auto", "home", "template", "form", "commercial"];
+type RewriteContract = "auto" | "home" | "form" | "commercial" | "garage_auto";
+const VALID_CONTRACTS: RewriteContract[] = ["auto", "home", "form", "commercial", "garage_auto"];
 
 function targetRoute(row: DeskRecentActivityItem) {
   const contractType = VALID_CONTRACTS.find((c) => c === row.contract_type);

@@ -133,7 +133,7 @@ export const WORK_QUEUE_KIND_META: Record<
   },
 };
 
-type RewriteContractType = "auto" | "home" | "template" | "form" | "commercial" | "garage_auto";
+type RewriteContractType = "auto" | "home" | "form" | "commercial" | "garage_auto";
 
 function toRewriteRouteTarget(
   item: Pick<WorkQueueItemBase, "contract_type" | "coverage_type">,
@@ -141,7 +141,6 @@ function toRewriteRouteTarget(
   const validContracts: RewriteContractType[] = [
     "auto",
     "home",
-    "template",
     "form",
     "commercial",
     "garage_auto",

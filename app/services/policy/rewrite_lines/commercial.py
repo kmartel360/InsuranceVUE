@@ -22,8 +22,9 @@ from .base import ANNUAL_OR_CUSTOM, LineAdapter, register
 
 _APPLICANT_SINCE_RE = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")
 _UNSET: Any = object()
+_DANGEROUS_URI_SCHEME_RE = re.compile(r"^\s*(?:javascript|data|vbscript)\s*:", re.I)
 
-NonNegativeFloat = Annotated[FiniteFloat, Field(ge=0)]
+NonNegativeFloat = Annotated[FiniteFloat, Field(ge=0, le=9_999_999_999.99)]
 LocationText = Annotated[StrictStr, Field(max_length=5000)]
 
 MultiPerilKey = Literal[
@@ -197,6 +198,17 @@ class WebsiteModel(StrictModel):
     address: StrictStr | None = Field(default=None, max_length=2048)
     reviewed: bool | None = None
 
+    @field_validator("address")
+    @classmethod
+    def _validate_address(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+            raise ValueError("Website address contains invalid control characters.")
+        if _DANGEROUS_URI_SCHEME_RE.match(value):
+            raise ValueError("Website address uses an unsupported URI scheme.")
+        return value
+
 
 class ExperienceModel(StrictModel):
     related_experience: LocationText | None = None
@@ -247,7 +259,7 @@ def _check_unique_row_ids(rows: list[Any]) -> list[Any]:
 
 
 class CurrentPoliciesModel(StrictModel):
-    rows: list[CurrentPolicyRowModel] = Field(default_factory=list)
+    rows: list[CurrentPolicyRowModel] = Field(default_factory=list, max_length=200)
     new_venture: bool = False
     currently_without_insurance: bool = False
     other_explanation: bool = False
@@ -273,7 +285,7 @@ class CurrentPoliciesModel(StrictModel):
 
 
 class OtherPoliciesModel(StrictModel):
-    rows: list[OtherPolicyRowModel] = Field(default_factory=list)
+    rows: list[OtherPolicyRowModel] = Field(default_factory=list, max_length=200)
 
     @field_validator("rows")
     @classmethod
@@ -282,7 +294,7 @@ class OtherPoliciesModel(StrictModel):
 
 
 class LossPayeesModel(StrictModel):
-    rows: list[LossPayeeRowModel] = Field(default_factory=list)
+    rows: list[LossPayeeRowModel] = Field(default_factory=list, max_length=200)
 
     @field_validator("rows")
     @classmethod
@@ -302,7 +314,7 @@ class AdditionalInsuredRowModel(StrictModel):
 
 
 class AdditionalInsuredsModel(StrictModel):
-    rows: list[AdditionalInsuredRowModel] = Field(default_factory=list)
+    rows: list[AdditionalInsuredRowModel] = Field(default_factory=list, max_length=200)
 
     @field_validator("rows")
     @classmethod
@@ -316,7 +328,7 @@ class CommercialInsuranceHistoryModel(StrictModel):
 
 
 class ClaimsInformationModel(StrictModel):
-    rows: list[ClaimRowModel] = Field(default_factory=list)
+    rows: list[ClaimRowModel] = Field(default_factory=list, max_length=200)
     new_venture: bool = False
     no_losses: bool = False
     additional_notes: LocationText | None = None
@@ -353,6 +365,19 @@ class CommercialAmountCoverageModel(StrictModel):
         if isinstance(data, Mapping) and "included" in data and data["included"] is None:
             raise ValueError("included may not be null.")
         return data
+
+    @model_validator(mode="after")
+    def _validate_deductible_le_limit(self) -> CommercialAmountCoverageModel:
+        if (
+            self.included is not False
+            and self.deductible is not _UNSET
+            and self.deductible is not None
+            and self.limit is not _UNSET
+            and self.limit is not None
+            and self.deductible > self.limit
+        ):
+            raise ValueError("Deductible cannot exceed the coverage limit.")
+        return self
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -452,8 +477,12 @@ class NonLocationCoveragesModel(StrictModel):
     equipment_breakdown: CommercialEquipmentBreakdownModel = _UNSET
     multi_peril: dict[MultiPerilKey, CommercialAmountCoverageModel] = Field(default_factory=dict)
     crime: dict[CrimeKey, CommercialAmountCoverageModel] = Field(default_factory=dict)
-    equipment_schedule: list[CommercialScheduledItemModel] = Field(default_factory=list)
-    tool_schedule: list[CommercialScheduledItemModel] = Field(default_factory=list)
+    equipment_schedule: list[CommercialScheduledItemModel] = Field(
+        default_factory=list, max_length=200
+    )
+    tool_schedule: list[CommercialScheduledItemModel] = Field(
+        default_factory=list, max_length=200
+    )
 
     @field_validator("equipment_schedule", "tool_schedule")
     @classmethod
@@ -501,6 +530,16 @@ class CommercialOtherLiabilityPolicyModel(StrictModel):
     policy_number: StrictStr | None = Field(default=None, max_length=128)
     effective_date: StrictIsoDate | None = None
     expiry_date: StrictIsoDate | None = None
+
+    @model_validator(mode="after")
+    def _validate_dates(self) -> CommercialOtherLiabilityPolicyModel:
+        if (
+            self.effective_date is not None
+            and self.expiry_date is not None
+            and self.expiry_date <= self.effective_date
+        ):
+            raise ValueError("Expiry date must be after the effective date.")
+        return self
 
 
 class CommercialAutoInsuranceModel(CommercialOtherLiabilityPolicyModel):
@@ -655,6 +694,16 @@ class CommercialLocationInformationModel(StrictModel):
             raise ValueError("Selections must be unique.")
         return value
 
+    @model_validator(mode="after")
+    def _validate_renovation_dates(self) -> CommercialLocationInformationModel:
+        if (
+            self.renovation_start_date is not None
+            and self.renovation_completion_date is not None
+            and self.renovation_completion_date < self.renovation_start_date
+        ):
+            raise ValueError("Renovation completion date cannot be earlier than start date.")
+        return self
+
 
 class CommercialLocationCoverageModel(CommercialAmountCoverageModel):
     co_insurance: StrictStr | None = Field(default=_UNSET, max_length=128)
@@ -664,7 +713,7 @@ class CommercialLocationCoveragesModel(StrictModel):
     coverages: dict[LocationCoverageKey, CommercialLocationCoverageModel] = Field(
         default_factory=dict
     )
-    laptop_count: StrictInt | None = Field(default=None, ge=0)
+    laptop_count: StrictInt | None = Field(default=None, ge=0, le=100_000)
     laptop_value: NonNegativeFloat | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -784,7 +833,7 @@ class CommercialContractModel(StrictModel):
         default_factory=NonLocationCoveragesModel
     )
     liability: CommercialLiabilityModel = Field(default_factory=CommercialLiabilityModel)
-    locations: list[CommercialLocationModel] = Field(default_factory=list)
+    locations: list[CommercialLocationModel] = Field(default_factory=list, max_length=100)
 
     @field_validator("locations")
     @classmethod
@@ -810,9 +859,10 @@ class CommercialContractModel(StrictModel):
         }
 
 
-def broker_information(branch_id, writing_user_id):
-    branch = db.session.get(models.Branch, branch_id) if branch_id else None
-    user = db.session.get(models.User, writing_user_id) if writing_user_id else None
+def broker_information(branch_id, writing_user_id, *, session=None):
+    active_session = session or db.session
+    branch = active_session.get(models.Branch, branch_id) if branch_id else None
+    user = active_session.get(models.User, writing_user_id) if writing_user_id else None
     profile = user.personal_info if user else None
     return {
         "branch_name": branch.name if branch else None,
@@ -842,6 +892,68 @@ def _snapshot(account, contract):
         for key in ("address1", "address2", "city", "province", "postal_code")
     }
     return result
+
+
+def _prepare_change(
+    account,
+    named_insureds,
+    baseline_contract,
+    source_contract,
+    contract_data,
+    *,
+    line=None,
+):
+    result = _load(contract_data)
+    if line is not None:
+        _bind_line(line, result)
+    # Preserve the issued policy's historical postal_address across mid-term changes.
+    for candidate in (source_contract, baseline_contract):
+        if isinstance(candidate, dict) and isinstance(candidate.get("postal_address"), dict):
+            result["postal_address"] = deepcopy(candidate["postal_address"])
+            return result
+    return _snapshot(account, result)
+
+
+def _contract_warnings(contract):
+    """Non-blocking Ontario commercial underwriting advisories (preserves comparative quoting)."""
+    warnings = []
+    if not isinstance(contract, dict):
+        return warnings
+
+    cust = contract.get("customer_information") or {}
+    claims = cust.get("claims") or {}
+    if claims.get("no_losses") and (claims.get("rows") or []):
+        warnings.append("Claims section marks 'No losses' while claim history rows are recorded.")
+
+    nlc = contract.get("non_location_coverages") or {}
+    crime = nlc.get("crime") or {}
+    if (crime.get("form_a") or {}).get("included") and (crime.get("form_b") or {}).get("included"):
+        warnings.append("Crime coverage selects both Form A and Form B simultaneously.")
+
+    liab = contract.get("liability") or {}
+    liab_types = liab.get("commercial_liability_type") or []
+    if "claims_made" in liab_types and "occurrence" in liab_types:
+        warnings.append("Liability selects both Claims-Made and Occurrence forms simultaneously.")
+    liab_opts = liab.get("options") or {}
+    if liab_opts.get("notice_30_days") and liab_opts.get("notice_60_days"):
+        warnings.append("Liability selects both 30 Days and 60 Days Notice of Cancellation.")
+
+    ops = contract.get("operations") or {}
+    prof = ops.get("professional_liability") or {}
+    if prof.get("covered_elsewhere") and prof.get("without_coverage"):
+        warnings.append("Professional Liability selects both 'Covered elsewhere' and 'Without coverage'.")
+
+    for idx, loc in enumerate(contract.get("locations") or [], start=1):
+        prefix = f"Location {idx}"
+        info = loc.get("information") or {}
+        if info.get("exposures_clear_all_directions") and info.get("exposures_unknown"):
+            warnings.append(f"{prefix}: Exposures marked both 'Clear all directions' and 'Unknown'.")
+        covs = (loc.get("coverages") or {}).get("coverages") or {}
+        if (covs.get("broad_form") or {}).get("included") and (covs.get("named_perils") or {}).get("included"):
+            warnings.append(f"{prefix}: Selects both Broad Form and Named Perils simultaneously.")
+        if (covs.get("actual_cash_value") or {}).get("included") and (covs.get("replacement_cost") or {}).get("included"):
+            warnings.append(f"{prefix}: Selects both Actual Cash Value and Replacement Cost simultaneously.")
+    return warnings
 
 
 def _unwrap_type(annotation: Any) -> Any:
@@ -902,7 +1014,7 @@ def _document_shape(contract):
             "boolean" if unwrapped is bool
             else "date" if unwrapped is date
             else "currency" if unwrapped in (int, float, Decimal) and any(
-                word in key for word in ("premium", "limit", "deductible", "amount", "reserve")
+                word in key for word in ("premium", "limit", "deductible", "amount", "reserve", "value")
             )
             else "number" if unwrapped in (int, float, Decimal)
             else "string"
@@ -926,19 +1038,133 @@ def _document_shape(contract):
         for key in ("address1", "address2")
         if result["postal_address"][key]
     ) or None
+    def _clear_disabled_amount_map(mapping: dict[str, Any]) -> None:
+        for row in mapping.values():
+            if isinstance(row, dict) and row.get("included") is False:
+                for field in ("deductible", "limit", "co_insurance"):
+                    if field in row:
+                        row[field] = None
+
+    def _clear_profit_form(pf: dict[str, Any], *, full: bool = False) -> None:
+        if full:
+            for field in ("indemnity_months", "payroll_days", "limit", "payroll_90_limit", "payroll_180_limit"):
+                if field in pf:
+                    pf[field] = None
+            pf["ordinary_payroll"] = False
+            for ext_key in ("off_premises", "recipient_properties", "contributing_properties"):
+                ext = pf.get(ext_key)
+                if isinstance(ext, dict):
+                    ext["included"] = False
+                    ext["limit"] = None
+            return
+        if pf.get("ordinary_payroll") is False:
+            for field in ("payroll_days", "payroll_90_limit", "payroll_180_limit"):
+                if field in pf:
+                    pf[field] = None
+        for ext_key in ("off_premises", "recipient_properties", "contributing_properties"):
+            ext = pf.get(ext_key)
+            if isinstance(ext, dict) and ext.get("included") is False:
+                ext["limit"] = None
+
+    cust_info = result["customer_information"]
+    if cust_info["experience"].get("operated_under_different_name") is False:
+        cust_info["experience"]["different_name_details"] = None
+    if cust_info["current_policies"].get("other_explanation") is False:
+        cust_info["current_policies"]["other_explanation_details"] = None
+    if cust_info["insurance_history"].get("cancelled_declined_or_refused") is False:
+        cust_info["insurance_history"]["explanation"] = None
+    if cust_info["lease_agreements"].get("is_tenant") is False:
+        cust_info["lease_agreements"]["lease_reviewed"] = None
+    for claim_row in cust_info["claims"].get("rows") or []:
+        if isinstance(claim_row, dict) and claim_row.get("status") == "closed":
+            claim_row["reserve"] = None
+
+    nlc_doc = result["non_location_coverages"]
+    _clear_disabled_amount_map(nlc_doc.get("multi_peril") or {})
+    _clear_disabled_amount_map(nlc_doc.get("crime") or {})
+    eb = nlc_doc.get("equipment_breakdown")
+    if isinstance(eb, dict):
+        if eb.get("included") is False:
+            eb["deductible"] = None
+            eb["limit"] = None
+            eb["production_machinery"] = False
+            eb["consequential_loss"] = False
+            eb["spoilage_limit"] = None
+            eb["temperature_rise_alarms"] = None
+            eb["alarms_monitored"] = None
+            eb["backup_power"] = None
+            eb["business_interruption_follows_forms"] = False
+        elif eb.get("consequential_loss") is False:
+            eb["spoilage_limit"] = None
+            eb["temperature_rise_alarms"] = None
+            eb["alarms_monitored"] = None
+            eb["backup_power"] = None
+    bi = nlc_doc.get("business_interruption")
+    if isinstance(bi, dict):
+        basis = bi.get("basis")
+        if basis == "actual_loss_sustained":
+            _clear_profit_form(bi["actual_loss_sustained"], full=False)
+            _clear_profit_form(bi["specified_limit"], full=True)
+        elif basis == "specified_limit":
+            _clear_profit_form(bi["actual_loss_sustained"], full=True)
+            _clear_profit_form(bi["specified_limit"], full=False)
+        else:
+            _clear_profit_form(bi["actual_loss_sustained"], full=False)
+            _clear_profit_form(bi["specified_limit"], full=False)
+        for ext_key in ("gross_rent", "extra_expense", "other"):
+            ext = bi.get(ext_key)
+            if isinstance(ext, dict) and ext.get("included") is False:
+                ext["limit"] = None
+                if "description" in ext:
+                    ext["description"] = None
+                if "co_insurance" in ext:
+                    ext["co_insurance"] = None
+
     for location in result["locations"]:
         addr = location["address"]
         addr["street_display"] = ", ".join(
             str(addr[key]).strip() for key in ("address1", "address2") if addr[key]
         ) or None
         info = location["information"]
+        if info.get("visited") is False:
+            info["visit_areas"] = []
+        if info.get("operational") is True:
+            info["not_operational_explanation"] = None
+        if info.get("renovations_planned") is False:
+            for field in (
+                "renovation_start_date",
+                "renovation_completion_date",
+                "renovation_description",
+                "structural_work",
+                "structural_work_details",
+                "renovation_value",
+                "occupied_during_renovations",
+                "renovation_occupancy_explanation",
+                "renovation_performer",
+                "insured_renovation_experience",
+                "contractor_cgl",
+            ):
+                if field in info:
+                    info[field] = None
         alarm_type = (info.get("burglar_alarm_type") or "").strip()
         alarm_other = (info.get("burglar_alarm_other") or "").strip()
-        if alarm_type and alarm_other:
+        if alarm_type and not alarm_type.lower().startswith("other"):
+            info["burglar_alarm_other"] = None
+            info["burglar_alarm_display"] = alarm_type
+        elif alarm_type and alarm_other:
             info["burglar_alarm_display"] = f"{alarm_type} — {alarm_other}"
         else:
             info["burglar_alarm_display"] = alarm_type or alarm_other or None
+        loc_covs = (location.get("coverages") or {}).get("coverages")
+        if isinstance(loc_covs, dict):
+            _clear_disabled_amount_map(loc_covs)
+
     ops = result["operations"]
+    if ops.get("employees", {}).get("wsib_covered") is True:
+        ops["employees"]["wsib_not_covered_details"] = None
+    if ops.get("usa_operations") is False:
+        ops["usa_details"] = None
+        ops["usa_revenue_percent"] = None
     for prefix in ("usa", "foreign"):
         details = (ops.get(f"{prefix}_details") or "").strip()
         pct = (ops.get(f"{prefix}_revenue_percent") or "").strip()
@@ -950,7 +1176,27 @@ def _document_shape(contract):
             ops[f"{prefix}_details_display"] = f"{pct_label} of revenue"
         else:
             ops[f"{prefix}_details_display"] = details or None
+
     liab = result["liability"]
+    _clear_disabled_amount_map(liab.get("coverages") or {})
+    for other_key in ("auto_insurance", "excess_insurance"):
+        other_pol = liab.get(other_key)
+        if isinstance(other_pol, dict) and other_pol.get("included") is False:
+            for field in ("insurer", "policy_number", "effective_date", "expiry_date"):
+                other_pol[field] = None
+            if isinstance(other_pol.get("options"), dict):
+                other_pol["options"] = {k: False for k in other_pol["options"]}
+            if isinstance(other_pol.get("coverages"), dict):
+                for cov in other_pol["coverages"].values():
+                    if isinstance(cov, dict):
+                        cov["included"] = False
+                        cov["deductible"] = None
+                        cov["limit"] = None
+    umbrella_cov = (liab.get("coverages") or {}).get("umbrella_liability")
+    if isinstance(umbrella_cov, dict) and umbrella_cov.get("included") is False:
+        liab["umbrella_cgl_noa_limit"] = None
+        liab["umbrella_owned_auto_tpl_limit"] = None
+        liab["umbrella_other_policies"] = None
     liab["umbrella_cgl_noa_included"] = liab.get("umbrella_cgl_noa_limit") is not None
     liab["umbrella_owned_auto_included"] = liab.get("umbrella_owned_auto_tpl_limit") is not None
     liab["umbrella_other_policies_included"] = bool((liab.get("umbrella_other_policies") or "").strip())
@@ -1014,6 +1260,25 @@ COMMERCIAL = register(LineAdapter(
     term_policy=lambda line, contract: ANNUAL_OR_CUSTOM,
     bind_line=_bind_line,
     snapshot_contract=_snapshot,
+    prepare_change=_prepare_change,
+    contract_warnings=_contract_warnings,
+    list_identities={
+        "locations": "location_id",
+        "customer_information.current_policies.rows": "id",
+        "customer_information.other_policies.rows": "id",
+        "customer_information.loss_payees.rows": "id",
+        "customer_information.mortgagees.rows": "id",
+        "customer_information.additional_insureds.rows": "id",
+        "customer_information.claims.rows": "id",
+        "operations.revenue_rows": "id",
+        "non_location_coverages.equipment_schedule": "id",
+        "non_location_coverages.tool_schedule": "id",
+    },
+    renewal_resets={
+        "broker_declaration.new_business_to_office": False,
+        "customer_information.current_policies.new_venture": False,
+        "customer_information.claims.new_venture": False,
+    },
     owns_contract=lambda contract: "commercial_schema_version" in contract,
     document_context=lambda contract: _document_shape(contract)[0],
     document_field_definitions=lambda contract: _document_shape(contract)[1],

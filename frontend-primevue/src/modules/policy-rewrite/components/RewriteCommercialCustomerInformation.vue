@@ -277,11 +277,11 @@ function updateAdditionalInsured(id: string, value: Partial<RewriteCommercialAdd
         Credit Consent
       </h3>
       <div class="customer-row customer-field">
-        <label for="commercial-credit-consent" class="customer-label text-sm text-surface-700">
+        <label :for="`${id}-credit-consent`" class="customer-label text-sm text-surface-700">
           Consent has been received (verbal or written) from the Insured
         </label>
         <Checkbox
-          input-id="commercial-credit-consent"
+          :input-id="`${id}-credit-consent`"
           :model-value="consent.received"
           binary
           :disabled="readonly"
@@ -292,12 +292,12 @@ function updateAdditionalInsured(id: string, value: Partial<RewriteCommercialAdd
         <div class="customer-line customer-line--names">
           <div v-for="field in nameFields" :key="field.key" class="customer-row customer-field">
             <label
-              :for="`commercial-consent-${field.key}`"
+              :for="`${id}-consent-${field.key}`"
               class="customer-label text-sm text-surface-700"
               >{{ field.label }}</label
             >
             <InputText
-              :id="`commercial-consent-${field.key}`"
+              :id="`${id}-consent-${field.key}`"
               :model-value="consent[field.key]"
               :readonly="readonly"
               size="small"
@@ -307,11 +307,11 @@ function updateAdditionalInsured(id: string, value: Partial<RewriteCommercialAdd
           </div>
         </div>
         <div class="customer-row customer-field">
-          <label for="commercial-consent-dob" class="customer-label text-sm text-surface-700"
+          <label :for="`${id}-consent-dob`" class="customer-label text-sm text-surface-700"
             >Date of Birth</label
           >
           <InputText
-            id="commercial-consent-dob"
+            :id="`${id}-consent-dob`"
             type="date"
             :model-value="consent.date_of_birth"
             :readonly="readonly"
@@ -321,11 +321,11 @@ function updateAdditionalInsured(id: string, value: Partial<RewriteCommercialAdd
           />
         </div>
         <div class="customer-row customer-field">
-          <label for="commercial-consent-phone" class="customer-label text-sm text-surface-700"
+          <label :for="`${id}-consent-phone`" class="customer-label text-sm text-surface-700"
             >Primary Phone Number</label
           >
           <InputText
-            id="commercial-consent-phone"
+            :id="`${id}-consent-phone`"
             type="tel"
             :model-value="consent.phone"
             :readonly="readonly"
@@ -346,11 +346,11 @@ function updateAdditionalInsured(id: string, value: Partial<RewriteCommercialAdd
           />
         </div>
         <div class="customer-row customer-field">
-          <label for="commercial-consent-prior-address" class="customer-label text-sm text-surface-700"
+          <label :for="`${id}-consent-prior-address`" class="customer-label text-sm text-surface-700"
             >Prior Address (if less than one year at current address)</label
           >
           <InputText
-            id="commercial-consent-prior-address"
+            :id="`${id}-consent-prior-address`"
             :model-value="consent.prior_address ?? null"
             :readonly="readonly"
             size="small"

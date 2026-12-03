@@ -268,7 +268,19 @@ async function handleNativeFileDrop(payload: NativeFileDropPayload) {
   const items = payload?.files ?? [];
   if (items.length === 0) return;
 
-  const emailItem = items.find((f) => isEmailFilename(f.fileName));
+  const dpr = window.devicePixelRatio || 1;
+  const cssX = payload.x / dpr;
+  const cssY = payload.y / dpr;
+  const dropTarget = document.elementFromPoint(cssX, cssY);
+  const droppedInsideDocuments = Boolean(
+    dropTarget?.closest(
+      '[data-testid="account-documents-dropzone"], [data-testid="policy-documents-dropzone"]',
+    ),
+  );
+
+  const emailItem = !droppedInsideDocuments
+    ? items.find((f) => isEmailFilename(f.fileName))
+    : undefined;
   if (emailItem) {
     try {
       const file = await claimNativeDroppedFile(emailItem.id, emailItem.fileName);
@@ -285,18 +297,13 @@ async function handleNativeFileDrop(payload: NativeFileDropPayload) {
     return;
   }
 
-  // Non-email virtual files (e.g. a PDF dragged directly from Outlook's attachment bar):
-  // synthesize a standard drop event at the cursor so any document dropzone handles it.
-  if (typeof DataTransfer === "undefined" || typeof DragEvent === "undefined") return;
+  // Forward Explorer files or Outlook attachments (e.g. PDFs) as a standard
+  // synthetic drop event at the cursor so any active dropzone handles them.
+  if (typeof DataTransfer === "undefined" || typeof DragEvent === "undefined" || !dropTarget) return;
   try {
     const files = await Promise.all(
       items.map((item) => claimNativeDroppedFile(item.id, item.fileName)),
     );
-    const dpr = window.devicePixelRatio || 1;
-    const cssX = payload.x / dpr;
-    const cssY = payload.y / dpr;
-    const target = document.elementFromPoint(cssX, cssY);
-    if (!target) return;
 
     const dt = new DataTransfer();
     for (const f of files) {
@@ -309,11 +316,11 @@ async function handleNativeFileDrop(payload: NativeFileDropPayload) {
       clientX: cssX,
       clientY: cssY,
     });
-    target.dispatchEvent(dropEvent);
+    dropTarget.dispatchEvent(dropEvent);
   } catch (err: unknown) {
     toast.add({
       severity: "error",
-      summary: "Could not read dropped attachment",
+      summary: "Could not read dropped file",
       detail: err instanceof Error ? err.message : String(err),
       life: 6000,
     });

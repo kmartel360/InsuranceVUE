@@ -70,12 +70,15 @@ def _customer_information():
                       "reserve": 5000.50}],
             "new_venture": True, "no_losses": True, "additional_notes": "Additional loss context",
         },
+        "lease_agreements": {"is_tenant": None, "lease_reviewed": None},
+        "mortgagees": {"rows": []},
         "loss_payees": {
             "rows": [
                 {"id": "payee-one", "name_address": "Example Finance\n12 Example Road", "interest": "Equipment lender"},
                 {"id": "payee-two", "name_address": "Example Leasing\n24 Example Road", "interest": None},
             ],
         },
+        "additional_insureds": {"rows": []},
     }
 
 
@@ -149,6 +152,10 @@ def _coverage_information():
             **_other_liability_policies(),
             "description_of_operations": "Contracting operations",
             "commercial_liability_type": ["claims_made", "occurrence"],
+            "deductible_basis": None,
+            "tenants_legal_liability_sqft": None,
+            "hold_harmless_in_favour_of": None,
+            "waiver_in_favour_of": None,
             "options": {"crane_hoist": False, "notice_30_days": True, "notice_60_days": False},
             "coverages": {
                 "general_aggregate": {"deductible": None, "limit": 5000000},
@@ -158,6 +165,9 @@ def _coverage_information():
             "crane_max_limit": "250,000",
             "crane_average_amount": "100,000",
             "crane_required_limit": "500,000",
+            "umbrella_cgl_noa_limit": None,
+            "umbrella_owned_auto_tpl_limit": None,
+            "umbrella_other_policies": None,
         },
     }
 
@@ -172,7 +182,15 @@ def _operations():
         ],
         "subcontractors_hired": ["yes"], "subcontractor_annual_gross_revenue": "50,000",
         "subcontractor_insurance_required": ["yes"], "subcontractor_minimum_limit": "$2 million",
-        "subcontractor_work": "Electrical", "high_hazards": {"airport": True, "welding": False},
+        "subcontractor_work": "Electrical",
+        "employees": {
+            "full_time": None,
+            "part_time": None,
+            "annual_payroll": None,
+            "wsib_covered": None,
+            "wsib_not_covered_details": None,
+        },
+        "high_hazards": {"airport": True, "welding": False},
         "hazards_by_others": ["no"], "hazards_by_others_details": "Retained hazard details",
         "registered_designer": False, "registered_code_agent": None,
         "xcu_exposure": False, "xcu_details": "Retained XCU details",
@@ -242,6 +260,7 @@ def _setup(db, make_user):
             "broker_declaration": {
                 "applicant_since": "2021-03",
                 "new_business_to_office": False,
+                "recommend_risk": None,
             },
             "credit_consent": {
                 "received": True, "first_name": "Example", "last_name": "Insured",
@@ -547,7 +566,11 @@ def test_commercial_core_uses_assigned_broker_and_preserves_information_through_
     assert renewal["contract_type"] == "commercial"
     assert renewal["contract_data"]["broker_declaration"]["applicant_since"] == "2020-05"
     assert renewal["contract_data"]["credit_consent"]["phone"] == "613-555-0103"
-    assert renewal["contract_data"]["customer_information"] == change_contract["customer_information"]
+    expected_customer = deepcopy(change_contract["customer_information"])
+    expected_customer["current_policies"]["new_venture"] = False
+    expected_customer["claims"]["new_venture"] = False
+    assert renewal["contract_data"]["broker_declaration"]["new_business_to_office"] is False
+    assert renewal["contract_data"]["customer_information"] == expected_customer
     assert renewal["contract_data"]["customer_information"]["website"]["address"] == "https://corrected.example.test"
     assert renewal["contract_data"]["customer_information"]["claims"]["rows"][0]["reserve"] == 5000.50
     for key in ("non_location_coverages", "liability"):

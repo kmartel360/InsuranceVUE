@@ -164,16 +164,20 @@ const moreMenuItems = computed<MenuItem[]>(() => {
 function toggleMoreMenu(event: Event) {
   moreMenuRef.value?.toggle(event);
 }
+const actionError = ref("");
 const canConvertToGarageAuto = computed(
   () =>
     Boolean(props.commercial) &&
     quote.value?.contract_type === "commercial" &&
-    quote.value?.coverage_type === "garage_auto",
+    quote.value?.coverage_type === "garage_auto" &&
+    quote.value?.recorded_status !== "cancelled" &&
+    quote.value?.cancellation_effective_at == null,
 );
-const pageKey = window.location.pathname;
+const formSnapshot = ref<RewriteContractSnapshot<PolicyRewriteFormContract> | null>(null);
 const snapshot = computed(
   () =>
     commercialSnapshot.value ??
+    formSnapshot.value ??
     revisions.value?.revisions.find(
       (revision) =>
         revision.revision_type === "change_issue" && revision.change_status === "issued",
@@ -183,9 +187,15 @@ const snapshot = computed(
     null,
 );
 
+let loadSeq = 0;
+
 async function load() {
+  const seq = ++loadSeq;
+  const targetPageKey = router.currentRoute?.value?.fullPath ?? window.location.pathname;
   loading.value = true;
   error.value = "";
+  actionError.value = "";
+  formSnapshot.value = null;
   try {
     const id = Number(props.quoteId);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This policy link is invalid.");
@@ -193,8 +203,12 @@ async function load() {
       props.customerCode,
       id,
     );
+    if (seq !== loadSeq) return;
     if (loadedQuote.contract_type !== (props.commercial ? "commercial" : "form")) {
       throw new Error("This policy is not supported by this viewer.");
+    }
+    if (loadedQuote.status === "withdrawn") {
+      throw new Error("This quote was withdrawn and cannot be viewed as an issued policy.");
     }
     if (loadedQuote.status !== "issued") {
       await router.replace({
@@ -211,25 +225,35 @@ async function load() {
         props.customerCode,
         id,
       );
+      if (seq !== loadSeq) return;
       if (!isCommercialContract(current.latest_contract.contract_data))
         throw new Error("The current commercial contract is unavailable.");
       commercialSnapshot.value = current.latest_contract;
     } else {
-      const [formBundle, loadedRevisions] = await Promise.all([
+      const [formBundle, loadedRevisions, currentFormChanges] = await Promise.all([
         policyRewriteApi.getQuoteCoverageForm(id),
         policyRewriteApi.getRevisions<PolicyRewriteFormContract>(props.customerCode, id),
+        Promise.resolve(
+          policyRewriteApi.listChanges<PolicyRewriteFormContract>(props.customerCode, id),
+        ).catch(() => null),
       ]);
+      if (seq !== loadSeq) return;
       bundle.value = formBundle;
       revisions.value = loadedRevisions;
+      formSnapshot.value = currentFormChanges?.latest_contract ?? null;
     }
-    tabs.setTitle(pageKey, `Commercial Policy · ${loadedQuote.policy_number ?? loadedQuote.id}`);
+    tabs.setTitle(
+      targetPageKey,
+      `${props.commercial ? "Commercial" : "Coverage Form"} Policy · ${loadedQuote.policy_number ?? loadedQuote.id}`,
+    );
   } catch (cause) {
+    if (seq !== loadSeq) return;
     const response = cause as { response?: { data?: { message?: string } } };
     error.value =
       response.response?.data?.message ??
       (cause instanceof Error ? cause.message : "The policy could not be loaded.");
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 function openAssets() {
@@ -251,7 +275,7 @@ function back() {
 async function switchToGarageAutoForm() {
   if (!quote.value || converting.value) return;
   converting.value = true;
-  error.value = "";
+  actionError.value = "";
   try {
     await policyRewriteApi.convertContractType(props.customerCode, quote.value.id, {
       version: quote.value.version,
@@ -263,7 +287,7 @@ async function switchToGarageAutoForm() {
     });
   } catch (cause: unknown) {
     const response = cause as { response?: { data?: { message?: string } } };
-    error.value =
+    actionError.value =
       response.response?.data?.message ??
       (cause instanceof Error
         ? cause.message
@@ -357,7 +381,7 @@ onActivated(() => {
               :context="documentContextForQuote(quote)"
               initial-source-key="quote"
               menu-mode
-              commercial-liability-cert
+              :commercial-liability-cert="Boolean(commercial)"
               :policy-change-letter="quote.status === 'issued'"
               @generated="documentsRefresh++"
             />
@@ -448,6 +472,10 @@ onActivated(() => {
         </div>
       </header>
 
+      <Message v-if="actionError" severity="error" :closable="false">
+        {{ actionError }}
+      </Message>
+
       <Message v-if="quote.is_historical_stub" severity="info" :closable="false">
         Historical stub created during legacy import to anchor prior-term endorsement transactions.
         Coverage details, policy changes, renewals, cancellations, and document generation do not
@@ -508,7 +536,7 @@ onActivated(() => {
             <RewriteCommercialBrokerDeclaration
               v-if="commercialContract"
               :model-value="commercialContract.broker_declaration"
-              :broker="quote.broker_information"
+              :broker="commercialSnapshot?.document_details?.broker_information ?? quote.broker_information"
               readonly
               class="mt-4"
             />

@@ -149,7 +149,6 @@ class PolicyRewriteProspectQuoteInput(StrictModel):
     start_date: date
     expiry_date: date
     contract_data: dict[str, Any]
-    contract_type: Literal["commercial"] | None = None
     policy_information: RewritePolicyInformationInput | None = None
     policy_number: str | None = Field(default=None, max_length=64)
     premium: MoneyDecimal | None = Field(default=None, ge=Decimal("0"), le=_MAX_PREMIUM)

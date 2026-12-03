@@ -82,7 +82,7 @@ function update(changes: Partial<RewriteCommercialEquipmentBreakdown>) {
             <Checkbox
               :model-value="modelValue.production_machinery"
               binary
-              :disabled="readonly"
+              :disabled="readonly || !modelValue.included"
               @update:model-value="update({ production_machinery: $event })"
             />Include Production Machinery
           </label>
@@ -94,7 +94,7 @@ function update(changes: Partial<RewriteCommercialEquipmentBreakdown>) {
             <Checkbox
               :model-value="modelValue.consequential_loss"
               binary
-              :disabled="readonly"
+              :disabled="readonly || !modelValue.included"
               @update:model-value="update({ consequential_loss: $event })"
             />Include Consequential Loss (Spoilage) as a result of equipment breakdown
           </label>
@@ -104,8 +104,9 @@ function update(changes: Partial<RewriteCommercialEquipmentBreakdown>) {
               :model-value="modelValue.spoilage_limit"
               aria-label="Consequential Loss (Spoilage) required limit"
               :readonly="readonly"
-              :disabled="!modelValue.consequential_loss"
+              :disabled="!modelValue.included || !modelValue.consequential_loss"
               :min="0"
+              :max="9999999999.99"
               :max-fraction-digits="2"
               mode="currency"
               currency="CAD"
@@ -121,7 +122,7 @@ function update(changes: Partial<RewriteCommercialEquipmentBreakdown>) {
             <RewriteCommercialYesNo
               :model-value="modelValue[question.key]"
               :label="question.label"
-              :readonly="readonly"
+              :readonly="readonly || !modelValue.included || !modelValue.consequential_loss"
               @update:model-value="update({ [question.key]: $event })"
             />
           </div>
@@ -129,7 +130,7 @@ function update(changes: Partial<RewriteCommercialEquipmentBreakdown>) {
             <Checkbox
               :model-value="modelValue.business_interruption_follows_forms"
               binary
-              :disabled="readonly"
+              :disabled="readonly || !modelValue.included"
               @update:model-value="update({ business_interruption_follows_forms: $event })"
             />Business Interruption Follow Forms
           </label>

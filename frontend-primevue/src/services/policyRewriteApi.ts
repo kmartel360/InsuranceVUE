@@ -32,6 +32,7 @@ export interface RewriteBrokerInformation {
   branch_name: string | null;
   broker_name: string | null;
   broker_phone: string | null;
+  broker_email?: string | null;
 }
 
 export interface RewriteCommercialAddress {
@@ -843,7 +844,7 @@ export interface PolicyRewriteFormBundle {
   source_context: SourceContext;
   contract_data: PolicyRewriteFormContract | null;
   quote_version: number | null;
-  quote_status: "quote" | "issued" | null;
+  quote_status: "quote" | "issued" | "withdrawn" | null;
 }
 
 export interface RewriteAutoCoverage {
@@ -1797,7 +1798,7 @@ export interface PolicyRewriteQuote<TContract = RewriteAutoContract> {
   line_of_business_id: number;
   line_of_business_name: string;
   coverage_type?: string;
-  contract_type?: "auto" | "home" | "template" | "form" | "commercial" | "garage_auto";
+  contract_type?: "auto" | "home" | "form" | "commercial" | "garage_auto";
   broker_information?: RewriteBrokerInformation;
   contract_warnings?: string[];
   line_of_business_segment?: "personal" | "commercial" | null;
@@ -2422,7 +2423,7 @@ export const policyRewriteApi = {
   async quoteOptions(
     customerCode: string,
     startDate: string,
-    coverageType: "auto" | "home" | "template" | "form" | "commercial" | "garage_auto",
+    coverageType: "auto" | "home" | "form" | "commercial" | "garage_auto",
   ): Promise<PolicyRewriteQuoteOptions> {
     const response = await api.get<ApiEnvelope<PolicyRewriteQuoteOptions>>(
       `${accountPolicyRewritePath(customerCode)}/quote-options`,
@@ -2433,7 +2434,7 @@ export const policyRewriteApi = {
 
   async listQuotes(
     customerCode: string,
-    coverageType?: "auto" | "home" | "template" | "form" | "commercial" | "garage_auto",
+    coverageType?: "auto" | "home" | "form" | "commercial" | "garage_auto",
   ): Promise<PolicyRewriteLineQuote[]> {
     const path = `${accountPolicyRewritePath(customerCode)}/quotes`;
     const response = coverageType
@@ -2474,12 +2475,12 @@ export const policyRewriteApi = {
     payload: { version: number; contract_data: TContract },
   ): Promise<{
     quote: PolicyRewriteQuote<TContract>;
-    revision_type: "asset_baseline" | "asset_edit";
+    revision_type: "asset_baseline" | "asset_edit" | null;
   }> {
     const response = await api.put<
       ApiEnvelope<{
         quote: PolicyRewriteQuote<TContract>;
-        revision_type: "asset_baseline" | "asset_edit";
+        revision_type: "asset_baseline" | "asset_edit" | null;
       }>
     >(`${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/assets`, payload);
     return response.data.data;

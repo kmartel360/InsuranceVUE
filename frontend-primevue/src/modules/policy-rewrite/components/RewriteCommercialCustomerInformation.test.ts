@@ -31,8 +31,8 @@ it("keeps credit details when consent visibility changes and does not create ind
     props: { modelValue: contract, namedInsuredNames: ["Example Ltd.", "Second Insured"] },
     global: { plugins: [PrimeVue] },
   });
-  expect(wrapper.find("#commercial-consent-first_name").exists()).toBe(false);
-  expect(wrapper.find("#commercial-consent-phone").exists()).toBe(false);
+  expect(wrapper.find('[id$="-consent-first_name"]').exists()).toBe(false);
+  expect(wrapper.find('[id$="-consent-phone"]').exists()).toBe(false);
   expect(wrapper.find(".customer-credit-consent").findAll("input")).toHaveLength(1);
   expect(wrapper.findAllComponents(Address)).toHaveLength(1);
   expect(wrapper.findAll("input[readonly]").length).toBe(7);
@@ -47,10 +47,10 @@ it("keeps credit details when consent visibility changes and does not create ind
     },
   });
   await wrapper.setProps({ modelValue: result });
-  expect(wrapper.find<HTMLInputElement>("#commercial-consent-first_name").element.value).toBe(
+  expect(wrapper.find<HTMLInputElement>('[id$="-consent-first_name"]').element.value).toBe(
     "Recorded",
   );
-  expect(wrapper.find<HTMLInputElement>("#commercial-consent-phone").element.value).toBe(
+  expect(wrapper.find<HTMLInputElement>('[id$="-consent-phone"]').element.value).toBe(
     "613-555-0101",
   );
   expect(wrapper.findAllComponents(Address)).toHaveLength(2);
@@ -79,7 +79,7 @@ it("guards read-only customer and declaration controls against answer updates", 
   wrapper.findComponent(Checkbox).vm.$emit("update:modelValue", true);
   wrapper
     .findAllComponents(InputText)
-    .find((input) => input.attributes("id") === "commercial-consent-phone")!
+    .find((input) => input.attributes("id")?.endsWith("-consent-phone"))!
     .vm.$emit("update:modelValue", "changed");
   expect(wrapper.emitted("update:modelValue")).toBeUndefined();
   wrapper.unmount();
@@ -91,7 +91,7 @@ it("guards read-only customer and declaration controls against answer updates", 
   wrapper.findComponent(Select).vm.$emit("update:modelValue", true);
   wrapper
     .findAllComponents(InputText)
-    .find((input) => input.attributes("id") === "commercial-applicant-since")!
+    .find((input) => input.attributes("id")?.endsWith("-applicant-since"))!
     .vm.$emit("update:modelValue", "2020-03");
   expect(wrapper.emitted("update:modelValue")).toBeUndefined();
 });
@@ -103,7 +103,7 @@ it("hides all credit detail fields on read-only views when consent is not checke
   });
   expect(wrapper.find(".customer-credit-consent").findAll("input")).toHaveLength(1);
   expect(wrapper.findAllComponents(Address)).toHaveLength(1);
-  expect(wrapper.find<HTMLInputElement>("#commercial-credit-consent").element.disabled).toBe(true);
+  expect(wrapper.find<HTMLInputElement>('[id$="-credit-consent"]').element.disabled).toBe(true);
 });
 
 it("records credit consent prior address and broker recommendation", () => {
@@ -115,7 +115,7 @@ it("records credit consent prior address and broker recommendation", () => {
   });
   wrapper
     .findAllComponents(InputText)
-    .find((input) => input.attributes("id") === "commercial-consent-prior-address")!
+    .find((input) => input.attributes("id")?.endsWith("-consent-prior-address"))!
     .vm.$emit("update:modelValue", "99 Old Rd, Ottawa, ON");
   expect(wrapper.emitted("update:modelValue")?.[0]?.[0]).toMatchObject({
     credit_consent: { prior_address: "99 Old Rd, Ottawa, ON" },
@@ -128,7 +128,7 @@ it("records credit consent prior address and broker recommendation", () => {
   });
   wrapper
     .findAllComponents(Select)
-    .find((select) => select.props("inputId") === "commercial-recommend-risk")!
+    .find((select) => String(select.props("inputId") ?? "").endsWith("-recommend-risk"))!
     .vm.$emit("update:modelValue", true);
   expect(wrapper.emitted("update:modelValue")?.[0]?.[0]).toMatchObject({
     recommend_risk: true,

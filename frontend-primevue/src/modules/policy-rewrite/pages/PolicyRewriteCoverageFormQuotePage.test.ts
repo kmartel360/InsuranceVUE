@@ -349,7 +349,7 @@ describe("form-backed policy quote workspace", () => {
     select("rewrite-form-agreement").vm.$emit("update:modelValue", agreement.id);
     const declaration = wrapper.findComponent(RewriteCommercialBrokerDeclaration);
     expect(propsOf<{ broker: typeof broker }>(declaration).broker).toEqual(broker);
-    expect(declaration.find("#commercial-broker-name").attributes("readonly")).toBeDefined();
+    expect(declaration.find('[id$="-broker-name"]').attributes("readonly")).toBeDefined();
     declaration.vm.$emit("update:modelValue", {
       applicant_since: "2020-03",
       new_business_to_office: false,

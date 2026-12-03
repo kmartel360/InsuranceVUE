@@ -203,12 +203,18 @@ function emptyContract(form: PolicyRewriteFormBundle["form"]): PolicyRewriteForm
     ],
   };
 }
+let optionsRequest = 0;
+let loadSeq = 0;
 async function loadOptions(forDate: Date) {
-  options.value = await policyRewriteApi.quoteOptions(
+  const req = ++optionsRequest;
+  const loaded = await policyRewriteApi.quoteOptions(
     props.customerCode,
     dateToIso(forDate),
     props.commercial ? "commercial" : "form",
   );
+  if (req !== optionsRequest) return;
+  options.value = loaded;
+  formError.value = "";
 }
 async function loadRenewalAgreements(renewal: PolicyRewriteQuote<QuoteContract>) {
   if (!renewal.renewal_of_id) return;
@@ -326,8 +332,13 @@ function updatePolicyInformation(value: RewritePolicyInformationDraft) {
   });
 }
 async function load() {
+  const seq = ++loadSeq;
+  completed = false;
   loading.value = true;
   error.value = "";
+  formError.value = "";
+  activeTab.value = "policy-information";
+  selectedLocation.value = null;
   try {
     const quoteId = props.quoteId == null ? null : Number(props.quoteId);
     if (quoteId != null && (!Number.isSafeInteger(quoteId) || quoteId < 1)) {
@@ -337,6 +348,7 @@ async function load() {
       accountsApi.get(props.customerCode),
       membersApi.listForAccount(props.customerCode),
     ]);
+    if (seq !== loadSeq) return;
     account.value = loadedAccount;
     members.value = loadedMembers;
     if (quoteId === null) {
@@ -356,6 +368,7 @@ async function load() {
       lineOfBusinessId.value = null;
       agreementId.value = null;
       await loadOptions(start);
+      if (seq !== loadSeq) return;
       bundle.value = null;
       contract.value = null;
     } else {
@@ -363,6 +376,7 @@ async function load() {
         props.customerCode,
         quoteId,
       );
+      if (seq !== loadSeq) return;
       if (loadedQuote.contract_type !== (props.commercial ? "commercial" : "form")) {
         throw new Error("This quote is not supported by this editor.");
       }
@@ -376,6 +390,7 @@ async function load() {
         commercialContract.value = loadedQuote.contract_data;
       } else {
         const formBundle = await policyRewriteApi.getQuoteCoverageForm(quoteId);
+        if (seq !== loadSeq) return;
         if (isCommercialContract(loadedQuote.contract_data))
           throw new Error("The builder-form contract is invalid.");
         bundle.value = formBundle;
@@ -395,19 +410,22 @@ async function load() {
       };
       notes.value = loadedQuote.notes ?? "";
       await loadOptions(isoToDate(loadedQuote.start_date));
+      if (seq !== loadSeq) return;
       await loadRenewalAgreements(loadedQuote);
+      if (seq !== loadSeq) return;
     }
     tabs.setTitle(
       pageKey,
-      `${quote.value ? "Edit" : "New"} Commercial Quote · ${loadedAccount.name}`,
+      `${quote.value ? "Edit" : "New"} ${props.commercial ? "Commercial" : "Coverage Form"} Quote · ${loadedAccount.name}`,
     );
   } catch (cause) {
+    if (seq !== loadSeq) return;
     const response = cause as { response?: { data?: { message?: string } } };
     error.value =
       response.response?.data?.message ??
       (cause instanceof Error ? cause.message : "Could not load the policy quote workspace.");
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 function payload() {
@@ -464,7 +482,7 @@ async function save() {
     await returnToAccount();
   } catch (cause) {
     const response = cause as { response?: { data?: { message?: string } } };
-    error.value =
+    formError.value =
       response.response?.data?.message ??
       (cause instanceof Error ? cause.message : "The quote could not be saved.");
   } finally {
@@ -542,7 +560,15 @@ onActivated(() => {
           />
           <div>
             <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">
-              {{ quote ? "Edit Commercial Quote" : "New Commercial Quote" }}
+              {{
+                quote
+                  ? commercial
+                    ? "Edit Commercial Quote"
+                    : "Edit Coverage Form Quote"
+                  : commercial
+                    ? "New Commercial Quote"
+                    : "New Coverage Form Quote"
+              }}
             </h2>
             <p class="text-xs text-surface-500 m-0 mt-0.5">
               {{ commercial ? "Commercial core" : "Coverage Builder Rewrite" }} · {{ account.name }}
@@ -556,7 +582,7 @@ onActivated(() => {
           :context="documentContext"
           initial-source-key="quote"
           menu-mode
-          commercial-liability-cert
+          :commercial-liability-cert="Boolean(commercial)"
           :disabled="saving"
         />
       </header>

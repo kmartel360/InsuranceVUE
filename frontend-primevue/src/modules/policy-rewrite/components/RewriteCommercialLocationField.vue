@@ -14,7 +14,7 @@ export type CommercialLocationFieldKind =
 </script>
 
 <script setup lang="ts">
-import { computed, useId } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import Select from "primevue/select";
@@ -76,6 +76,16 @@ const parsedMultiText = computed(() => {
   return { selected, custom: customParts.join("; ") };
 });
 
+const localCustomText = ref(parsedMultiText.value.custom);
+watch(
+  () => parsedMultiText.value.custom,
+  (next) => {
+    if (next !== localCustomText.value.trim()) {
+      localCustomText.value = next;
+    }
+  },
+);
+
 function update(value: Value) {
   if (props.readonly || (props.kind === "select" && !props.options?.length)) return;
   emit("update:modelValue", value);
@@ -84,7 +94,8 @@ function updateArea(area: "inside" | "outside", isChecked: boolean) {
   const selected = areas.value.filter((value) => value !== area);
   update(isChecked ? [...selected, area] : selected);
 }
-function updateMultiText(selected: string[], custom: string) {
+function updateMultiText(selected: string[], custom: string, preserveCustom = false) {
+  if (!preserveCustom) localCustomText.value = custom;
   const tokens = [...selected];
   const extra = custom.trim();
   if (extra) tokens.push(extra);
@@ -211,12 +222,16 @@ function updateMultiText(selected: string[], custom: string) {
       />
       <InputText
         :aria-label="`${label} additional notes`"
-        :model-value="parsedMultiText.custom"
+        :model-value="localCustomText"
         :readonly="readonly"
         placeholder="Other protection notes (optional)"
         size="small"
         class="w-full"
-        @update:model-value="updateMultiText(parsedMultiText.selected, $event ?? '')"
+        @update:model-value="
+          localCustomText = $event ?? '';
+          updateMultiText(parsedMultiText.selected, localCustomText, true);
+        "
+        @blur="localCustomText = localCustomText.trim()"
       />
     </div>
     <Textarea

@@ -884,7 +884,7 @@ onActivated(() => {
           <RewritePolicyInformationSnapshot :snapshot="detail.latest_contract" />
           <RewriteCommercialBrokerDeclaration
             :model-value="commercialLatest.broker_declaration"
-            :broker="quote?.broker_information"
+            :broker="detail.latest_contract.document_details?.broker_information ?? quote?.broker_information"
             readonly
           />
           <RewriteCommercialCustomerInformation
@@ -1139,7 +1139,10 @@ onActivated(() => {
             <template v-if="commercialContract && isCommercial">
               <RewriteCommercialBrokerDeclaration
                 v-model="commercialContract.broker_declaration"
-                :broker="quote?.broker_information"
+                :broker="
+                  selected.contract_snapshot.document_details?.broker_information ??
+                  quote?.broker_information
+                "
                 :readonly="editorBusy"
               />
               <RewriteCommercialCustomerInformation
@@ -1211,7 +1214,10 @@ onActivated(() => {
               <template v-if="commercialSelected">
                 <RewriteCommercialBrokerDeclaration
                   :model-value="commercialSelected.broker_declaration"
-                  :broker="quote?.broker_information"
+                  :broker="
+                    selected.contract_snapshot.document_details?.broker_information ??
+                    quote?.broker_information
+                  "
                   readonly
                 />
                 <RewriteCommercialCustomerInformation

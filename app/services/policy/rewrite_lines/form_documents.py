@@ -54,10 +54,14 @@ def build_form_documents(contract):
                     define(f"{path}.{key}", group["repeat"]["item_label"], "array")
                     read_fields({}, group["fields"], {}, {}, f"{path}.{key}[]")
                     result[key] = []
-                    for item_id in answers.get(f"{group['id']}:items") or []:
-                        item = {}
-                        read_fields(item, group["fields"], answers, locked, f"{path}.{key}[]", item_id)
-                        result[key].append(item)
+                    raw_items = answers.get(f"{group['id']}:items")
+                    if isinstance(raw_items, list):
+                        for item_id in raw_items:
+                            if not isinstance(item_id, str) or not item_id:
+                                continue
+                            item = {}
+                            read_fields(item, group["fields"], answers, locked, f"{path}.{key}[]", item_id)
+                            result[key].append(item)
                 elif group.get("kind") == "table":
                     table = group["table"]
                     for row in table["rows"]:
@@ -86,17 +90,61 @@ def build_form_documents(contract):
                     read_fields(result, group.get("fields") or [], answers, locked, path)
         return result
 
+    def _rule_matches(rule, answers, locked, visible_pages):
+        src_page_id = rule.get("page_placement_id")
+        if src_page_id not in visible_pages:
+            return False
+        src_block_id = rule.get("component_placement_id")
+        src_field_id = rule.get("field_id")
+        page_ans = answers.get(src_page_id) if isinstance(answers, dict) else None
+        page_lck = locked.get(src_page_id) if isinstance(locked, dict) else None
+        block_ans = page_ans.get(src_block_id) if isinstance(page_ans, dict) else None
+        block_lck = page_lck.get(src_block_id) if isinstance(page_lck, dict) else None
+        value = None
+        if isinstance(block_lck, dict) and src_field_id in block_lck:
+            value = block_lck.get(src_field_id)
+        elif isinstance(block_ans, dict):
+            value = block_ans.get(src_field_id)
+        op = rule.get("operator")
+        expected = rule.get("value")
+        if op == "truthy":
+            return bool(value) if not isinstance(value, str) else bool(value.strip())
+        if op == "falsy":
+            return not (bool(value) if not isinstance(value, str) else bool(value.strip()))
+        if op == "equals":
+            return value == expected
+        if op == "not_equals":
+            return value != expected
+        if op == "contains":
+            return isinstance(value, list) and expected in value
+        if op == "not_contains":
+            return not (isinstance(value, list) and expected in value)
+        return True
+
     def scope_values(scope, answers, locked, selected, root):
         result = {}
+        visible_standard = set()
         for page in [*form["pages"], *form["specialty_pages"]]:
             if page.get("scope", "policy") != scope:
                 continue
-            active = page["kind"] == "standard" or page["id"] in selected
+            if page["kind"] == "standard":
+                rule = page.get("show_when")
+                active = True if not isinstance(rule, dict) else _rule_matches(
+                    rule, answers, locked, visible_standard
+                )
+                if active:
+                    visible_standard.add(page["id"])
+            else:
+                active = page["id"] in selected
             result[page["key"]] = {}
+            page_raw = answers.get(page["id"]) if active and isinstance(answers, dict) else None
+            page_frozen = locked.get(page["id"]) if active and isinstance(locked, dict) else None
             for block in page["blocks"]:
                 path = f"{root}.{page['key']}.{block['key']}"
-                raw = (answers.get(page["id"]) or {}).get(block["id"]) or {} if active else {}
-                frozen = (locked.get(page["id"]) or {}).get(block["id"]) or {} if active else {}
+                candidate_raw = page_raw.get(block["id"]) if isinstance(page_raw, dict) else None
+                candidate_frozen = page_frozen.get(block["id"]) if isinstance(page_frozen, dict) else None
+                raw = candidate_raw if isinstance(candidate_raw, dict) else {}
+                frozen = candidate_frozen if isinstance(candidate_frozen, dict) else {}
                 result[page["key"]][block["key"]] = block_values(block, raw, frozen, path)
         return result
 

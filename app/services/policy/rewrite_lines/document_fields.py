@@ -41,14 +41,14 @@ def _scalar_type(key: str, annotation: Any) -> str:
     unwrapped = _unwrap_annotation(annotation)
     if unwrapped is bool:
         return "boolean"
-    if unwrapped in (int, float):
+    if unwrapped is int:
         return "number"
-    if unwrapped is Decimal:
+    if unwrapped in (float, Decimal):
         return (
             "currency"
             if any(
                 word in key.lower()
-                for word in ("premium", "limit", "deductible", "amount", "price")
+                for word in ("premium", "limit", "deductible", "amount", "price", "value")
             )
             else "number"
         )

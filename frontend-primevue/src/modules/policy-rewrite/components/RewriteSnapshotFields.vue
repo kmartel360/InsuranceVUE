@@ -2,13 +2,18 @@
 import { computed } from "vue";
 import { formatCurrency } from "@/utils/formatters";
 
-const props = defineProps<{
-  value: Record<string, unknown>;
-  context?: "benefits" | "payments" | undefined;
-  compact?: boolean | undefined;
-  missingValue?: string | undefined;
-  vehicleNames?: Record<string, string> | undefined;
-}>();
+const props = withDefaults(
+  defineProps<{
+    value: Record<string, unknown>;
+    context?: "benefits" | "payments" | undefined;
+    compact?: boolean | undefined;
+    missingValue?: string | undefined;
+    vehicleNames?: Record<string, string> | undefined;
+    depth?: number | undefined;
+  }>(),
+  { depth: 0 },
+);
+const MAX_DEPTH = 8;
 const entries = computed(() =>
   Object.entries(props.value).map(([key, value]) =>
     key === "vehicle_key" && props.vehicleNames
@@ -129,14 +134,16 @@ function display(key: string, value: unknown): string {
       <dt class="text-sm text-surface-500">{{ label(key) }}</dt>
       <dd class="m-0 mt-0.5 break-words text-sm text-surface-700">
         <RewriteSnapshotFields
-          v-if="isRecord(value)"
+          v-if="isRecord(value) && depth < MAX_DEPTH"
           :value="value"
           :context="key === 'payments' ? 'payments' : context"
           :compact="compact"
           :missing-value="missingValue"
           :vehicle-names="vehicleNames"
+          :depth="depth + 1"
           class="mt-2"
         />
+        <span v-else-if="isRecord(value)">{{ JSON.stringify(value) }}</span>
         <template v-else-if="Array.isArray(value)">
           <span v-if="!value.length">{{
             missingValue !== undefined ? "None" : "None recorded"
@@ -144,13 +151,15 @@ function display(key: string, value: unknown): string {
           <ol v-else class="m-0 space-y-3 pl-5">
             <li v-for="(item, index) in value" :key="index">
               <RewriteSnapshotFields
-                v-if="isRecord(item)"
+                v-if="isRecord(item) && depth < MAX_DEPTH"
                 :value="item"
                 :context="context"
                 :compact="compact"
                 :missing-value="missingValue"
                 :vehicle-names="vehicleNames"
+                :depth="depth + 1"
               />
+              <span v-else-if="isRecord(item)">{{ JSON.stringify(item) }}</span>
               <span v-else>{{ display(key, item) }}</span>
             </li>
           </ol>

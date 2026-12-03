@@ -175,7 +175,9 @@ it("adds a specialty page to the preview from the list and removes it again", as
     host,
   );
   expect(pickerNames()).toEqual(["Water damage", "Flood"]);
-  expect(picker().props("inputId")).toBe("form-preview-add-specialty");
+  const pickerId = picker().props("inputId") as string;
+  expect(pickerId).toMatch(/^form-preview-add-specialty-/);
+  expect(wrapper.find(`label[for="${pickerId}"]`).exists()).toBe(true);
   expect(button("Remove from preview")).toBeUndefined();
 
   await chooseSpecialty("s");
@@ -193,7 +195,7 @@ it("adds a specialty page to the preview from the list and removes it again", as
   expect(frameProps().scope).toBe("b");
   expect(pickerNames()).toEqual(["Water damage", "Flood"]);
   expect(button("Remove from preview")).toBeUndefined();
-  expect(document.activeElement?.id).toBe("form-preview-add-specialty");
+  expect(document.activeElement?.id).toBe(pickerId);
   host.remove();
 });
 

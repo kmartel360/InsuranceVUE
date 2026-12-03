@@ -159,7 +159,7 @@ const heatingFuelOptions = toOptions([
   "Electric/Wood",
   "Kerosene",
   "Liquefied Petroleum Gas",
-  "Naptha Gas",
+  "Naphtha Gas",
   "Natural Gas",
   "Oil",
   "Oil/Wood",

@@ -476,7 +476,7 @@ it("keeps specialty pages in their own list and makes them available to the prev
   expect(status()).toBe("Added Water damage.");
   expect(tabs()).toEqual(["Property"]);
 
-  const previewPicker = select("form-preview-add-specialty");
+  const previewPicker = preview().findComponent(Select);
   const [offered] = previewPicker.props("options") as { id: string; name: string }[];
   expect(offered!.name).toBe("Water damage");
   previewPicker.vm.$emit("update:modelValue", offered!.id);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, toRaw } from "vue";
+import { computed } from "vue";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Select from "primevue/select";
@@ -55,6 +55,10 @@ function updatePolicySpecialty(policy_specialty_pages: string[]) {
   if (props.readonly) return;
   emit("update:modelValue", { ...props.modelValue, policy_specialty_pages });
 }
+function deepCloneRaw<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 function updateLocation(
   locationId: string,
   update: (location: PolicyRewriteFormContract["locations"][number]) => void,
@@ -62,7 +66,7 @@ function updateLocation(
   if (props.readonly) return;
   const locations = props.modelValue.locations.map((location) => {
     if (location.location_id !== locationId) return location;
-    const changed = structuredClone(toRaw(location));
+    const changed = deepCloneRaw(location);
     update(changed);
     return changed;
   });
@@ -109,6 +113,11 @@ function removeLocation(locationId: string) {
     ),
   });
 }
+function hasAccountAddress(): boolean {
+  const addr = props.sourceContext.account.address;
+  return Boolean(addr && Object.values(addr).some((v) => typeof v === "string" && v.trim() !== ""));
+}
+
 function copyAccountAddress(locationId: string) {
   if (props.readonly) return;
   const source = props.sourceContext.account.address;
@@ -153,6 +162,7 @@ function updateAddress(
         :specialty-page-ids="modelValue.policy_specialty_pages"
         :context="sourceContext"
         :readonly="readonly"
+        mode="policy"
         @update:model-value="updatePolicyAnswers"
         @update:specialty-page-ids="updatePolicySpecialty"
       />
@@ -201,7 +211,7 @@ function updateAddress(
                 icon="pi pi-copy"
                 text
                 size="small"
-                :disabled="!sourceContext.account.address"
+                :disabled="!hasAccountAddress()"
                 @click="copyAccountAddress(location.location_id)"
               />
               <Button
@@ -312,6 +322,7 @@ function updateAddress(
               :specialty-page-ids="location.specialty_pages"
               :context="sourceContext"
               :readonly="readonly"
+              mode="policy"
               @update:model-value="updateLocationAnswers(location.location_id, $event)"
               @update:specialty-page-ids="
                 updateLocationSpecialty(location.location_id, $event)

@@ -63,7 +63,7 @@ const hazardChoices: Array<{ key: RewriteCommercialHighHazard; label: string }> 
   { key: "shoring", label: "Shoring" },
   { key: "snow_removal", label: "Snow Removal" },
   { key: "sprinkler_systems", label: "Sprinkler System Installation or Repair" },
-  { key: "tunnelling", label: "Tunneling" },
+  { key: "tunnelling", label: "Tunnelling" },
   { key: "underpinning", label: "Underpinning" },
   { key: "welding", label: "Welding or Cutting" },
 ];
@@ -591,14 +591,10 @@ function removeRevenue(rowId: string) {
 .checkbox-row {
   grid-template-columns: auto minmax(0, 1fr);
 }
-.choice-list,
-.choice-label {
+.choice-list {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-}
-.choice-list {
   gap: 0.5rem 1rem;
 }
 .choice-list--vertical {

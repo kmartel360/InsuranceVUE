@@ -882,9 +882,13 @@ import {
   type ContactMatchCandidate,
   type SyncUpdatePayload,
 } from "@/services/googleContactsApi";
-import { accountsApi, type Client, type AccountMember } from "@/services/accountsApi";
+import {
+  accountsApi,
+  type Client,
+  type AccountMember,
+  type AccountSearchResult,
+} from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
-import { api } from "@/services/api";
 
 // ── Props / emits ─────────────────────────────────────────────────────────────
 const props = defineProps<{
@@ -914,8 +918,8 @@ const matchCandidates = ref<ContactMatchCandidate[]>([]);
 const chosenCandidate = ref<ContactMatchCandidate | null>(null);
 const fullClient = ref<Client | null>(null);
 
-const manualSearch = ref<any>(null);
-const clientSuggestions = ref<any[]>([]);
+const manualSearch = ref<AccountSearchResult | string | null>(null);
+const clientSuggestions = ref<AccountSearchResult[]>([]);
 
 // ── Member picker (shown after client is chosen in step 1) ────────────────────
 const clientMembers = ref<AccountMember[]>([]);
@@ -1047,19 +1051,18 @@ async function searchClients(event: { query: string }) {
     return;
   }
   try {
-    const r = await api.get("/clients/search", { params: { q: event.query, limit: 20 } });
-    clientSuggestions.value = Array.isArray(r.data) ? r.data : r.data.data || [];
+    clientSuggestions.value = await accountsApi.search(event.query, 20);
   } catch {
     clientSuggestions.value = [];
   }
 }
 
-function onManualSelect(event: { value: any }) {
+function onManualSelect(event: { value: AccountSearchResult }) {
   const c = event.value;
   chosenCandidate.value = {
     customer_code: c.customer_code,
     name: c.name,
-    company_name: c.company_name,
+    company_name: c.customer_type === "commercial" ? c.name : null,
     email: c.email,
     phone: c.phone,
     customer_type: c.customer_type,

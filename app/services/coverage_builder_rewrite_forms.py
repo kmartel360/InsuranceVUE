@@ -397,24 +397,20 @@ def get_published_version(form_id, number):
 
 
 def serialize_policy_version(version):
-    """Resolve a published form and all pinned page/component definitions for policy use."""
-    from app.services import coverage_builder_rewrite_pages as pages_service
+    """Resolve a published form and all pinned page/component definitions in 2 bulk queries."""
+    page_versions, component_versions = _pinned_pages(version.definition)
 
     def resolve(placement, kind):
-        page_version = pages_service.get_published_version(
-            placement["page_id"], placement["version"]
-        )
+        page_version = page_versions.get((placement["page_id"], placement["version"]))
         if page_version is None:
             raise CoverageBuilderRewriteError(
                 "A pinned page version in this form is missing.", 409
             )
-        components = {
-            row["placement_id"]: row
-            for row in pages_service.resolve_components(page_version.definition)
-        }
         blocks = []
         for component_placement in page_version.definition["components"]:
-            component = components.get(component_placement["id"])
+            component = component_versions.get(
+                (component_placement["component_id"], component_placement["version"])
+            )
             if component is None:
                 raise CoverageBuilderRewriteError(
                     "A pinned component version in this form is missing.", 409
@@ -422,8 +418,8 @@ def serialize_policy_version(version):
             blocks.append({
                 "id": component_placement["id"],
                 "key": component_placement["key"],
-                "title": component["name"],
-                "definition": component["definition"],
+                "title": component.name,
+                "definition": component.definition,
             })
         return {
             "id": placement["id"],

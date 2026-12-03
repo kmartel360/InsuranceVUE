@@ -16,6 +16,7 @@ from .rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
     contract_snapshot,
     issue_reviewed_quote,
+    json_safe,
     resolve_commission_basis,
 )
 from .rewrite_cancellation_service import active_cancellation
@@ -175,7 +176,13 @@ def renew_and_issue(predecessor, account, data, user):
     validate_draft(renewal, account, for_issue=True)
     if not renewal.policy_number or not renewal.policy_number.strip():
         raise PolicyRewriteQuoteError("A policy number is required before renewal.")
+    line = db.session.get(models.LineOfBusiness, renewal.line_of_business_id)
+    frozen_contract = json_safe(
+        rewrite_lines.freeze_locked_values(account, line, renewal.contract_data)
+    )
+    renewal.contract_data = frozen_contract
     snapshot = contract_snapshot(renewal)
+    snapshot["contract_data"] = deepcopy(frozen_contract)
     review = models.PolicyRewriteRevision(
         quote_id=renewal.id, quote_version=renewal.version, revision_type="review",
         contract_snapshot=deepcopy(snapshot), created_by_user_id=user.id,

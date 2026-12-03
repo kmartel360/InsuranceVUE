@@ -141,10 +141,10 @@
               <Checkbox
                 v-model="form.mailing_same_as_account"
                 binary
-                input-id="mailing-same"
+                :input-id="mailingSameId"
                 :disabled="readonly"
               />
-              <label for="mailing-same" class="text-sm text-surface-700"
+              <label :for="mailingSameId" class="text-sm text-surface-700"
                 >Mailing address same as account</label
               >
             </div>
@@ -191,10 +191,10 @@
               <Checkbox
                 v-model="form.risk_same_as_mailing"
                 binary
-                input-id="risk-same"
+                :input-id="riskSameId"
                 :disabled="readonly"
               />
-              <label for="risk-same" class="text-sm text-surface-700"
+              <label :for="riskSameId" class="text-sm text-surface-700"
                 >Risk address same as mailing address</label
               >
             </div>
@@ -248,7 +248,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { ref, computed, useId, watch } from "vue";
 import Button from "primevue/button";
 import Select from "primevue/select";
 import InputText from "primevue/inputtext";
@@ -282,6 +282,8 @@ const emit = defineEmits<{
 }>();
 
 const companyOptions = computed(() => props.companyChoices);
+const mailingSameId = useId();
+const riskSameId = useId();
 const selectedMemberIds = ref<number[]>([]);
 
 // Entity first, then insured only — contacts are never named insureds

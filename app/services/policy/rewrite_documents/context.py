@@ -240,7 +240,7 @@ def build_field_catalogue(*, line_of_business_id=None, contract_type=None, form_
     if adapter is not None:
         definitions += (
             adapter.document_field_definitions({"form_id": form_id, "form_version": form_version})
-            if adapter.key == "form" else adapter.line_field_definitions(line)
+            if adapter.key == "form" else adapter.document_field_definitions({})
         )
     validate_selection_type(selection_type, adapter.key if adapter else None)
     definitions += selected_field_definitions(definitions, selection_type)
@@ -336,6 +336,15 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
         raise PolicyRewriteQuoteError("The policy line of business is missing.", 409)
     contract = snapshot["contract_data"]
     adapter = rewrite_lines.adapter_for(line, require_active=False, contract=contract)
+    if saved_quote and quote.status != "issued" and adapter.key == "form":
+        contract = rewrite_lines.freeze_locked_values(quote.account, line, contract)
+    if adapter.key == "form":
+        from app.services.policy.rewrite_lines.form_documents import build_form_documents
+
+        contract_context, adapter_definitions = build_form_documents(contract)
+    else:
+        contract_context = adapter.document_context(contract)
+        adapter_definitions = adapter.document_field_definitions(contract)
     line_name = snapshot["commission_basis"].get("line_of_business", {}).get("name") or line.name
     company = snapshot["commission_basis"].get("company") or {}
     resolved_addresses = snapshot.get("resolved_addresses") or {}
@@ -387,7 +396,7 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
             "contract_type": adapter.key,
         },
         "commission_basis": deepcopy(snapshot["commission_basis"]),
-        "contract": adapter.document_context(contract),
+        "contract": contract_context,
     }
     if adapter.key == "auto":
         data["addresses"]["risk"] = deepcopy(resolved_addresses.get("risk") or {})
@@ -408,7 +417,7 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
             change=revision is not None and revision.revision_type == "change_issue",
             cancellation=cancellation is not None,
         ),
-        *adapter.document_field_definitions(contract),
+        *adapter_definitions,
     ]
     assets = {"vehicles": [], "locations": []}
     for collection, identity in (

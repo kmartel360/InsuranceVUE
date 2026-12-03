@@ -42,8 +42,12 @@ const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
 const conflict = ref(false);
+let completed = false;
+let loadSeq = 0;
 
 async function load() {
+  const seq = ++loadSeq;
+  completed = false;
   loading.value = true;
   error.value = "";
   conflict.value = false;
@@ -64,11 +68,15 @@ async function load() {
       props.customerCode,
       id,
     );
+    if (seq !== loadSeq) return;
     if (
       loadedQuote.contract_type !== (props.commercial ? "commercial" : "form") ||
       loadedQuote.status !== "issued"
     ) {
       throw new Error("Only issued policies supported by this editor can be corrected here.");
+    }
+    if (loadedQuote.is_historical_stub) {
+      throw new Error("Historical stub terms are read-only and cannot have assets edited.");
     }
     quote.value = loadedQuote;
     if (props.commercial) {
@@ -76,6 +84,7 @@ async function load() {
         props.customerCode,
         id,
       );
+      if (seq !== loadSeq) return;
       if (current.version !== loadedQuote.version)
         throw new Error("The policy changed while loading. Reload before correcting assets.");
       if (!isCommercialContract(current.latest_contract.contract_data))
@@ -87,20 +96,25 @@ async function load() {
       );
     } else {
       const formBundle = await policyRewriteApi.getQuoteCoverageForm(id);
+      if (seq !== loadSeq) return;
       if (!formBundle.contract_data || formBundle.quote_version == null) {
         throw new Error("The current issued contract snapshot is unavailable.");
+      }
+      if (formBundle.quote_version !== loadedQuote.version) {
+        throw new Error("The policy changed while loading. Reload before correcting assets.");
       }
       bundle.value = formBundle;
       contract.value = formBundle.contract_data;
     }
   } catch (cause) {
+    if (seq !== loadSeq) return;
     const response = cause as { response?: { status?: number; data?: { message?: string } } };
     conflict.value = response.response?.status === 409;
     error.value =
       response.response?.data?.message ??
       (cause instanceof Error ? cause.message : "The policy assets could not be loaded.");
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 async function save() {
@@ -114,6 +128,7 @@ async function save() {
       version: quote.value.version,
       contract_data: data,
     });
+    completed = true;
     await router.replace({
       name: props.commercial ? "policy-rewrite-commercial-detail" : "policy-rewrite-form-detail",
       params: { customerCode: props.customerCode, quoteId: props.quoteId },
@@ -135,10 +150,8 @@ function cancel() {
   });
 }
 onMounted(() => void load());
-let firstActivation = true;
 onActivated(() => {
-  if (firstActivation) firstActivation = false;
-  else void load();
+  if (completed) void load();
 });
 </script>
 
@@ -269,6 +282,7 @@ onActivated(() => {
         v-model="contract"
         :form="bundle.form"
         :source-context="bundle.source_context"
+        :readonly="saving || conflict"
       />
 
       <div class="im-panel flex flex-wrap justify-end gap-2 px-4 py-3">

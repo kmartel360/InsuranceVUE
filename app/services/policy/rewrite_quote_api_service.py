@@ -23,7 +23,6 @@ from app.services.policy.rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
     financial_summary,
     opening_transaction_type,
-    resolve_commission_basis,
 )
 
 logger = get_logger(__name__)
@@ -114,7 +113,7 @@ def serialize_quote(
     }
     if "commercial_schema_version" in (quote.contract_data or {}):
         result["broker_information"] = rewrite_lines.commercial.broker_information(
-            quote.branch_id, quote.writing_user_id
+            quote.branch_id, quote.writing_user_id, session=session
         )
     if transactions is not None:
         lc_tx = (
@@ -192,7 +191,6 @@ def build_quote_options(
     elif coverage_type == "commercial":
         stmt = stmt.where(
             models.LineOfBusiness.business_segment == "commercial",
-            models.LineOfBusiness.coverage_builder_rewrite_form_id.is_(None),
             sa.or_(
                 models.LineOfBusiness.coverage_type.is_(None),
                 models.LineOfBusiness.coverage_type.notin_(("auto", "home", "garage_auto")),
@@ -379,10 +377,11 @@ def list_account_quotes(
     )
     if coverage_type is not None:
         if coverage_type == "form":
-            stmt = stmt.join(
-                models.LineOfBusiness,
-                models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
-            ).where(models.LineOfBusiness.coverage_builder_rewrite_form_id.is_not(None))
+            stmt = stmt.where(
+                models.PolicyRewriteQuote.contract_data["form_version"]
+                .as_string()
+                .is_not(None)
+            )
         elif coverage_type == "commercial":
             stmt = stmt.join(
                 models.LineOfBusiness,
@@ -393,8 +392,10 @@ def list_account_quotes(
                     .as_string()
                     .is_not(None),
                     sa.and_(
+                        models.PolicyRewriteQuote.contract_data["form_version"]
+                        .as_string()
+                        .is_(None),
                         models.LineOfBusiness.business_segment == "commercial",
-                        models.LineOfBusiness.coverage_builder_rewrite_form_id.is_(None),
                         sa.or_(
                             models.LineOfBusiness.coverage_type.is_(None),
                             models.LineOfBusiness.coverage_type.notin_(("auto", "home", "garage_auto")),

@@ -56,13 +56,13 @@ const addresses = computed(() => Object.entries(props.snapshot.resolved_addresse
             <div class="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-3 px-3 py-2">
               <dt class="text-sm text-surface-500">Insurer</dt>
               <dd class="m-0 break-words text-sm text-surface-700">
-                {{ snapshot.commission_basis.company.name }}
+                {{ snapshot.commission_basis?.company?.name ?? "—" }}
               </dd>
             </div>
             <div class="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-3 px-3 py-2">
               <dt class="text-sm text-surface-500">Line of business</dt>
               <dd class="m-0 break-words text-sm text-surface-700">
-                {{ snapshot.commission_basis.line_of_business.name }}
+                {{ snapshot.commission_basis?.line_of_business?.name ?? "—" }}
               </dd>
             </div>
             <div class="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-3 px-3 py-2">
@@ -74,7 +74,11 @@ const addresses = computed(() => Object.entries(props.snapshot.resolved_addresse
             <div class="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-3 px-3 py-2">
               <dt class="text-sm text-surface-500">Opening premium</dt>
               <dd class="m-0 break-words text-sm font-semibold tabular-nums text-surface-900">
-                {{ snapshot.premium === null ? "Unknown" : formatCurrency(snapshot.premium) }}
+                {{
+                  snapshot.premium === null || snapshot.premium === ""
+                    ? "Unknown"
+                    : formatCurrency(snapshot.premium)
+                }}
               </dd>
             </div>
             <div class="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-3 px-3 py-2">
@@ -124,7 +128,7 @@ const addresses = computed(() => Object.entries(props.snapshot.resolved_addresse
                   {{ kind === "mailing" ? "Mailing address" : "Risk address" }}
                 </h5>
                 <p class="m-0 whitespace-pre-line break-words text-sm text-surface-700">
-                  {{ Object.values(address).filter(Boolean).join("\n") || "Not recorded" }}
+                  {{ Object.values(address ?? {}).filter(Boolean).join("\n") || "Not recorded" }}
                 </p>
               </div>
             </div>
