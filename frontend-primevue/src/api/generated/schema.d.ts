@@ -9171,7 +9171,7 @@ export interface components {
             /** Changes */
             changes?: unknown;
             /** Entity Id */
-            entity_id?: number | null;
+            entity_id?: string | number | null;
             /** Entity Type */
             entity_type: string;
             /** Id */
@@ -9528,6 +9528,11 @@ export interface components {
         LoginRequest: {
             /** Email */
             email: string;
+            /**
+             * Include Tokens
+             * @default true
+             */
+            include_tokens: boolean;
             /** Password */
             password: string;
             /**
@@ -9539,13 +9544,13 @@ export interface components {
         /** LoginResponse */
         LoginResponse: {
             /** Access Token */
-            access_token: string;
+            access_token?: string | null;
             /** Csrf Token */
             csrf_token: string;
             /** Message */
             message: string;
             /** Refresh Token */
-            refresh_token: string;
+            refresh_token?: string | null;
             user: components["schemas"]["AuthUserResponse"];
         };
         /** LogoutRequest */
@@ -10845,13 +10850,13 @@ export interface components {
         /** RefreshResponse */
         RefreshResponse: {
             /** Access Token */
-            access_token: string;
+            access_token?: string | null;
             /** Csrf Token */
             csrf_token: string;
             /** Message */
             message: string;
             /** Refresh Token */
-            refresh_token: string;
+            refresh_token?: string | null;
         };
         /** RemoveUserResponse */
         RemoveUserResponse: {

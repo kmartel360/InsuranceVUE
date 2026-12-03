@@ -518,10 +518,12 @@ def create_user(
     email = str(data["email"]).strip()
     username = (str(data["username"]).strip() or None) if data.get("username") else None
 
-    if session.execute(sa.select(models.User.id).where(models.User.email == email)).scalar_one_or_none():
+    if session.execute(
+        sa.select(models.User.id).where(sa.func.lower(models.User.email) == email.lower())
+    ).scalar_one_or_none():
         raise IamError("Email already exists", 409)
     if username and session.execute(
-        sa.select(models.User.id).where(models.User.username == username)
+        sa.select(models.User.id).where(sa.func.lower(models.User.username) == username.lower())
     ).scalar_one_or_none():
         raise IamError("Username already exists", 409)
 
@@ -654,7 +656,7 @@ def update_user(
         if new_email != user.email:
             exists = session.execute(
                 sa.select(models.User.id).where(
-                    models.User.email == new_email,
+                    sa.func.lower(models.User.email) == new_email.lower(),
                     models.User.id != user.id,
                 )
             ).scalar_one_or_none()
@@ -669,7 +671,7 @@ def update_user(
             if new_username:
                 exists = session.execute(
                     sa.select(models.User.id).where(
-                        models.User.username == new_username,
+                        sa.func.lower(models.User.username) == new_username.lower(),
                         models.User.id != user.id,
                     )
                 ).scalar_one_or_none()
@@ -699,6 +701,13 @@ def update_user(
         if old_branches != validated_branches:
             changes["accessible_branch_ids"] = {"old": old_branches, "new": validated_branches}
         user.accessible_branch_ids = validated_branches or None
+
+    if "reports_to_user_id" in data and data["reports_to_user_id"] is not None:
+        manager_id = int(data["reports_to_user_id"])
+        if manager_id == user.id:
+            raise IamError("A user cannot report to themselves.", 400)
+        if session.get(models.User, manager_id) is None:
+            raise IamError(f"Manager user ID {manager_id} not found.", 400)
 
     if "brokerage_id" in data or "branch_id" in data:
         next_brokerage_id = data.get("brokerage_id", user.brokerage_id)

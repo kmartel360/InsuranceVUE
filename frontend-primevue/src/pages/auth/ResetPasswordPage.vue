@@ -118,12 +118,28 @@ const errors = reactive({ password: "", confirm: "" });
 
 onMounted(() => {
   token.value = (route.query.token as string) ?? "";
+  if (token.value && typeof window !== "undefined") {
+    // Strip the single-use reset token from browser history and Referer headers.
+    window.history.replaceState(window.history.state, "", "/reset-password");
+  }
 });
 
 function validate(): boolean {
-  errors.password = form.password ? "" : "Password is required";
-  errors.confirm = form.confirm ? "" : "Please confirm your password";
-  if (form.password && form.confirm && form.password !== form.confirm) {
+  errors.password = "";
+  errors.confirm = "";
+  if (!form.password) {
+    errors.password = "Password is required";
+  } else if (
+    form.password.length < 12 ||
+    !/[A-Z]/.test(form.password) ||
+    !/[a-z]/.test(form.password) ||
+    !/[0-9]/.test(form.password)
+  ) {
+    errors.password = "Must be at least 12 characters with uppercase, lowercase, and a number";
+  }
+  if (!form.confirm) {
+    errors.confirm = "Please confirm your password";
+  } else if (form.password && form.password !== form.confirm) {
     errors.confirm = "Passwords do not match";
   }
   return !errors.password && !errors.confirm;
@@ -141,7 +157,16 @@ async function handleSubmit() {
     });
     success.value = true;
   } catch (err: any) {
-    const msg = err?.response?.data?.error ?? "Something went wrong. The link may have expired.";
+    const details = err?.response?.data?.details;
+    const fieldMsg =
+      details && typeof details === "object"
+        ? Object.values(details).flat().find((m): m is string => typeof m === "string")
+        : undefined;
+    const msg =
+      fieldMsg ??
+      err?.response?.data?.error ??
+      err?.response?.data?.message ??
+      "Something went wrong. The link may have expired.";
     serverError.value = msg;
   } finally {
     loading.value = false;

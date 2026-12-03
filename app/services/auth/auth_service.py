@@ -59,7 +59,10 @@ class AuthError(Exception):
 
 
 def get_jwt_secret() -> str:
-    return str(get_config("SECRET_KEY", "change-me") or "change-me")
+    secret = str(get_config("SECRET_KEY", "") or "").strip()
+    if not secret:
+        raise RuntimeError("SECRET_KEY must be configured for JWT signing and verification.")
+    return secret
 
 
 def _utc_now() -> datetime:
@@ -252,7 +255,7 @@ def authenticate_user(
     """Validate credentials and mint an ``(user, access_token, refresh_token)`` tuple."""
     normalized_email = email.strip()
     user = session.execute(
-        sa.select(models.User).where(models.User.email == normalized_email)
+        sa.select(models.User).where(sa.func.lower(models.User.email) == normalized_email.lower())
     ).scalar_one_or_none()
 
     if user is None:
@@ -367,9 +370,11 @@ def refresh_session(
 
     jti = payload.get("jti")
     db_token = session.execute(
-        sa.select(models.RefreshToken).where(models.RefreshToken.jti == jti)
+        sa.select(models.RefreshToken)
+        .where(models.RefreshToken.jti == jti)
+        .with_for_update()
     ).scalar_one_or_none()
-    if db_token is None:
+    if db_token is None or db_token.user_id != payload.get("user_id"):
         logger.warning("auth.refresh.unrecognised", user_id=payload.get("user_id"))
         raise AuthError("Refresh token not recognised", 401)
 
@@ -452,6 +457,7 @@ def _send_reset_email(
     reset_token: str,
     *,
     frontend_url: str | None = None,
+    expires_hours: int = PASSWORD_RESET_EXPIRATION_HOURS,
 ) -> None:
     gmail_user = os.environ.get("GMAIL_USER", "").strip()
     gmail_password = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
@@ -467,6 +473,7 @@ def _send_reset_email(
             "to send password-reset emails."
         )
 
+    expiry_label = f"{expires_hours} hour" if expires_hours == 1 else f"{expires_hours} hours"
     reset_link = f"{resolved_frontend_url}/reset-password?token={reset_token}"
     msg = MIMEMultipart("alternative")
     msg["Subject"] = "InsureManager — Password Reset"
@@ -475,7 +482,7 @@ def _send_reset_email(
 
     text_body = (
         "You requested a password reset for your InsureManager account.\n\n"
-        f"Click the link below to set a new password (expires in 1 hour):\n{reset_link}\n\n"
+        f"Click the link below to set a new password (expires in {expiry_label}):\n{reset_link}\n\n"
         "If you did not request this, you can safely ignore this email."
     )
     html_body = (
@@ -483,7 +490,7 @@ def _send_reset_email(
         f'<p><a href="{reset_link}" style="background:#3B82F6;color:#fff;padding:10px 20px;'
         'border-radius:6px;text-decoration:none;display:inline-block;">Reset Password</a></p>'
         f'<p style="color:#64748b;font-size:12px;">Or paste this URL into your browser:<br>{reset_link}</p>'
-        '<p style="color:#64748b;font-size:12px;">This link expires in 1 hour. '
+        f'<p style="color:#64748b;font-size:12px;">This link expires in {expiry_label}. '
         "If you did not request a password reset, you can safely ignore this email.</p>"
     )
     msg.attach(MIMEText(text_body, "plain"))
@@ -501,10 +508,16 @@ def _deliver_reset_email(
     to_email: str,
     reset_token: str,
     frontend_url: str,
+    expires_hours: int = PASSWORD_RESET_EXPIRATION_HOURS,
 ) -> None:
     """Deliver a password-reset email safely (designed for FastAPI ``BackgroundTasks``)."""
     try:
-        _send_reset_email(to_email, reset_token, frontend_url=frontend_url)
+        _send_reset_email(
+            to_email,
+            reset_token,
+            frontend_url=frontend_url,
+            expires_hours=expires_hours,
+        )
         logger.info("auth.password_reset.requested", user_id=user_id, matched=True, sent=True)
     except RuntimeError:
         logger.error("auth.password_reset.smtp_unconfigured", user_id=user_id)
@@ -518,7 +531,7 @@ def request_password_reset(
     email: str,
     background_tasks: BackgroundTasks | None = None,
 ) -> str:
-    """Send a password reset email if ``email`` matches an account (never leaks existence).
+    """Send a password reset email if ``email`` matches an active account (never leaks existence).
 
     When ``background_tasks`` is provided, SMTP delivery runs after the HTTP
     response is sent so ``POST /api/auth/forgot-password`` stays fast and does
@@ -526,11 +539,11 @@ def request_password_reset(
     """
     normalized = email.strip()
     user = session.execute(
-        sa.select(models.User).where(models.User.email == normalized)
+        sa.select(models.User).where(sa.func.lower(models.User.email) == normalized.lower())
     ).scalar_one_or_none()
     generic_message = "If that email is registered, a password reset link has been sent."
 
-    if user is None:
+    if user is None or not user.active:
         logger.info("auth.password_reset.requested", matched=False)
         return generic_message
 
@@ -549,9 +562,10 @@ def request_password_reset(
             user.email,
             reset_token,
             frontend_url,
+            reset_hours,
         )
     else:
-        _deliver_reset_email(user.id, user.email, reset_token, frontend_url)
+        _deliver_reset_email(user.id, user.email, reset_token, frontend_url, reset_hours)
     return generic_message
 
 
@@ -565,6 +579,9 @@ def reset_user_password(session: Session, *, reset_token: str, new_password: str
     user = session.get(models.User, payload["user_id"])
     if user is None:
         raise AuthError("User not found", 404)
+    if not user.active:
+        logger.warning("auth.password_reset.inactive_user", user_id=user.id)
+        raise AuthError("Invalid or expired reset token", 401)
 
     user.password = hash_password(new_password)
     # Single-use reset token: blacklist its JTI so it cannot be replayed.

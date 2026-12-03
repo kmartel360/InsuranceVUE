@@ -13,6 +13,7 @@ import models
 from app.extensions import db
 from app.observability import get_logger
 from app.utils.core.audit import create_audit_log
+from app.utils.core.settings_service import app_now
 
 logger = get_logger(__name__)
 
@@ -482,8 +483,12 @@ def _validate_branch_relations(
     if session.execute(dup_stmt.limit(1)).scalar_one_or_none() is not None:
         raise OrganizationError(f"Branch with office code '{office_code}' already exists.", 409)
 
-    if manager_user_id is not None and session.get(models.User, manager_user_id) is None:
-        raise OrganizationError(f"Manager user ID {manager_user_id} not found.", 400)
+    if manager_user_id is not None:
+        manager = session.get(models.User, manager_user_id)
+        if manager is None:
+            raise OrganizationError(f"Manager user ID {manager_user_id} not found.", 400)
+        if manager.brokerage_id is not None and manager.brokerage_id != brokerage_id:
+            raise OrganizationError("Manager must belong to the same brokerage as the branch.", 400)
 
     if parent_branch_id is not None:
         if exclude_branch_id is not None and parent_branch_id == exclude_branch_id:
@@ -582,7 +587,7 @@ def get_branch_detail(session: Session, branch_id: int) -> dict[str, Any]:
         or 0
     )
 
-    current_month = _naive_utc_now().strftime("%Y-%m")
+    current_month = app_now().strftime("%Y-%m")
     rewrite_monthly = session.execute(
         sa.select(sa.func.coalesce(sa.func.sum(models.PolicyRewriteQuote.premium), 0)).where(
             models.PolicyRewriteQuote.branch_id == branch_id,
@@ -1552,15 +1557,15 @@ def list_unassigned_users(
         models.User.active.is_(True),
     )
     if restrict_to_brokerage:
-        if brokerage_id is not None:
-            stmt = stmt.where(
-                sa.or_(
-                    models.User.brokerage_id == brokerage_id,
-                    models.User.brokerage_id.is_(None),
-                )
-            )
-        else:
-            stmt = stmt.where(models.User.brokerage_id.is_(None))
+        if brokerage_id is None:
+            return []
+        stmt = stmt.where(
+            models.User.is_admin.is_(False),
+            sa.or_(
+                models.User.brokerage_id == brokerage_id,
+                models.User.brokerage_id.is_(None),
+            ),
+        )
     rows = list(session.execute(stmt.order_by(models.User.id)).scalars().all())
     return [
         {

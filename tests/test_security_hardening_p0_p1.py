@@ -579,7 +579,7 @@ def test_h6_h7_oauth_cookie_binding_replay_and_token_encryption(
         follow_redirects=False,
     )
     assert first.status_code == 302
-    assert first.headers["location"] == "https://app.example.test/accounts?google_login=1"
+    assert first.headers["location"] == "https://app.example.test/dashboard?google_login=1"
 
     replay = asgi_client.get(
         f"/auth/google/callback?code=c1&state={login_state}",

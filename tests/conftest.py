@@ -254,6 +254,7 @@ def compat_asgi_client(asgi_client):
 @pytest.fixture
 def make_user(db):
     def _make(email="user@example.com", password="TestPass123!", is_admin=False, **kwargs):
+        explicit_roles = "roles" in kwargs
         defaults = dict(
             email=email,
             username=email.split("@")[0],
@@ -263,6 +264,23 @@ def make_user(db):
         )
         defaults.update(kwargs)
         user = models.User(**defaults)
+        if not is_admin and not explicit_roles:
+            broker_role = (
+                db.session.query(models.Role)
+                .filter(sa.func.lower(models.Role.name) == "broker")
+                .first()
+            )
+            if broker_role is None:
+                from app.services.auth.permissions import BROKER_PERMISSIONS
+
+                broker_role = models.Role(
+                    name="broker",
+                    description="Test fixture broker role",
+                    permissions=sorted(BROKER_PERMISSIONS),
+                )
+                db.session.add(broker_role)
+                db.session.flush()
+            user.roles = [broker_role]
         db.session.add(user)
         db.session.commit()
         return user

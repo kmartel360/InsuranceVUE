@@ -51,7 +51,7 @@ def _empty_str_to_none(value: Any) -> Any:
 class AdminCreateUserRequest(LenientModel):
     email: Annotated[str, Field(min_length=1, max_length=255)]
     password: Annotated[str, Field(min_length=12, max_length=256)]
-    username: Annotated[str | None, Field(default=None, max_length=255)] = None
+    username: Annotated[str | None, Field(default=None, max_length=128)] = None
     active: bool = True
     is_admin: bool = False
     confirmed: bool = True
@@ -75,12 +75,12 @@ class AdminCreateUserRequest(LenientModel):
     branch_id: int | None = None
     user_level: UserLevelLiteral | None = None
     department: Annotated[str | None, Field(default=None, max_length=100)] = None
-    employment_type: Annotated[str | None, Field(default=None, max_length=50)] = None
+    employment_type: Annotated[str | None, Field(default=None, max_length=20)] = None
     employee_number: Annotated[str | None, Field(default=None, max_length=50)] = None
     hire_date: date | None = None
-    license_number: Annotated[str | None, Field(default=None, max_length=100)] = None
+    license_number: Annotated[str | None, Field(default=None, max_length=50)] = None
     license_expiry: date | None = None
-    license_province: Annotated[str | None, Field(default=None, max_length=50)] = None
+    license_province: Annotated[str | None, Field(default=None, max_length=2)] = None
 
     can_manage_branches: bool = False
     can_view_all_clients: bool = False
@@ -125,7 +125,7 @@ class AdminCreateUserRequest(LenientModel):
 
 class AdminUpdateUserRequest(LenientModel):
     email: Annotated[str | None, Field(default=None, max_length=255)] = None
-    username: Annotated[str | None, Field(default=None, max_length=255)] = None
+    username: Annotated[str | None, Field(default=None, max_length=128)] = None
     active: bool | None = None
     is_admin: bool | None = None
     role_ids: list[int] | None = None
@@ -148,14 +148,14 @@ class AdminUpdateUserRequest(LenientModel):
     branch_id: int | None = None
     user_level: UserLevelLiteral | None = None
     department: Annotated[str | None, Field(default=None, max_length=100)] = None
-    employment_type: Annotated[str | None, Field(default=None, max_length=50)] = None
+    employment_type: Annotated[str | None, Field(default=None, max_length=20)] = None
     employee_number: Annotated[str | None, Field(default=None, max_length=50)] = None
     hire_date: date | None = None
     termination_date: date | None = None
     reports_to_user_id: int | None = None
-    license_number: Annotated[str | None, Field(default=None, max_length=100)] = None
+    license_number: Annotated[str | None, Field(default=None, max_length=50)] = None
     license_expiry: date | None = None
-    license_province: Annotated[str | None, Field(default=None, max_length=50)] = None
+    license_province: Annotated[str | None, Field(default=None, max_length=2)] = None
     base_salary: Decimal | None = None
     monthly_target_policies: int | None = None
     monthly_target_revenue: Decimal | None = None
@@ -200,14 +200,14 @@ class UpdateUserOrganizationalRequest(LenientModel):
     branch_id: int | None = None
     user_level: UserLevelLiteral | None = None
     department: Annotated[str | None, Field(default=None, max_length=100)] = None
-    employment_type: Annotated[str | None, Field(default=None, max_length=50)] = None
+    employment_type: Annotated[str | None, Field(default=None, max_length=20)] = None
     hire_date: date | None = None
     termination_date: date | None = None
     employee_number: Annotated[str | None, Field(default=None, max_length=50)] = None
     reports_to_user_id: int | None = None
-    license_number: Annotated[str | None, Field(default=None, max_length=100)] = None
+    license_number: Annotated[str | None, Field(default=None, max_length=50)] = None
     license_expiry: date | None = None
-    license_province: Annotated[str | None, Field(default=None, max_length=50)] = None
+    license_province: Annotated[str | None, Field(default=None, max_length=2)] = None
     base_salary: Decimal | None = None
     can_manage_branches: bool | None = None
     can_view_all_clients: bool | None = None
@@ -528,7 +528,7 @@ class IamAuditLogItem(LenientModel):
     operator: str
     operation: str
     entity_type: str
-    entity_id: int | None = None
+    entity_id: str | int | None = None
     changes: Any = None
     note: str | None = None
     timestamp: str | None = None

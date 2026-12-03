@@ -45,6 +45,18 @@ def _normalize_province(value: str | None) -> str | None:
     return cleaned
 
 
+def _validate_optional_http_url(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    lowered = cleaned.lower()
+    if not (lowered.startswith("http://") or lowered.startswith("https://")):
+        raise ValueError("URL must start with http:// or https://.")
+    return cleaned
+
+
 def _validate_office_code(value: str) -> str:
     cleaned = value.strip().upper()
     if not _OFFICE_CODE_RE.fullmatch(cleaned):
@@ -125,6 +137,11 @@ class BrokerageCreateRequest(LenientModel):
             raise ValueError("Primary color must be a 6-digit hex code like #1E40AF.")
         return v
 
+    @field_validator("website", "logo_url")
+    @classmethod
+    def validate_urls(cls, v: str | None) -> str | None:
+        return _validate_optional_http_url(v)
+
 
 class BrokerageUpdateRequest(LenientModel):
     name: Annotated[str | None, Field(default=None, min_length=1, max_length=255)] = None
@@ -195,6 +212,11 @@ class BrokerageUpdateRequest(LenientModel):
         if v is not None and not _HEX_COLOR_RE.fullmatch(v):
             raise ValueError("Primary color must be a 6-digit hex code like #1E40AF.")
         return v
+
+    @field_validator("website", "logo_url")
+    @classmethod
+    def validate_urls(cls, v: str | None) -> str | None:
+        return _validate_optional_http_url(v)
 
 
 class BrokerageResponse(LenientModel):

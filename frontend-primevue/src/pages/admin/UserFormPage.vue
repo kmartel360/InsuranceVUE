@@ -46,8 +46,9 @@ const isEditMode = computed(() => !!route.params.id);
 const pageTitle = computed(() => (isEditMode.value ? "Edit User" : "Create New User"));
 
 const backRoute = computed(() => {
-  if (route.query.back === "branch" && route.query.branchId) {
-    return `/admin/branches/${route.query.branchId}`;
+  const branchId = String(route.query.branchId ?? "");
+  if (route.query.back === "branch" && /^\d+$/.test(branchId)) {
+    return `/admin/branches/${branchId}`;
   }
   return "/admin/iam";
 });
@@ -123,6 +124,12 @@ const effectiveScopePreview = computed(() => {
   );
   if (form.value.is_admin || hasAdminRole) {
     return { severity: "info" as const, text: "Effective Scope: Unrestricted (Administrator)" };
+  }
+  if (form.value.role_ids.length === 0) {
+    return {
+      severity: "warn" as const,
+      text: "Fail-Closed Warning: No IAM role assigned (user holds zero feature permissions).",
+    };
   }
   if (form.value.can_view_all_clients) {
     return { severity: "success" as const, text: "Effective Scope: Unrestricted (View All Clients)" };
@@ -540,8 +547,9 @@ const saveAgreement = async () => {
     };
     let res;
     if (editingAgr.value) {
+      const targetBranchId = editingAgr.value.branch_id ?? form.value.branch_id!;
       res = await branchesApi.updateUserAgreement(
-        form.value.branch_id!,
+        targetBranchId,
         editingAgr.value.id,
         payload as any,
       );

@@ -40,7 +40,9 @@ def test_admin_create_user_uses_argon2_and_user_can_login(asgi_client, db, admin
     assert login_resp.status_code == 200, login_resp.text
     login_data = login_resp.json()
     assert login_data["user"]["email"] == "new.agent@example.com"
-    assert "clients.read" in login_data["user"]["permissions"]
+    # Fail-closed: a newly created user with zero roles assigned holds no feature permissions
+    assert login_data["user"]["permissions"] == []
+    assert any("no roles assigned" in w.lower() for w in created["effective_access"]["warnings"])
     assert login_data["user"]["effective_scope"] == "branch"
 
 
@@ -441,3 +443,65 @@ def test_iam_overview_detects_unscoped_users_and_audit_trail_records_operator(
     assert len(items) >= 1
     assert items[0]["operation"] == "session_revoke"
     assert items[0]["operator"] == admin_user.email
+
+
+def test_zero_role_fail_closed_preseeded_roles_and_inactive_rbac(
+    db, make_user
+):
+    """M2-03, M2-10, M2-13: zero-role users fail closed; non-admin roles drop unused IAM perms; inactive admins fail RBAC."""
+    from types import SimpleNamespace
+    from app.services.auth.permissions import (
+        BRANCH_MANAGER_PERMISSIONS,
+        COMMISSION_ADMIN_PERMISSIONS,
+        READ_ONLY_PERMISSIONS,
+        resolve_user_permissions,
+    )
+    from app.services.auth.rbac import account_in_scope, user_is_admin
+
+    # Non-admin preseeded roles should not carry admin-only users.read / audit.read
+    assert "users.read" not in BRANCH_MANAGER_PERMISSIONS
+    assert "audit.read" not in BRANCH_MANAGER_PERMISSIONS
+    assert "audit.read" not in COMMISSION_ADMIN_PERMISSIONS
+    assert "audit.read" not in READ_ONLY_PERMISSIONS
+
+    # Removing all roles from a non-admin branch_manager leaves zero feature permissions
+    zero_role_mgr = make_user(
+        email="zero-role-mgr@example.com",
+        user_level="branch_manager",
+        roles=[],
+    )
+    assert resolve_user_permissions(zero_role_mgr) == []
+
+    # Deactivated admin must fail user_is_admin and account_in_scope
+    inactive_admin = make_user(
+        email="inactive-admin@example.com",
+        is_admin=True,
+        active=False,
+    )
+    sample_account = SimpleNamespace(brokerage_id=1, branch_id=1)
+    assert user_is_admin(inactive_admin) is False
+    assert account_in_scope(inactive_admin, sample_account) is False
+
+
+def test_case_insensitive_duplicate_email_and_reports_to_self_loop_rejected(
+    asgi_client, admin_headers, test_user
+):
+    """M2-08 & M2-11: case-insensitive email uniqueness returns 409; reports_to self-loop returns 400."""
+    dup = asgi_client.post(
+        "/api/users",
+        headers=admin_headers,
+        json={
+            "email": test_user.email.upper(),
+            "password": "ValidPassword123!",
+            "first_name": "Dup",
+            "last_name": "Case",
+        },
+    )
+    assert dup.status_code == 409
+
+    self_loop = asgi_client.put(
+        f"/api/users/{test_user.id}",
+        headers=admin_headers,
+        json={"reports_to_user_id": test_user.id},
+    )
+    assert self_loop.status_code == 400

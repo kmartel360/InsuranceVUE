@@ -397,9 +397,23 @@ def _handle_google_login(
     session_jti = str(_uuid.uuid4())
     access_token = generate_access_token(user, session_jti=session_jti)
     refresh_token = generate_refresh_token(session, user, jti=session_jti, metadata=metadata)
+    bind_actor(
+        user.id,
+        user.email,
+        brokerage_id=user.brokerage_id,
+        branch_id=user.branch_id,
+    )
+    create_audit_log(
+        db,
+        operation="login",
+        entity_type="auth_session",
+        entity_id=str(user.id),
+        note="Google Sign-In succeeded",
+    )
+    session.commit()
 
     resp = RedirectResponse(
-        url=f"{frontend_base}/accounts?google_login=1",
+        url=f"{frontend_base}/dashboard?google_login=1",
         status_code=status.HTTP_302_FOUND,
     )
     _set_auth_cookies(

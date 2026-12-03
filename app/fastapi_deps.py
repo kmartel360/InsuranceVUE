@@ -89,7 +89,10 @@ def resolve_user_from_request(request: Request, session: Session) -> models.User
     if not token:
         return None
 
-    secret = str(get_config("SECRET_KEY", "change-me") or "change-me")
+    secret = str(get_config("SECRET_KEY", "") or "").strip()
+    if not secret:
+        logger.error("auth.secret_key.missing")
+        return None
     try:
         payload = jwt.decode(token, secret, algorithms=["HS256"])
     except jwt.ExpiredSignatureError:

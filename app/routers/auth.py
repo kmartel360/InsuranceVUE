@@ -78,6 +78,7 @@ def _set_auth_cookies(
     samesite = _cookie_samesite(secure)
     csrf = secrets.token_hex(32)
     access_max_age = JWT_EXPIRATION_HOURS * 3600 if remember_me else None
+    refresh_max_age = REFRESH_TOKEN_EXPIRATION_DAYS * 86400 if remember_me else None
     response.set_cookie(
         key="access_token",
         value=access_token,
@@ -92,10 +93,9 @@ def _set_auth_cookies(
         httponly=False,
         secure=secure,
         samesite=samesite,
-        max_age=access_max_age,
+        max_age=refresh_max_age,
     )
     if refresh_token is not None:
-        max_age = REFRESH_TOKEN_EXPIRATION_DAYS * 86400 if remember_me else None
         response.set_cookie(
             key="refresh_token",
             value=refresh_token,
@@ -103,7 +103,7 @@ def _set_auth_cookies(
             secure=secure,
             samesite=samesite,
             path="/api/auth/refresh",
-            max_age=max_age,
+            max_age=refresh_max_age,
         )
     return csrf
 
@@ -148,7 +148,7 @@ def _enforce_cookie_origin_or_csrf(request: Request, *, using_cookie: bool) -> N
         logger.warning("auth.csrf.cross_site_rejected", path=request.url.path)
         raise HTTPException(status_code=403, detail={"error": "CSRF validation failed"})
 
-    if using_cookie and csrf_cookie and not csrf_matches and not (origin and origin in allowed):
+    if using_cookie and not csrf_matches and not (origin and origin in allowed):
         logger.warning("auth.csrf.cookie_check_failed", path=request.url.path)
         raise HTTPException(status_code=403, detail={"error": "CSRF validation failed"})
 
@@ -204,8 +204,8 @@ def login(
         "user": serialize_user(user),
         "message": "Login successful",
         "csrf_token": csrf,
-        "access_token": access_token,
-        "refresh_token": refresh_token,
+        "access_token": access_token if payload.include_tokens else None,
+        "refresh_token": refresh_token if payload.include_tokens else None,
     }
 
 
@@ -218,12 +218,18 @@ def logout(
 ) -> dict[str, str]:
     auth_header = request.headers.get("Authorization", "")
     has_bearer = auth_header.startswith("Bearer ")
-    has_cookie_auth = bool(request.cookies.get("access_token") or request.cookies.get("refresh_token"))
-    _enforce_cookie_origin_or_csrf(request, using_cookie=has_cookie_auth and not has_bearer)
-
-    access_token = _extract_bearer_or_cookie(request)
-    body_refresh = payload.refresh_token if payload is not None else ""
-    refresh_token = request.cookies.get("refresh_token", "") or body_refresh
+    body_refresh = payload.refresh_token.strip() if payload is not None else ""
+    if has_bearer:
+        _enforce_cookie_origin_or_csrf(request, using_cookie=False)
+        access_token = auth_header.split(" ", 1)[1]
+        refresh_token = body_refresh
+    else:
+        cookie_access = request.cookies.get("access_token", "")
+        cookie_refresh = request.cookies.get("refresh_token", "")
+        has_cookie_auth = bool(cookie_access or cookie_refresh)
+        _enforce_cookie_origin_or_csrf(request, using_cookie=has_cookie_auth)
+        access_token = cookie_access
+        refresh_token = cookie_refresh or body_refresh
     logout_session(session, access_token=access_token, refresh_token=refresh_token)
     _clear_auth_cookies(response)
     return {"message": "Logout successful"}
@@ -239,11 +245,16 @@ def refresh(
     response: Response,
     payload: RefreshRequest | None = Body(default=None),
     session: Session = Depends(get_db),
-) -> dict[str, str]:
+) -> dict[str, str | None]:
     body_refresh = payload.refresh_token.strip() if payload is not None else ""
     cookie_refresh = request.cookies.get("refresh_token", "").strip()
-    _enforce_cookie_origin_or_csrf(request, using_cookie=bool(cookie_refresh) and not bool(body_refresh))
-    refresh_token = cookie_refresh or body_refresh
+    if body_refresh:
+        using_cookie = False
+        refresh_token = body_refresh
+    else:
+        using_cookie = bool(cookie_refresh)
+        refresh_token = cookie_refresh
+    _enforce_cookie_origin_or_csrf(request, using_cookie=using_cookie)
     metadata = extract_session_metadata(request)
     try:
         new_access_token, new_refresh_token = refresh_session(
@@ -279,8 +290,8 @@ def refresh(
     return {
         "message": "Token refreshed",
         "csrf_token": csrf,
-        "access_token": new_access_token,
-        "refresh_token": new_refresh_token,
+        "access_token": None if using_cookie else new_access_token,
+        "refresh_token": None if using_cookie else new_refresh_token,
     }
 
 

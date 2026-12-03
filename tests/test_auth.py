@@ -394,3 +394,151 @@ def test_session_metadata_ignores_cloudflare_headers_when_untrusted(monkeypatch)
     assert meta.ip_address == "192.168.0.50"
     assert meta.location == "Local network"
     assert meta.device_label == "Safari on macOS"
+
+
+def test_browser_login_and_cookie_refresh_omit_tokens_and_block_dummy_body_bypass(
+    asgi_client, make_user
+):
+    """M2-06 + second-pass: browser cookie flows omit raw JWTs and block dummy-body CSRF/cookie exfiltration."""
+    user = make_user(email="cookie-flow@example.com", password="CookiePass123!", is_admin=False)
+
+    asgi_client.cookies.clear()
+    login_resp = asgi_client.post(
+        "/api/auth/login",
+        json={
+            "email": user.email,
+            "password": "CookiePass123!",
+            "remember_me": True,
+            "include_tokens": False,
+        },
+    )
+    assert login_resp.status_code == 200, login_resp.text
+    body = login_resp.json()
+    assert body["access_token"] is None
+    assert body["refresh_token"] is None
+    csrf = body["csrf_token"]
+    assert csrf
+
+    # csrf_token cookie should live as long as the 30-day refresh cookie on remember_me=True
+    set_cookies = login_resp.headers.get_list("set-cookie")
+    csrf_cookie_header = next(h for h in set_cookies if h.startswith("csrf_token="))
+    assert "Max-Age=2592000" in csrf_cookie_header
+
+    # Cookie-based refresh without csrf_token cookie AND without allowed Origin must fail CSRF (403)
+    saved_csrf = asgi_client.cookies.get("csrf_token")
+    asgi_client.cookies.delete("csrf_token")
+    missing_csrf_cookie = asgi_client.post("/api/auth/refresh")
+    assert missing_csrf_cookie.status_code == 403
+    if saved_csrf:
+        asgi_client.cookies.set("csrf_token", saved_csrf)
+
+    # Cookie-based refresh requires CSRF/Origin and also omits raw JWTs from JSON
+    refresh_ok = asgi_client.post("/api/auth/refresh", headers={"X-CSRF-Token": csrf})
+    assert refresh_ok.status_code == 200, refresh_ok.text
+    refresh_body = refresh_ok.json()
+    assert refresh_body["access_token"] is None
+    assert refresh_body["refresh_token"] is None
+
+    # Sending a dummy body refresh_token while cookies are present must NOT fall back to the HttpOnly cookie
+    dummy_bypass = asgi_client.post(
+        "/api/auth/refresh",
+        json={"refresh_token": "not-a-valid-refresh-token"},
+    )
+    assert dummy_bypass.status_code == 401
+
+
+def test_case_insensitive_login_and_inactive_user_password_reset_blocked(
+    asgi_client, db, make_user, monkeypatch
+):
+    """M2-07 & M2-08: case-insensitive login works; deactivated users cannot request or complete password resets."""
+    from app.services.auth import auth_service
+
+    user = make_user(email="mixed.case@example.com", password="StrongPassword123!", is_admin=False)
+
+    # Case-insensitive email login succeeds
+    asgi_client.cookies.clear()
+    login_resp = asgi_client.post(
+        "/api/auth/login",
+        json={"email": "MIXED.CASE@EXAMPLE.COM", "password": "StrongPassword123!"},
+    )
+    assert login_resp.status_code == 200, login_resp.text
+
+    # Issue a valid reset token while active, then deactivate the user
+    reset_token = auth_service.generate_access_token(
+        user,
+        expiration_hours=1,
+        token_type="password_reset",
+    )
+    user.active = False
+    db.session.commit()
+
+    sent_emails: list[str] = []
+    monkeypatch.setattr(
+        auth_service,
+        "_deliver_reset_email",
+        lambda _user_id, to_email, *_args, **_kwargs: sent_emails.append(to_email),
+    )
+
+    # Requesting reset for deactivated user sends no email
+    forgot_resp = asgi_client.post(
+        "/api/auth/forgot-password",
+        json={"email": "MIXED.CASE@EXAMPLE.COM"},
+    )
+    assert forgot_resp.status_code == 200
+    assert sent_emails == []
+
+    # Completing reset with a previously issued token fails for deactivated user
+    reset_resp = asgi_client.post(
+        "/api/auth/reset-password",
+        json={"reset_token": reset_token, "new_password": "NewStrongPassword999!"},
+    )
+    assert reset_resp.status_code == 401
+
+
+def test_redis_blacklist_write_failure_bypasses_warm_cache(db, test_user, monkeypatch):
+    """M2-05: if Redis fails on revocation write, lookups bypass warm cache and check Postgres."""
+    from datetime import UTC, datetime, timedelta
+    import models
+    from app.services.auth import token_blacklist_cache as cache_mod
+
+    class _FlakyRedis:
+        def __init__(self) -> None:
+            self.deleted: list[str] = []
+
+        def set(self, *_args, **_kwargs):
+            raise RuntimeError("redis write timeout")
+
+        def delete(self, key: str):
+            self.deleted.append(key)
+
+        def mget(self, *_keys):
+            # Simulate stale warm cache that would falsely report not-revoked if queried
+            return ["1", None]
+
+    flaky = _FlakyRedis()
+    monkeypatch.setattr(cache_mod, "get_redis_client", lambda: flaky)
+    monkeypatch.setattr(cache_mod, "_jti_cache_bypass_until", 0.0)
+    monkeypatch.setattr(cache_mod, "_sid_cache_bypass_until", 0.0)
+
+    jti = "revoked-jti-redis-down"
+    sid = "revoked-sid-redis-down"
+    exp = datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=1)
+    db.session.add(models.TokenBlacklist(jti=jti, user_id=test_user.id, expires_at=exp))
+    db.session.add(
+        models.RefreshToken(
+            jti=sid,
+            user_id=test_user.id,
+            expires_at=exp,
+            revoked=True,
+        )
+    )
+    db.session.commit()
+
+    cache_mod.mark_jti_revoked_in_cache(jti, exp)
+    cache_mod.mark_session_revoked_in_cache(sid, exp)
+    assert cache_mod._WARM_KEY in flaky.deleted
+    assert cache_mod._SID_WARM_KEY in flaky.deleted
+
+    # Must bypass flaky Redis warm cache and detect both revocations in Postgres
+    assert cache_mod.is_jti_revoked(db.session, jti) is True
+    assert cache_mod.is_session_revoked(db.session, sid) is True

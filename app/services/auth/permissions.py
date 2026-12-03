@@ -57,12 +57,12 @@ PERMISSION_CATALOGUE: tuple[PermissionDefinition, ...] = (
     PermissionDefinition("organizations.read", "Organization", "View Organization", "View brokerages, branches, insurers, and lines of business."),
     PermissionDefinition("branches.manage", "Organization", "Manage Branches", "Create and configure brokerages and branches."),
     PermissionDefinition("insurers.manage", "Organization", "Manage Insurers & LOBs", "Manage insurance companies, short-rate tables, and lines of business."),
-    # IAM & Administration
-    PermissionDefinition("users.read", "IAM & Administration", "View Users", "View user directory and team rosters."),
-    PermissionDefinition("users.manage", "IAM & Administration", "Manage Users", "Create, edit, deactivate users, reset passwords, and set access scopes."),
-    PermissionDefinition("roles.manage", "IAM & Administration", "Manage Roles", "Create, edit, and delete roles and permission sets."),
-    PermissionDefinition("sessions.manage", "IAM & Administration", "Manage Sessions", "Inspect active user sessions and force sign-out."),
-    PermissionDefinition("audit.read", "IAM & Administration", "View Audit Logs", "Inspect security and entity audit trails."),
+    # IAM & Administration (Admin-only routes)
+    PermissionDefinition("users.read", "IAM & Administration", "View Users", "View user directory and team rosters (Admin only)."),
+    PermissionDefinition("users.manage", "IAM & Administration", "Manage Users", "Create, edit, deactivate users, reset passwords, and set access scopes (Admin only)."),
+    PermissionDefinition("roles.manage", "IAM & Administration", "Manage Roles", "Create, edit, and delete roles and permission sets (Admin only)."),
+    PermissionDefinition("sessions.manage", "IAM & Administration", "Manage Sessions", "Inspect active user sessions and force sign-out (Admin only)."),
+    PermissionDefinition("audit.read", "IAM & Administration", "View Audit Logs", "Inspect security and entity audit trails (Admin only)."),
     PermissionDefinition("settings.manage", "IAM & Administration", "System Settings", "Modify global system settings and email templates."),
 )
 
@@ -116,9 +116,7 @@ CSR_PERMISSIONS: frozenset[str] = frozenset({
 })
 
 BRANCH_MANAGER_PERMISSIONS: frozenset[str] = BROKER_PERMISSIONS | frozenset({
-    "users.read",
     "branches.manage",
-    "audit.read",
 })
 
 COMMISSION_ADMIN_PERMISSIONS: frozenset[str] = frozenset({
@@ -131,7 +129,6 @@ COMMISSION_ADMIN_PERMISSIONS: frozenset[str] = frozenset({
     "statements.manage",
     "analytics.read",
     "organizations.read",
-    "audit.read",
 })
 
 DOCUMENT_ADMIN_PERMISSIONS: frozenset[str] = frozenset({
@@ -153,11 +150,11 @@ READ_ONLY_PERMISSIONS: frozenset[str] = frozenset({
     "documents.read",
     "organizations.read",
     "analytics.read",
-    "audit.read",
 })
 
-# Fallback grants only for active non-admin users who have zero roles assigned yet.
-DEFAULT_AGENT_PERMISSIONS: frozenset[str] = BROKER_PERMISSIONS
+# Fail-closed: active non-admin users with zero roles assigned hold no feature
+# permissions until an administrator explicitly assigns a role.
+DEFAULT_AGENT_PERMISSIONS: frozenset[str] = frozenset()
 
 PRESEEDED_ROLES: tuple[PreseededRoleDefinition, ...] = (
     PreseededRoleDefinition(
@@ -172,7 +169,7 @@ PRESEEDED_ROLES: tuple[PreseededRoleDefinition, ...] = (
     ),
     PreseededRoleDefinition(
         name="branch_manager",
-        description="Branch manager with full broker permissions plus team directory, branch management, and audit logs.",
+        description="Branch manager with full broker permissions plus branch management.",
         permissions=BRANCH_MANAGER_PERMISSIONS,
     ),
     PreseededRoleDefinition(
@@ -258,8 +255,6 @@ def resolve_user_permissions(user: Any) -> list[str]:
 
     if getattr(user, "can_manage_branches", False):
         granted.add("branches.manage")
-    if getattr(user, "user_level", None) in ("branch_manager", "regional_manager", "corporate"):
-        granted.add("users.read")
 
     return sorted(granted)
 
@@ -306,6 +301,8 @@ def resolve_effective_access(user: Any) -> dict[str, Any]:
 
     if not getattr(user, "active", False):
         warnings.append("Account is deactivated and cannot sign in.")
+    elif not user_is_admin(user) and not list(getattr(user, "roles", ()) or ()):
+        warnings.append("Fail-closed: no roles assigned; user holds zero feature permissions.")
 
     if user_is_admin(user):
         scope = "unrestricted"

@@ -118,7 +118,12 @@ export const useAuthStore = defineStore("auth", {
     },
 
     async login(email: string, password: string, rememberMe = true) {
-      const { data } = await api.post("/auth/login", { email, password, remember_me: rememberMe });
+      const { data } = await api.post("/auth/login", {
+        email,
+        password,
+        remember_me: rememberMe,
+        include_tokens: false,
+      });
       this.user = data.user;
       localStorage.setItem("operator", data.user.email);
       if (data.csrf_token) localStorage.setItem("csrf_token", data.csrf_token);

@@ -80,7 +80,6 @@ from app.services.auth.iam_service import (
 from app.services.auth.permissions import (
     permission_catalogue_payload,
     resolve_effective_access,
-    user_has_permission,
 )
 from app.services.auth.rate_limit import rate_limit
 from app.services.auth.rbac import get_account_branch_scope, user_is_admin
@@ -152,7 +151,9 @@ def update_me(
 
 def _extract_refresh_jti(request: Request) -> str | None:
     """Resolve the current session's refresh-token JTI from access_token ``sid`` or refresh cookie."""
-    secret = str(get_config("SECRET_KEY", "change-me") or "change-me")
+    secret = str(get_config("SECRET_KEY", "") or "").strip()
+    if not secret:
+        return None
 
     access_token = request.cookies.get("access_token", "")
     if not access_token:
@@ -331,7 +332,7 @@ def list_users_by_branch_endpoint(
     if user_level:
         stmt = stmt.where(models.User.user_level == user_level.strip())
     users = list(session.execute(stmt.order_by(models.User.username)).scalars().all())
-    can_view_full = user_is_admin(current_user) or user_has_permission(current_user, "users.manage")
+    can_view_full = user_is_admin(current_user)
     return {
         "success": True,
         "branch_id": branch_id,

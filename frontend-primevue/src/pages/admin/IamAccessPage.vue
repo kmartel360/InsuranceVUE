@@ -125,6 +125,13 @@ const liveEffectivePreview = computed(() => {
       detail: "Full visibility across all brokerages, branches, accounts, and administrative tools.",
     };
   }
+  if (f.role_ids.length === 0) {
+    return {
+      severity: "warn" as const,
+      label: "No Role Assigned (Fail-Closed)",
+      detail: "User holds zero feature permissions until an IAM role is assigned.",
+    };
+  }
   if (f.can_view_all_clients) {
     return {
       severity: "success" as const,

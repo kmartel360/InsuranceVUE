@@ -82,7 +82,7 @@ def test_google_callback_login_link_and_signin_sets_fastapi_cookies(
         follow_redirects=False,
     )
     assert login_resp.status_code == 302
-    assert login_resp.headers["location"] == "https://app.example.test/accounts?google_login=1"
+    assert login_resp.headers["location"] == "https://app.example.test/dashboard?google_login=1"
     set_cookie_header = " ".join(login_resp.headers.get_list("set-cookie"))
     assert "access_token=" in set_cookie_header
     assert "csrf_token=" in set_cookie_header

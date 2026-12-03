@@ -295,3 +295,110 @@ def test_user_branch_removal_preserves_corporate_brokerage(
     assert refreshed is not None
     assert refreshed.branch_id is None
     assert refreshed.brokerage_id == brok.id
+
+
+def test_cross_brokerage_commission_branch_hijack_and_url_validation_blocked(
+    asgi_client, db, admin_headers, make_user
+):
+    """M2-01, M2-02, M2-11: fail-closed commission brokerage checks, cross-brokerage branch move/manager blocked, URL scheme validated."""
+    from app.services.auth.auth_service import generate_access_token
+
+    brok_a = models.Brokerage(name="Brokerage Alpha")
+    brok_b = models.Brokerage(name="Brokerage Beta")
+    db.session.add_all([brok_a, brok_b])
+    db.session.flush()
+    branch_a = models.Branch(brokerage_id=brok_a.id, office_code="ALP01", name="Alpha Main")
+    branch_b = models.Branch(brokerage_id=brok_b.id, office_code="BET01", name="Beta Main")
+    db.session.add_all([branch_a, branch_b])
+    db.session.flush()
+
+    comm_role = models.Role(
+        name="comm_mgr_test",
+        description="Commission manager test role",
+        permissions=["commissions.manage", "commissions.read", "organizations.read"],
+    )
+    db.session.add(comm_role)
+    db.session.commit()
+
+    # M2-01a: Non-admin with commissions.manage but brokerage_id=None must be denied (fail-closed)
+    orphan_comm = make_user(
+        email="orphan-comm@example.test",
+        brokerage_id=None,
+        branch_id=None,
+        roles=[comm_role],
+    )
+    orphan_headers = {"Authorization": f"Bearer {generate_access_token(orphan_comm)}"}
+    orphan_resp = asgi_client.post(
+        f"/api/organizations/branches/{branch_a.id}/agreements/brokerage",
+        headers=orphan_headers,
+        json={
+            "transaction_type": "NBS",
+            "brokerage_percentage": 50.0,
+            "branch_percentage": 50.0,
+            "effective_date": "2026-01-01",
+        },
+    )
+    assert orphan_resp.status_code == 403
+
+    # M2-01b: Brokerage A commission admin cannot create a user agreement for a Brokerage B user
+    comm_a = make_user(
+        email="comm-alpha@example.test",
+        brokerage_id=brok_a.id,
+        branch_id=branch_a.id,
+        roles=[comm_role],
+    )
+    agent_b = make_user(
+        email="agent-beta@example.test",
+        brokerage_id=brok_b.id,
+        branch_id=branch_b.id,
+    )
+    comm_a_headers = {"Authorization": f"Bearer {generate_access_token(comm_a)}"}
+    cross_create = asgi_client.post(
+        f"/api/organizations/branches/{branch_a.id}/agreements/users",
+        headers=comm_a_headers,
+        json={
+            "user_id": agent_b.id,
+            "transaction_type": "NBS",
+            "user_percentage": 50.0,
+            "effective_date": "2026-01-01",
+        },
+    )
+    assert cross_create.status_code == 403
+
+    # M2-02: Brokerage A branch manager cannot move branch_a into brok_b or assign agent_b as manager
+    mgr_a = make_user(
+        email="mgr-alpha@example.test",
+        brokerage_id=brok_a.id,
+        branch_id=branch_a.id,
+        user_level="branch_manager",
+        can_manage_branches=True,
+    )
+    mgr_a_headers = {"Authorization": f"Bearer {generate_access_token(mgr_a)}"}
+    hijack_brok = asgi_client.put(
+        f"/api/organizations/branches/{branch_a.id}",
+        headers=mgr_a_headers,
+        json={"brokerage_id": brok_b.id},
+    )
+    assert hijack_brok.status_code == 403
+
+    bad_mgr = asgi_client.put(
+        f"/api/organizations/branches/{branch_a.id}",
+        headers=mgr_a_headers,
+        json={"manager_user_id": agent_b.id},
+    )
+    assert bad_mgr.status_code == 400
+
+    # M2-11: javascript: / data: URLs rejected on brokerage website & logo_url
+    bad_url = asgi_client.post(
+        "/api/organizations/brokerages",
+        headers=admin_headers,
+        json={"name": "XSS Brokerage", "website": "javascript:alert(1)"},
+    )
+    assert bad_url.status_code == 422
+
+    bad_logo = asgi_client.post(
+        "/api/organizations/brokerages",
+        headers=admin_headers,
+        json={"name": "Data Logo Brokerage", "logo_url": "data:image/svg+xml,<svg/>"},
+    )
+    assert bad_logo.status_code == 422

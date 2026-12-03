@@ -16,6 +16,7 @@ class LoginRequest(LenientModel):
     email: Annotated[str, Field(min_length=1, max_length=256)]
     password: Annotated[str, Field(min_length=1, max_length=256)]
     remember_me: bool = True
+    include_tokens: bool = True
 
     @field_validator("email")
     @classmethod
@@ -84,15 +85,15 @@ class LoginResponse(LenientModel):
     user: AuthUserResponse
     message: str
     csrf_token: str
-    access_token: str
-    refresh_token: str
+    access_token: str | None = None
+    refresh_token: str | None = None
 
 
 class RefreshResponse(LenientModel):
     message: str
     csrf_token: str
-    access_token: str
-    refresh_token: str
+    access_token: str | None = None
+    refresh_token: str | None = None
 
 
 class VerifyResponse(LenientModel):

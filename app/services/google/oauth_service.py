@@ -57,9 +57,17 @@ _consumed_nonces_lock = threading.Lock()
 _consumed_nonces: dict[str, float] = {}
 
 
+def _require_oauth_secret() -> str:
+    """Return configured SECRET_KEY or fail closed when missing."""
+    secret = str(get_config("SECRET_KEY", "") or "").strip()
+    if not secret:
+        raise RuntimeError("SECRET_KEY is not configured")
+    return secret
+
+
 def _fallback_google_fernet() -> Fernet:
     """Derive a deterministic Fernet key from SECRET_KEY when INTEGRATION_ENCRYPTION_KEY is unset."""
-    secret = str(get_config("SECRET_KEY", "") or "dev-fallback-secret")
+    secret = _require_oauth_secret()
     digest = hashlib.sha256(f"google-oauth-token:{secret}".encode()).digest()
     return Fernet(base64.urlsafe_b64encode(digest))
 
@@ -109,7 +117,7 @@ def make_oauth_cookie_value(nonce: str, *, code_verifier: str | None = None) -> 
     }
     if code_verifier:
         payload["cv"] = code_verifier
-    return jwt.encode(payload, get_config("SECRET_KEY"), algorithm="HS256")
+    return jwt.encode(payload, _require_oauth_secret(), algorithm="HS256")
 
 
 def verify_oauth_cookie_value(
@@ -122,7 +130,7 @@ def verify_oauth_cookie_value(
     try:
         payload = jwt.decode(
             cookie_value,
-            get_config("SECRET_KEY"),
+            _require_oauth_secret(),
             algorithms=["HS256"],
             options={"require": ["exp", "nonce"]},
         )
@@ -321,7 +329,7 @@ def make_state_token(user_id: int | None = None, purpose: str = 'connect') -> st
         'nonce': secrets.token_hex(16),
         'exp': datetime.now(UTC).timestamp() + 600,  # 10-minute window
     }
-    return jwt.encode(payload, get_config('SECRET_KEY'), algorithm='HS256')
+    return jwt.encode(payload, _require_oauth_secret(), algorithm='HS256')
 
 
 def verify_state_token(token: str) -> dict | None:
@@ -331,7 +339,7 @@ def verify_state_token(token: str) -> dict | None:
     try:
         payload = jwt.decode(
             token,
-            get_config('SECRET_KEY'),
+            _require_oauth_secret(),
             algorithms=['HS256'],
             options={'require': ['exp', 'nonce']},
         )

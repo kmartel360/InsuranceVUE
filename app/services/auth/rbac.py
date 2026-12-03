@@ -18,17 +18,22 @@ from sqlalchemy.orm import Session
 import models
 
 
+def _user_is_active(user: Any) -> bool:
+    """True when ``user`` is present and not explicitly deactivated."""
+    return bool(user and getattr(user, "active", True))
+
+
 def user_is_admin(user: Any) -> bool:
-    """True if the user has the super-admin flag or the bootstrap 'admin' role."""
-    if not user:
+    """True if the active user has the super-admin flag or the bootstrap 'admin' role."""
+    if not _user_is_active(user):
         return False
     roles: list[Any] = list(getattr(user, "roles", ()) or ())
     return bool(user.is_admin or any(r.name.lower() == "admin" for r in roles))
 
 
 def user_has_role(user: Any, role_name: str) -> bool:
-    """True if user has a named Role (case-insensitive), independent of is_admin."""
-    if not user:
+    """True if the active user has a named Role (case-insensitive), independent of is_admin."""
+    if not _user_is_active(user):
         return False
     target = role_name.lower()
     roles: list[Any] = list(getattr(user, "roles", ()) or ())
@@ -37,7 +42,7 @@ def user_has_role(user: Any, role_name: str) -> bool:
 
 def get_account_branch_scope(user: Any) -> set[int]:
     """Branch IDs a non-admin, non-corporate user may access."""
-    if not user:
+    if not _user_is_active(user):
         return set()
     ids: set[int] = set(user.accessible_branch_ids) if user.accessible_branch_ids else set()
     if user.branch_id:
@@ -47,7 +52,7 @@ def get_account_branch_scope(user: Any) -> set[int]:
 
 def apply_account_visibility(query: Any, user: Any) -> Any:
     """Restrict an Account query to what ``user`` is permitted to see."""
-    if not user:
+    if not _user_is_active(user):
         return query.filter(sa.false())
     if user_is_admin(user) or user.can_view_all_clients:
         return query
@@ -61,7 +66,7 @@ def apply_account_visibility(query: Any, user: Any) -> Any:
 
 def account_in_scope(user: Any, account: Any) -> bool:
     """Single-record equivalent of ``apply_account_visibility``."""
-    if not user or account is None:
+    if not _user_is_active(user) or account is None:
         return False
     if user_is_admin(user) or user.can_view_all_clients:
         return True
@@ -73,7 +78,7 @@ def account_in_scope(user: Any, account: Any) -> bool:
 
 def member_in_scope(user: Any, member: Any, *, session: Session | None = None) -> bool:
     """True if at least one linked Account for ``member`` is visible to ``user``."""
-    if not user or member is None:
+    if not _user_is_active(user) or member is None:
         return False
     if user_is_admin(user) or user.can_view_all_clients:
         return True
@@ -89,7 +94,7 @@ def member_in_scope(user: Any, member: Any, *, session: Session | None = None) -
 
 def apply_activity_visibility(query: Any, user: Any) -> Any:
     """Scope ClientActivity rows (client-linked via Account, standalone private to creator/assignee)."""
-    if not user:
+    if not _user_is_active(user):
         return query.filter(sa.false())
 
     query = query.outerjoin(
@@ -133,7 +138,7 @@ def apply_activity_visibility(query: Any, user: Any) -> Any:
 
 
 def activity_in_scope(user: Any, activity: Any) -> bool:
-    if not user or activity is None:
+    if not _user_is_active(user) or activity is None:
         return False
     if activity.client_customer_code is None:
         return bool(

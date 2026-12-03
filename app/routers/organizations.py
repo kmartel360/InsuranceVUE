@@ -143,7 +143,7 @@ def _ensure_branch_manage_access(session: Session, actor: models.User, branch_id
         if actor.brokerage_id and branch.brokerage_id == actor.brokerage_id:
             return
     elif branch.id in get_account_branch_scope(actor) and (
-        not actor.brokerage_id or branch.brokerage_id == actor.brokerage_id
+        bool(actor.brokerage_id) and branch.brokerage_id == actor.brokerage_id
     ):
         return
     raise HTTPException(
@@ -158,7 +158,7 @@ def _ensure_commission_branch_access(session: Session, actor: models.User, branc
     branch = session.get(models.Branch, branch_id)
     if branch is None:
         return  # let service raise clean 404
-    if actor.brokerage_id and branch.brokerage_id != actor.brokerage_id:
+    if not actor.brokerage_id or branch.brokerage_id != actor.brokerage_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"success": False, "error": "Cross-brokerage commission access denied."},
@@ -364,11 +364,14 @@ def update_branch_endpoint(
     session: Session = Depends(get_db),
 ) -> Any:
     _ensure_branch_manage_access(session, actor, branch_id)
+    update_data = payload.model_dump(exclude_unset=True)
+    if update_data.get("brokerage_id") is not None:
+        _ensure_brokerage_manage_access(actor, int(update_data["brokerage_id"]))
     try:
         updated = update_branch(
             session,
             branch_id,
-            payload.model_dump(exclude_unset=True),
+            update_data,
             actor=actor,
         )
     except OrganizationError as exc:
@@ -521,6 +524,15 @@ def create_user_agreement_endpoint(
     session: Session = Depends(get_db),
 ) -> Any:
     _ensure_commission_branch_access(session, actor, branch_id)
+    if not user_is_admin(actor):
+        target_user = session.get(models.User, payload.user_id)
+        if target_user is not None and (
+            not actor.brokerage_id or target_user.brokerage_id != actor.brokerage_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"success": False, "error": "Cannot create commission agreement for user in another brokerage."},
+            )
     try:
         created, auto_closed_id = create_user_agreement(
             session,
@@ -649,7 +661,7 @@ def get_user_commission_agreements_endpoint(
             )
         target = session.get(models.User, user_id)
         if target is not None:
-            if current_user.brokerage_id and target.brokerage_id != current_user.brokerage_id:
+            if not current_user.brokerage_id or target.brokerage_id != current_user.brokerage_id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail={"success": False, "error": "Access denied."},
