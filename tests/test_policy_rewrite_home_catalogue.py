@@ -47,7 +47,7 @@ def test_home_rewrite_parse_route_is_read_only_and_removes_temporary_pdf(
 
     def parse(path):
         captured.append(path)
-        assert Path(path).read_bytes() == b"fixture pdf"
+        assert Path(path).read_bytes() == b"%PDF-1.4\nfixture pdf"
         return preview
 
     monkeypatch.setattr(quote_preview, "parse_home_quote_preview", parse)
@@ -55,7 +55,7 @@ def test_home_rewrite_parse_route_is_read_only_and_removes_temporary_pdf(
 
     response = compat_asgi_client.post(
         "/api/policy-rewrite/home/parse-quote",
-        data={"file": (io.BytesIO(b"fixture pdf"), "home.pdf")},
+        data={"file": (io.BytesIO(b"%PDF-1.4\nfixture pdf"), "home.pdf")},
         headers=admin_headers,
     )
 
@@ -85,7 +85,7 @@ def test_home_rewrite_parse_route_rejects_non_pdf_and_returns_parser_errors(
     )
     invalid_pdf = client.post(
         "/api/policy-rewrite/home/parse-quote",
-        data={"file": (io.BytesIO(b"data"), "home.pdf")},
+        data={"file": (io.BytesIO(b"%PDF-1.4\ndata"), "home.pdf")},
         headers=admin_headers,
     )
     assert invalid_pdf.status_code == 400

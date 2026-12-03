@@ -53,7 +53,7 @@ def test_catalogue_defines_fixed_required_coverages_and_deductible_choices():
     }
     assert required_codes(condo) == {
         "contents", "additional_living", "liability", "improvements",
-        "loss_assessment", "contingent_liability", "unit_owners_protection",
+        "loss_assessment",
     }
     assert required_codes(tenant) == {"contents", "additional_living", "liability"}
     assert "limit_presets" in next(

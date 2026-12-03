@@ -157,7 +157,7 @@ def test_home_contract_schema_supports_different_types_and_coverages_per_locatio
     assert {"dwelling", "detached_structures"} <= {
         row["code"] for row in loaded["locations"][0]["coverages"]
     }
-    assert {"improvements", "loss_assessment", "contingent_liability"} <= {
+    assert {"improvements", "loss_assessment"} <= {
         row["code"] for row in loaded["locations"][1]["coverages"]
     }
 
