@@ -35,10 +35,10 @@
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div v-if="canManageInsurers" class="flex flex-wrap items-center gap-2">
         <Button
           v-if="profile?.has_preset"
-          label="Load manual preset"
+          label="Apply manual preset"
           icon="pi pi-download"
           severity="secondary"
           outlined
@@ -105,6 +105,7 @@
               class="w-full"
               size="small"
               aria-label="Market segment"
+              :disabled="!canManageInsurers"
               @update:model-value="markDirty"
             />
           </div>
@@ -126,6 +127,7 @@
                   :model-value="draft.policy_terms_months.includes(term)"
                   :binary="true"
                   :input-id="`ao-term-${term}`"
+                  :disabled="!canManageInsurers"
                   @update:model-value="togglePolicyTerm(term, Boolean($event))"
                 />
                 <span class="tabular-nums">{{ term }} months</span>
@@ -151,6 +153,7 @@
                 class="w-full"
                 size="small"
                 aria-label="Optional Accident Benefits scope"
+                :disabled="!canManageInsurers"
                 @update:model-value="markDirty"
               />
               <label class="flex cursor-pointer items-center gap-2 text-xs text-surface-600">
@@ -158,6 +161,7 @@
                   v-model="draft.ab_death_funeral_coupled"
                   :binary="true"
                   input-id="ao-ab-coupled"
+                  :disabled="!canManageInsurers"
                   @update:model-value="markDirty"
                 />
                 <span>Increased Death &amp; Funeral coupled</span>
@@ -211,6 +215,7 @@
               class="w-full"
               size="small"
               placeholder="Summary notes from underwriting / product manual…"
+              :disabled="!canManageInsurers"
               @update:model-value="markDirty"
             />
           </div>
@@ -309,7 +314,7 @@
         </div>
 
         <!-- Action for Bundles section -->
-        <div v-if="activeSection === 'bundles'">
+        <div v-if="activeSection === 'bundles' && canManageInsurers">
           <Button
             label="Add bundle"
             icon="pi pi-plus"
@@ -370,6 +375,7 @@
                 option-value="value"
                 class="w-full"
                 size="small"
+                :disabled="!canManageInsurers"
                 :aria-label="`${data.definition.label} offering status`"
                 @update:model-value="setItemAvailability(data.code, $event)"
               >
@@ -418,7 +424,7 @@
             </template>
           </Column>
 
-          <Column header="" style="width: 5.5rem">
+          <Column v-if="canManageInsurers" header="" style="width: 5.5rem">
             <template #body="{ data }: { data: EnrichedOfferingRow }">
               <div class="flex justify-end">
                 <Button
@@ -450,6 +456,7 @@
             or multi-endorsement discount bundles.
           </p>
           <Button
+            v-if="canManageInsurers"
             label="Add bundle"
             icon="pi pi-plus"
             size="small"
@@ -485,7 +492,7 @@
                 Applied {{ pak }}
               </span>
             </div>
-            <div class="flex items-center gap-1">
+            <div v-if="canManageInsurers" class="flex items-center gap-1">
               <Button
                 icon="pi pi-pencil"
                 text
@@ -620,13 +627,14 @@
             </span>
             <Select
               v-if="editingDefinition.supports_day_limits"
-              v-model="editingOffering.limit_unit"
+              :model-value="editingOffering.limit_unit"
               :options="limitUnitOptions"
               option-label="label"
               option-value="value"
               class="w-36"
               size="small"
               aria-label="Limit unit"
+              @update:model-value="onLimitUnitChange($event)"
             />
           </div>
 
@@ -792,6 +800,10 @@
             placeholder="Carrier nuances, caps, or cross-reference notes…"
           />
         </div>
+
+        <Message v-if="offeringValidationError" severity="error" :closable="false">
+          {{ offeringValidationError }}
+        </Message>
       </div>
 
       <template #footer>
@@ -958,14 +970,18 @@
         <Button label="Apply bundle" icon="pi pi-check" size="small" @click="applyBundleEdit" />
       </template>
     </Dialog>
+
+    <ConfirmDialog group="ao-preset" />
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
+import { useConfirm } from "primevue/useconfirm";
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import Column from "primevue/column";
+import ConfirmDialog from "primevue/confirmdialog";
 import DataTable from "primevue/datatable";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
@@ -973,6 +989,8 @@ import Message from "primevue/message";
 import MultiSelect from "primevue/multiselect";
 import Select from "primevue/select";
 import Skeleton from "primevue/skeleton";
+import { useAuthStore } from "@/stores/auth";
+import { fmtDate } from "@/utils/datetime";
 import {
   autoOfferingsApi,
   type AutoAbScope,
@@ -1000,6 +1018,17 @@ interface EnrichedOfferingRow {
 }
 
 const props = defineProps<{ companyId: number }>();
+const emit = defineEmits<{ saved: [isConfigured: boolean] }>();
+
+const confirm = useConfirm();
+const authStore = useAuthStore();
+const canManageInsurers = computed(
+  () =>
+    authStore.isAdmin ||
+    (typeof authStore.hasPermission === "function"
+      ? authStore.hasPermission("insurers.manage")
+      : false),
+);
 
 const marketSegmentOptions: Array<{ label: string; value: AutoMarketSegment }> = [
   { label: "Standard market", value: "standard" },
@@ -1088,6 +1117,7 @@ let loadSequence = 0;
 const offeringDialogVisible = ref(false);
 const editingOffering = ref<AutoCarrierOfferingItem | null>(null);
 const editingDefinition = ref<AutoOfferingCatalogueDefinition | null>(null);
+const offeringValidationError = ref("");
 const customLimitInput = ref("");
 const customDeductibleInput = ref("");
 const customDurationInput = ref("");
@@ -1270,28 +1300,34 @@ function discardChanges() {
 }
 
 function togglePolicyTerm(term: number, checked: boolean) {
-  const next = new Set(draft.policy_terms_months);
+  const prev = draft.policy_terms_months;
+  const next = new Set(prev);
   if (checked) {
     next.add(term);
   } else if (next.size > 1) {
     next.delete(term);
   }
-  draft.policy_terms_months = Array.from(next).sort((a, b) => a - b);
+  const sorted = Array.from(next).sort((a, b) => a - b);
+  if (sorted.length === prev.length && sorted.every((val, i) => val === prev[i])) {
+    return;
+  }
+  draft.policy_terms_months = sorted;
   markDirty();
 }
 
 function setItemAvailability(code: string, availability: AutoOfferingAvailability) {
   const target = draft.offerings.find((item) => item.code === code);
-  if (!target) return;
+  if (!target || target.availability === availability) return;
   target.availability = availability;
   markDirty();
 }
 
 async function saveMatrix() {
+  const targetCompanyId = props.companyId;
   saving.value = true;
   saveFeedback.value = null;
   try {
-    const saved = await autoOfferingsApi.saveForCompany(props.companyId, {
+    const saved = await autoOfferingsApi.saveForCompany(targetCompanyId, {
       market_segment: draft.market_segment,
       policy_terms_months: draft.policy_terms_months,
       ab_scope: draft.ab_scope,
@@ -1300,15 +1336,20 @@ async function saveMatrix() {
       offerings: draft.offerings,
       bundles: draft.bundles,
     });
+    if (props.companyId !== targetCompanyId) return;
     profile.value = saved;
     hydrateDraft(saved);
+    emit("saved", Boolean(saved.is_configured));
     saveFeedback.value = {
       severity: "success",
       message: "Carrier auto offerings matrix saved.",
     };
   } catch (err: unknown) {
+    if (props.companyId !== targetCompanyId) return;
     const msg =
-      (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+      (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data
+        ?.error ??
+      (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
       "Could not save carrier auto offerings.";
     saveFeedback.value = { severity: "error", message: msg };
   } finally {
@@ -1316,25 +1357,51 @@ async function saveMatrix() {
   }
 }
 
-async function handleApplyPreset() {
+async function executeApplyPreset() {
+  const targetCompanyId = props.companyId;
   applyingPreset.value = true;
   saveFeedback.value = null;
   try {
-    const saved = await autoOfferingsApi.applyPreset(props.companyId);
+    const saved = await autoOfferingsApi.applyPreset(targetCompanyId);
+    if (props.companyId !== targetCompanyId) return;
     profile.value = saved;
     hydrateDraft(saved);
+    emit("saved", Boolean(saved.is_configured));
     saveFeedback.value = {
       severity: "success",
-      message: `Loaded and saved the verified ${saved.preset_key ?? saved.insurance_company_name} manual preset.`,
+      message: `Applied and saved the verified ${saved.preset_key ?? saved.insurance_company_name} manual preset.`,
     };
   } catch (err: unknown) {
+    if (props.companyId !== targetCompanyId) return;
     const msg =
-      (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
-      "Could not load manual preset.";
+      (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data
+        ?.error ??
+      (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+      "Could not apply manual preset.";
     saveFeedback.value = { severity: "error", message: msg };
   } finally {
     applyingPreset.value = false;
   }
+}
+
+function handleApplyPreset() {
+  if (profile.value?.is_configured || isDirty.value) {
+    confirm.require({
+      group: "ao-preset",
+      header: "Overwrite Auto Offerings Matrix",
+      message:
+        "Applying the manual preset will immediately overwrite and save this carrier's configured offerings and bundles. Continue?",
+      icon: "pi pi-exclamation-triangle",
+      acceptLabel: "Apply Preset",
+      rejectLabel: "Cancel",
+      acceptClass: "p-button-warning",
+      accept: () => {
+        void executeApplyPreset();
+      },
+    });
+    return;
+  }
+  void executeApplyPreset();
 }
 
 // ─── Offering Dialog Helpers ─────────────────────────────────────────────────
@@ -1344,6 +1411,7 @@ function openOfferingEditor(code: string) {
   const defn = definitionsByCode.value[code];
   if (!existing || !defn) return;
 
+  offeringValidationError.value = "";
   editingDefinition.value = defn;
   editingOffering.value = {
     ...existing,
@@ -1370,8 +1438,20 @@ function openOfferingEditor(code: string) {
   offeringDialogVisible.value = true;
 }
 
+function onLimitUnitChange(nextUnit: AutoLimitUnit) {
+  if (!editingOffering.value || editingOffering.value.limit_unit === nextUnit) return;
+  editingOffering.value.limit_unit = nextUnit;
+  editingOffering.value.allowed_limits = [];
+  limitRangeMin.value = "";
+  limitRangeMax.value = "";
+  limitRangeInc.value = "";
+  customLimitInput.value = "";
+  offeringValidationError.value = "";
+}
+
 function addCustomNumber(kind: "limits" | "deductibles" | "durations") {
   if (!editingOffering.value) return;
+  offeringValidationError.value = "";
   const raw =
     kind === "limits"
       ? customLimitInput.value
@@ -1379,7 +1459,13 @@ function addCustomNumber(kind: "limits" | "deductibles" | "durations") {
         ? customDeductibleInput.value
         : customDurationInput.value;
   const parsed = parseOptionalInt(raw);
-  if (parsed === null || (kind !== "deductibles" && parsed <= 0) || parsed < 0) return;
+  const allowZero = kind === "deductibles" && editingOffering.value.code === "dcpd";
+  if (parsed === null || parsed < 0 || (!allowZero && parsed === 0)) {
+    offeringValidationError.value = allowZero
+      ? "Enter a whole number greater than or equal to 0."
+      : "Enter a positive whole number.";
+    return;
+  }
 
   if (kind === "limits") {
     editingOffering.value.allowed_limits = Array.from(
@@ -1399,26 +1485,75 @@ function addCustomNumber(kind: "limits" | "deductibles" | "durations") {
   }
 }
 
-function buildRange(minStr: string, maxStr: string, incStr: string): NumericRange | null {
-  const min = parseOptionalInt(minStr);
-  const max = parseOptionalInt(maxStr);
-  const increment = parseOptionalInt(incStr);
-  if (min === null && max === null && increment === null) return null;
-  return { min, max, increment };
+function buildValidatedRange(
+  minStr: string,
+  maxStr: string,
+  incStr: string,
+  label: string,
+  allowZeroMin = false,
+): { range: NumericRange | null; error: string | null } {
+  const minTrim = minStr.trim();
+  const maxTrim = maxStr.trim();
+  const incTrim = incStr.trim();
+  if (!minTrim && !maxTrim && !incTrim) {
+    return { range: null, error: null };
+  }
+  const min = parseOptionalInt(minTrim);
+  const max = parseOptionalInt(maxTrim);
+  const increment = parseOptionalInt(incTrim);
+  if ((minTrim && min === null) || (maxTrim && max === null) || (incTrim && increment === null)) {
+    return { range: null, error: `${label} range values must be whole numbers.` };
+  }
+  if (min !== null && (min < 0 || (!allowZeroMin && min === 0))) {
+    return {
+      range: null,
+      error: allowZeroMin
+        ? `${label} range min must be 0 or greater.`
+        : `${label} range min must be a positive whole number.`,
+    };
+  }
+  if (max !== null && max <= 0) {
+    return { range: null, error: `${label} range max must be a positive whole number.` };
+  }
+  if (min !== null && max !== null && min > max) {
+    return { range: null, error: `${label} range min cannot exceed max.` };
+  }
+  if (increment !== null && increment <= 0) {
+    return { range: null, error: `${label} range increment must be a positive whole number.` };
+  }
+  return { range: { min, max, increment }, error: null };
 }
 
 function applyOfferingEdit() {
   if (!editingOffering.value) return;
+  offeringValidationError.value = "";
   const idx = draft.offerings.findIndex((item) => item.code === editingOffering.value!.code);
   if (idx === -1) return;
+
+  const limitRes = buildValidatedRange(limitRangeMin.value, limitRangeMax.value, limitRangeInc.value, "Limit");
+  if (limitRes.error) {
+    offeringValidationError.value = limitRes.error;
+    return;
+  }
+  const dedRes = buildValidatedRange(
+    dedRangeMin.value,
+    dedRangeMax.value,
+    dedRangeInc.value,
+    "Deductible",
+    editingOffering.value.code === "dcpd",
+  );
+  if (dedRes.error) {
+    offeringValidationError.value = dedRes.error;
+    return;
+  }
 
   draft.offerings[idx] = {
     ...editingOffering.value,
     carrier_form_code: (editingOffering.value.carrier_form_code ?? "").trim() || null,
     carrier_label: (editingOffering.value.carrier_label ?? "").trim() || null,
     notes: (editingOffering.value.notes ?? "").trim() || null,
-    limit_range: buildRange(limitRangeMin.value, limitRangeMax.value, limitRangeInc.value),
-    deductible_range: buildRange(dedRangeMin.value, dedRangeMax.value, dedRangeInc.value),
+    limit_range: limitRes.range,
+    deductible_range: dedRes.range,
   };
   offeringDialogVisible.value = false;
   markDirty();
@@ -1487,6 +1622,26 @@ function applyBundleEdit() {
     bundleValidationError.value = "Include at least one coverage item.";
     return;
   }
+  const seenCodes = new Set<string>();
+  for (const item of editingBundle.value.included_items) {
+    if (!item.coverage_code) {
+      bundleValidationError.value = "Every included item must select a coverage.";
+      return;
+    }
+    if (seenCodes.has(item.coverage_code)) {
+      bundleValidationError.value = `Duplicate coverage "${definitionLabel(item.coverage_code)}" in bundle.`;
+      return;
+    }
+    seenCodes.add(item.coverage_code);
+    if (item.fixed_limit != null && item.fixed_limit <= 0) {
+      bundleValidationError.value = `Fixed limit for ${definitionLabel(item.coverage_code)} must be greater than 0.`;
+      return;
+    }
+    if (item.fixed_duration_months != null && item.fixed_duration_months <= 0) {
+      bundleValidationError.value = `Fixed duration for ${definitionLabel(item.coverage_code)} must be greater than 0.`;
+      return;
+    }
+  }
 
   const normalized: AutoCarrierBundle = {
     ...editingBundle.value,
@@ -1551,15 +1706,17 @@ function summarizeItemOptions(item: AutoCarrierOfferingItem): string[] {
     parts.push(
       `Limits: ${item.allowed_limits.map((v) => formatLimitValue(v, unit)).join(", ")}`,
     );
-  } else if (item.limit_range) {
+  }
+  if (item.limit_range) {
     const formatted = formatRange(item.limit_range, unit);
-    if (formatted) parts.push(`Limits: ${formatted}`);
+    if (formatted) parts.push(`Limit range: ${formatted}`);
   }
   if (item.allowed_deductibles?.length) {
     parts.push(`Ded: ${item.allowed_deductibles.map(formatCurrency).join(", ")}`);
-  } else if (item.deductible_range) {
+  }
+  if (item.deductible_range) {
     const formatted = formatRange(item.deductible_range, "cad");
-    if (formatted) parts.push(`Ded: ${formatted}`);
+    if (formatted) parts.push(`Ded range: ${formatted}`);
   }
   if (item.allowed_durations_months?.length) {
     parts.push(`Duration: ${item.allowed_durations_months.map((m) => `${m} mo`).join(", ")}`);
@@ -1636,8 +1793,6 @@ function availabilityDotClass(status: AutoOfferingAvailability) {
 }
 
 function formatUpdatedAt(iso: string) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
+  return fmtDate(iso);
 }
 </script>

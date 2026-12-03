@@ -56,7 +56,7 @@
         </div>
 
         <Button
-          v-if="isAdmin"
+          v-if="canManageInsurers"
           label="Edit in Admin"
           icon="pi pi-cog"
           severity="secondary"
@@ -91,7 +91,7 @@
                     {{ formatCategoryLabel(ph.type) }}
                   </span>
                   <a
-                    :href="`tel:${ph.number}`"
+                    :href="safeTelHref(ph.number)"
                     class="truncate text-sm font-semibold tabular-nums text-surface-900 no-underline hover:text-primary hover:underline"
                   >
                     {{ ph.number }}
@@ -129,12 +129,12 @@
             </button>
           </div>
           <div class="p-4">
-            <div v-if="company.address1 || company.city" class="space-y-0.5 text-sm text-surface-700">
+            <div v-if="fullAddress" class="space-y-0.5 text-sm text-surface-700">
               <p v-if="company.address1" class="m-0 font-medium text-surface-900">
                 {{ company.address1 }}
               </p>
               <p v-if="company.address2" class="m-0">{{ company.address2 }}</p>
-              <p class="m-0 text-surface-600">
+              <p v-if="company.city || company.province || company.postal_code" class="m-0 text-surface-600">
                 {{ [company.city, company.province, company.postal_code].filter(Boolean).join(", ") }}
               </p>
             </div>
@@ -165,7 +165,7 @@
                     {{ formatCategoryLabel(em.type) }}
                   </span>
                   <a
-                    :href="`mailto:${em.email}`"
+                    :href="safeMailtoHref(em.email)"
                     class="truncate text-sm font-medium text-surface-900 no-underline hover:text-primary hover:underline"
                     :title="em.email"
                     v-tooltip.top="em.email"
@@ -205,29 +205,44 @@ import {
   type PhoneEntry,
 } from "@/services/insuranceCompaniesApi";
 import { useAuthStore } from "@/stores/auth";
+import { usePageTab } from "@/composables/usePageTab";
 
 const router = useRouter();
 const route = useRoute();
 const toast = useToast();
 const authStore = useAuthStore();
+const { setTabTitle } = usePageTab();
 
-const isAdmin = computed(() => authStore.user?.is_admin ?? false);
+const canManageInsurers = computed(
+  () =>
+    authStore.isAdmin ||
+    (typeof authStore.hasPermission === "function"
+      ? authStore.hasPermission("insurers.manage")
+      : false),
+);
 const company = ref<InsuranceCompany | null>(null);
 const loading = ref(false);
 
-const allPhones = computed<PhoneEntry[]>(() => {
-  const c = company.value;
-  if (!c) return [];
-  if (c.phones && c.phones.length > 0) return c.phones;
-  if (c.phone) return [{ type: "primary", number: c.phone }];
-  return [];
-});
+const allPhones = computed<PhoneEntry[]>(() => company.value?.phones ?? []);
 
 const fullAddress = computed(() => {
   const c = company.value;
   if (!c) return "";
   return [c.address1, c.address2, c.city, c.province, c.postal_code].filter(Boolean).join(", ");
 });
+
+function safeTelHref(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed || /[?&\r\n<>]/.test(trimmed)) return undefined;
+  const dialable = trimmed.replace(/\s*(?:ext\.?|x)\s*\d+$/i, "").replace(/[^\d+]/g, "");
+  return dialable ? `tel:${dialable}` : undefined;
+}
+
+function safeMailtoHref(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!/^[^\s@?&#<>]+@[^\s@?&#<>]+\.[^\s@?&#<>]+$/.test(trimmed)) return undefined;
+  return `mailto:${trimmed}`;
+}
 
 function formatCategoryLabel(type: string): string {
   return type.trim().replace(/\b\w/g, (ch) => ch.toUpperCase());
@@ -260,11 +275,13 @@ async function copyText(value: string, label: string) {
 
 onMounted(async () => {
   const id = Number(route.params.id);
-  if (!id) return;
+  if (!Number.isInteger(id) || id <= 0) return;
 
   loading.value = true;
   try {
-    company.value = await insuranceCompaniesApi.get(id);
+    const data = await insuranceCompaniesApi.get(id);
+    company.value = data;
+    setTabTitle(data.name);
   } catch {
     toast.add({
       severity: "error",

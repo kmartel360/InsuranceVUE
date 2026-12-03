@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent, h, type PropType } from "vue";
 import PrimeVue from "primevue/config";
+import ConfirmationService from "primevue/confirmationservice";
 import Button from "primevue/button";
 import type {
   AutoCarrierOfferingProfile,
@@ -23,6 +24,13 @@ vi.mock("@/services/autoOfferingsApi", () => ({
     saveForCompany: mocks.saveForCompany,
     applyPreset: mocks.applyPreset,
   },
+}));
+
+vi.mock("@/stores/auth", () => ({
+  useAuthStore: () => ({
+    isAdmin: true,
+    hasPermission: () => true,
+  }),
 }));
 
 const sampleCatalogue: AutoOfferingCatalogue = {
@@ -254,11 +262,12 @@ async function mountPanel(profile = makeProfile()) {
   wrapper = mount(AutoCarrierOfferingMatrixPanel, {
     props: { companyId: profile.insurance_company_id },
     global: {
-      plugins: [PrimeVue],
+      plugins: [PrimeVue, ConfirmationService],
       stubs: {
         Select: SelectStub,
         MultiSelect: true,
         Dialog: true,
+        ConfirmDialog: true,
       },
     },
   });
@@ -327,7 +336,7 @@ describe("AutoCarrierOfferingMatrixPanel", () => {
     expect(wrapper.text()).toContain("Not configured");
     const presetBtn = wrapper
       .findAllComponents(Button)
-      .find((btn) => btn.props("label") === "Load manual preset")!;
+      .find((btn) => btn.props("label") === "Apply manual preset")!;
     await presetBtn.trigger("click");
     await flushPromises();
 
@@ -341,8 +350,8 @@ describe("AutoCarrierOfferingMatrixPanel", () => {
     wrapper = mount(AutoCarrierOfferingMatrixPanel, {
       props: { companyId: 1 },
       global: {
-        plugins: [PrimeVue],
-        stubs: { Select: SelectStub, MultiSelect: true, Dialog: true },
+        plugins: [PrimeVue, ConfirmationService],
+        stubs: { Select: SelectStub, MultiSelect: true, Dialog: true, ConfirmDialog: true },
       },
     });
     await flushPromises();

@@ -27,7 +27,7 @@
           </div>
         </div>
         <Button
-          v-if="isAdmin"
+          v-if="canManageInsurers"
           label="Delete Company"
           icon="pi pi-trash"
           severity="danger"
@@ -41,7 +41,7 @@
       <Tabs v-model:value="activeTab">
         <TabList>
           <Tab value="contact"> <i class="pi pi-id-card mr-2" />Contact Information </Tab>
-          <Tab v-if="isAdmin" value="agreements">
+          <Tab v-if="canManageCommissions || canManageInsurers" value="agreements">
             <i class="pi pi-file mr-2" />Commission Agreements
             <span
               v-if="activeAgreementsCount > 0"
@@ -49,10 +49,15 @@
               >{{ activeAgreementsCount }}</span
             >
           </Tab>
-          <Tab v-if="isAdmin" value="short-rate">
+          <Tab v-if="canManageInsurers" value="short-rate">
             <i class="pi pi-table mr-2" />Short Rate Tables
+            <span
+              v-if="(company.short_rate_tables_count ?? 0) > 0"
+              class="ml-2 rounded-[2px] border border-surface-200 bg-surface-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-surface-700"
+              >{{ company.short_rate_tables_count }}</span
+            >
           </Tab>
-          <Tab v-if="isAdmin" value="auto-offerings">
+          <Tab v-if="canManageInsurers" value="auto-offerings">
             <i class="pi pi-car mr-2" />Auto Offerings
             <span
               v-if="company.auto_offerings_configured"
@@ -89,7 +94,7 @@
                     size="small"
                     :invalid="formErrors.name"
                     maxlength="200"
-                    :disabled="!isAdmin"
+                    :disabled="!canManageInsurers"
                   />
                   <small v-if="formErrors.name" class="text-xs text-red-600"
                     >Company name is required</small
@@ -107,7 +112,7 @@
                       v-model="editForm.address1"
                       class="w-full"
                       size="small"
-                      :disabled="!isAdmin"
+                      :disabled="!canManageInsurers"
                     />
                   </div>
                   <div>
@@ -119,7 +124,7 @@
                       v-model="editForm.address2"
                       class="w-full"
                       size="small"
-                      :disabled="!isAdmin"
+                      :disabled="!canManageInsurers"
                     />
                   </div>
                 </div>
@@ -135,7 +140,7 @@
                       v-model="editForm.city"
                       class="w-full"
                       size="small"
-                      :disabled="!isAdmin"
+                      :disabled="!canManageInsurers"
                     />
                   </div>
                   <div>
@@ -148,7 +153,7 @@
                       class="w-full"
                       size="small"
                       maxlength="2"
-                      :disabled="!isAdmin"
+                      :disabled="!canManageInsurers"
                     />
                   </div>
                   <div>
@@ -160,7 +165,7 @@
                       v-model="editForm.postal_code"
                       class="w-full tabular-nums"
                       size="small"
-                      :disabled="!isAdmin"
+                      :disabled="!canManageInsurers"
                     />
                   </div>
                 </div>
@@ -170,6 +175,7 @@
                   <PhoneEmailEditor
                     v-model:phones="editForm.phones"
                     v-model:emails="editForm.emails"
+                    :disabled="!canManageInsurers"
                   />
                 </div>
 
@@ -229,7 +235,7 @@
                     >
                       {{ linkedContact.phone_numbers[0]!.value }}
                     </div>
-                    <div>
+                    <div v-if="canManageInsurers">
                       <Button
                         label="Unlink"
                         icon="pi pi-times"
@@ -242,7 +248,7 @@
                   </div>
                   <div v-else class="flex flex-col gap-2">
                     <p class="m-0 text-sm text-surface-400">Not linked to a Google contact.</p>
-                    <div class="flex flex-wrap gap-2">
+                    <div v-if="canManageInsurers" class="flex flex-wrap gap-2">
                       <Button
                         label="Find & Link"
                         icon="pi pi-search"
@@ -264,7 +270,7 @@
 
               <!-- Admin action row ---------------------------------------->
               <div
-                v-if="isAdmin"
+                v-if="canManageInsurers"
                 class="flex justify-end gap-2 border-t border-surface-200 bg-surface-50 px-4 py-3"
               >
                 <Button label="Reset" text size="small" @click="resetForm" />
@@ -280,7 +286,7 @@
           </TabPanel>
 
           <!-- ─── Agreements Tab ──────────────────────────────────────────── -->
-          <TabPanel v-if="isAdmin" value="agreements">
+          <TabPanel v-if="canManageCommissions || canManageInsurers" value="agreements">
             <section class="im-panel mt-2 overflow-hidden">
               <!-- Toolbar --------------------------------------------------->
               <div class="im-panel-header">
@@ -293,6 +299,7 @@
                   size="small"
                 />
                 <Button
+                  v-if="canManageCommissions"
                   label="New Agreement"
                   icon="pi pi-plus"
                   size="small"
@@ -364,13 +371,13 @@
                 <Column header="Status">
                   <template #body="{ data }: { data: CompanyAgreement }">
                     <Tag
-                      :value="isAgreementActive(data) ? 'Active' : 'Expired'"
-                      :severity="isAgreementActive(data) ? 'success' : 'secondary'"
+                      :value="agreementStatusMeta(data).label"
+                      :severity="agreementStatusMeta(data).severity"
                     />
                   </template>
                 </Column>
 
-                <Column header="Actions" style="width: 7rem">
+                <Column v-if="canManageCommissions" header="Actions" style="width: 7rem">
                   <template #body="{ data }: { data: CompanyAgreement }">
                     <div class="flex gap-1">
                       <Button
@@ -405,16 +412,23 @@
           </TabPanel>
 
           <!-- ─── Short Rate Tables Tab ───────────────────────────────────── -->
-          <TabPanel v-if="isAdmin" value="short-rate">
+          <TabPanel v-if="canManageInsurers" value="short-rate">
             <div class="mt-2">
-              <ShortRateTablesPanel :insuranceCompanyId="company.id" :lobOptions="lobOptions" />
+              <ShortRateTablesPanel
+                :insuranceCompanyId="company.id"
+                :lobOptions="lobOptions"
+                @changed="refreshCompanySummary"
+              />
             </div>
           </TabPanel>
 
           <!-- ─── Auto Offerings Tab ──────────────────────────────────────── -->
-          <TabPanel v-if="isAdmin" value="auto-offerings">
+          <TabPanel v-if="canManageInsurers" value="auto-offerings">
             <div class="mt-2">
-              <AutoCarrierOfferingMatrixPanel :company-id="company.id" />
+              <AutoCarrierOfferingMatrixPanel
+                :company-id="company.id"
+                @saved="onAutoOfferingsSaved"
+              />
             </div>
           </TabPanel>
         </TabPanels>
@@ -680,8 +694,20 @@
       </div>
 
       <template #footer>
-        <Button label="Cancel" text size="small" @click="conflictDialogVisible = false" />
-        <Button label="Save Anyway" size="small" @click="saveAgreement(true)" />
+        <Button
+          label="Cancel"
+          text
+          size="small"
+          :disabled="savingAgreement"
+          @click="conflictDialogVisible = false"
+        />
+        <Button
+          label="Save Anyway"
+          size="small"
+          :loading="savingAgreement"
+          :disabled="savingAgreement"
+          @click="saveAgreement(true)"
+        />
       </template>
     </Dialog>
 
@@ -691,7 +717,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -730,7 +756,7 @@ import ShortRateTablesPanel from "@/components/insurance/ShortRateTablesPanel.vu
 import AutoCarrierOfferingMatrixPanel from "./AutoCarrierOfferingMatrixPanel.vue";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
-import { fmtDateShort } from "@/utils/datetime";
+import { fmtDateShort, todayAppDateIso } from "@/utils/datetime";
 
 import { usePageTab } from "@/composables/usePageTab";
 
@@ -743,8 +769,22 @@ const confirm = useConfirm();
 const authStore = useAuthStore();
 const { setTabTitle } = usePageTab();
 
-const isAdmin = computed(() => authStore.user?.is_admin ?? false);
+const canManageInsurers = computed(
+  () =>
+    authStore.isAdmin ||
+    (typeof authStore.hasPermission === "function"
+      ? authStore.hasPermission("insurers.manage")
+      : false),
+);
+const canManageCommissions = computed(
+  () =>
+    authStore.isAdmin ||
+    (typeof authStore.hasPermission === "function"
+      ? authStore.hasPermission("commissions.manage")
+      : false),
+);
 const companyId = computed(() => Number(route.params.id));
+const hasValidCompanyId = computed(() => Number.isInteger(companyId.value) && companyId.value > 0);
 
 // ─── Company state ────────────────────────────────────────────────────────────
 
@@ -754,6 +794,15 @@ const saving = ref(false);
 const VALID_DETAIL_TABS = new Set(["contact", "agreements", "short-rate", "auto-offerings"]);
 const initialTabParam = typeof route.query.tab === "string" ? route.query.tab : "";
 const activeTab = ref(VALID_DETAIL_TABS.has(initialTabParam) ? initialTabParam : "contact");
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (typeof tab === "string" && VALID_DETAIL_TABS.has(tab)) {
+      activeTab.value = tab;
+    }
+  },
+);
 
 const editForm = ref<{
   name: string;
@@ -782,12 +831,13 @@ const formErrors = ref({ name: false });
 const agreements = ref<CompanyAgreement[]>([]);
 const linesOfBusiness = ref<LineOfBusiness[]>([]);
 const loadingAgreements = ref(false);
-const activeFilter = ref<"active" | "all" | "expired">("active");
+const activeFilter = ref<"active" | "scheduled" | "all" | "expired">("active");
 
 const filterOptions = [
   { label: "Active", value: "active" },
-  { label: "All", value: "all" },
+  { label: "Scheduled", value: "scheduled" },
   { label: "Expired", value: "expired" },
+  { label: "All", value: "all" },
 ];
 
 const agreementDialogVisible = ref(false);
@@ -812,20 +862,34 @@ const editingAgreement = ref<{
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
 
+function getAgreementStatus(
+  agreement: CompanyAgreement,
+  today = todayAppDateIso(),
+): "active" | "scheduled" | "expired" {
+  if (agreement.effective_date > today) return "scheduled";
+  if (agreement.end_date && agreement.end_date < today) return "expired";
+  return "active";
+}
+
+function agreementStatusMeta(agreement: CompanyAgreement): {
+  label: string;
+  severity: "success" | "info" | "secondary";
+} {
+  const status = getAgreementStatus(agreement);
+  if (status === "active") return { label: "Active", severity: "success" };
+  if (status === "scheduled") return { label: "Scheduled", severity: "info" };
+  return { label: "Expired", severity: "secondary" };
+}
+
 const filteredAgreements = computed(() => {
-  const today = new Date().toISOString().split("T")[0]!;
+  const today = todayAppDateIso();
   if (activeFilter.value === "all") return agreements.value;
-  return agreements.value.filter((a) => {
-    const active = a.effective_date <= today && (!a.end_date || a.end_date >= today);
-    return activeFilter.value === "active" ? active : !active;
-  });
+  return agreements.value.filter((a) => getAgreementStatus(a, today) === activeFilter.value);
 });
 
 const activeAgreementsCount = computed(() => {
-  const today = new Date().toISOString().split("T")[0]!;
-  return agreements.value.filter(
-    (a) => a.effective_date <= today && (!a.end_date || a.end_date >= today),
-  ).length;
+  const today = todayAppDateIso();
+  return agreements.value.filter((a) => getAgreementStatus(a, today) === "active").length;
 });
 
 const lobOptions = computed(() =>
@@ -835,6 +899,10 @@ const lobOptions = computed(() =>
 // ─── Load ─────────────────────────────────────────────────────────────────────
 
 async function load() {
+  if (!hasValidCompanyId.value) {
+    company.value = null;
+    return;
+  }
   loading.value = true;
   try {
     const data = await insuranceCompaniesApi.get(companyId.value);
@@ -853,7 +921,23 @@ async function load() {
   }
 }
 
+async function refreshCompanySummary() {
+  if (!hasValidCompanyId.value) return;
+  try {
+    company.value = await insuranceCompaniesApi.get(companyId.value);
+  } catch {
+    /* non-critical summary refresh */
+  }
+}
+
+function onAutoOfferingsSaved(isConfigured: boolean) {
+  if (company.value) {
+    company.value = { ...company.value, auto_offerings_configured: isConfigured };
+  }
+}
+
 async function loadAgreements() {
+  if (!hasValidCompanyId.value) return;
   loadingAgreements.value = true;
   try {
     agreements.value = await commissionsApi.getAgreements({
@@ -873,12 +957,19 @@ async function loadAgreements() {
 }
 
 onMounted(async () => {
+  if (!hasValidCompanyId.value) return;
   await load();
+  if (!company.value) return;
   await Promise.all([
-    loadAgreements(),
-    commissionsApi.getLinesOfBusiness().then((v) => {
-      linesOfBusiness.value = v;
-    }),
+    canManageCommissions.value || canManageInsurers.value ? loadAgreements() : Promise.resolve(),
+    commissionsApi
+      .getLinesOfBusiness()
+      .then((v) => {
+        linesOfBusiness.value = v;
+      })
+      .catch(() => {
+        linesOfBusiness.value = [];
+      }),
     checkGcalStatus().then(loadLinkedContact),
   ]);
 });
@@ -1064,33 +1155,66 @@ function resetForm() {
   if (company.value) setEditForm(company.value);
 }
 
+function extractApiError(err: unknown, fallback: string): string {
+  const data = (
+    err as {
+      response?: {
+        data?: { error?: string; message?: string; detail?: string | Array<{ msg?: string }> };
+      };
+    }
+  )?.response?.data;
+  if (data?.error) return data.error;
+  if (data?.message) return data.message;
+  if (Array.isArray(data?.detail)) {
+    const joined = data.detail
+      .map((item) => item?.msg)
+      .filter(Boolean)
+      .join("; ");
+    if (joined) return joined;
+  } else if (typeof data?.detail === "string" && data.detail) {
+    return data.detail;
+  }
+  return fallback;
+}
+
 async function saveCompany() {
   formErrors.value.name = !editForm.value.name.trim();
   if (formErrors.value.name) return;
+  const pv = editForm.value.province.trim().toUpperCase();
+  if (pv.length > 2) {
+    toast.add({
+      severity: "error",
+      summary: "Validation Error",
+      detail: "Province must be at most 2 characters",
+      life: 4000,
+    });
+    return;
+  }
   saving.value = true;
   try {
     const a1 = editForm.value.address1.trim();
     const a2 = editForm.value.address2.trim();
     const ct = editForm.value.city.trim();
-    const pv = editForm.value.province.trim().toUpperCase();
     const pc = editForm.value.postal_code.trim();
     const updated = await insuranceCompaniesApi.update(companyId.value, {
       name: editForm.value.name.trim(),
-      ...(a1 ? { address1: a1 } : {}),
-      ...(a2 ? { address2: a2 } : {}),
-      ...(ct ? { city: ct } : {}),
-      ...(pv ? { province: pv } : {}),
-      ...(pc ? { postal_code: pc } : {}),
+      address1: a1 || null,
+      address2: a2 || null,
+      city: ct || null,
+      province: pv || null,
+      postal_code: pc || null,
       phones: editForm.value.phones.filter((p) => p.number.trim()),
       emails: editForm.value.emails.filter((e) => e.email.trim()),
     });
     company.value = updated;
+    setTabTitle(updated.name);
+    setEditForm(updated);
     toast.add({ severity: "success", summary: "Saved", detail: "Company updated", life: 3000 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     toast.add({
       severity: "error",
       summary: "Error",
-      detail: err?.response?.data?.error || "Failed to save",
+      detail: extractApiError(err, "Failed to save"),
       life: 4000,
     });
   } finally {
@@ -1116,8 +1240,8 @@ async function deleteCompany() {
     await insuranceCompaniesApi.delete(companyId.value);
     toast.add({ severity: "success", summary: "Deleted", detail: "Company deleted", life: 3000 });
     router.push("/admin/insurance-companies");
-  } catch (err: any) {
-    const msg = err?.response?.data?.error || "Cannot delete this company";
+  } catch (err: unknown) {
+    const msg = extractApiError(err, "Cannot delete this company");
     toast.add({ severity: "error", summary: "Cannot Delete", detail: msg, life: 5000 });
   }
 }
@@ -1130,7 +1254,7 @@ function openCreateAgreement() {
     line_of_business_id: null,
     label: "",
     commission_rate_display: "12.5",
-    effective_date: new Date().toISOString().split("T")[0]!,
+    effective_date: todayAppDateIso(),
     end_date: "",
     transaction_types: "",
     notes: "",
@@ -1173,15 +1297,21 @@ function validateAgreementForm(): boolean {
     agreementError.value = "Line of Business is required";
     return false;
   }
-  if (
-    !editingAgreement.value.commission_rate_display ||
-    editingAgreement.value.commission_rate_display === ""
-  ) {
-    agreementError.value = "Commission Rate is required";
+  const rawRate = editingAgreement.value.commission_rate_display.trim();
+  const parsedRate = Number(rawRate);
+  if (!rawRate || !Number.isFinite(parsedRate) || parsedRate < 0 || parsedRate > 100) {
+    agreementError.value = "Commission Rate must be between 0 and 100%";
     return false;
   }
   if (!editingAgreement.value.effective_date) {
     agreementError.value = "Effective Date is required";
+    return false;
+  }
+  if (
+    editingAgreement.value.end_date &&
+    editingAgreement.value.end_date < editingAgreement.value.effective_date
+  ) {
+    agreementError.value = "End Date cannot be earlier than Effective Date";
     return false;
   }
   agreementError.value = "";
@@ -1189,8 +1319,10 @@ function validateAgreementForm(): boolean {
 }
 
 async function saveAgreement(ignoreConflicts = false) {
+  if (savingAgreement.value) return;
   if (!validateAgreementForm() || !editingAgreement.value) return;
 
+  savingAgreement.value = true;
   try {
     // Check for conflicts first (unless already confirmed)
     if (!ignoreConflicts) {
@@ -1213,14 +1345,13 @@ async function saveAgreement(ignoreConflicts = false) {
     }
 
     conflictDialogVisible.value = false;
-    savingAgreement.value = true;
 
     if (editingAgreement.value.id) {
       await commissionsApi.updateAgreement(editingAgreement.value.id, {
         insurance_company_id: editingAgreement.value.insurance_company_id,
         line_of_business_id: editingAgreement.value.line_of_business_id!,
         label: editingAgreement.value.label.trim() || null,
-        commission_rate: parseFloat(editingAgreement.value.commission_rate_display) / 100,
+        commission_rate: Number(editingAgreement.value.commission_rate_display.trim()) / 100,
         effective_date: editingAgreement.value.effective_date,
         end_date: editingAgreement.value.end_date || null,
         transaction_types: editingAgreement.value.transaction_types.trim() || null,
@@ -1233,7 +1364,7 @@ async function saveAgreement(ignoreConflicts = false) {
         insurance_company_id: editingAgreement.value.insurance_company_id,
         line_of_business_id: editingAgreement.value.line_of_business_id!,
         label: editingAgreement.value.label.trim() || null,
-        commission_rate: parseFloat(editingAgreement.value.commission_rate_display) / 100,
+        commission_rate: Number(editingAgreement.value.commission_rate_display.trim()) / 100,
         effective_date: editingAgreement.value.effective_date,
         end_date: editingAgreement.value.end_date || null,
         transaction_types: editingAgreement.value.transaction_types.trim() || null,
@@ -1250,9 +1381,9 @@ async function saveAgreement(ignoreConflicts = false) {
       });
     }
     closeAgreementDialog();
-    loadAgreements();
-  } catch (err: any) {
-    agreementError.value = err?.response?.data?.error || "Failed to save agreement";
+    void loadAgreements();
+  } catch (err: unknown) {
+    agreementError.value = extractApiError(err, "Failed to save agreement");
   } finally {
     savingAgreement.value = false;
   }
@@ -1279,11 +1410,11 @@ async function deleteAgreement(agreement: CompanyAgreement) {
     await commissionsApi.deleteAgreement(agreement.id);
     agreements.value = agreements.value.filter((a) => a.id !== agreement.id);
     toast.add({ severity: "success", summary: "Deleted", detail: "Agreement deleted", life: 3000 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     toast.add({
       severity: "error",
       summary: "Error",
-      detail: err?.response?.data?.error || "Failed to delete agreement",
+      detail: extractApiError(err, "Failed to delete agreement"),
       life: 4000,
     });
   }
@@ -1300,9 +1431,4 @@ function formatRate(rate: number): string {
 }
 
 const formatDate = fmtDateShort;
-
-function isAgreementActive(agreement: CompanyAgreement): boolean {
-  const today = new Date().toISOString().split("T")[0]!;
-  return agreement.effective_date <= today && (!agreement.end_date || agreement.end_date >= today);
-}
 </script>

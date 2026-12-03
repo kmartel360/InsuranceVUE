@@ -42,13 +42,6 @@ export async function getShortRateTables(params?: {
   return (res.data.data ?? []) as ShortRateTable[];
 }
 
-export async function getShortRateTable(id: number): Promise<ShortRateTable> {
-  const res = await api.get<components["schemas"]["ShortRateTableEnvelope"]>(
-    `/short-rate/tables/${id}`,
-  );
-  return res.data.data as ShortRateTable;
-}
-
 export async function createShortRateTable(
   payload: ShortRateTablePayload,
 ): Promise<ShortRateTable> {

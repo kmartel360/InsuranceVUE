@@ -21,7 +21,7 @@
           @click="load"
         />
         <Button
-          v-if="isAdmin"
+          v-if="canManageInsurers"
           label="Add Company"
           icon="pi pi-plus"
           size="small"
@@ -315,7 +315,7 @@
               <td class="px-4 py-3 text-right" @click.stop>
                 <div class="inline-flex items-center justify-end gap-1">
                   <Button
-                    v-if="isAdmin"
+                    v-if="canManageInsurers"
                     icon="pi pi-ellipsis-h"
                     text
                     size="small"
@@ -480,7 +480,7 @@
             icon-pos="right"
             size="small"
             :loading="saving"
-            @click="createCompany(true)"
+            @click="createCompany"
           />
         </div>
       </template>
@@ -492,7 +492,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -522,7 +522,13 @@ const toast = useToast();
 const confirm = useConfirm();
 const authStore = useAuthStore();
 
-const isAdmin = computed(() => authStore.user?.is_admin ?? false);
+const canManageInsurers = computed(
+  () =>
+    authStore.isAdmin ||
+    (typeof authStore.hasPermission === "function"
+      ? authStore.hasPermission("insurers.manage")
+      : false),
+);
 
 // Data & Filters
 const companies = ref<InsuranceCompany[]>([]);
@@ -530,6 +536,7 @@ const loading = ref(false);
 const searchText = ref("");
 const readinessFilter = ref<ReadinessFilter>("all");
 const sortBy = ref<SortOption>("name");
+let firstActivation = true;
 
 const sortOptions: Array<{ label: string; value: SortOption }> = [
   { label: "Sort: Name (A → Z)", value: "name" },
@@ -541,7 +548,7 @@ const sortOptions: Array<{ label: string; value: SortOption }> = [
 // Helpers
 function primaryPhone(c: InsuranceCompany): string | null {
   if (c.phones && c.phones.length > 0) return c.phones[0]?.number ?? null;
-  return c.phone ?? null;
+  return null;
 }
 
 function extraPhonesCount(c: InsuranceCompany): number {
@@ -605,9 +612,7 @@ const filteredCompanies = computed(() => {
       return false;
     }
     if (!q) return true;
-    const phoneMatch =
-      (c.phone?.toLowerCase().includes(q) ?? false) ||
-      (c.phones ?? []).some((p) => p.number.toLowerCase().includes(q));
+    const phoneMatch = (c.phones ?? []).some((p) => p.number.toLowerCase().includes(q));
     const emailMatch = (c.emails ?? []).some((e) => e.email.toLowerCase().includes(q));
     return (
       c.name.toLowerCase().includes(q) ||
@@ -650,6 +655,13 @@ async function load() {
 }
 
 onMounted(load);
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+    return;
+  }
+  void load();
+});
 
 // Navigation
 function openCompany(company: InsuranceCompany, tab?: "contact" | "agreements" | "short-rate" | "auto-offerings") {
@@ -748,7 +760,7 @@ function openNewDrawer() {
   drawerVisible.value = true;
 }
 
-async function createCompany(openAfterCreate: boolean) {
+async function createCompany() {
   validateName();
   validateProvince();
   if (formErrors.value.name || formErrors.value.province) return;
@@ -774,11 +786,7 @@ async function createCompany(openAfterCreate: boolean) {
       life: 3000,
     });
     drawerVisible.value = false;
-    if (openAfterCreate && created.id) {
-      openCompany(created, "agreements");
-      return;
-    }
-    await load();
+    openCompany(created, "agreements");
   } catch (err: unknown) {
     const detail =
       (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data

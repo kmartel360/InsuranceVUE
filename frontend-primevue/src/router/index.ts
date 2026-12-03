@@ -249,13 +249,13 @@ const router = createRouter({
           path: "admin/insurance-companies",
           name: "admin-insurance-companies",
           component: () => import("@/pages/admin/InsuranceCompaniesPage.vue"),
-          meta: { title: "Insurance Companies", icon: "pi-building", requiresAdmin: true },
+          meta: { title: "Insurance Companies", icon: "pi-building", permission: "insurers.manage" },
         },
         {
           path: "admin/insurance-companies/:id",
           name: "admin-insurance-company-detail",
           component: () => import("@/pages/admin/InsuranceCompanyDetailPage.vue"),
-          meta: { title: "Insurance Company Detail", icon: "pi-building", requiresAdmin: true },
+          meta: { title: "Insurance Company Detail", icon: "pi-building", permission: "insurers.manage" },
         },
         {
           path: "admin/underwriting-manuals",
@@ -279,7 +279,7 @@ const router = createRouter({
           path: "admin/lob",
           name: "admin-lob",
           component: () => import("@/pages/admin/LineOfBusinessPage.vue"),
-          meta: { title: "Lines of Business", icon: "pi-tags", requiresAdmin: true },
+          meta: { title: "Lines of Business", icon: "pi-tags", permission: "insurers.manage" },
         },
         {
           path: "admin/brokerages",

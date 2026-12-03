@@ -2,8 +2,9 @@
 
 Covers:
 - Insurance Companies (`/api/insurance-companies`)
-- Lines of Business (`/api/line-of-business` & legacy `/api/policy-types` alias)
+- Lines of Business (`/api/line-of-business`)
 - Short-Rate Cancellation Tables & Calculator (`/api/short-rate/*`)
+- Per-Insurer Auto Offerings Matrix (`/api/auto-offerings/*`)
 """
 
 from __future__ import annotations
@@ -50,9 +51,8 @@ class InsuranceCompanyCreateRequest(LenientModel):
     city: Annotated[str | None, Field(default=None, max_length=128)] = None
     province: Annotated[str | None, Field(default=None, max_length=2)] = None
     postal_code: Annotated[str | None, Field(default=None, max_length=32)] = None
-    phone: Annotated[str | None, Field(default=None, max_length=32)] = None
-    phones: list[PhoneEntry] | None = None
-    emails: list[EmailEntry] | None = None
+    phones: Annotated[list[PhoneEntry] | None, Field(default=None, max_length=50)] = None
+    emails: Annotated[list[EmailEntry] | None, Field(default=None, max_length=50)] = None
 
     @field_validator("name")
     @classmethod
@@ -76,9 +76,8 @@ class InsuranceCompanyUpdateRequest(LenientModel):
     city: Annotated[str | None, Field(default=None, max_length=128)] = None
     province: Annotated[str | None, Field(default=None, max_length=2)] = None
     postal_code: Annotated[str | None, Field(default=None, max_length=32)] = None
-    phone: Annotated[str | None, Field(default=None, max_length=32)] = None
-    phones: list[PhoneEntry] | None = None
-    emails: list[EmailEntry] | None = None
+    phones: Annotated[list[PhoneEntry] | None, Field(default=None, max_length=50)] = None
+    emails: Annotated[list[EmailEntry] | None, Field(default=None, max_length=50)] = None
 
     @field_validator("name")
     @classmethod
@@ -105,7 +104,6 @@ class InsuranceCompanyResponse(LenientModel):
     city: str | None = None
     province: str | None = None
     postal_code: str | None = None
-    phone: str | None = None
     phones: list[PhoneEntry] = Field(default_factory=list)
     emails: list[EmailEntry] = Field(default_factory=list)
     created_at: str | None = None
@@ -134,7 +132,7 @@ class LineOfBusinessCreateRequest(LenientModel):
     is_active: bool = True
     business_segment: BusinessSegmentLiteral | None = None
     coverage_type: CoverageTypeLiteral | None = None
-    coverage_builder_rewrite_form_id: int | None = None
+    coverage_builder_rewrite_form_id: Annotated[int | None, Field(default=None, ge=1)] = None
 
     @field_validator("name")
     @classmethod
@@ -152,8 +150,8 @@ class LineOfBusinessCreateRequest(LenientModel):
     @field_validator("commission_rate")
     @classmethod
     def check_rate_bounds(cls, value: Decimal | None) -> Decimal | None:
-        if value is not None and (value < Decimal("0") or value > Decimal("1")):
-            raise ValueError("commission_rate must be between 0 and 1.")
+        if value is not None and (not value.is_finite() or value < Decimal("0") or value > Decimal("1")):
+            raise ValueError("commission_rate must be a finite decimal between 0 and 1.")
         return value
 
 
@@ -164,7 +162,7 @@ class LineOfBusinessUpdateRequest(LenientModel):
     is_active: bool | None = None
     business_segment: BusinessSegmentLiteral | None = None
     coverage_type: CoverageTypeLiteral | None = None
-    coverage_builder_rewrite_form_id: int | None = None
+    coverage_builder_rewrite_form_id: Annotated[int | None, Field(default=None, ge=1)] = None
 
     @field_validator("name")
     @classmethod
@@ -184,8 +182,8 @@ class LineOfBusinessUpdateRequest(LenientModel):
     @field_validator("commission_rate")
     @classmethod
     def check_rate_bounds(cls, value: Decimal | None) -> Decimal | None:
-        if value is not None and (value < Decimal("0") or value > Decimal("1")):
-            raise ValueError("commission_rate must be between 0 and 1.")
+        if value is not None and (not value.is_finite() or value < Decimal("0") or value > Decimal("1")):
+            raise ValueError("commission_rate must be a finite decimal between 0 and 1.")
         return value
 
 
@@ -223,13 +221,13 @@ ShortRateTier = ShortRateLookupTier | ShortRateFormulaTier
 
 
 class ShortRateTableCreateRequest(LenientModel):
-    insurance_company_id: int
-    line_of_business_id: int | None = None
+    insurance_company_id: Annotated[int, Field(ge=1)]
+    line_of_business_id: Annotated[int | None, Field(default=None, ge=1)] = None
     name: Annotated[str, Field(min_length=1, max_length=200)]
     table_type: ShortRateTableTypeLiteral = "lookup"
-    tiers: list[dict[str, Any]]
+    tiers: Annotated[list[dict[str, Any]], Field(min_length=1, max_length=400)]
     is_active: bool = True
-    notes: str | None = None
+    notes: Annotated[str | None, Field(default=None, max_length=2000)] = None
 
     @field_validator("name")
     @classmethod
@@ -241,13 +239,13 @@ class ShortRateTableCreateRequest(LenientModel):
 
 
 class ShortRateTableUpdateRequest(LenientModel):
-    insurance_company_id: int | None = None
-    line_of_business_id: int | None = None
+    insurance_company_id: Annotated[int | None, Field(default=None, ge=1)] = None
+    line_of_business_id: Annotated[int | None, Field(default=None, ge=1)] = None
     name: Annotated[str | None, Field(default=None, min_length=1, max_length=200)] = None
     table_type: ShortRateTableTypeLiteral | None = None
-    tiers: list[dict[str, Any]] | None = None
+    tiers: Annotated[list[dict[str, Any]] | None, Field(default=None, max_length=400)] = None
     is_active: bool | None = None
-    notes: str | None = None
+    notes: Annotated[str | None, Field(default=None, max_length=2000)] = None
 
     @field_validator("name")
     @classmethod
@@ -283,12 +281,26 @@ class ShortRateTableEnvelope(LenientModel):
 
 
 class ShortRateCalculateRequest(LenientModel):
-    table_id: int
+    table_id: Annotated[int, Field(ge=1)]
     annual_premium: Decimal
     start_date: date
     expiry_date: date | None = None
     cancellation_date: date
     amount_paid: Decimal | None = None
+
+    @field_validator("annual_premium")
+    @classmethod
+    def validate_finite_premium(cls, value: Decimal) -> Decimal:
+        if not value.is_finite():
+            raise ValueError("annual_premium must be a finite number.")
+        return value
+
+    @field_validator("amount_paid")
+    @classmethod
+    def validate_finite_amount_paid(cls, value: Decimal | None) -> Decimal | None:
+        if value is not None and not value.is_finite():
+            raise ValueError("amount_paid must be a finite number.")
+        return value
 
 
 class ShortRateCalculateResultResponse(LenientModel):
@@ -414,12 +426,12 @@ class AutoCarrierBundle(LenientModel):
 
 class AutoCarrierOfferingUpsertRequest(LenientModel):
     market_segment: AutoMarketSegmentLiteral = "standard"
-    policy_terms_months: list[int] = Field(default_factory=lambda: [12])
+    policy_terms_months: Annotated[list[int], Field(default_factory=lambda: [12], max_length=10)]
     ab_scope: AutoAbScopeLiteral = "unverified"
     ab_death_funeral_coupled: bool = False
-    offerings: list[AutoCarrierOfferingItem] = Field(default_factory=list)
-    bundles: list[AutoCarrierBundle] = Field(default_factory=list)
-    notes: str | None = None
+    offerings: Annotated[list[AutoCarrierOfferingItem], Field(default_factory=list, max_length=100)]
+    bundles: Annotated[list[AutoCarrierBundle], Field(default_factory=list, max_length=50)]
+    notes: Annotated[str | None, Field(default=None, max_length=2000)] = None
 
 
 class AutoCarrierOfferingResponse(LenientModel):

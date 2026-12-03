@@ -9360,8 +9360,6 @@ export interface components {
             emails?: components["schemas"]["EmailEntry"][] | null;
             /** Name */
             name: string;
-            /** Phone */
-            phone?: string | null;
             /** Phones */
             phones?: components["schemas"]["PhoneEntry"][] | null;
             /** Postal Code */
@@ -9397,8 +9395,6 @@ export interface components {
             id: number;
             /** Name */
             name: string;
-            /** Phone */
-            phone?: string | null;
             /** Phones */
             phones?: components["schemas"]["PhoneEntry"][];
             /** Postal Code */
@@ -9423,8 +9419,6 @@ export interface components {
             emails?: components["schemas"]["EmailEntry"][] | null;
             /** Name */
             name?: string | null;
-            /** Phone */
-            phone?: string | null;
             /** Phones */
             phones?: components["schemas"]["PhoneEntry"][] | null;
             /** Postal Code */

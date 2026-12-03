@@ -28,6 +28,8 @@ vi.mock("vue-router", () => ({
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({
     user: { id: 1, is_admin: true, roles: [{ id: 1, name: "admin" }] },
+    isAdmin: true,
+    hasPermission: () => true,
   }),
 }));
 
@@ -49,7 +51,6 @@ function makeCompanies(): InsuranceCompany[] {
       city: "Toronto",
       province: "ON",
       postal_code: "M5G 0A1",
-      phone: null,
       phones: [
         { type: "primary", number: "1-800-555-0100" },
         { type: "claims", number: "1-800-555-0199" },
@@ -68,7 +69,6 @@ function makeCompanies(): InsuranceCompany[] {
       city: "London",
       province: "ON",
       postal_code: null,
-      phone: null,
       phones: [],
       emails: [],
       created_at: "2025-05-10",

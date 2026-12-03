@@ -3755,6 +3755,7 @@
             "items": {
               "$ref": "#/components/schemas/AutoCarrierBundle"
             },
+            "maxItems": 50,
             "title": "Bundles",
             "type": "array"
           },
@@ -3770,6 +3771,7 @@
           "notes": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -3782,6 +3784,7 @@
             "items": {
               "$ref": "#/components/schemas/AutoCarrierOfferingItem"
             },
+            "maxItems": 100,
             "title": "Offerings",
             "type": "array"
           },
@@ -3789,6 +3792,7 @@
             "items": {
               "type": "integer"
             },
+            "maxItems": 10,
             "title": "Policy Terms Months",
             "type": "array"
           }
@@ -14191,6 +14195,7 @@
                 "items": {
                   "$ref": "#/components/schemas/EmailEntry"
                 },
+                "maxItems": 50,
                 "type": "array"
               },
               {
@@ -14205,24 +14210,13 @@
             "title": "Name",
             "type": "string"
           },
-          "phone": {
-            "anyOf": [
-              {
-                "maxLength": 32,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phone"
-          },
           "phones": {
             "anyOf": [
               {
                 "items": {
                   "$ref": "#/components/schemas/PhoneEntry"
                 },
+                "maxItems": 50,
                 "type": "array"
               },
               {
@@ -14344,17 +14338,6 @@
             "title": "Name",
             "type": "string"
           },
-          "phone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phone"
-          },
           "phones": {
             "items": {
               "$ref": "#/components/schemas/PhoneEntry"
@@ -14441,6 +14424,7 @@
                 "items": {
                   "$ref": "#/components/schemas/EmailEntry"
                 },
+                "maxItems": 50,
                 "type": "array"
               },
               {
@@ -14462,24 +14446,13 @@
             ],
             "title": "Name"
           },
-          "phone": {
-            "anyOf": [
-              {
-                "maxLength": 32,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phone"
-          },
           "phones": {
             "anyOf": [
               {
                 "items": {
                   "$ref": "#/components/schemas/PhoneEntry"
                 },
+                "maxItems": 50,
                 "type": "array"
               },
               {
@@ -14550,6 +14523,7 @@
           "coverage_builder_rewrite_form_id": {
             "anyOf": [
               {
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -14742,6 +14716,7 @@
           "coverage_builder_rewrite_form_id": {
             "anyOf": [
               {
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -24708,6 +24683,7 @@
             "type": "string"
           },
           "table_id": {
+            "minimum": 1.0,
             "title": "Table Id",
             "type": "integer"
           }
@@ -24920,6 +24896,7 @@
       "ShortRateTableCreateRequest": {
         "properties": {
           "insurance_company_id": {
+            "minimum": 1.0,
             "title": "Insurance Company Id",
             "type": "integer"
           },
@@ -24931,6 +24908,7 @@
           "line_of_business_id": {
             "anyOf": [
               {
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -24948,6 +24926,7 @@
           "notes": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -24970,6 +24949,8 @@
               "additionalProperties": true,
               "type": "object"
             },
+            "maxItems": 400,
+            "minItems": 1,
             "title": "Tiers",
             "type": "array"
           }
@@ -25105,6 +25086,7 @@
           "insurance_company_id": {
             "anyOf": [
               {
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -25127,6 +25109,7 @@
           "line_of_business_id": {
             "anyOf": [
               {
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -25151,6 +25134,7 @@
           "notes": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -25181,6 +25165,7 @@
                   "additionalProperties": true,
                   "type": "object"
                 },
+                "maxItems": 400,
                 "type": "array"
               },
               {
@@ -41873,6 +41858,7 @@
             "required": false,
             "schema": {
               "default": "",
+              "maxLength": 200,
               "title": "Search",
               "type": "string"
             }
@@ -41954,6 +41940,7 @@
             "name": "company_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Company Id",
               "type": "integer"
             }
@@ -41987,6 +41974,7 @@
             "name": "company_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Company Id",
               "type": "integer"
             }
@@ -42027,6 +42015,7 @@
             "name": "company_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Company Id",
               "type": "integer"
             }
@@ -42079,6 +42068,7 @@
             "name": "company_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Company Id",
               "type": "integer"
             }
@@ -42119,6 +42109,7 @@
             "name": "company_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Company Id",
               "type": "integer"
             }
@@ -42171,6 +42162,7 @@
             "name": "company_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Company Id",
               "type": "integer"
             }
@@ -42487,6 +42479,7 @@
             "name": "lob_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Lob Id",
               "type": "integer"
             }
@@ -42520,6 +42513,7 @@
             "name": "lob_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Lob Id",
               "type": "integer"
             }
@@ -42560,6 +42554,7 @@
             "name": "lob_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Lob Id",
               "type": "integer"
             }
@@ -46647,6 +46642,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "minimum": 1,
                   "type": "integer"
                 },
                 {
@@ -46663,6 +46659,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "minimum": 1,
                   "type": "integer"
                 },
                 {
@@ -46759,6 +46756,7 @@
             "name": "table_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Table Id",
               "type": "integer"
             }
@@ -46799,6 +46797,7 @@
             "name": "table_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Table Id",
               "type": "integer"
             }
@@ -46839,6 +46838,7 @@
             "name": "table_id",
             "required": true,
             "schema": {
+              "minimum": 1,
               "title": "Table Id",
               "type": "integer"
             }

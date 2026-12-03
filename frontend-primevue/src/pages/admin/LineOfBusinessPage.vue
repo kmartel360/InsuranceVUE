@@ -10,7 +10,13 @@
           Manage available lines of business and their policy coverage forms.
         </p>
       </div>
-      <Button label="New Line of Business" icon="pi pi-plus" size="small" @click="openNew" />
+      <Button
+        v-if="canManageInsurers"
+        label="New Line of Business"
+        icon="pi pi-plus"
+        size="small"
+        @click="openNew"
+      />
     </header>
 
     <!-- Search bar -->
@@ -102,7 +108,7 @@
           </template>
         </Column>
 
-        <Column header="" style="width: 90px; text-align: center">
+        <Column v-if="canManageInsurers" header="" style="width: 90px; text-align: center">
           <template #body="{ data }">
             <div class="flex items-center justify-center gap-1">
               <Button
@@ -222,6 +228,7 @@
         Are you sure you want to delete <strong>{{ deleteTarget?.name }}</strong
         >? This cannot be undone.
       </p>
+      <p v-if="deleteError" class="m-0 mt-3 text-sm text-red-600">{{ deleteError }}</p>
       <template #footer>
         <Button label="Cancel" text size="small" @click="deleteDialog = false" :disabled="saving" />
         <Button
@@ -237,9 +244,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onActivated } from "vue";
 import { lobApi, type LineOfBusiness } from "@/services/organizationsApi";
 import { formsApi, type FormSummary } from "@/modules/coverage-builder-rewrite/services/formsApi";
+import { useAuthStore } from "@/stores/auth";
 
 import Button from "primevue/button";
 import Column from "primevue/column";
@@ -254,8 +262,18 @@ import ToggleSwitch from "primevue/toggleswitch";
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
+const authStore = useAuthStore();
+const canManageInsurers = computed(
+  () =>
+    authStore.isAdmin ||
+    (typeof authStore.hasPermission === "function"
+      ? authStore.hasPermission("insurers.manage")
+      : false),
+);
+
 const items = ref<LineOfBusiness[]>([]);
 const loading = ref(false);
+const loadError = ref("");
 const search = ref("");
 const rewriteForms = ref<FormSummary[]>([]);
 const rewriteFormsError = ref("");
@@ -265,13 +283,14 @@ const deleteDialog = ref(false);
 const saving = ref(false);
 const editingId = ref<number | null>(null);
 const deleteTarget = ref<LineOfBusiness | null>(null);
+const deleteError = ref("");
 
 const formError = ref("");
 const nameError = ref("");
+let firstActivation = true;
 
 const defaultForm = () => ({
   name: "",
-  commission_rate: "",
   raw_lobs: "",
   is_active: true,
   business_segment: null as "personal" | "commercial" | null,
@@ -340,8 +359,11 @@ const filtered = computed(() => {
 
 async function fetchItems() {
   loading.value = true;
+  loadError.value = "";
   try {
-    items.value = await lobApi.list();
+    items.value = await lobApi.list({ include_inactive: true });
+  } catch {
+    loadError.value = "Failed to load lines of business.";
   } finally {
     loading.value = false;
   }
@@ -370,7 +392,6 @@ function openEdit(item: LineOfBusiness) {
   editingId.value = item.id;
   form.value = {
     name: item.name,
-    commission_rate: item.commission_rate !== null ? String(item.commission_rate) : "",
     raw_lobs: item.raw_lobs ?? "",
     is_active: item.is_active,
     business_segment: item.business_segment,
@@ -384,6 +405,7 @@ function openEdit(item: LineOfBusiness) {
 
 function openDelete(item: LineOfBusiness) {
   deleteTarget.value = item;
+  deleteError.value = "";
   deleteDialog.value = true;
 }
 
@@ -397,18 +419,12 @@ async function save() {
     return;
   }
 
-  const payload: Omit<LineOfBusiness, "id"> = {
+  const payload = {
     name: form.value.name.trim(),
-    commission_rate:
-      form.value.commission_rate === "" ? null : parseFloat(form.value.commission_rate as string),
     raw_lobs: form.value.raw_lobs.trim() || null,
     is_active: form.value.is_active,
-    ...(form.value.business_segment
-      ? { business_segment: form.value.business_segment }
-      : { business_segment: null }),
-    ...(form.value.coverage_type
-      ? { coverage_type: form.value.coverage_type }
-      : { coverage_type: null }),
+    business_segment: form.value.business_segment ?? null,
+    coverage_type: form.value.coverage_type ?? null,
     coverage_builder_rewrite_form_id: form.value.coverage_builder_rewrite_form_id,
   };
 
@@ -427,7 +443,7 @@ async function save() {
     const err = e as Record<string, unknown>;
     const resp = err?.response as Record<string, unknown> | undefined;
     const data = resp?.data as Record<string, unknown> | undefined;
-    formError.value = (data?.error as string) ?? (data?.message as string) ?? "Save failed.";
+    formError.value = (data?.message as string) ?? (data?.error as string) ?? "Save failed.";
   } finally {
     saving.value = false;
   }
@@ -436,20 +452,34 @@ async function save() {
 async function confirmDelete() {
   if (!deleteTarget.value) return;
   saving.value = true;
+  deleteError.value = "";
   try {
     await lobApi.remove(deleteTarget.value.id);
     items.value = items.value.filter((i) => i.id !== deleteTarget.value!.id);
     deleteDialog.value = false;
     deleteTarget.value = null;
-  } catch {
-    // silent — user can retry
+  } catch (e: unknown) {
+    const err = e as Record<string, unknown>;
+    const resp = err?.response as Record<string, unknown> | undefined;
+    const data = resp?.data as Record<string, unknown> | undefined;
+    deleteError.value =
+      (data?.message as string) ?? (data?.error as string) ?? "Failed to delete line of business.";
   } finally {
     saving.value = false;
   }
 }
 
 onMounted(() => {
-  fetchItems();
-  fetchRewriteForms();
+  void fetchItems();
+  void fetchRewriteForms();
+});
+
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+    return;
+  }
+  void fetchItems();
+  void fetchRewriteForms();
 });
 </script>

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
+import math
 from typing import Any
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 import models
 from app.extensions import db
@@ -67,11 +68,17 @@ def validate_and_normalize_tiers(table_type: str, tiers: list[dict[str, Any]]) -
             raise CatalogError(f"tier[{i}] day_from must be >= 1 (0 days in force cannot use short-rate)", 422)
         if day_from > day_to:
             raise CatalogError(f"tier[{i}] day_from must be <= day_to", 422)
+        if day_to > 3660:
+            raise CatalogError(f"tier[{i}] day_to must be <= 3660", 422)
 
         if table_type == "lookup":
             retained = tier.get("retained_pct")
-            if isinstance(retained, bool) or not isinstance(retained, (int, float)):
-                raise CatalogError(f"tier[{i}] lookup tier must have numeric retained_pct", 422)
+            if (
+                isinstance(retained, bool)
+                or not isinstance(retained, (int, float))
+                or not math.isfinite(retained)
+            ):
+                raise CatalogError(f"tier[{i}] lookup tier must have finite numeric retained_pct", 422)
             if retained < 0 or retained > 100:
                 raise CatalogError(f"tier[{i}] retained_pct must be between 0 and 100", 422)
             normalized.append({
@@ -90,8 +97,15 @@ def validate_and_normalize_tiers(table_type: str, tiers: list[dict[str, Any]]) -
             }
             if formula == "pro_rata_plus_penalty":
                 penalty = tier.get("penalty_pct")
-                if isinstance(penalty, bool) or not isinstance(penalty, (int, float)):
-                    raise CatalogError(f"tier[{i}] pro_rata_plus_penalty tier must have numeric penalty_pct", 422)
+                if (
+                    isinstance(penalty, bool)
+                    or not isinstance(penalty, (int, float))
+                    or not math.isfinite(penalty)
+                ):
+                    raise CatalogError(
+                        f"tier[{i}] pro_rata_plus_penalty tier must have finite numeric penalty_pct",
+                        422,
+                    )
                 if penalty < 0 or penalty > 100:
                     raise CatalogError(f"tier[{i}] penalty_pct must be between 0 and 100", 422)
                 entry["penalty_pct"] = penalty
@@ -131,7 +145,10 @@ def list_short_rate_tables(
     line_of_business_id: int | None = None,
     include_inactive: bool = False,
 ) -> list[dict[str, Any]]:
-    stmt = sa.select(models.ShortRateCancellationTable)
+    stmt = sa.select(models.ShortRateCancellationTable).options(
+        joinedload(models.ShortRateCancellationTable.insurance_company),
+        joinedload(models.ShortRateCancellationTable.line_of_business),
+    )
     if insurance_company_id is not None:
         stmt = stmt.where(models.ShortRateCancellationTable.insurance_company_id == insurance_company_id)
     if line_of_business_id is not None:
@@ -148,7 +165,14 @@ def list_short_rate_tables(
 
 
 def get_short_rate_table(session: Session, table_id: int) -> dict[str, Any]:
-    table = session.get(models.ShortRateCancellationTable, table_id)
+    table = session.execute(
+        sa.select(models.ShortRateCancellationTable)
+        .options(
+            joinedload(models.ShortRateCancellationTable.insurance_company),
+            joinedload(models.ShortRateCancellationTable.line_of_business),
+        )
+        .where(models.ShortRateCancellationTable.id == table_id)
+    ).scalar_one_or_none()
     if table is None:
         raise CatalogError("Short rate table not found", 404)
     return serialize_short_rate_table(table)
@@ -294,11 +318,16 @@ def calculate_short_rate(
     if table is None or not table.is_active:
         raise CatalogError("Short rate table not found or inactive", 404)
 
+    if not annual_premium.is_finite():
+        raise CatalogError("annual_premium must be a finite number", 400)
     if annual_premium <= Decimal("0"):
         raise CatalogError("annual_premium must be greater than zero", 400)
 
-    if amount_paid is not None and amount_paid < Decimal("0"):
-        raise CatalogError("amount_paid cannot be negative", 400)
+    if amount_paid is not None:
+        if not amount_paid.is_finite():
+            raise CatalogError("amount_paid must be a finite number", 400)
+        if amount_paid < Decimal("0"):
+            raise CatalogError("amount_paid cannot be negative", 400)
 
     term_days = 365
     if expiry_date is not None:
@@ -314,6 +343,11 @@ def calculate_short_rate(
             "cancellation_date must be after start_date; a policy with 0 days in force cannot use a short-rate calculation.",
             400,
         )
+    if expiry_date is None and days_in_force > term_days:
+        raise CatalogError(
+            "cancellation_date exceeds 365 days from start_date; provide expiry_date for leap-year or multi-year terms.",
+            400,
+        )
 
     tiers: list[dict[str, Any]] = list(table.tiers or [])
     matching_tier: dict[str, Any] | None = None
@@ -322,9 +356,10 @@ def calculate_short_rate(
             matching_tier = tier
             break
 
+    # Only fall back to the Day-365 tier on Day 366 of a 366-day leap-year term.
     if matching_tier is None and tiers:
         last = tiers[-1]
-        if days_in_force > int(last["day_to"]):
+        if days_in_force == 366 and term_days == 366 and int(last["day_to"]) == 365:
             matching_tier = last
 
     if matching_tier is None:

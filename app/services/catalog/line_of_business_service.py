@@ -6,7 +6,8 @@ from decimal import Decimal
 from typing import Any
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload
 
 import models
 from app.extensions import db
@@ -16,6 +17,20 @@ from app.utils.core.audit import create_audit_log
 from .errors import CatalogError
 
 logger = get_logger(__name__)
+
+_DEDICATED_COVERAGE_TYPES = frozenset({"auto", "home", "garage_auto"})
+
+
+def _validate_coverage_form_combo(
+    coverage_type: str | None,
+    form_id: int | None,
+) -> None:
+    if form_id is not None and coverage_type in _DEDICATED_COVERAGE_TYPES:
+        raise CatalogError(
+            f"A line of business with built-in coverage type '{coverage_type}' cannot also use a custom coverage-builder form.",
+            422,
+            error="Conflicting coverage configuration",
+        )
 
 
 def serialize_line_of_business(lob: models.LineOfBusiness) -> dict[str, Any]:
@@ -64,7 +79,9 @@ def list_lines_of_business(
     *,
     include_inactive: bool = False,
 ) -> list[dict[str, Any]]:
-    stmt = sa.select(models.LineOfBusiness)
+    stmt = sa.select(models.LineOfBusiness).options(
+        joinedload(models.LineOfBusiness.coverage_builder_rewrite_form)
+    )
     if not include_inactive:
         stmt = stmt.where(models.LineOfBusiness.is_active.is_(True))
     rows = session.execute(stmt.order_by(models.LineOfBusiness.name)).scalars().all()
@@ -72,7 +89,11 @@ def list_lines_of_business(
 
 
 def get_line_of_business(session: Session, lob_id: int) -> dict[str, Any]:
-    lob = session.get(models.LineOfBusiness, lob_id)
+    lob = session.execute(
+        sa.select(models.LineOfBusiness)
+        .options(joinedload(models.LineOfBusiness.coverage_builder_rewrite_form))
+        .where(models.LineOfBusiness.id == lob_id)
+    ).scalar_one_or_none()
     if lob is None:
         raise CatalogError("Line of business not found", 404)
     return serialize_line_of_business(lob)
@@ -87,6 +108,9 @@ def create_line_of_business(
     name = str(data["name"]).strip()
     _check_duplicate_name(session, name)
     _validate_rewrite_form(session, data.get("coverage_builder_rewrite_form_id"))
+    _validate_coverage_form_combo(
+        data.get("coverage_type"), data.get("coverage_builder_rewrite_form_id")
+    )
 
     lob = models.LineOfBusiness()
     lob.name = name
@@ -100,7 +124,15 @@ def create_line_of_business(
     lob.coverage_builder_rewrite_form_id = data.get("coverage_builder_rewrite_form_id")
 
     session.add(lob)
-    session.flush()
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        raise CatalogError(
+            f'A line of business named "{name}" already exists.',
+            409,
+            error="Duplicate name",
+        ) from exc
 
     create_audit_log(
         db,
@@ -120,6 +152,55 @@ def create_line_of_business(
     return serialize_line_of_business(lob)
 
 
+def _check_contract_type_mutation_allowed(
+    session: Session,
+    lob: models.LineOfBusiness,
+    *,
+    next_coverage_type: str | None,
+    next_form_id: int | None,
+) -> None:
+    coverage_changed = next_coverage_type != lob.coverage_type
+    form_changed = next_form_id != lob.coverage_builder_rewrite_form_id
+    if not coverage_changed and not form_changed:
+        return
+
+    existing_quotes = list(
+        session.execute(
+            sa.select(models.PolicyRewriteQuote).where(
+                models.PolicyRewriteQuote.line_of_business_id == lob.id
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not existing_quotes:
+        return
+
+    # Preserve the supported safe upgrade from commercial -> garage_auto when all existing
+    # quotes are unrecorded blank commercial stubs (converted atomically below).
+    if (
+        not form_changed
+        and lob.coverage_builder_rewrite_form_id is None
+        and lob.coverage_type in (None, "commercial")
+        and next_coverage_type == "garage_auto"
+    ):
+        from app.services.policy.rewrite_lines import garage_auto as garage_auto_line
+
+        if all(
+            q.assets_unrecorded and garage_auto_line.is_blank_commercial_contract(q.contract_data)
+            for q in existing_quotes
+            if q.status in ("quote", "issued")
+        ):
+            return
+
+    raise CatalogError(
+        f"Cannot change coverage type or custom form on '{lob.name}' because {len(existing_quotes)} "
+        "existing quote(s)/policy(ies) depend on its current contract format.",
+        409,
+        error="Line of business in use",
+    )
+
+
 def update_line_of_business(
     session: Session,
     lob_id: int,
@@ -127,9 +208,29 @@ def update_line_of_business(
     *,
     actor: models.User,
 ) -> dict[str, Any]:
-    lob = session.get(models.LineOfBusiness, lob_id)
+    lob = session.execute(
+        sa.select(models.LineOfBusiness)
+        .where(models.LineOfBusiness.id == lob_id)
+        .with_for_update()
+    ).scalar_one_or_none()
     if lob is None:
         raise CatalogError("Line of business not found", 404)
+
+    next_coverage_type = data["coverage_type"] if "coverage_type" in data else lob.coverage_type
+    next_form_id = (
+        data["coverage_builder_rewrite_form_id"]
+        if "coverage_builder_rewrite_form_id" in data
+        else lob.coverage_builder_rewrite_form_id
+    )
+    if "coverage_builder_rewrite_form_id" in data:
+        _validate_rewrite_form(session, next_form_id)
+    _validate_coverage_form_combo(next_coverage_type, next_form_id)
+    _check_contract_type_mutation_allowed(
+        session,
+        lob,
+        next_coverage_type=next_coverage_type,
+        next_form_id=next_form_id,
+    )
 
     changes: dict[str, Any] = {}
     if "name" in data and data["name"] is not None:
@@ -139,9 +240,6 @@ def update_line_of_business(
         if cleaned != lob.name:
             changes["name"] = {"old": lob.name, "new": cleaned}
             lob.name = cleaned
-
-    if "coverage_builder_rewrite_form_id" in data:
-        _validate_rewrite_form(session, data["coverage_builder_rewrite_form_id"])
 
     if "commission_rate" in data:
         old_rate = lob.commission_rate
@@ -166,6 +264,16 @@ def update_line_of_business(
             if old_val != new_val:
                 changes[field] = {"old": old_val, "new": new_val}
                 setattr(lob, field, new_val)
+
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        raise CatalogError(
+            f'A line of business named "{lob.name}" already exists.',
+            409,
+            error="Duplicate name",
+        ) from exc
 
     if changes:
         create_audit_log(
@@ -272,7 +380,11 @@ def delete_line_of_business(
     *,
     actor: models.User,
 ) -> None:
-    lob = session.get(models.LineOfBusiness, lob_id)
+    lob = session.execute(
+        sa.select(models.LineOfBusiness)
+        .where(models.LineOfBusiness.id == lob_id)
+        .with_for_update()
+    ).scalar_one_or_none()
     if lob is None:
         raise CatalogError("Line of business not found", 404)
 

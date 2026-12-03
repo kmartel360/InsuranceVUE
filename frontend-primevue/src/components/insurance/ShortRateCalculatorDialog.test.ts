@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   getShortRateTables: vi.fn(),
   calculateShortRate: vi.fn(),
   listCompanies: vi.fn(),
-  apiGet: vi.fn(),
+  listLobs: vi.fn(),
   toastAdd: vi.fn(),
 }));
 
@@ -21,8 +21,8 @@ vi.mock("@/services/shortRateApi", () => ({
 vi.mock("@/services/insuranceCompaniesApi", () => ({
   insuranceCompaniesApi: { list: mocks.listCompanies },
 }));
-vi.mock("@/services/api", () => ({
-  api: { get: mocks.apiGet },
+vi.mock("@/services/organizationsApi", () => ({
+  lobApi: { list: mocks.listLobs },
 }));
 vi.mock("primevue/usetoast", () => ({
   useToast: () => ({ add: mocks.toastAdd }),
@@ -65,9 +65,7 @@ function mountDialog(props: {
   policies?: ShortRatePolicyContext[];
 }) {
   mocks.listCompanies.mockResolvedValue([{ id: 10, name: "Aviva Canada" }]);
-  mocks.apiGet.mockResolvedValue({
-    data: { data: [{ id: 2, name: "Personal Auto" }] },
-  });
+  mocks.listLobs.mockResolvedValue([{ id: 2, name: "Personal Auto", is_active: true }]);
   return mount(ShortRateCalculatorDialog, {
     props: {
       modelValue: props.modelValue ?? false,
@@ -197,6 +195,16 @@ it("pre-fills policy details, auto-selects the matching LOB table, and calculate
     "Net Refund Due to Insured",
   );
   expect(wrapper.find('[data-testid="short-rate-paid-settlement"]').text()).toContain("$500.00");
+
+  // Clearing amount_paid hides the settlement card instead of sticking on stale backend amount_paid
+  inputNumbers[1]!.vm.$emit("update:modelValue", null);
+  await flushPromises();
+  expect(wrapper.find('[data-testid="short-rate-paid-settlement"]').exists()).toBe(false);
+
+  // Changing a calculation input (e.g. policy premium) clears the stale calculation result
+  inputNumbers[0]!.vm.$emit("update:modelValue", 3000);
+  await flushPromises();
+  expect(wrapper.find('[data-testid="short-rate-results"]').exists()).toBe(false);
 });
 
 it("omits amount_paid settlement when amount_paid is left blank", async () => {

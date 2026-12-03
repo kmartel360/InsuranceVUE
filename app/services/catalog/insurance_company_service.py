@@ -6,16 +6,22 @@ from datetime import date, datetime
 from typing import Any
 
 import sqlalchemy as sa
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import models
 from app.extensions import db
 from app.observability import get_logger
 from app.utils.core.audit import create_audit_log
+from app.utils.core.settings_service import app_now
 
 from .errors import CatalogError
 
 logger = get_logger(__name__)
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _iso_date(value: Any) -> str | None:
@@ -41,7 +47,6 @@ def serialize_insurance_company(
         "city": company.city,
         "province": company.province,
         "postal_code": company.postal_code,
-        "phone": company.phone,
         "phones": list(company.phones or []),
         "emails": list(company.emails or []),
         "created_at": _iso_date(company.created_at),
@@ -57,7 +62,7 @@ def _company_setup_counts(
 ) -> tuple[dict[int, int], dict[int, int], set[int]]:
     if not company_ids:
         return {}, {}, set()
-    today = date.today()
+    today = app_now().date()
     agreement_rows = session.execute(
         sa.select(
             models.CommissionCompanyAgreement.insurance_company_id,
@@ -78,7 +83,10 @@ def _company_setup_counts(
             models.ShortRateCancellationTable.insurance_company_id,
             sa.func.count(models.ShortRateCancellationTable.id),
         )
-        .where(models.ShortRateCancellationTable.insurance_company_id.in_(company_ids))
+        .where(
+            models.ShortRateCancellationTable.insurance_company_id.in_(company_ids),
+            models.ShortRateCancellationTable.is_active.is_(True),
+        )
         .group_by(models.ShortRateCancellationTable.insurance_company_id)
     ).all()
     auto_offering_rows = session.execute(
@@ -102,12 +110,12 @@ def list_insurance_companies(
 ) -> dict[str, Any]:
     stmt = sa.select(models.InsuranceCompany)
     if search:
-        pattern = f"%{search}%"
+        pattern = f"%{_escape_like(search)}%"
         stmt = stmt.where(
             sa.or_(
-                models.InsuranceCompany.name.ilike(pattern),
-                models.InsuranceCompany.city.ilike(pattern),
-                models.InsuranceCompany.province.ilike(pattern),
+                models.InsuranceCompany.name.ilike(pattern, escape="\\"),
+                models.InsuranceCompany.city.ilike(pattern, escape="\\"),
+                models.InsuranceCompany.province.ilike(pattern, escape="\\"),
             )
         )
     total = int(
@@ -182,12 +190,15 @@ def create_insurance_company(
     company.city = data.get("city")
     company.province = data.get("province")
     company.postal_code = data.get("postal_code")
-    company.phone = data.get("phone")
     company.phones = data.get("phones") if data.get("phones") is not None else []
     company.emails = data.get("emails") if data.get("emails") is not None else []
 
     session.add(company)
-    session.flush()
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        raise CatalogError("A company with this name already exists", 409) from exc
 
     create_audit_log(
         db,
@@ -209,7 +220,11 @@ def update_insurance_company(
     *,
     actor: models.User,
 ) -> dict[str, Any]:
-    company = session.get(models.InsuranceCompany, company_id)
+    company = session.execute(
+        sa.select(models.InsuranceCompany)
+        .where(models.InsuranceCompany.id == company_id)
+        .with_for_update()
+    ).scalar_one_or_none()
     if company is None:
         raise CatalogError("Insurance company not found", 404)
 
@@ -222,7 +237,7 @@ def update_insurance_company(
             changes["name"] = {"old": company.name, "new": cleaned_name}
             company.name = cleaned_name
 
-    for field in ("address1", "address2", "city", "province", "postal_code", "phone", "phones", "emails"):
+    for field in ("address1", "address2", "city", "province", "postal_code", "phones", "emails"):
         if field in data:
             new_val = data[field]
             if field in ("phones", "emails") and new_val is None:
@@ -231,6 +246,12 @@ def update_insurance_company(
             if old_val != new_val:
                 changes[field] = {"old": old_val, "new": new_val}
                 setattr(company, field, new_val)
+
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        raise CatalogError("A company with this name already exists", 409) from exc
 
     if changes:
         create_audit_log(
@@ -248,7 +269,15 @@ def update_insurance_company(
         fields=sorted(changes),
         actor_user_id=actor.id,
     )
-    return serialize_insurance_company(company)
+    agreement_counts, short_rate_counts, configured_auto_ids = _company_setup_counts(
+        session, [company.id]
+    )
+    return serialize_insurance_company(
+        company,
+        active_agreements_count=agreement_counts.get(company.id, 0),
+        short_rate_tables_count=short_rate_counts.get(company.id, 0),
+        auto_offerings_configured=company.id in configured_auto_ids,
+    )
 
 
 def delete_insurance_company(
@@ -257,7 +286,11 @@ def delete_insurance_company(
     *,
     actor: models.User,
 ) -> None:
-    company = session.get(models.InsuranceCompany, company_id)
+    company = session.execute(
+        sa.select(models.InsuranceCompany)
+        .where(models.InsuranceCompany.id == company_id)
+        .with_for_update()
+    ).scalar_one_or_none()
     if company is None:
         raise CatalogError("Insurance company not found", 404)
 
@@ -290,6 +323,17 @@ def delete_insurance_company(
                 session.execute(
                     sa.select(sa.func.count(models.ShortRateCancellationTable.id)).where(
                         models.ShortRateCancellationTable.insurance_company_id == company_id
+                    )
+                ).scalar_one()
+                or 0
+            ),
+        ),
+        (
+            "underwriting manuals",
+            int(
+                session.execute(
+                    sa.select(sa.func.count(models.UnderwritingManual.id)).where(
+                        models.UnderwritingManual.insurance_company_id == company_id
                     )
                 ).scalar_one()
                 or 0

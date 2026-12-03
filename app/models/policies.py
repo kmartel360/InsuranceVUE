@@ -37,10 +37,6 @@ class LineOfBusiness(db.Model):
         return f"<LineOfBusiness {self.name}>"
 
 
-# Backward-compat alias so existing code using Policy_Type still works
-Policy_Type = LineOfBusiness
-
-
 class InsuranceCompany(db.Model):
     __tablename__ = "insurance_company"
     __table_args__ = (
@@ -60,7 +56,6 @@ class InsuranceCompany(db.Model):
     city = db.Column(db.String(128))
     province = db.Column(db.String(64))
     postal_code = db.Column(db.String(32))
-    phone = db.Column(db.String(32))  # Legacy single phone field (deprecated, use phones JSON)
     phones = db.Column(db.JSON, default=list)  # e.g. [{"type":"office","number":"555-1234"}, ...]
     emails = db.Column(db.JSON, default=list)  # e.g. [{"type":"billing","email":"billing@co"}, ...]
     created_at = db.Column(db.Date, default=date.today)

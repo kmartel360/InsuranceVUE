@@ -13,7 +13,13 @@
           <ToggleSwitch v-model="showInactive" />
           Show inactive
         </label>
-        <Button label="Add Table" icon="pi pi-plus" size="small" @click="openCreate" />
+        <Button
+          v-if="canManageInsurers"
+          label="Add Table"
+          icon="pi pi-plus"
+          size="small"
+          @click="openCreate"
+        />
       </div>
     </div>
 
@@ -77,7 +83,7 @@
         </template>
       </Column>
 
-      <Column header="" style="width: 100px">
+      <Column v-if="canManageInsurers" header="" style="width: 100px">
         <template #body="{ data }">
           <div class="flex items-center gap-0.5">
             <Button
@@ -98,6 +104,16 @@
               v-tooltip.top="'Deactivate'"
               @click="confirmDeactivate(data)"
             />
+            <Button
+              v-else
+              icon="pi pi-check-circle"
+              text
+              rounded
+              size="small"
+              severity="success"
+              v-tooltip.top="'Reactivate'"
+              @click="reactivateTable(data)"
+            />
           </div>
         </template>
       </Column>
@@ -115,7 +131,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import Button from "primevue/button";
@@ -126,8 +142,10 @@ import ToggleSwitch from "primevue/toggleswitch";
 import {
   getShortRateTables,
   deactivateShortRateTable,
+  updateShortRateTable,
   type ShortRateTable,
 } from "@/services/shortRateApi";
+import { useAuthStore } from "@/stores/auth";
 import ShortRateTableDialog from "./ShortRateTableDialog.vue";
 
 // ── Props ──────────────────────────────────────────────────────────────────
@@ -136,15 +154,25 @@ interface Props {
   lobOptions?: { label: string; value: number }[];
 }
 const props = withDefaults(defineProps<Props>(), { lobOptions: () => [] });
+const emit = defineEmits<{ changed: [] }>();
 
 // ── State ──────────────────────────────────────────────────────────────────
 const toast = useToast();
 const confirm = useConfirm();
+const authStore = useAuthStore();
+const canManageInsurers = computed(
+  () =>
+    authStore.isAdmin ||
+    (typeof authStore.hasPermission === "function"
+      ? authStore.hasPermission("insurers.manage")
+      : false),
+);
 const loading = ref(false);
 const tables = ref<ShortRateTable[]>([]);
 const showInactive = ref(false);
 const showDialog = ref(false);
 const editingTable = ref<ShortRateTable | null>(null);
+let loadSeq = 0;
 
 const filteredTables = computed(() =>
   showInactive.value ? tables.value : tables.value.filter((t) => t.is_active),
@@ -152,20 +180,31 @@ const filteredTables = computed(() =>
 
 // ── Load ───────────────────────────────────────────────────────────────────
 async function load() {
+  if (!Number.isInteger(props.insuranceCompanyId) || props.insuranceCompanyId <= 0) return;
+  const seq = ++loadSeq;
   loading.value = true;
   try {
-    tables.value = await getShortRateTables({
+    const data = await getShortRateTables({
       insurance_company_id: props.insuranceCompanyId,
       include_inactive: true,
     });
+    if (seq !== loadSeq) return;
+    tables.value = data;
   } catch {
+    if (seq !== loadSeq) return;
     toast.add({ severity: "error", summary: "Failed to load short rate tables", life: 3000 });
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 
 onMounted(load);
+watch(
+  () => props.insuranceCompanyId,
+  () => {
+    void load();
+  },
+);
 
 // ── Actions ────────────────────────────────────────────────────────────────
 function openCreate() {
@@ -185,6 +224,17 @@ function onSaved(saved: ShortRateTable) {
   } else {
     tables.value.push(saved);
   }
+  emit("changed");
+}
+
+async function reactivateTable(table: ShortRateTable) {
+  try {
+    const updated = await updateShortRateTable(table.id, { is_active: true });
+    onSaved(updated);
+    toast.add({ severity: "success", summary: "Table reactivated", life: 3000 });
+  } catch {
+    toast.add({ severity: "error", summary: "Failed to reactivate table", life: 3000 });
+  }
 }
 
 function confirmDeactivate(table: ShortRateTable) {
@@ -200,6 +250,7 @@ function confirmDeactivate(table: ShortRateTable) {
         await deactivateShortRateTable(table.id);
         const t = tables.value.find((x) => x.id === table.id);
         if (t) t.is_active = false;
+        emit("changed");
         toast.add({ severity: "success", summary: "Table deactivated", life: 3000 });
       } catch {
         toast.add({ severity: "error", summary: "Failed to deactivate", life: 3000 });

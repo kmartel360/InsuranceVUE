@@ -70,7 +70,6 @@ from .policies import (
     AutoCarrierOffering,
     InsuranceCompany,
     LineOfBusiness,
-    Policy_Type,
     ShortRateCancellationTable,
     UnderwritingManual,
 )
@@ -110,7 +109,6 @@ __all__ = [
     "GoogleContact",
     "GoogleContactClient",
     "LineOfBusiness",
-    "Policy_Type",
     "InsuranceCompany",
     "ShortRateCancellationTable",
     "AutoCarrierOffering",

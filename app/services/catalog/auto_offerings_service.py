@@ -61,6 +61,8 @@ def _normalize_int_list(values: Any, *, field_name: str, allow_zero: bool = Fals
         return []
     if not isinstance(values, list):
         raise CatalogError(f"{field_name} must be a list of integers.", 422)
+    if len(values) > 50:
+        raise CatalogError(f"{field_name} cannot exceed 50 entries.", 422)
     cleaned: set[int] = set()
     for val in values:
         if isinstance(val, bool) or not isinstance(val, int):
@@ -251,8 +253,11 @@ def _validate_and_normalize_bundles(raw_bundles: list[dict[str, Any]]) -> list[d
         raw_items = bundle.get("included_items")
         if not isinstance(raw_items, list) or len(raw_items) == 0:
             raise CatalogError(f"Bundle '{raw_code}' must include at least one coverage item.", 422)
+        if len(raw_items) > 50:
+            raise CatalogError(f"Bundle '{raw_code}' cannot include more than 50 coverage items.", 422)
 
         items: list[dict[str, Any]] = []
+        seen_item_codes: set[str] = set()
         for j, item in enumerate(raw_items):
             if not isinstance(item, dict):
                 raise CatalogError(f"bundles[{idx}].included_items[{j}] must be an object.", 422)
@@ -261,6 +266,12 @@ def _validate_and_normalize_bundles(raw_bundles: list[dict[str, Any]]) -> list[d
                 raise CatalogError(
                     f"Unknown coverage_code '{cov_code}' in bundle '{raw_code}'.", 422
                 )
+            if cov_code in seen_item_codes:
+                raise CatalogError(
+                    f"Duplicate coverage_code '{cov_code}' in bundle '{raw_code}'.", 422
+                )
+            seen_item_codes.add(cov_code)
+            item_defn = CANONICAL_OFFERING_BY_CODE[cov_code]
             fixed_limit = item.get("fixed_limit")
             if fixed_limit is not None and (isinstance(fixed_limit, bool) or not isinstance(fixed_limit, int) or fixed_limit <= 0):
                 raise CatalogError(f"Invalid fixed_limit in bundle '{raw_code}' item '{cov_code}'.", 422)
@@ -271,6 +282,11 @@ def _validate_and_normalize_bundles(raw_bundles: list[dict[str, Any]]) -> list[d
             limit_unit = item.get("limit_unit")
             if limit_unit is not None and limit_unit not in LIMIT_UNITS:
                 raise CatalogError(f"Invalid limit_unit '{limit_unit}' in bundle '{raw_code}'.", 422)
+            if limit_unit == "days" and not item_defn["supports_day_limits"]:
+                raise CatalogError(
+                    f"Day-based limits are not supported for '{cov_code}' in bundle '{raw_code}'.",
+                    422,
+                )
 
             norm_item: dict[str, Any] = {
                 "coverage_code": cov_code,
@@ -371,7 +387,11 @@ def upsert_carrier_auto_offerings(
     actor: models.User,
     audit_note: str | None = None,
 ) -> dict[str, Any]:
-    company = session.get(models.InsuranceCompany, company_id)
+    company = session.execute(
+        sa.select(models.InsuranceCompany)
+        .where(models.InsuranceCompany.id == company_id)
+        .with_for_update()
+    ).scalar_one_or_none()
     if company is None:
         raise CatalogError("Insurance company not found", 404)
 

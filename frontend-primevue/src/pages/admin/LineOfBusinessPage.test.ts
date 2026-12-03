@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
+import { createPinia } from "pinia";
 import LineOfBusinessPage from "./LineOfBusinessPage.vue";
 import type { LineOfBusiness } from "@/services/organizationsApi";
 
@@ -36,7 +37,9 @@ it("offers coded forms and published Coverage Builder Rewrite forms", async () =
     ...lob,
     coverage_type: "commercial",
   });
-  wrapper = shallowMount(LineOfBusinessPage, { global: { directives: { tooltip: () => {} } } });
+  wrapper = shallowMount(LineOfBusinessPage, {
+    global: { plugins: [createPinia()], directives: { tooltip: () => {} } },
+  });
   await flushPromises();
   const vm = wrapper.vm as typeof wrapper.vm & {
     coverageOptions: { group: string; items: { value: string }[] }[];

@@ -145,32 +145,6 @@
               </button>
             </RouterLink>
           </li>
-          <li v-for="sub in adminSubItems" :key="sub.to">
-            <RouterLink :to="sub.to" custom v-slot="{ navigate, isActive }">
-              <button
-                type="button"
-                :title="collapsed ? sub.label : undefined"
-                :aria-current="isActive ? 'page' : undefined"
-                @click="onNavClick($event, sub.to, navigate)"
-                @auxclick.middle.prevent="openPathInNewTab(sub.to)"
-                :class="[
-                  'relative w-full flex items-center rounded-[2px] text-[13px] transition-colors cursor-pointer border-none text-left',
-                  collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 pl-8 pr-2.5 py-1.5',
-                  isActive
-                    ? 'bg-amber-500/15 text-amber-300 font-semibold'
-                    : 'bg-transparent text-amber-400/65 font-medium hover:bg-amber-500/10 hover:text-amber-300',
-                ]"
-              >
-                <span
-                  v-if="isActive"
-                  class="absolute inset-y-1 left-0 w-[2px] bg-amber-400"
-                  aria-hidden="true"
-                />
-                <i :class="['pi text-xs shrink-0', sub.icon]" aria-hidden="true" />
-                <span v-if="!collapsed" class="truncate">{{ sub.label }}</span>
-              </button>
-            </RouterLink>
-          </li>
         </template>
       </ul>
     </nav>
@@ -320,7 +294,6 @@ const navItems = computed(() =>
 );
 
 const adminItem = { label: "Admin", to: "/admin", icon: "pi-shield" };
-const adminSubItems: Array<{ label: string; to: string; icon: string }> = [];
 
 async function handleLogout() {
   await auth.logout();

@@ -6,7 +6,14 @@
         <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
           >Phone Numbers</span
         >
-        <Button label="Add Phone" icon="pi pi-plus" text size="small" @click="addPhone" />
+        <Button
+          v-if="!props.disabled"
+          label="Add Phone"
+          icon="pi pi-plus"
+          text
+          size="small"
+          @click="addPhone"
+        />
       </div>
 
       <div v-if="localPhones.length === 0" class="text-sm text-surface-400 italic mb-1">
@@ -21,6 +28,7 @@
           placeholder="Type"
           class="w-36 shrink-0"
           size="small"
+          :disabled="props.disabled"
           @change="emitPhones"
         />
         <InputText
@@ -28,9 +36,11 @@
           placeholder="Phone number"
           class="flex-1"
           size="small"
+          :disabled="props.disabled"
           @input="emitPhones"
         />
         <Button
+          v-if="!props.disabled"
           icon="pi pi-times"
           text
           severity="danger"
@@ -47,7 +57,14 @@
         <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
           >Email Addresses</span
         >
-        <Button label="Add Email" icon="pi pi-plus" text size="small" @click="addEmail" />
+        <Button
+          v-if="!props.disabled"
+          label="Add Email"
+          icon="pi pi-plus"
+          text
+          size="small"
+          @click="addEmail"
+        />
       </div>
 
       <div v-if="localEmails.length === 0" class="text-sm text-surface-400 italic mb-1">
@@ -62,6 +79,7 @@
           placeholder="Type"
           class="w-36 shrink-0"
           size="small"
+          :disabled="props.disabled"
           @change="emitEmails"
         />
         <InputText
@@ -70,9 +88,11 @@
           type="email"
           class="flex-1"
           size="small"
+          :disabled="props.disabled"
           @input="emitEmails"
         />
         <Button
+          v-if="!props.disabled"
           icon="pi pi-times"
           text
           severity="danger"
@@ -109,10 +129,12 @@ const props = withDefaults(
   defineProps<{
     phones?: Phone[];
     emails?: Email[];
+    disabled?: boolean;
   }>(),
   {
     phones: () => [],
     emails: () => [],
+    disabled: false,
   },
 );
 

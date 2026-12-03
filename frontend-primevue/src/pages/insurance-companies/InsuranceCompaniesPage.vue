@@ -47,7 +47,7 @@
         </div>
 
         <Button
-          v-if="isAdmin"
+          v-if="canManageInsurers"
           label="Manage in Admin"
           icon="pi pi-cog"
           severity="secondary"
@@ -174,7 +174,7 @@
                   {{ formatCategoryLabel(ph.type) }}
                 </span>
                 <a
-                  :href="`tel:${ph.number}`"
+                  :href="safeTelHref(ph.number)"
                   class="truncate font-medium tabular-nums text-surface-900 no-underline hover:text-primary hover:underline"
                 >
                   {{ ph.number }}
@@ -208,7 +208,7 @@
                   {{ formatCategoryLabel(em.type) }}
                 </span>
                 <a
-                  :href="`mailto:${em.email}`"
+                  :href="safeMailtoHref(em.email)"
                   class="truncate text-surface-700 no-underline hover:text-primary hover:underline"
                   :title="em.email"
                   v-tooltip.top="em.email"
@@ -325,7 +325,7 @@
                       {{ formatCategoryLabel(ph.type) }}:
                     </span>
                     <a
-                      :href="`tel:${ph.number}`"
+                      :href="safeTelHref(ph.number)"
                       class="font-medium tabular-nums text-surface-800 no-underline hover:underline"
                     >
                       {{ ph.number }}
@@ -349,7 +349,7 @@
                       {{ formatCategoryLabel(em.type) }}:
                     </span>
                     <a
-                      :href="`mailto:${em.email}`"
+                      :href="safeMailtoHref(em.email)"
                       class="truncate text-surface-700 no-underline hover:text-primary hover:underline"
                       :title="em.email"
                     >
@@ -376,7 +376,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -393,21 +393,39 @@ const router = useRouter();
 const toast = useToast();
 const authStore = useAuthStore();
 
-const isAdmin = computed(() => authStore.user?.is_admin ?? false);
+const canManageInsurers = computed(
+  () =>
+    authStore.isAdmin ||
+    (typeof authStore.hasPermission === "function"
+      ? authStore.hasPermission("insurers.manage")
+      : false),
+);
 
 const companies = ref<InsuranceCompany[]>([]);
 const loading = ref(false);
 const searchText = ref("");
 const viewMode = ref<"cards" | "list">("cards");
+let firstActivation = true;
 
 function formatCategoryLabel(type: string): string {
   return type.trim().replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
+function safeTelHref(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed || /[?&\r\n<>]/.test(trimmed)) return undefined;
+  const dialable = trimmed.replace(/\s*(?:ext\.?|x)\s*\d+$/i, "").replace(/[^\d+]/g, "");
+  return dialable ? `tel:${dialable}` : undefined;
+}
+
+function safeMailtoHref(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!/^[^\s@?&#<>]+@[^\s@?&#<>]+\.[^\s@?&#<>]+$/.test(trimmed)) return undefined;
+  return `mailto:${trimmed}`;
+}
+
 function allPhones(c: InsuranceCompany): PhoneEntry[] {
-  if (c.phones && c.phones.length > 0) return c.phones;
-  if (c.phone) return [{ type: "primary", number: c.phone }];
-  return [];
+  return c.phones ?? [];
 }
 
 function formatCityProvince(c: InsuranceCompany): string {
@@ -485,4 +503,11 @@ async function copyText(value: string, label: string) {
 }
 
 onMounted(load);
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+    return;
+  }
+  void load();
+});
 </script>

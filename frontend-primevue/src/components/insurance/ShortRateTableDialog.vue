@@ -52,6 +52,12 @@
           >
           <InputText v-model="form.notes" class="w-full" placeholder="Optional notes" />
         </div>
+        <div v-if="editId" class="col-span-2 flex items-center gap-2 pt-1">
+          <ToggleSwitch v-model="form.is_active" input-id="sr_table_active" />
+          <label for="sr_table_active" class="text-sm text-surface-700 cursor-pointer">
+            Active (available in short-rate calculator)
+          </label>
+        </div>
       </div>
 
       <!-- Tier editor tabs -->
@@ -136,12 +142,12 @@
               >
                 <Column field="day_from" header="Day From" style="width: 100px">
                   <template #editor="{ data, field }">
-                    <InputNumber v-model="data[field]" :min="0" class="w-full" size="small" />
+                    <InputNumber v-model="data[field]" :min="1" :max="3660" class="w-full" size="small" />
                   </template>
                 </Column>
                 <Column field="day_to" header="Day To" style="width: 100px">
                   <template #editor="{ data, field }">
-                    <InputNumber v-model="data[field]" :min="0" class="w-full" size="small" />
+                    <InputNumber v-model="data[field]" :min="1" :max="3660" class="w-full" size="small" />
                   </template>
                 </Column>
 
@@ -235,6 +241,7 @@ import TabPanel from "primevue/tabpanel";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import InputNumber from "primevue/inputnumber";
+import ToggleSwitch from "primevue/toggleswitch";
 import {
   createShortRateTable,
   updateShortRateTable,
@@ -305,7 +312,7 @@ watch(visible, (v) => {
     pasteText.value = "";
     parsedTiers.value = [];
     parseError.value = "";
-    activeTab.value = "paste";
+    activeTab.value = props.editTable ? "rows" : "paste";
   }
 });
 
@@ -320,10 +327,12 @@ function onTypeChange() {
 
 // ── Row editor ─────────────────────────────────────────────────────────────
 function addRow() {
+  const maxDayTo = form.value.tiers.reduce((max, t) => Math.max(max, Number(t.day_to) || 0), 0);
+  const nextStart = maxDayTo > 0 ? maxDayTo + 1 : 1;
   if (form.value.table_type === "lookup") {
-    form.value.tiers.push({ day_from: 0, day_to: 0, retained_pct: 0 } as any);
+    form.value.tiers.push({ day_from: nextStart, day_to: nextStart, retained_pct: 0 } as any);
   } else {
-    form.value.tiers.push({ day_from: 0, day_to: 0, formula: "pro_rata" } as any);
+    form.value.tiers.push({ day_from: nextStart, day_to: nextStart, formula: "pro_rata" } as any);
   }
   activeTab.value = "rows";
 }
@@ -335,6 +344,13 @@ function removeRow(index: number) {
 function onCellEditComplete(event: any) {
   const { data, newValue, field } = event;
   data[field] = newValue;
+  if (field === "formula") {
+    if (newValue === "pro_rata_plus_penalty" && (data.penalty_pct == null || Number.isNaN(data.penalty_pct))) {
+      data.penalty_pct = 0;
+    } else if (newValue === "pro_rata") {
+      delete data.penalty_pct;
+    }
+  }
 }
 
 // ── Paste parser ───────────────────────────────────────────────────────────
@@ -342,8 +358,8 @@ function onCellEditComplete(event: any) {
  * Smart multi-format parser. Two strategies tried in order:
  *
  * Strategy 1 — Regex pair scan:
- *   Finds all (range, pct) pairs in each line via regex.
- *   Handles Pembridge-style: "1 – 3 8% 93 – 96 32% ..." (space or tab separated).
+ *   Finds all (range or single-day, pct/formula) pairs in each line via regex.
+ *   Handles Pembridge-style ("1 – 3 8% 93 – 96 32% ...") and single-day rows ("1 5%", "365 100%").
  *
  * Strategy 2 — Column-zip fallback (Aviva-style PDF column-split):
  *   When Strategy 1 finds nothing, treats each line as a single token.
@@ -367,18 +383,26 @@ function parsePaste() {
   }
 
   const parseRange = (s: string): [number, number] | null => {
-    const m = s.replace(/[–—]/g, "-").match(/(\d+)\s*-\s*(\d+)/);
-    return m ? [parseInt(m[1]), parseInt(m[2])] : null;
+    const cleaned = s.replace(/[–—]/g, "-").trim();
+    const m = cleaned.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (m) return [parseInt(m[1], 10), parseInt(m[2], 10)];
+    const single = cleaned.match(/^(\d+)$/);
+    if (single) {
+      const d = parseInt(single[1], 10);
+      return [d, d];
+    }
+    return null;
   };
 
   const isRangeLike = (s: string) => /^\d+\s*[-–—]\s*\d+$/.test(s);
   const isNumberLike = (s: string) => /^\d+(\.\d+)?%?$/.test(s);
 
   const result: ShortRateTier[] = [];
+  let skippedBlocks = 0;
 
   // ── Strategy 1: regex pair scan ──────────────────────────────────────────
   if (form.value.table_type === "lookup") {
-    const pairRe = /(\d+\s*[-–—]\s*\d+)\s+(\d+(?:\.\d+)?)\s*%?/g;
+    const pairRe = /(\d+\s*[-–—]\s*\d+|\b\d+\b)\s+(\d+(?:\.\d+)?)\s*%?/g;
     for (const line of lines) {
       pairRe.lastIndex = 0;
       let m: RegExpExecArray | null;
@@ -386,13 +410,13 @@ function parsePaste() {
         const parsed = parseRange(m[1]);
         if (!parsed) continue;
         const pct = parseFloat(m[2]);
-        if (!isNaN(pct))
+        if (!Number.isNaN(pct))
           result.push({ day_from: parsed[0], day_to: parsed[1], retained_pct: pct } as any);
       }
     }
   } else {
-    // Formula: look for range followed by formula keyword
-    const formulaRe = /(\d+\s*[-–—]\s*\d+)\s+(pro[_ ]?rata(?:[_ ]plus[_ ]penalty)?)/gi;
+    // Formula: look for range or single day followed by formula keyword
+    const formulaRe = /(\d+\s*[-–—]\s*\d+|\b\d+\b)\s+(pro[_ ]?rata(?:[_ ]plus[_ ]penalty)?)/gi;
     for (const line of lines) {
       formulaRe.lastIndex = 0;
       let m: RegExpExecArray | null;
@@ -407,7 +431,7 @@ function parsePaste() {
         if (formula === "pro_rata_plus_penalty") {
           const rest = line.slice((m.index ?? 0) + m[0].length);
           const penM = rest.match(/^\s*(\d+(?:\.\d+)?)\s*%?/);
-          if (penM) tier.penalty_pct = parseFloat(penM[1]);
+          tier.penalty_pct = penM ? parseFloat(penM[1]) : 0;
         }
         result.push(tier);
       }
@@ -415,8 +439,6 @@ function parsePaste() {
   }
 
   // ── Strategy 2: column-zip fallback ─────────────────────────────────────
-  // Each line is a single token. Alternating equal-length blocks of ranges
-  // then numbers are zipped together per block.
   if (!result.length) {
     const tokens: Array<{ type: "range" | "number"; value: string }> = [];
     for (const line of lines) {
@@ -430,10 +452,8 @@ function parsePaste() {
         i++;
         continue;
       }
-      // Collect consecutive range tokens
       const rangeBlock: string[] = [];
       while (i < tokens.length && tokens[i].type === "range") rangeBlock.push(tokens[i++].value);
-      // Collect the following number block of same size
       const numBlock: string[] = [];
       while (
         i < tokens.length &&
@@ -442,14 +462,24 @@ function parsePaste() {
       ) {
         numBlock.push(tokens[i++].value);
       }
-      if (numBlock.length !== rangeBlock.length) continue;
+      if (numBlock.length !== rangeBlock.length) {
+        skippedBlocks += 1;
+        continue;
+      }
       for (let j = 0; j < rangeBlock.length; j++) {
         const parsed = parseRange(rangeBlock[j]);
         if (!parsed) continue;
+        const val = parseFloat(numBlock[j].replace("%", ""));
+        if (Number.isNaN(val)) continue;
         if (form.value.table_type === "lookup") {
-          const pct = parseFloat(numBlock[j].replace("%", ""));
-          if (!isNaN(pct))
-            result.push({ day_from: parsed[0], day_to: parsed[1], retained_pct: pct } as any);
+          result.push({ day_from: parsed[0], day_to: parsed[1], retained_pct: val } as any);
+        } else if (val > 0) {
+          result.push({
+            day_from: parsed[0],
+            day_to: parsed[1],
+            formula: "pro_rata_plus_penalty",
+            penalty_pct: val,
+          } as any);
         } else {
           result.push({ day_from: parsed[0], day_to: parsed[1], formula: "pro_rata" } as any);
         }
@@ -462,6 +492,9 @@ function parsePaste() {
       "Could not parse any tiers. Check the format matches the table type selected.";
     return;
   }
+  if (skippedBlocks > 0) {
+    parseError.value = `Warning: skipped ${skippedBlocks} misaligned column block(s). Review the parsed tiers before applying.`;
+  }
   parsedTiers.value = result;
 }
 
@@ -472,14 +505,58 @@ function applyParsed() {
   activeTab.value = "rows";
 }
 
+function validateTiersClientSide(): string | null {
+  const tiers = form.value.tiers;
+  if (!tiers.length) return "Add at least one tier.";
+  const normalized: Array<{ idx: number; from: number; to: number }> = [];
+  for (let i = 0; i < tiers.length; i++) {
+    const t = tiers[i] as any;
+    const dayFrom = Number(t.day_from);
+    const dayTo = Number(t.day_to);
+    if (!Number.isInteger(dayFrom) || !Number.isInteger(dayTo)) {
+      return `Row ${i + 1}: Day From and Day To must be whole numbers.`;
+    }
+    if (dayFrom < 1) {
+      return `Row ${i + 1}: Day From must be at least 1.`;
+    }
+    if (dayFrom > dayTo) {
+      return `Row ${i + 1}: Day From (${dayFrom}) cannot exceed Day To (${dayTo}).`;
+    }
+    if (dayTo > 3660) {
+      return `Row ${i + 1}: Day To cannot exceed 3660.`;
+    }
+    if (form.value.table_type === "lookup") {
+      const pct = Number(t.retained_pct);
+      if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+        return `Row ${i + 1}: Retained % must be between 0 and 100.`;
+      }
+    } else if (t.formula === "pro_rata_plus_penalty") {
+      const pen = Number(t.penalty_pct);
+      if (t.penalty_pct == null || !Number.isFinite(pen) || pen < 0 || pen > 100) {
+        return `Row ${i + 1}: Penalty % must be between 0 and 100 for Pro-Rata + Penalty.`;
+      }
+    }
+    normalized.push({ idx: i + 1, from: dayFrom, to: dayTo });
+  }
+  normalized.sort((a, b) => a.from - b.from || a.to - b.to);
+  for (let i = 1; i < normalized.length; i++) {
+    if (normalized[i].from <= normalized[i - 1].to) {
+      return `Overlapping tiers: days ${normalized[i - 1].from}–${normalized[i - 1].to} overlaps with ${normalized[i].from}–${normalized[i].to}.`;
+    }
+  }
+  return null;
+}
+
 // ── Save ───────────────────────────────────────────────────────────────────
 async function save() {
   if (!form.value.name.trim()) {
     toast.add({ severity: "warn", summary: "Table name is required", life: 3000 });
     return;
   }
-  if (!form.value.tiers.length) {
-    toast.add({ severity: "warn", summary: "Add at least one tier", life: 3000 });
+  const tierErr = validateTiersClientSide();
+  if (tierErr) {
+    activeTab.value = "rows";
+    toast.add({ severity: "warn", summary: "Invalid tiers", detail: tierErr, life: 5000 });
     return;
   }
 
@@ -501,7 +578,11 @@ async function save() {
     visible.value = false;
     emit("saved", saved);
   } catch (err: any) {
-    const msg = err?.response?.data?.error ?? err?.response?.data?.details ?? "Save failed";
+    const msg =
+      err?.response?.data?.message ??
+      err?.response?.data?.error ??
+      err?.response?.data?.details ??
+      "Save failed";
     toast.add({ severity: "error", summary: String(msg), life: 5000 });
   } finally {
     saving.value = false;

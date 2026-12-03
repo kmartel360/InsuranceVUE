@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import Depends, Query, Response, status
+from fastapi import Depends, Path, Query, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -83,7 +83,7 @@ def _handle_catalog_error(exc: CatalogError) -> JSONResponse:
 def list_insurance_companies_endpoint(
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=500, ge=1, le=500),
-    search: str = Query(default=""),
+    search: str = Query(default="", max_length=200),
     _user: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -92,7 +92,7 @@ def list_insurance_companies_endpoint(
 
 @router.get("/insurance-companies/{company_id}", response_model=InsuranceCompanyResponse)
 def get_insurance_company_endpoint(
-    company_id: int,
+    company_id: int = Path(..., ge=1),
     _user: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -120,8 +120,8 @@ def create_insurance_company_endpoint(
 
 @router.put("/insurance-companies/{company_id}", response_model=InsuranceCompanyResponse)
 def update_insurance_company_endpoint(
-    company_id: int,
     payload: InsuranceCompanyUpdateRequest,
+    company_id: int = Path(..., ge=1),
     actor: models.User = Depends(_require_insurers_manage),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -136,7 +136,7 @@ def update_insurance_company_endpoint(
 
 @router.delete("/insurance-companies/{company_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_insurance_company_endpoint(
-    company_id: int,
+    company_id: int = Path(..., ge=1),
     actor: models.User = Depends(_require_insurers_manage),
     session: Session = Depends(get_db),
 ) -> Response:
@@ -163,7 +163,7 @@ def list_lobs_endpoint(
 
 @router.get("/line-of-business/{lob_id}", response_model=LineOfBusinessResponse)
 def get_lob_endpoint(
-    lob_id: int,
+    lob_id: int = Path(..., ge=1),
     _user: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -191,8 +191,8 @@ def create_lob_endpoint(
 
 @router.put("/line-of-business/{lob_id}", response_model=LineOfBusinessResponse)
 def update_lob_endpoint(
-    lob_id: int,
     payload: LineOfBusinessUpdateRequest,
+    lob_id: int = Path(..., ge=1),
     actor: models.User = Depends(_require_insurers_manage),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -204,7 +204,7 @@ def update_lob_endpoint(
 
 @router.delete("/line-of-business/{lob_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_lob_endpoint(
-    lob_id: int,
+    lob_id: int = Path(..., ge=1),
     actor: models.User = Depends(_require_insurers_manage),
     session: Session = Depends(get_db),
 ) -> Response:
@@ -222,8 +222,8 @@ def delete_lob_endpoint(
 
 @router.get("/short-rate/tables", response_model=ShortRateTablesListResponse)
 def list_short_rate_tables_endpoint(
-    insurance_company_id: int | None = Query(default=None),
-    line_of_business_id: int | None = Query(default=None),
+    insurance_company_id: int | None = Query(default=None, ge=1),
+    line_of_business_id: int | None = Query(default=None, ge=1),
     include_inactive: bool = Query(default=False),
     _user: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
@@ -257,7 +257,7 @@ def create_short_rate_table_endpoint(
 
 @router.get("/short-rate/tables/{table_id}", response_model=ShortRateTableEnvelope)
 def get_short_rate_table_endpoint(
-    table_id: int,
+    table_id: int = Path(..., ge=1),
     _user: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -269,8 +269,8 @@ def get_short_rate_table_endpoint(
 
 @router.put("/short-rate/tables/{table_id}", response_model=ShortRateTableEnvelope)
 def update_short_rate_table_endpoint(
-    table_id: int,
     payload: ShortRateTableUpdateRequest,
+    table_id: int = Path(..., ge=1),
     actor: models.User = Depends(_require_insurers_manage),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -288,7 +288,7 @@ def update_short_rate_table_endpoint(
 
 @router.delete("/short-rate/tables/{table_id}", response_model=MessageResponse)
 def deactivate_short_rate_table_endpoint(
-    table_id: int,
+    table_id: int = Path(..., ge=1),
     actor: models.User = Depends(_require_insurers_manage),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -337,7 +337,7 @@ def get_auto_offerings_catalogue_endpoint(
     response_model=AutoCarrierOfferingEnvelope,
 )
 def get_carrier_auto_offerings_endpoint(
-    company_id: int,
+    company_id: int = Path(..., ge=1),
     _user: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -352,8 +352,8 @@ def get_carrier_auto_offerings_endpoint(
     response_model=AutoCarrierOfferingEnvelope,
 )
 def upsert_carrier_auto_offerings_endpoint(
-    company_id: int,
     payload: AutoCarrierOfferingUpsertRequest,
+    company_id: int = Path(..., ge=1),
     actor: models.User = Depends(_require_insurers_manage),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -374,7 +374,7 @@ def upsert_carrier_auto_offerings_endpoint(
     response_model=AutoCarrierOfferingEnvelope,
 )
 def apply_carrier_auto_offerings_preset_endpoint(
-    company_id: int,
+    company_id: int = Path(..., ge=1),
     actor: models.User = Depends(_require_insurers_manage),
     session: Session = Depends(get_db),
 ) -> Any:

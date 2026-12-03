@@ -433,17 +433,15 @@ import {
   type ShortRateCalculateResult,
 } from "@/services/shortRateApi";
 import { insuranceCompaniesApi, type InsuranceCompany } from "@/services/insuranceCompaniesApi";
-import { api } from "@/services/api";
+import { lobApi } from "@/services/organizationsApi";
 
 export interface ShortRatePolicyContext {
   id?: number;
   policy_number?: string | null;
   insurance_company_id: number | null;
   insurance_company_name?: string | null;
-  insurance_company?: string | null;
   line_of_business_id: number | null;
   line_of_business_name?: string | null;
-  line_of_business?: string | null;
   start_date?: string | null;
   expiry_date?: string | null;
   premium?: number | string | null;
@@ -490,17 +488,22 @@ let tableRequestId = 0;
 
 // ── Eager load companies + LOBs on mount ──────────────────────────────────
 async function ensureReferenceOptions() {
-  if (companies.value.length > 0 || companiesLoading.value) return;
+  const needCompanies = companies.value.length === 0;
+  const needLobs = lobOptions.value.length === 0;
+  if ((!needCompanies && !needLobs) || companiesLoading.value) return;
   companiesLoading.value = true;
   try {
-    const [comps, lobsRes] = await Promise.all([
-      insuranceCompaniesApi.list().catch(() => [] as InsuranceCompany[]),
-      api.get("/line-of-business", { params: { per_page: 200 } }).catch(() => null),
+    const [comps, lobs] = await Promise.all([
+      needCompanies
+        ? insuranceCompaniesApi.list().catch(() => null)
+        : Promise.resolve(null),
+      needLobs ? lobApi.list().catch(() => null) : Promise.resolve(null),
     ]);
-    companies.value = comps;
-    if (lobsRes?.data) {
-      const lobArr = Array.isArray(lobsRes.data) ? lobsRes.data : (lobsRes.data?.data ?? []);
-      lobOptions.value = lobArr.map((l: { id: number; name: string }) => ({
+    if (comps) {
+      companies.value = comps;
+    }
+    if (lobs) {
+      lobOptions.value = lobs.map((l) => ({
         label: l.name,
         value: l.id,
       }));
@@ -526,6 +529,12 @@ const form = ref({
 });
 
 // ── Derived dates & settlement ─────────────────────────────────────────────
+function calendarDaysBetween(start: Date, end: Date): number {
+  const startUtc = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+  const endUtc = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+  return Math.round((endUtc - startUtc) / 86_400_000);
+}
+
 const minCancelDate = computed<Date | undefined>(() => {
   if (!form.value.start_date) return undefined;
   const next = new Date(form.value.start_date.getTime());
@@ -535,25 +544,20 @@ const minCancelDate = computed<Date | undefined>(() => {
 
 const termDays = computed<number | null>(() => {
   if (!form.value.start_date || !form.value.expiry_date) return null;
-  const diff = Math.round(
-    (form.value.expiry_date.getTime() - form.value.start_date.getTime()) / 86_400_000,
-  );
+  const diff = calendarDaysBetween(form.value.start_date, form.value.expiry_date);
   return diff > 0 ? diff : null;
 });
 
 const daysInForce = computed<number | null>(() => {
   if (!form.value.start_date || !form.value.cancellation_date) return null;
-  const diff = Math.round(
-    (form.value.cancellation_date.getTime() - form.value.start_date.getTime()) / 86_400_000,
-  );
-  return diff;
+  return calendarDaysBetween(form.value.start_date, form.value.cancellation_date);
 });
 
 const dateRangeIssue = computed<string | null>(() => {
   if (
     form.value.start_date &&
     form.value.expiry_date &&
-    form.value.expiry_date <= form.value.start_date
+    calendarDaysBetween(form.value.start_date, form.value.expiry_date) <= 0
   ) {
     return "Expiry must be after effective date";
   }
@@ -563,7 +567,7 @@ const dateRangeIssue = computed<string | null>(() => {
   if (
     form.value.expiry_date &&
     form.value.cancellation_date &&
-    form.value.cancellation_date > form.value.expiry_date
+    calendarDaysBetween(form.value.expiry_date, form.value.cancellation_date) > 0
   ) {
     return "After expiry date";
   }
@@ -572,13 +576,8 @@ const dateRangeIssue = computed<string | null>(() => {
 
 const paidSettlement = computed(() => {
   if (!result.value) return null;
-  const rawPaid =
-    form.value.amount_paid != null
-      ? form.value.amount_paid
-      : result.value.amount_paid != null
-        ? Number(result.value.amount_paid)
-        : null;
-  if (rawPaid == null || Number.isNaN(rawPaid) || rawPaid < 0) return null;
+  const rawPaid = form.value.amount_paid;
+  if (rawPaid == null || !Number.isFinite(rawPaid) || rawPaid < 0) return null;
 
   const retainedCents = Math.round(Number(result.value.retained_amount) * 100);
   const paidCents = Math.round(rawPaid * 100);
@@ -595,6 +594,24 @@ const paidSettlement = computed(() => {
     netRefund: (diffCents > 0 ? diffCents / 100 : 0).toFixed(2),
   };
 });
+
+// Clear stale calculation results whenever any calculation input (except amount_paid,
+// which updates the settlement breakdown live) changes.
+watch(
+  () => [
+    form.value.table_id,
+    form.value.annual_premium,
+    form.value.start_date?.getTime() ?? null,
+    form.value.expiry_date?.getTime() ?? null,
+    form.value.cancellation_date?.getTime() ?? null,
+  ],
+  () => {
+    if (result.value !== null || calcError.value !== "") {
+      result.value = null;
+      calcError.value = "";
+    }
+  },
+);
 
 // ── Init ───────────────────────────────────────────────────────────────────
 watch(visible, async (v) => {
@@ -638,11 +655,11 @@ watch(visible, async (v) => {
 
 // ── Policy pre-fill ────────────────────────────────────────────────────────
 function policyInsurerName(p: ShortRatePolicyContext): string | null {
-  return p.insurance_company_name ?? p.insurance_company ?? null;
+  return p.insurance_company_name ?? null;
 }
 
 function policyLobName(p: ShortRatePolicyContext): string | null {
-  return p.line_of_business_name ?? p.line_of_business ?? null;
+  return p.line_of_business_name ?? null;
 }
 
 function resolvePolicyPremium(p: ShortRatePolicyContext): number | null {
@@ -796,9 +813,28 @@ async function calculate() {
         form.value.amount_paid != null ? form.value.amount_paid.toFixed(2) : null,
     });
   } catch (err: unknown) {
-    const resp = err as { response?: { data?: { error?: string; detail?: string } } };
-    calcError.value =
-      resp?.response?.data?.error ?? resp?.response?.data?.detail ?? "Calculation failed";
+    const data = (
+      err as {
+        response?: {
+          data?: { error?: string; message?: string; detail?: string | Array<{ msg?: string }> };
+        };
+      }
+    )?.response?.data;
+    if (data?.error) {
+      calcError.value = data.error;
+    } else if (data?.message) {
+      calcError.value = data.message;
+    } else if (Array.isArray(data?.detail)) {
+      calcError.value =
+        data.detail
+          .map((item) => item?.msg)
+          .filter(Boolean)
+          .join("; ") || "Calculation failed";
+    } else if (typeof data?.detail === "string") {
+      calcError.value = data.detail;
+    } else {
+      calcError.value = "Calculation failed";
+    }
   } finally {
     calculating.value = false;
   }

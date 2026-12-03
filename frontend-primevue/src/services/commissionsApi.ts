@@ -1,5 +1,6 @@
 import type { components } from "@/api/generated/schema";
 import { api } from "@/services/api";
+import { lobApi } from "@/services/organizationsApi";
 
 type ApiSchemas = components["schemas"];
 
@@ -67,9 +68,9 @@ export const commissionsApi = {
   // ── Lines of Business ──────────────────────────────────────────────────────
 
   async getLinesOfBusiness(): Promise<LineOfBusiness[]> {
-    const res = await api.get("/line-of-business");
-    const raw = res.data;
-    const arr: LineOfBusiness[] = Array.isArray(raw) ? raw : (raw.data ?? []);
-    return arr.filter((l) => l.is_active).sort((a, b) => a.name.localeCompare(b.name));
+    const arr = await lobApi.list();
+    return arr
+      .filter((l) => l.is_active)
+      .sort((a, b) => a.name.localeCompare(b.name)) as LineOfBusiness[];
   },
 };
