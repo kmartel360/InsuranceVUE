@@ -9,12 +9,24 @@ const STORAGE_KEY = "icm_recent_clients";
 const MAX_ENTRIES = 10;
 
 export function removeRecentClient(customerCode: string): void {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  const list: RecentClientRecord[] = raw ? JSON.parse(raw) : [];
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(list.filter((record) => record.customer_code !== customerCode)),
-  );
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const list: RecentClientRecord[] = raw ? JSON.parse(raw) : [];
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(list.filter((record) => record.customer_code !== customerCode)),
+    );
+  } catch {
+    // ignore localStorage errors
+  }
+}
+
+export function clearRecentClients(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore localStorage errors
+  }
 }
 
 export function saveRecentClient(rec: RecentClientRecord): void {

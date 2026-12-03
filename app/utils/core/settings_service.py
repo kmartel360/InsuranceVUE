@@ -102,9 +102,12 @@ class SettingsService:
         
         db.session.flush()
 
-        # Clear cache for this key
-        cache_key = f"{category}:{key}" if category else key
-        cls._cache.pop(cache_key, None)
+        # Clear both un-categorized and category-scoped cache keys for this setting
+        cls._cache.pop(key, None)
+        if setting.category:
+            cls._cache.pop(f"{setting.category}:{key}", None)
+        if category and category != setting.category:
+            cls._cache.pop(f"{category}:{key}", None)
 
         return setting
     

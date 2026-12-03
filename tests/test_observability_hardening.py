@@ -132,7 +132,7 @@ def test_413_payload_too_large_includes_request_id(asgi_client):
     resp = asgi_client.post(
         "/api/auth/login",
         headers={
-            "Content-Length": str(50 * 1024 * 1024),
+            "Content-Length": str(110 * 1024 * 1024),
             "X-Request-ID": "req-oversize-413",
             "Content-Type": "application/json",
         },
@@ -191,3 +191,64 @@ def test_audit_log_model_defines_query_indexes():
         "ix_audit_logs_entity_type_entity_id",
         "ix_audit_logs_operator",
     }.issubset(index_names)
+
+
+def test_exception_tracebacks_and_spaced_sins_are_redacted():
+    from app.observability.logging import _shared_processors
+    from app.observability.redaction import REDACTED, redact_sensitive_data
+
+    assert redact_sensitive_data("SIN 123 456 789 and 987-654-321") == (
+        f"SIN {REDACTED} and {REDACTED}"
+    )
+
+    try:
+        raise RuntimeError("Upstream failed with Bearer super-secret-jwt-token and SIN 123 456 789")
+    except RuntimeError:
+        import sys
+
+        event: dict = {"event": "boom", "exc_info": sys.exc_info()}
+
+    # Run through the real shared processor chain (format_exc_info must precede redact_processor)
+    for proc in _shared_processors():
+        if getattr(proc, "__name__", "") in ("merge_contextvars", "add_log_level", "add_logger_name"):
+            continue
+        event = proc(None, "error", event)
+
+    exc_text = str(event.get("exception", ""))
+    assert "super-secret-jwt-token" not in exc_text
+    assert "123 456 789" not in exc_text
+    assert REDACTED in exc_text
+
+
+def test_audit_log_serializes_decimals_and_skips_auth_lifecycle_api_rows(
+    asgi_client, db, test_user,
+):
+    from datetime import date
+    from decimal import Decimal
+
+    from app.utils.core.audit import create_audit_log
+
+    audit = create_audit_log(
+        db,
+        operation="update",
+        entity_type="policy",
+        entity_id=42,
+        changes={"premium": Decimal("1234.50"), "effective_date": date(2026, 12, 2)},
+    )
+    db.session.flush()
+    assert '"1234.50"' in (audit.changes or "")
+    assert '"2026-12-02"' in (audit.changes or "")
+
+    # Login writes domain auth_session audit, not a duplicate api_request row
+    resp = asgi_client.post(
+        "/api/auth/login",
+        json={"email": "user@example.com", "password": "TestPass123!"},
+    )
+    assert resp.status_code == 200
+    api_rows = (
+        models.AuditLog.query.filter_by(
+            entity_type="api_request",
+            entity_id="/api/auth/login",
+        ).all()
+    )
+    assert api_rows == []

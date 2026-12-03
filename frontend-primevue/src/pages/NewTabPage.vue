@@ -107,20 +107,25 @@ onActivated(() => {
 });
 
 const workspaces = computed(() => {
-  const base = [
+  const canAccess = (permission?: string): boolean => {
+    if (!permission) return true;
+    return auth.isAdmin || (typeof auth.hasPermission === "function" ? auth.hasPermission(permission) : true);
+  };
+  const base: Array<{ label: string; to: string; icon: string; permission?: string }> = [
     { label: "Dashboard", to: "/dashboard", icon: "pi-home" },
     { label: "Book of Business", to: "/rewrite-book-of-business", icon: "pi-briefcase" },
     { label: "Renewals", to: "/rewrite-renewals", icon: "pi-calendar" },
     { label: "Prospects", to: "/prospects", icon: "pi-user-plus" },
     { label: "To-Do & Activities", to: "/activities", icon: "pi-list-check" },
-    { label: "Earnings", to: "/rewrite-earnings", icon: "pi-chart-line" },
+    { label: "Earnings", to: "/rewrite-earnings", icon: "pi-chart-line", permission: "commissions.read" },
     { label: "Email Templates", to: "/email-templates", icon: "pi-envelope" },
-    { label: "Social Content", to: "/social-content", icon: "pi-images" },
+    { label: "Social Content", to: "/social-content", icon: "pi-images", permission: "marketing.manage" },
   ];
+  const visible = base.filter((ws) => canAccess(ws.permission));
   if (auth.isAdmin) {
-    base.push({ label: "Admin", to: "/admin", icon: "pi-cog" });
+    visible.push({ label: "Admin", to: "/admin", icon: "pi-cog" });
   }
-  return base;
+  return visible;
 });
 
 function focusGlobalSearch() {

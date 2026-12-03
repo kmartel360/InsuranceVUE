@@ -16,6 +16,7 @@ declare module "vue-router" {
     title?: string;
     icon?: string;
     requiresAdmin?: boolean;
+    permission?: string;
   }
 }
 
@@ -147,7 +148,7 @@ const router = createRouter({
           path: "social-content",
           name: "social-content",
           component: () => import("@/pages/social-content/SocialContentPage.vue"),
-          meta: { title: "Social Content", icon: "pi-images" },
+          meta: { title: "Social Content", icon: "pi-images", permission: "marketing.manage" },
         },
         {
           path: "email-templates",
@@ -187,13 +188,13 @@ const router = createRouter({
           path: "rewrite-earnings",
           name: "rewrite-earnings",
           component: () => import("@/pages/analytics/RewriteEarningsPage.vue"),
-          meta: { title: "Earnings", icon: "pi-chart-line" },
+          meta: { title: "Earnings", icon: "pi-chart-line", permission: "commissions.read" },
         },
         {
           path: "rewrite-earnings/:month",
           name: "rewrite-earnings-month-detail",
           component: () => import("@/pages/analytics/RewriteEarningsMonthDetailPage.vue"),
-          meta: { title: "Earnings Detail", icon: "pi-chart-line" },
+          meta: { title: "Earnings Detail", icon: "pi-chart-line", permission: "commissions.read" },
         },
         {
           path: "reports",
@@ -205,7 +206,7 @@ const router = createRouter({
           path: "budget",
           name: "budget",
           component: () => import("@/pages/budget/BudgetPage.vue"),
-          meta: { title: "Budget & Tax", icon: "pi-wallet" },
+          meta: { title: "Budget & Tax", icon: "pi-wallet", permission: "finance.personal" },
         },
         {
           path: "tax-estimator",
@@ -387,10 +388,25 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAdmin && !auth.isAdmin) {
     return { name: "dashboard" };
   }
+  if (
+    to.meta.permission &&
+    !auth.isAdmin &&
+    typeof auth.hasPermission === "function" &&
+    !auth.hasPermission(to.meta.permission)
+  ) {
+    return { name: "dashboard" };
+  }
 });
 
 // Recover gracefully when a lazy-loaded route chunk is missing after a new deployment.
 const CHUNK_RELOAD_KEY = "im_chunk_reload_target";
+router.afterEach(() => {
+  try {
+    sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+  } catch {
+    // sessionStorage unavailable
+  }
+});
 router.onError((error, to) => {
   const message = error instanceof Error ? error.message : String(error ?? "");
   const isChunkLoadError =

@@ -15,6 +15,7 @@ import {
   type SystemOperationalStatus,
   type SystemSetting,
 } from "@/services/systemSettingsApi";
+import { setAppTimezone } from "@/utils/datetime";
 
 const router = useRouter();
 const toast = useToast();
@@ -101,7 +102,9 @@ const saveTimezone = async () => {
     const updated = await systemSettingsApi.update(timezoneSetting.value.id, selectedTimezone.value);
     const idx = settings.value.findIndex((s) => s.id === updated.id);
     if (idx !== -1) settings.value[idx] = updated;
-    if (status.value) status.value.timezone = String(updated.value ?? selectedTimezone.value);
+    const resolvedTz = String(updated.value ?? selectedTimezone.value);
+    if (status.value) status.value.timezone = resolvedTz;
+    setAppTimezone(resolvedTz);
     toast.add({
       severity: "success",
       summary: "Timezone Saved",

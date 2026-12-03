@@ -31,6 +31,15 @@ export async function loadAppTimezone(): Promise<void> {
   }
 }
 
+/** Update the cached display timezone immediately (e.g., after saving System Settings). */
+export function setAppTimezone(timezone: string): void {
+  const cleaned = timezone.trim();
+  if (cleaned) {
+    appTimezone = cleaned;
+    loaded = true;
+  }
+}
+
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HAS_TZ_RE = /(?:[zZ]|[+-]\d{2}:?\d{2})$/;
 const NAIVE_DATETIME_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;

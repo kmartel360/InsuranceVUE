@@ -39,7 +39,7 @@ _SENSITIVE_EXACT_KEYS = frozenset({"sin", "ssn", "pwd", "auth"})
 _BEARER_RE = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
 _API_KEY_RE = re.compile(r"\b(?:AIza[0-9A-Za-z_-]{35}|gh[opsu]_[0-9A-Za-z_]{20,})\b")
-_SIN_SSN_RE = re.compile(r"\b\d{3}-\d{3}-\d{3}\b")
+_SIN_SSN_RE = re.compile(r"\b\d{3}[- ]\d{3}[- ]\d{3}\b")
 _PAN_RE = re.compile(r"\b(?:\d{4}[- ]){3}\d{4}\b")
 
 

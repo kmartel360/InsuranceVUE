@@ -123,9 +123,9 @@ def _shared_processors() -> list[Any]:
         structlog.stdlib.add_log_level,
         structlog.stdlib.add_logger_name,
         structlog.processors.TimeStamper(fmt="iso", utc=True),
-        redact_processor,
         structlog.processors.StackInfoRenderer(),
         structlog.processors.format_exc_info,
+        redact_processor,
     ]
 
 

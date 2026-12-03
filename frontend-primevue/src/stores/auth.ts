@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { api } from "@/services/api";
 import { useTabStore } from "@/stores/tabs";
 import { loadAppTimezone } from "@/utils/datetime";
+import { clearRecentClients } from "@/utils/recentClients";
 
 interface User {
   id: number;
@@ -84,7 +85,7 @@ export const useAuthStore = defineStore("auth", {
       if (data.csrf_token) localStorage.setItem("csrf_token", data.csrf_token);
       if (data.user?.email) localStorage.setItem("operator", data.user.email);
       try {
-        useTabStore().pruneAdminTabs(this.isAdmin);
+        useTabStore().pruneUnauthorizedTabs(this.isAdmin, (perm) => this.hasPermission(perm));
       } catch {
         // Pinia store unavailable in isolated unit tests
       }
@@ -121,6 +122,11 @@ export const useAuthStore = defineStore("auth", {
       this.user = data.user;
       localStorage.setItem("operator", data.user.email);
       if (data.csrf_token) localStorage.setItem("csrf_token", data.csrf_token);
+      try {
+        useTabStore().pruneUnauthorizedTabs(this.isAdmin, (perm) => this.hasPermission(perm));
+      } catch {
+        // Pinia store unavailable in isolated unit tests
+      }
       void loadAppTimezone(); // fire-and-forget — non-blocking
     },
 
@@ -148,6 +154,7 @@ export const useAuthStore = defineStore("auth", {
       } catch {
         // Pinia store unavailable in isolated unit tests
       }
+      clearRecentClients();
       localStorage.removeItem("operator");
       localStorage.removeItem("csrf_token");
     },

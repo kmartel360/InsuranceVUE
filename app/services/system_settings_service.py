@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
 from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -30,6 +31,19 @@ _PATH_KEYS = frozenset({
     "documents.client_storage_path",
     "documents.template_storage_path",
     "documents.generated_output_path",
+})
+_BLOCKED_ABS_ROOTS = frozenset({
+    "etc",
+    "proc",
+    "sys",
+    "root",
+    "bin",
+    "sbin",
+    "usr",
+    "dev",
+    "boot",
+    "lib",
+    "lib64",
 })
 
 
@@ -146,10 +160,10 @@ def _coerce_and_validate_setting_value(setting: models.SystemSettings, raw_value
                 typed_value = bool(raw_value)
         elif setting.value_type == "json":
             if isinstance(raw_value, str):
-                json.loads(raw_value)
+                typed_value = json.loads(raw_value)
             else:
                 json.dumps(raw_value)
-            typed_value = raw_value
+                typed_value = raw_value
         else:
             typed_value = "" if raw_value is None else str(raw_value).strip()
     except (ValueError, TypeError) as exc:
@@ -176,9 +190,17 @@ def _coerce_and_validate_setting_value(setting: models.SystemSettings, raw_value
         cleaned = str(typed_value).strip()
         if not cleaned:
             raise SystemSettingsError("Storage path cannot be empty.", 422)
-        parts = cleaned.replace("\\", "/").split("/")
+        normalized = cleaned.replace("\\", "/")
+        parts = normalized.split("/")
         if ".." in parts:
             raise SystemSettingsError("Storage path cannot contain parent directory traversal ('..').", 422)
+        if normalized.startswith("/"):
+            collapsed = posixpath.normpath(normalized)
+            non_empty = [p for p in collapsed.split("/") if p]
+            if not non_empty or non_empty[0].lower() in _BLOCKED_ABS_ROOTS:
+                raise SystemSettingsError(
+                    "Storage path cannot target a protected system directory.", 422
+                )
         typed_value = cleaned
 
     return typed_value

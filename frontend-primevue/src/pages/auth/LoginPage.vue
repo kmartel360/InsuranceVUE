@@ -53,6 +53,10 @@
               >
             </div>
 
+            <Message v-if="sessionExpiredNotice && !loginError" severity="warn" :closable="false">
+              {{ sessionExpiredNotice }}
+            </Message>
+
             <Message v-if="loginError" severity="error" :closable="false">
               {{ loginError }}
             </Message>
@@ -139,6 +143,7 @@ function persistRememberPreference(email: string, remember: boolean) {
 
 const loading = ref(false);
 const loginError = ref("");
+const sessionExpiredNotice = ref("");
 const rememberMe = ref(readStoredRememberMe());
 const form = reactive({
   email: rememberMe.value ? readRememberedEmail() : "",
@@ -159,6 +164,8 @@ onMounted(() => {
   const googleError = route.query.google_error as string | undefined;
   if (googleError) {
     loginError.value = googleErrorMessages[googleError] ?? `Google sign-in error: ${googleError}`;
+  } else if (route.query.reason === "expired") {
+    sessionExpiredNotice.value = "Your session expired. Please sign in again.";
   }
 });
 

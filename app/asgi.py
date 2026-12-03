@@ -51,8 +51,8 @@ from app.utils.core.optimistic_locking import VersionMismatchError
 from app.validation import DomainValidationError
 
 logger = get_logger(__name__)
-_DOCS_PATHS = ("/docs", "/openapi.json")
-_DEFAULT_MAX_BODY_BYTES = 10 * 1024 * 1024
+_DOCS_PATHS = ("/docs", "/docs/oauth2-redirect", "/openapi.json")
+_DEFAULT_MAX_BODY_BYTES = 105 * 1024 * 1024
 
 _SECURITY_TXT = """\
 Contact: mailto:security@kmartel.com
@@ -216,21 +216,30 @@ def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
             if request.method == "OPTIONS" and request.url.path.startswith("/api/"):
                 response = _preflight_response(request, fastapi_app.state.cors_origins)
             elif request.url.path in _DOCS_PATHS:
-                def _check_docs_admin() -> bool:
+                def _check_docs_access() -> tuple[bool, bool]:
                     with db.session_scope() as session:
                         user = resolve_user_from_request(request, session)
-                        return is_admin_user(user)
+                        return user is not None, is_admin_user(user)
 
-                allowed = await run_in_threadpool(_check_docs_admin)
-                if not allowed:
+                authenticated, allowed = await run_in_threadpool(_check_docs_access)
+                if not authenticated:
                     response = JSONResponse(
                         {"error": "Admin authentication required to view API docs"},
                         status_code=401,
+                    )
+                elif not allowed:
+                    response = JSONResponse(
+                        {"error": "Admin privileges required to view API docs"},
+                        status_code=403,
                     )
                 else:
                     response = await call_next(request)
             else:
                 response = await call_next(request)
+        except _BodyTooLargeError:
+            # Handled cleanly by outer _MaxBodySizeMiddleware (logs structured 413 warning).
+            clear_request_context()
+            raise
         except Exception:
             duration_ms = round((time.perf_counter() - started) * 1000, 2)
             request.state._unhandled_logged = True
@@ -331,7 +340,9 @@ def create_asgi_app(runtime: AppRuntime | None = None) -> FastAPI:
         request: Request,
         _exc: StaleDataError,
     ) -> JSONResponse:
-        db.session.rollback()
+        # Note: get_db()'s session_scope() already rolled back and removed the
+        # request-scoped SQLAlchemy session before control reached this handler;
+        # avoid calling sync db.session.rollback() on the asyncio event loop.
         response = JSONResponse(
             {
                 "success": False,

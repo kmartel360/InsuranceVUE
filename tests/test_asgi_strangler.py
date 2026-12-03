@@ -13,8 +13,8 @@ from tests.factories import make_account
 def test_openapi_docs_require_admin_authentication(asgi_client, auth_headers, admin_headers):
     assert asgi_client.get("/openapi.json").status_code == 401
     assert asgi_client.get("/docs").status_code == 401
-    assert asgi_client.get("/openapi.json", headers=auth_headers).status_code == 401
-    assert asgi_client.get("/docs", headers=auth_headers).status_code == 401
+    assert asgi_client.get("/openapi.json", headers=auth_headers).status_code == 403
+    assert asgi_client.get("/docs", headers=auth_headers).status_code == 403
 
     spec_resp = asgi_client.get("/openapi.json", headers=admin_headers)
     assert spec_resp.status_code == 200

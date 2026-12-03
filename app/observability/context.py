@@ -58,10 +58,8 @@ def bind_actor(
     """Record the verified authenticated user and tenant scope for logs and ``AuditLog.operator``."""
     user_id_var.set(user_id)
     user_email_var.set(email)
-    if brokerage_id is not None:
-        brokerage_id_var.set(brokerage_id)
-    if branch_id is not None:
-        branch_id_var.set(branch_id)
+    brokerage_id_var.set(brokerage_id)
+    branch_id_var.set(branch_id)
 
 
 def clear_request_context() -> None:

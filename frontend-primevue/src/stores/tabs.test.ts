@@ -237,4 +237,34 @@ describe("useTabStore", () => {
     expect(errors).toEqual([]);
     wrapper.unmount();
   });
+
+  it("prunes permission-gated tabs via pruneUnauthorizedTabs while preserving permitted ones", () => {
+    const store = useTabStore();
+    store.pendingNewTab = true;
+    store.syncRoute({
+      name: "rewrite-earnings",
+      path: "/rewrite-earnings",
+      fullPath: "/rewrite-earnings",
+      meta: { title: "Earnings", permission: "commissions.read" },
+    });
+    store.pendingNewTab = true;
+    store.syncRoute({
+      name: "social-content",
+      path: "/social-content",
+      fullPath: "/social-content",
+      meta: { title: "Social Content", permission: "marketing.manage" },
+    });
+    store.pendingNewTab = true;
+    store.syncRoute({
+      name: "budget",
+      path: "/budget",
+      fullPath: "/budget",
+      meta: { title: "Budget & Tax", permission: "finance.personal" },
+    });
+
+    store.pruneUnauthorizedTabs(false, (perm) => perm === "commissions.read");
+
+    expect(store.tabs.map((t) => t.key)).toEqual([DASHBOARD_KEY, "/rewrite-earnings"]);
+    expect(store.activeKey).toBe(DASHBOARD_KEY);
+  });
 });

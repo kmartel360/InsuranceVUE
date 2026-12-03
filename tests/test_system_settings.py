@@ -148,3 +148,57 @@ def test_system_settings_validation_update_and_audit(asgi_client, db, admin_head
         .all()
     }
     assert {"update", "clear_cache"}.issubset(audit_ops)
+
+
+def test_system_settings_json_not_double_encoded_and_protected_paths_blocked(
+    asgi_client, db, admin_headers,
+):
+    from app.utils.core.settings_service import SettingsService
+
+    seeded = _seed_canonical_settings(db)
+    json_setting = models.SystemSettings(
+        key="system.sample_json",
+        value='{"initial": true}',
+        value_type="json",
+        category="system",
+        description="Sample JSON setting",
+        is_editable=True,
+    )
+    db.session.add(json_setting)
+    db.session.commit()
+
+    # Updating a json-typed setting with a JSON string must store an object, not double-encode
+    resp = asgi_client.put(
+        f"/api/system-settings/{json_setting.id}",
+        headers=admin_headers,
+        json={"value": '{"enabled": true, "limit": 5}'},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["data"]["value"] == {"enabled": True, "limit": 5}
+
+    # Protected OS absolute directories (including /./etc normalization) are blocked
+    path_id = seeded["documents.client_storage_path"].id
+    for blocked in ("/", "/etc", "/etc/nginx", "/./etc", "/root/docs", "/proc/self"):
+        r = asgi_client.put(
+            f"/api/system-settings/{path_id}",
+            headers=admin_headers,
+            json={"value": blocked},
+        )
+        assert r.status_code == 422, f"Expected 422 for {blocked}, got {r.status_code}"
+
+    # Legitimate mounted absolute paths (e.g. Docker/NAS volume) remain allowed
+    allowed = asgi_client.put(
+        f"/api/system-settings/{path_id}",
+        headers=admin_headers,
+        json={"value": "/mnt/nas/client_documents"},
+    )
+    assert allowed.status_code == 200
+    assert allowed.json()["data"]["value"] == "/mnt/nas/client_documents"
+
+    # SettingsService.set() invalidates both un-categorized and category-scoped cache keys
+    SettingsService.clear_cache()
+    assert SettingsService.get("system.timezone") == "America/Toronto"
+    assert SettingsService.get("system.timezone", category="system") == "America/Toronto"
+    SettingsService.set("system.timezone", "America/Halifax")
+    assert SettingsService.get("system.timezone") == "America/Halifax"
+    assert SettingsService.get("system.timezone", category="system") == "America/Halifax"

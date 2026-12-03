@@ -8,7 +8,7 @@
  *
  *   If no page handler is registered, pulls trigger a full route re-mount.
  */
-import { ref, onMounted, onUnmounted, type Ref } from "vue";
+import { ref, onActivated, onDeactivated, onMounted, onUnmounted, type Ref } from "vue";
 import { useRouter } from "vue-router";
 
 // ── Shared reactive state ─────────────────────────────────────────────────────
@@ -24,10 +24,16 @@ const _pageHandler = ref<(() => void | Promise<void>) | null>(null);
 
 /**
  * Register a refresh callback for the current page.
- * Automatically cleared when the component unmounts.
+ * Automatically re-binds on `<keep-alive>` activation and clears on deactivation/unmount.
  */
 export function onPullToRefresh(handler: () => void | Promise<void>) {
   _pageHandler.value = handler;
+  onActivated(() => {
+    _pageHandler.value = handler;
+  });
+  onDeactivated(() => {
+    if (_pageHandler.value === handler) _pageHandler.value = null;
+  });
   onUnmounted(() => {
     if (_pageHandler.value === handler) _pageHandler.value = null;
   });
@@ -36,6 +42,7 @@ export function onPullToRefresh(handler: () => void | Promise<void>) {
 // ── AppLayout calls this once ─────────────────────────────────────────────────
 export function usePullToRefresh(mainElRef: Ref<HTMLElement | null>) {
   const router = useRouter();
+  let detachListeners: (() => void) | null = null;
 
   onMounted(() => {
     const el = mainElRef.value;
@@ -126,11 +133,16 @@ export function usePullToRefresh(mainElRef: Ref<HTMLElement | null>) {
     scrollEl.addEventListener("touchmove", onTouchMove, { passive: false });
     scrollEl.addEventListener("touchend", onTouchEnd, { passive: true });
 
-    onUnmounted(() => {
+    detachListeners = () => {
       scrollEl.removeEventListener("touchstart", onTouchStart);
       scrollEl.removeEventListener("touchmove", onTouchMove);
       scrollEl.removeEventListener("touchend", onTouchEnd);
-    });
+    };
+  });
+
+  onUnmounted(() => {
+    detachListeners?.();
+    detachListeners = null;
   });
 
   return { isPulling, pullPx, isRefreshing };

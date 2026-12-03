@@ -84,14 +84,19 @@ api.interceptors.response.use(
         ? error.response.headers["x-request-id"]
         : undefined;
 
-    if (error.response?.status === 409) {
+    const conflictData = error.response?.data as Record<string, unknown> | undefined;
+    const isVersionConflict =
+      error.response?.status === 409 &&
+      typeof conflictData?.error === "string" &&
+      conflictData.error.toLowerCase() === "version conflict";
+
+    if (isVersionConflict) {
       const url = error.config?.url ?? "";
-      const data = error.response.data as Record<string, unknown> | undefined;
       const detail =
-        (typeof data?.message === "string" && data.message) ||
+        (typeof conflictData?.message === "string" && conflictData.message) ||
         "This record changed. Your unsaved form input is still open; reload and review the latest record before applying it again.";
-      showApiError(409, url, detail, error.response.data, requestId);
-      return Promise.reject({ type: "VERSION_CONFLICT", ...error.response.data });
+      showApiError(409, url, detail, error.response?.data, requestId, { isVersionConflict: true });
+      return Promise.reject({ type: "VERSION_CONFLICT", ...error.response?.data });
     }
 
     const originalRequest = error.config as RetryConfig;
@@ -111,8 +116,9 @@ api.interceptors.response.use(
       const status = error.response?.status;
       if (status !== 401) {
         const data = error.response?.data as Record<string, unknown> | undefined;
-        const detail: string = data?.errors
-          ? JSON.stringify(data.errors)
+        const fieldErrors = data?.errors ?? data?.details;
+        const detail: string = fieldErrors
+          ? JSON.stringify(fieldErrors)
           : ((data?.message as string) ??
             (data?.error as string) ??
             error.message ??
@@ -130,6 +136,7 @@ api.interceptors.response.use(
 
     // Another refresh is already in-flight — queue this request
     if (_isRefreshing) {
+      originalRequest._retry = true;
       return new Promise<void>((resolve, reject) => {
         _failedQueue.push({ resolve, reject });
       }).then(() => {
@@ -152,6 +159,18 @@ api.interceptors.response.use(
       const { useAuthStore } = await import("@/stores/auth");
       useAuthStore().clearAuth();
       _drainQueue(refreshErr);
+      try {
+        const { default: router } = await import("@/router");
+        const current = router.currentRoute.value;
+        if (current.name !== "login" && current.meta?.public !== true) {
+          void router.replace({
+            name: "login",
+            query: { redirect: current.fullPath, reason: "expired" },
+          });
+        }
+      } catch {
+        // Router unavailable in isolated unit tests
+      }
       return Promise.reject(refreshErr);
     } finally {
       _isRefreshing = false;

@@ -104,8 +104,9 @@ class Config:
     # Retained for Alembic include_migration_object filter compatibility
     SESSION_SQLALCHEMY_TABLE = os.getenv("SESSION_SQLALCHEMY_TABLE", "sessions")
 
-    # File upload configuration — matches DocumentService.MAX_FILE_SIZE (10 MB).
-    MAX_CONTENT_LENGTH = 10 * 1024 * 1024
+    # Outer ASGI request body ceiling — provides multipart/base64 headroom above
+    # the admin-configurable documents.max_upload_size_mb (1–100 MB) and 25 MB email intake.
+    MAX_CONTENT_LENGTH = 105 * 1024 * 1024
     UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", "instance/uploads")
     TEMPLATE_FOLDER = os.getenv("TEMPLATE_FOLDER", "docs/document_templates")
 

@@ -23,6 +23,8 @@ _CORS_PROD = (
 )
 _CORS_DEV = "http://localhost:5173,http://localhost:3000,http://localhost:3001,http://localhost:8080"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# Auth lifecycle endpoints write dedicated domain AuditLog entries (or rotate tokens).
+_AUDIT_SKIP_PATHS = frozenset({"/api/auth/login", "/api/auth/refresh", "/api/auth/logout"})
 
 
 def allowed_cors_origins() -> list[str]:
@@ -60,7 +62,11 @@ def apply_cors_headers(request: Request, response: Response, allowed: list[str])
 
 
 def _log_fastapi_mutation(request: Request, status_code: int) -> None:
-    if request.method in _SAFE_METHODS or not request.url.path.startswith("/api/"):
+    if (
+        request.method in _SAFE_METHODS
+        or not request.url.path.startswith("/api/")
+        or request.url.path in _AUDIT_SKIP_PATHS
+    ):
         return
     try:
         from app.utils.core.audit import create_audit_log
@@ -89,7 +95,11 @@ class AuditedAPIRoute(APIRoute):
             response = await original(request)
             apply_security_headers(request, response)
             apply_cors_headers(request, response, request.app.state.cors_origins)
-            if request.method not in _SAFE_METHODS and request.url.path.startswith("/api/"):
+            if (
+                request.method not in _SAFE_METHODS
+                and request.url.path.startswith("/api/")
+                and request.url.path not in _AUDIT_SKIP_PATHS
+            ):
                 await run_in_threadpool(_log_fastapi_mutation, request, response.status_code)
             return response
 

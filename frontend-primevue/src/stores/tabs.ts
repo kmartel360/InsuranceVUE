@@ -17,6 +17,8 @@ export interface AppTab {
   instanceId: number;
   /** Whether this tab points to an admin-only route */
   requiresAdmin?: boolean;
+  /** Optional IAM permission key required for this tab's route */
+  requiredPermission?: string;
 }
 
 /** The pinned dashboard tab — always first, never closable, never replaced. */
@@ -43,6 +45,13 @@ export function normalizeTabKey(pathOrFullPath: string): string {
     return withoutQuery.slice(0, -1);
   }
   return withoutQuery || "/";
+}
+
+function inferRequiredPermission(key: string): string | undefined {
+  if (key === "/social-content") return "marketing.manage";
+  if (key === "/rewrite-earnings" || key.startsWith("/rewrite-earnings/")) return "commissions.read";
+  if (key === "/budget") return "finance.personal";
+  return undefined;
 }
 
 function createDashboardTab(): AppTab {
@@ -72,6 +81,10 @@ function loadPersistedState(): { tabs: AppTab[]; activeKey: string } {
       const key = normalizeTabKey(item.key ?? item.path);
       if (key === NEW_TAB_PATH || seen.has(key)) continue;
       seen.add(key);
+      const restoredPermission =
+        typeof item.requiredPermission === "string"
+          ? item.requiredPermission
+          : inferRequiredPermission(key);
       restored.push({
         key,
         path: item.path,
@@ -80,6 +93,7 @@ function loadPersistedState(): { tabs: AppTab[]; activeKey: string } {
         closable: item.closable !== false,
         instanceId: nextInstanceId(),
         requiresAdmin: Boolean(item.requiresAdmin || key.startsWith("/admin")),
+        ...(restoredPermission ? { requiredPermission: restoredPermission } : {}),
       });
       if (restored.length >= MAX_TABS) break;
     }
@@ -239,6 +253,10 @@ export const useTabStore = defineStore("tabs", () => {
     }
 
     const key = normalizeTabKey(route.path);
+    const requiredPermission =
+      typeof route.meta?.permission === "string"
+        ? route.meta.permission
+        : inferRequiredPermission(key);
     const tab: Omit<AppTab, "instanceId"> = {
       key,
       path: route.fullPath,
@@ -246,6 +264,7 @@ export const useTabStore = defineStore("tabs", () => {
       icon: String(route.meta?.icon ?? "pi-file"),
       closable: true,
       requiresAdmin: Boolean(route.meta?.requiresAdmin || key.startsWith("/admin")),
+      ...(requiredPermission ? { requiredPermission } : {}),
     };
 
     // 2. Canonical tab already open — activate it and keep its latest fullPath (query/hash)
@@ -346,14 +365,33 @@ export const useTabStore = defineStore("tabs", () => {
     }
   }
 
-  /** Remove any restored admin tabs when the signed-in user is not an admin. */
-  function pruneAdminTabs(isAdmin: boolean) {
+  /** Remove any restored tabs the signed-in user is not authorized to view. */
+  function pruneUnauthorizedTabs(
+    isAdmin: boolean,
+    hasPermission?: (permissionKey: string) => boolean,
+  ) {
     if (isAdmin) return;
     const before = tabs.value.length;
-    tabs.value = tabs.value.filter((t) => !t.requiresAdmin && !t.key.startsWith("/admin"));
+    tabs.value = tabs.value.filter((t) => {
+      if (t.requiresAdmin || t.key.startsWith("/admin")) {
+        closedKeys.add(t.key);
+        return false;
+      }
+      const perm = t.requiredPermission ?? inferRequiredPermission(t.key);
+      if (perm && hasPermission && !hasPermission(perm)) {
+        closedKeys.add(t.key);
+        return false;
+      }
+      return true;
+    });
     if (tabs.value.length !== before && !tabs.value.some((t) => t.key === activeKey.value)) {
       activeKey.value = DASHBOARD_KEY;
     }
+  }
+
+  /** Remove any restored admin tabs when the signed-in user is not an admin. */
+  function pruneAdminTabs(isAdmin: boolean) {
+    pruneUnauthorizedTabs(isAdmin);
   }
 
   // Persist tabs and activeKey to localStorage on every change (excluding transient New Tab)
@@ -363,13 +401,14 @@ export const useTabStore = defineStore("tabs", () => {
       try {
         const persistable = tabs.value
           .filter((t) => t.key !== NEW_TAB_PATH)
-          .map(({ key, path, title, icon, closable, requiresAdmin }) => ({
+          .map(({ key, path, title, icon, closable, requiresAdmin, requiredPermission }) => ({
             key,
             path,
             title,
             icon,
             closable,
             requiresAdmin,
+            ...(requiredPermission ? { requiredPermission } : {}),
           }));
         const persistedActive = persistable.some((t) => t.key === activeKey.value)
           ? activeKey.value
@@ -404,5 +443,6 @@ export const useTabStore = defineStore("tabs", () => {
     closeAll,
     reset,
     pruneAdminTabs,
+    pruneUnauthorizedTabs,
   };
 });

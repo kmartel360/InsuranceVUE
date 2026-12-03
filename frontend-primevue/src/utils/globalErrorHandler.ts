@@ -7,6 +7,7 @@ export interface ApiErrorState {
   requestId?: string;
   detail: string;
   raw?: unknown;
+  isVersionConflict?: boolean;
 }
 
 // Reactive singleton — ApiErrorDialog reads this directly
@@ -18,6 +19,7 @@ export function showApiError(
   detail: string,
   raw?: unknown,
   requestId?: string,
+  options?: { isVersionConflict?: boolean },
 ) {
   errorState.value = {
     visible: true,
@@ -26,5 +28,6 @@ export function showApiError(
     ...(requestId ? { requestId } : {}),
     detail,
     ...(raw !== undefined && { raw }),
+    isVersionConflict: Boolean(options?.isVersionConflict),
   };
 }

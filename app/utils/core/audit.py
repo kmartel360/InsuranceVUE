@@ -50,7 +50,7 @@ def create_audit_log(db, operation, entity_type, entity_id, changes=None, note=N
         operation=operation,
         entity_type=entity_type,
         entity_id=str(entity_id),
-        changes=json.dumps(changes) if changes else None,
+        changes=json.dumps(changes, default=str) if changes else None,
         note=note,
         timestamp=utc_now()
     )
