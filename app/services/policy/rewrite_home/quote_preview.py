@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+import hashlib
+import math
 import re
 from typing import Any
 
@@ -13,6 +15,13 @@ from pytesseract import Output
 
 PARSER_VERSION = 1
 OCR_DPI = 300
+MAX_PDF_PAGES = 100
+MAX_OCR_PAGES = 15
+MAX_EXTRACTED_CHARS = 2_000_000
+MAX_OCR_IMAGE_PIXELS = 25_000_000
+MAX_PARSED_AMOUNT = Decimal("1000000000000")
+MAX_METRES_TO_HYDRANT = 100_000.0
+MAX_KM_TO_FIREHALL = 10_000.0
 _DATE = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
 _MONEY = re.compile(r"^\$?\s*(-?[\d,]+(?:\.\d{1,2})?)\s*$")
 _POSTAL = re.compile(r"\b([A-Z]\d[A-Z])\s*(\d[A-Z]\d)\b", re.I)
@@ -59,16 +68,22 @@ def _clean(value: str) -> str:
     return re.sub(r"\s+", " ", value or "").strip()
 
 
-def _money(value: str | None) -> float | None:
+def _money(value: str | None, *, allow_negative: bool = True) -> float | None:
     if not value:
         return None
     match = _MONEY.match(value.strip().replace(",", ""))
     if not match:
         return None
     try:
-        return float(Decimal(match.group(1)))
+        dec = Decimal(match.group(1))
     except InvalidOperation:
         return None
+    if not dec.is_finite() or abs(dec) > MAX_PARSED_AMOUNT:
+        return None
+    if not allow_negative and dec < 0:
+        return None
+    amount = float(dec)
+    return amount if math.isfinite(amount) else None
 
 
 def _date(value: str | None) -> str | None:
@@ -96,9 +111,21 @@ def _word_lines(words: list[dict[str, Any]], tolerance: float = 3.0) -> list[lis
 
 
 def _ocr_page(page, number: int) -> PageContent:
-    image = page.to_image(resolution=OCR_DPI).original
+    width_pt = float(getattr(page, "width", 0) or 0)
+    height_pt = float(getattr(page, "height", 0) or 0)
+    if width_pt <= 0 or height_pt <= 0:
+        raise ValueError(f"Page {number} has invalid dimensions.")
+    dpi = OCR_DPI
+    est_pixels = (width_pt * dpi / 72.0) * (height_pt * dpi / 72.0)
+    if est_pixels > MAX_OCR_IMAGE_PIXELS:
+        # Clamp DPI for oversized MediaBox pages; reject absurdly huge dimensions.
+        scale_down = math.sqrt(MAX_OCR_IMAGE_PIXELS / est_pixels)
+        dpi = int(dpi * scale_down)
+        if dpi < 72:
+            raise ValueError(f"Page {number} exceeds maximum supported page dimensions for OCR.")
+    image = page.to_image(resolution=dpi).original
     data = pytesseract.image_to_data(image, config="--psm 6", output_type=Output.DICT, timeout=30)
-    scale = 72 / OCR_DPI
+    scale = 72 / dpi
     words: list[dict[str, Any]] = []
     grouped: dict[tuple[str, str, str, str], list[str]] = {}
     confidences = []
@@ -132,10 +159,17 @@ def _read_pages(pdf_path: str) -> list[PageContent]:
         raise ValueError("Could not open this PDF. Choose a readable Applied Systems Home quote.") from error
 
     pages: list[PageContent] = []
+    ocr_count = 0
+    total_chars = 0
     with pdf:
+        if len(pdf.pages) > MAX_PDF_PAGES:
+            raise ValueError(f"PDF exceeds the maximum supported {MAX_PDF_PAGES} pages.")
         for number, page in enumerate(pdf.pages, start=1):
             text = page.extract_text(x_tolerance=3, y_tolerance=3) or ""
             if len(text.strip()) >= 24:
+                total_chars += len(text)
+                if total_chars > MAX_EXTRACTED_CHARS:
+                    raise ValueError("PDF text exceeds the maximum supported size.")
                 pages.append(PageContent(
                     number=number,
                     text=text,
@@ -143,14 +177,23 @@ def _read_pages(pdf_path: str) -> list[PageContent]:
                     method="text",
                 ))
                 continue
+            ocr_count += 1
+            if ocr_count > MAX_OCR_PAGES:
+                raise ValueError(f"PDF exceeds the maximum supported {MAX_OCR_PAGES} image-only OCR pages.")
             try:
-                pages.append(_ocr_page(page, number))
+                content = _ocr_page(page, number)
             except pytesseract.TesseractNotFoundError as error:
                 raise ValueError(
                     f"Page {number} is image-only, but OCR is unavailable. Use the application image with Tesseract installed."
                 ) from error
+            except ValueError:
+                raise
             except Exception as error:
                 raise ValueError(f"Could not read image-only page {number} with OCR.") from error
+            total_chars += len(content.text)
+            if total_chars > MAX_EXTRACTED_CHARS:
+                raise ValueError("PDF text exceeds the maximum supported size.")
+            pages.append(content)
     if not pages or not any(content.text.strip() for content in pages):
         raise ValueError("No readable text was found in this PDF, including after OCR.")
     return pages
@@ -252,13 +295,20 @@ def _property_details(pages: list[PageContent]) -> dict[str, Any]:
         re.I | re.S,
     )
     if location_match:
-        result["metres_to_hydrant"] = float(location_match.group(1))
-        result["kilometres_to_firehall"] = float(location_match.group(2))
+        try:
+            hydrant = float(location_match.group(1))
+            firehall = float(location_match.group(2))
+        except ValueError:
+            hydrant = firehall = float("nan")
+        if math.isfinite(hydrant) and 0 <= hydrant <= MAX_METRES_TO_HYDRANT:
+            result["metres_to_hydrant"] = hydrant
+        if math.isfinite(firehall) and 0 <= firehall <= MAX_KM_TO_FIREHALL:
+            result["kilometres_to_firehall"] = firehall
 
     value, _ = _prior_line(lines, lambda line: "Owner Occupied" in line and "Structure" in line)
     if value:
         match = re.search(
-            r"\b(Yes|No)\s+(?:Yes|No\s+)?((?:19|20)\d{2})\s+"
+            r"\b(Yes|No)\s+(?:(?:Yes|No)\s+)?((?:1[6-9]|20)\d{2})\s+"
             r"(\d{1,2}/\d{1,2}/\d{4})\s+(\d+)\s+(\d+)\s+(.+)$",
             value,
             re.I,
@@ -272,7 +322,7 @@ def _property_details(pages: list[PageContent]) -> dict[str, Any]:
             result["family_count"] = int(families)
             result["structure_type"] = _clean(structure)
         else:
-            year_match = re.search(r"\b((?:19|20)\d{2})\b", value)
+            year_match = re.search(r"\b((?:1[6-9]|20)\d{2})\b", value)
             if year_match:
                 result["year_built"] = int(year_match.group(1))
 
@@ -334,6 +384,9 @@ def _coverage_code(label: str) -> str:
         if any(normalized == name or normalized.startswith(name + " ") for name in names):
             return code
     slug = re.sub(r"[^a-z0-9]+", "_", normalized).strip("_") or "unclassified"
+    if len(slug) > 94:
+        digest = hashlib.sha1(normalized.encode("utf-8")).hexdigest()[:8]
+        slug = f"{slug[:85]}_{digest}"
     return f"other:{slug}"
 
 
@@ -424,16 +477,16 @@ def _coverage_rows(page: PageContent) -> list[dict[str, Any]]:
             continue
         unavailable = any(value.lower() in {"n/a", "na"} for value in (deductible, amount, premium))
         included = any(value.lower().startswith("inc") for value in (deductible, amount, premium))
-        parsed_deductible = _money(deductible)
-        parsed_amount = _money(amount)
-        parsed_premium = _money(premium)
+        parsed_deductible = _money(deductible, allow_negative=False)
+        parsed_amount = _money(amount, allow_negative=False)
+        parsed_premium = _money(premium, allow_negative=False)
         if included or any(value is not None for value in (parsed_deductible, parsed_amount, parsed_premium)):
             status = "included"
         elif unavailable:
             status = "unavailable"
         else:
             status = "unknown"
-        clean_label = re.sub(r"\s*-\s*\$\s*[\d,]+(?:\.\d{1,2})?\s*$", "", coverage).strip()
+        clean_label = re.sub(r"\s*-\s*\$\s*[\d,]+(?:\.\d{1,2})?\s*$", "", coverage).strip()[:160]
         rows.append({
             "code": _coverage_code(clean_label),
             "label": clean_label,
@@ -525,10 +578,13 @@ def build_home_quote_preview(pages: list[PageContent]) -> dict[str, Any]:
     property_details.update(base_coverages)
     coverages = _merge_coverage_rows(pages)
     by_code = {row["code"]: row for row in coverages}
-    property_details["dwelling_limit"] = property_details["dwelling_limit"] or (by_code.get("dwelling") or {}).get("limit_amount")
-    property_details["contents_limit"] = property_details["contents_limit"] or (by_code.get("contents") or {}).get("limit_amount")
-    property_details["liability_limit"] = (by_code.get("liability") or {}).get("limit_amount") or property_details["liability_limit"]
-    property_details["base_deductible"] = property_details["base_deductible"] or (by_code.get("base_deductible") or {}).get("deductible")
+    if property_details["dwelling_limit"] is None:
+        property_details["dwelling_limit"] = (by_code.get("dwelling") or {}).get("limit_amount")
+    if property_details["contents_limit"] is None:
+        property_details["contents_limit"] = (by_code.get("contents") or {}).get("limit_amount")
+    liability_from_row = (by_code.get("liability") or {}).get("limit_amount")
+    if liability_from_row is not None:
+        property_details["liability_limit"] = liability_from_row
     warnings = []
     ocr_pages = [page.number for page in pages if page.method == "ocr"]
     if ocr_pages:
@@ -576,7 +632,15 @@ def build_home_quote_preview(pages: list[PageContent]) -> dict[str, Any]:
         "warnings": warnings,
         "metadata": {
             "parser_version": PARSER_VERSION,
-            "pages": [{"number": page.number, "method": page.method, "text_chars": len(page.text)} for page in pages],
+            "pages": [
+                {
+                    "number": page.number,
+                    "method": page.method,
+                    "text_chars": len(page.text),
+                    **({"ocr_confidence": page.ocr_confidence} if page.ocr_confidence is not None else {}),
+                }
+                for page in pages
+            ],
         },
     }
 

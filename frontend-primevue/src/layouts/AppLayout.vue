@@ -130,6 +130,13 @@ import EmailIntakeDialog from "@/components/email/EmailIntakeDialog.vue";
 import { isEmailFilename } from "@/services/emailIntakeApi";
 import { useTabStore } from "@/stores/tabs";
 import { usePullToRefresh } from "@/composables/usePullToRefresh";
+import { useToast } from "primevue/usetoast";
+import {
+  claimNativeDroppedFile,
+  listenNativeFileDrag,
+  type NativeDragEnterPayload,
+  type NativeFileDropPayload,
+} from "@/utils/platform";
 
 const sidebarCollapsed = ref(false);
 const mobileDrawerOpen = ref(false);
@@ -141,7 +148,10 @@ const globalDragDepth = ref(0);
 const mainEl = ref<HTMLElement | null>(null);
 const route = useRoute();
 const tabStore = useTabStore();
+const toast = useToast();
 const { isPulling, pullPx, isRefreshing } = usePullToRefresh(mainEl);
+let unlistenNativeDrag: (() => void) | null = null;
+let layoutUnmounted = false;
 
 const activeRouteCustomerCode = computed<string | null>(() => {
   const raw = route.params.customerCode;
@@ -240,12 +250,99 @@ function onOpenEmailIntakeEvent(event: Event) {
   emailIntakeOpen.value = true;
 }
 
+function handleNativeDragEnter(payload: NativeDragEnterPayload) {
+  if (payload?.filenames?.some((name) => isEmailFilename(name))) {
+    globalEmailDragActive.value = true;
+  }
+}
+
+function handleNativeDragLeave() {
+  globalDragDepth.value = 0;
+  globalEmailDragActive.value = false;
+}
+
+async function handleNativeFileDrop(payload: NativeFileDropPayload) {
+  globalDragDepth.value = 0;
+  globalEmailDragActive.value = false;
+
+  const items = payload?.files ?? [];
+  if (items.length === 0) return;
+
+  const emailItem = items.find((f) => isEmailFilename(f.fileName));
+  if (emailItem) {
+    try {
+      const file = await claimNativeDroppedFile(emailItem.id, emailItem.fileName);
+      droppedEmailFile.value = file;
+      emailIntakeOpen.value = true;
+    } catch (err: unknown) {
+      toast.add({
+        severity: "error",
+        summary: "Could not read dropped email",
+        detail: err instanceof Error ? err.message : String(err),
+        life: 6000,
+      });
+    }
+    return;
+  }
+
+  // Non-email virtual files (e.g. a PDF dragged directly from Outlook's attachment bar):
+  // synthesize a standard drop event at the cursor so any document dropzone handles it.
+  if (typeof DataTransfer === "undefined" || typeof DragEvent === "undefined") return;
+  try {
+    const files = await Promise.all(
+      items.map((item) => claimNativeDroppedFile(item.id, item.fileName)),
+    );
+    const dpr = window.devicePixelRatio || 1;
+    const cssX = payload.x / dpr;
+    const cssY = payload.y / dpr;
+    const target = document.elementFromPoint(cssX, cssY);
+    if (!target) return;
+
+    const dt = new DataTransfer();
+    for (const f of files) {
+      dt.items.add(f);
+    }
+    const dropEvent = new DragEvent("drop", {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: dt,
+      clientX: cssX,
+      clientY: cssY,
+    });
+    target.dispatchEvent(dropEvent);
+  } catch (err: unknown) {
+    toast.add({
+      severity: "error",
+      summary: "Could not read dropped attachment",
+      detail: err instanceof Error ? err.message : String(err),
+      life: 6000,
+    });
+  }
+}
+
 onMounted(() => {
+  layoutUnmounted = false;
   window.addEventListener("insure:open-email-intake", onOpenEmailIntakeEvent);
+  void listenNativeFileDrag({
+    onDragEnter: handleNativeDragEnter,
+    onDragLeave: handleNativeDragLeave,
+    onFileDrop: (payload) => {
+      void handleNativeFileDrop(payload);
+    },
+  }).then((unlisten) => {
+    if (layoutUnmounted) {
+      unlisten();
+    } else {
+      unlistenNativeDrag = unlisten;
+    }
+  });
 });
 
 onUnmounted(() => {
+  layoutUnmounted = true;
   window.removeEventListener("insure:open-email-intake", onOpenEmailIntakeEvent);
+  unlistenNativeDrag?.();
+  unlistenNativeDrag = null;
 });
 
 function handleToggleSidebar() {

@@ -258,20 +258,10 @@ export const GARAGE_DEDUCTIBLE_OPTIONS = GARAGE_DEDUCTIBLE_PRESETS.map((value) =
   value,
 }));
 
-export const GARAGE_INCOME_REPLACEMENT_PRESETS = [400, 600, 800, 1_000] as const;
-
 export const GARAGE_MED_REHAB_OPTIONS: Array<{ value: GarageMedRehabOption; label: string }> = [
   { value: "standard", label: "Standard ($65,000 / $1,000,000)" },
   { value: "130000", label: "Optional $130,000" },
   { value: "1000000", label: "Optional $1,000,000" },
-];
-
-export const GARAGE_BENEFIT_CONDITION_OPTIONS: Array<{
-  value: GarageBenefitCondition;
-  label: string;
-}> = [
-  { value: "catastrophic_only", label: "Catastrophic Only" },
-  { value: "an_impairment", label: "An Impairment" },
 ];
 
 export const GARAGE_SECTION_5_RATING_BASIS_OPTIONS: Array<{

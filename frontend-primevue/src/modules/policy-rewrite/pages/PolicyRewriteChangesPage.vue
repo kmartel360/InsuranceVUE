@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onActivated, ref, toRaw } from "vue";
+import { computed, onMounted, onActivated, ref, toRaw, watch } from "vue";
+import { getActivePinia } from "pinia";
 import { useRouter } from "vue-router";
+import { useAuthStore } from "@/stores/auth";
 import Button from "primevue/button";
 import Message from "primevue/message";
 import Skeleton from "primevue/skeleton";
@@ -80,6 +82,22 @@ const props = defineProps<{
 }>();
 const router = useRouter();
 const tabs = useTabStore();
+const authStore = getActivePinia() ? useAuthStore() : null;
+function canStrict(permission: string): boolean {
+  if (!authStore) return true;
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission(permission)
+    : true;
+}
+const canConfirmFinancials = computed(() => {
+  if (!authStore) return true;
+  if (typeof authStore.canManageOwned === "function") {
+    return authStore.canManageOwned("policies.confirm_financials", quote.value?.writing_user_id);
+  }
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission("policies.confirm_financials")
+    : true;
+});
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
 type RewriteLineContract =
@@ -294,17 +312,20 @@ const garageAutoLatestContract = computed(() => {
     ? normalizeGarageAutoContract(contract)
     : null;
 });
-const canFinalizeAtConfirmation = computed(() =>
-  confirmation.value === "issue"
-    ? selected.value?.premium != null
-    : selected.value?.transactions.find((row) => row.transaction_type === "PCH")?.status ===
-      "confirmed",
+const canFinalizeAtConfirmation = computed(
+  () =>
+    canConfirmFinancials.value &&
+    (confirmation.value === "issue"
+      ? selected.value?.premium != null
+      : selected.value?.transactions.find((row) => row.transaction_type === "PCH")?.status ===
+        "confirmed"),
 );
 const reversalOriginal = computed(() =>
   selected.value?.transactions.find((row) => row.id === financialTarget.value?.reversal_of_id),
 );
 const canGenerateChangeLetter = computed(
   () =>
+    canStrict("documents.generate") &&
     !!selected.value &&
     (selected.value.status === "draft" || selected.value.status === "issued"),
 );
@@ -402,7 +423,9 @@ function isFormContract(value: unknown): value is PolicyRewriteFormContract {
     Array.isArray(contract.locations)
   );
 }
+let loadSeq = 0;
 async function load() {
+  const seq = ++loadSeq;
   loading.value = true;
   error.value = "";
   try {
@@ -418,6 +441,7 @@ async function load() {
       loadedQuote.contract_type === "form"
         ? await policyRewriteApi.getQuoteCoverageForm(quoteId.value)
         : null;
+    if (seq !== loadSeq) return;
     if (
       loadedQuote.coverage_type !== "auto" &&
       loadedQuote.coverage_type !== "home" &&
@@ -481,12 +505,13 @@ async function load() {
       if (!Number.isSafeInteger(id) || !draft)
         throw new Error("This change draft is invalid or no longer available.");
       selectedId.value = draft.id;
-      if (draft.source_change_id === changes.latest_change_id) edit();
+      if (draft.source_change_id === changes.latest_change_id && canStrict("policies.write")) edit();
     }
   } catch (cause: unknown) {
+    if (seq !== loadSeq) return;
     error.value = message(cause);
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 async function start() {
@@ -724,6 +749,10 @@ function back() {
   return router.push(`/accounts/${encodeURIComponent(props.customerCode)}?tab=policies`);
 }
 onMounted(() => void load());
+watch(
+  () => [props.customerCode, props.quoteId, props.changeId],
+  () => void load(),
+);
 let firstActivation = true;
 onActivated(() => {
   if (firstActivation) {
@@ -764,7 +793,7 @@ onActivated(() => {
       </div>
       <div class="flex flex-wrap gap-2">
         <RewritePolicyServicing
-          v-if="quote && detail && !editing && !busy"
+          v-if="canStrict('policies.write') && quote && detail && !editing && !busy"
           :customer-code="customerCode"
           :quote-id="quote.id"
           :version="detail.version"
@@ -830,7 +859,7 @@ onActivated(() => {
           }}</strong
           >. Future changes do not replace coverage applicable today.
         </p>
-        <div v-if="!editing" class="flex flex-wrap items-end gap-2">
+        <div v-if="!editing && canStrict('policies.write')" class="flex flex-wrap items-end gap-2">
           <label class="flex flex-col gap-1 text-sm text-surface-700"
             >Change effective time (Toronto)<InputText
               v-model="effectiveAt"
@@ -921,7 +950,7 @@ onActivated(() => {
           </h3>
           <div v-if="!editing" class="flex flex-wrap gap-2">
             <Button
-              v-if="selected.status === 'draft'"
+              v-if="selected.status === 'draft' && canStrict('policies.write')"
               label="Edit draft"
               icon="pi pi-pencil"
               severity="secondary"
@@ -929,7 +958,7 @@ onActivated(() => {
               @click="edit"
             />
             <Button
-              v-if="selected.status === 'draft'"
+              v-if="selected.status === 'draft' && canStrict('policies.issue')"
               label="Issue Change"
               icon="pi pi-check"
               :disabled="disabled || !currentSource"
@@ -945,7 +974,11 @@ onActivated(() => {
               @click="showChangeLetterDialog = true"
             />
             <Button
-              v-if="selected.status === 'issued' && selected.id === detail.latest_change_id"
+              v-if="
+                selected.status === 'issued' &&
+                selected.id === detail.latest_change_id &&
+                canStrict('policies.write')
+              "
               label="Reverse change"
               icon="pi pi-undo"
               severity="danger"
@@ -1245,7 +1278,7 @@ onActivated(() => {
                     {{ formatCurrency(transaction.agent_amount) }}
                   </span>
                   <Button
-                    v-else
+                    v-else-if="canConfirmFinancials"
                     label="Finalize financials"
                     icon="pi pi-calculator"
                     severity="secondary"
@@ -1305,7 +1338,7 @@ onActivated(() => {
                     {{ formatCurrency(transaction.agent_amount) }}
                   </span>
                   <Button
-                    v-else
+                    v-else-if="canConfirmFinancials"
                     label="Finalize financials"
                     icon="pi pi-calculator"
                     severity="secondary"
@@ -1365,7 +1398,7 @@ onActivated(() => {
                     {{ formatCurrency(transaction.agent_amount) }}
                   </span>
                   <Button
-                    v-else
+                    v-else-if="canConfirmFinancials"
                     label="Finalize financials"
                     icon="pi pi-calculator"
                     severity="secondary"
@@ -1427,7 +1460,7 @@ onActivated(() => {
                     {{ formatCurrency(transaction.agent_amount) }}</span
                   >
                   <Button
-                    v-else
+                    v-else-if="canConfirmFinancials"
                     label="Finalize financials"
                     icon="pi pi-calculator"
                     severity="secondary"
@@ -1478,9 +1511,11 @@ onActivated(() => {
         >
         <p v-if="!canFinalizeAtConfirmation" class="text-sm text-surface-500">
           {{
-            confirmation === "issue"
-              ? "A known signed premium is required to finalize; coverage can still be issued with financials pending."
-              : "Finalize the original transaction first, or reverse coverage now with financials pending."
+            !canConfirmFinancials
+              ? "You do not have permission to confirm financials for this policy. Leave financials pending instead."
+              : confirmation === "issue"
+                ? "A known signed premium is required to finalize; coverage can still be issued with financials pending."
+                : "Finalize the original transaction first, or reverse coverage now with financials pending."
           }}
         </p>
         <label
@@ -1496,7 +1531,7 @@ onActivated(() => {
             >Leave blank to record binding now. Entry time is recorded separately.</span
           ></label
         >
-        <div v-if="confirmation === 'issue'" class="flex flex-col gap-1">
+        <div v-if="confirmation === 'issue' && canStrict('documents.generate')" class="flex flex-col gap-1">
           <label class="flex items-center gap-2 text-sm text-surface-700"
             ><Checkbox v-model="generateLetter" binary input-id="change-generate-letter" /><span
               >Generate change letter</span

@@ -35,14 +35,12 @@ def validate_driver_assignments(vehicles, drivers, *, vehicle_key="vehicle_key")
 
 def derive_driver_exclusions(vehicles, drivers, *, vehicle_key="vehicle_key"):
     """Keep OPCF 28A in step with explicit or legacy excluded-driver assignments."""
-    has_explicit = any(driver.get("vehicle_assignments") is not None for driver in drivers)
-    has_legacy_excluded = any(
-        driver.get("vehicle_assignments") is None
-        and driver.get("principal_vehicle_key")
-        and driver.get("role") == "excluded"
+    has_assignments = any(
+        driver.get("vehicle_assignments") is not None
+        or (driver.get("principal_vehicle_key") and driver.get("role") in DRIVER_ROLES)
         for driver in drivers
     )
-    if drivers and not has_explicit and not has_legacy_excluded:
+    if drivers and not has_assignments:
         return
     excluded = {
         entry["vehicle_key"]

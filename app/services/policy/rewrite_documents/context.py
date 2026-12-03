@@ -415,7 +415,10 @@ def build_document_context(quote, revision=None, *, cancellation=None, saved_quo
         ("vehicles", "vehicle_key"),
         ("locations", "location_id"),
     ):
-        for index, row in enumerate(contract.get(collection) or []):
+        collection_rows = contract.get(collection)
+        if collection == "locations" and not isinstance(collection_rows, list):
+            collection_rows = data["contract"].get("locations")
+        for index, row in enumerate(collection_rows or []):
             if collection == "vehicles":
                 description = " ".join(str(row.get(key) or "").strip() for key in ("year", "make", "model"))
                 label = f"Vehicle {index + 1} - {description}"

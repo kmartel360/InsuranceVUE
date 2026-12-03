@@ -1,6 +1,7 @@
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
+    webview::PageLoadEvent,
     AppHandle, Manager, WebviewUrl, WebviewWindowBuilder,
 };
 use tauri_plugin_store::StoreExt;
@@ -24,6 +25,13 @@ pub fn create_desktop_window(
         .min_inner_size(480.0, 320.0)
         .resizable(resizable)
         .center()
+        .disable_drag_drop_handler()
+        .on_page_load(|window, payload| {
+            if matches!(payload.event(), PageLoadEvent::Finished) {
+                #[cfg(target_os = "windows")]
+                crate::outlook_drop::attach_to_window(&window);
+            }
+        })
         .build()
         .map_err(|e| format!("window build failed: {e}"))?;
 
@@ -31,6 +39,16 @@ pub fn create_desktop_window(
         let _ = win.restore_state(
             StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED,
         );
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        crate::outlook_drop::attach_to_window(&win);
+        let delayed_win = win.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(750)).await;
+            crate::outlook_drop::attach_to_window(&delayed_win);
+        });
     }
 
     Ok(())

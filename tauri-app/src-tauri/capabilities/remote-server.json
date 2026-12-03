@@ -21,6 +21,7 @@
     "allow-open-email-compose",
     "allow-open-file",
     "allow-download-file",
+    "allow-take-dropped-file",
     "allow-check-for-app-update",
     "allow-install-app-update",
     "opener:allow-open-url"

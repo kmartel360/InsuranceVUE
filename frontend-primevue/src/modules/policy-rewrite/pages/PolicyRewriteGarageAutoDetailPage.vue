@@ -199,6 +199,7 @@ async function load() {
   error.value = "";
   quote.value = null;
   revisions.value = null;
+  activeTab.value = "policy-information";
   try {
     const id = Number(props.quoteId);
     if (!Number.isSafeInteger(id) || id < 1) {

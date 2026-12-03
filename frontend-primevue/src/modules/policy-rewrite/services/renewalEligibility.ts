@@ -49,29 +49,17 @@ interface AuthPermissionLike {
 }
 
 /**
- * Checks whether the current user can perform policy write actions (such as renewing)
- * for a given policy/account owner, matching the RBAC check on Account Detail.
+ * Checks whether the current user holds the strict `policies.write` permission
+ * required by backend renewal/write routes (no owner bypass).
  */
 export function canWritePolicy(
   authStore: AuthPermissionLike | null | undefined,
-  writingUserId?: number | null,
-  accountOwnerId?: number | null,
+  _writingUserId?: number | null,
+  _accountOwnerId?: number | null,
 ): boolean {
   if (!authStore) return true;
-  const effectiveOwner = writingUserId ?? accountOwnerId ?? null;
-  if (typeof authStore.canManageOwned === "function") {
-    return (
-      authStore.canManageOwned("policies.write", effectiveOwner) ||
-      (accountOwnerId != null && authStore.user?.id === accountOwnerId)
-    );
+  if (typeof authStore.hasPermission === "function") {
+    return authStore.hasPermission("policies.write");
   }
-  if (
-    (effectiveOwner != null && authStore.user?.id === effectiveOwner) ||
-    (accountOwnerId != null && authStore.user?.id === accountOwnerId)
-  ) {
-    return true;
-  }
-  return typeof authStore.hasPermission === "function"
-    ? authStore.hasPermission("policies.write")
-    : true;
+  return true;
 }

@@ -44,25 +44,27 @@ describe("renewalEligibility", () => {
     ).toBe(true);
   });
 
-  it("evaluates policy write permissions via canManageOwned or fallback", () => {
+  it("enforces strict policies.write permission without owner bypass", () => {
     expect(
       canWritePolicy(
         {
           user: { id: 5 },
-          canManageOwned: (key, owner) => key === "policies.write" && owner === 5,
+          canManageOwned: () => true,
+          hasPermission: () => false,
         },
         5,
+        5,
       ),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       canWritePolicy(
         {
           user: { id: 5 },
-          canManageOwned: () => false,
+          hasPermission: (key) => key === "policies.write",
         },
         9,
       ),
-    ).toBe(false);
+    ).toBe(true);
     expect(canWritePolicy({ hasPermission: (key) => key === "policies.write" })).toBe(true);
     expect(canWritePolicy({ hasPermission: () => false })).toBe(false);
   });

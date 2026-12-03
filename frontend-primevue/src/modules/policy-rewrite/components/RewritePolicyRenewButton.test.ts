@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   getQuote: vi.fn(),
   listRenewals: vi.fn(),
   push: vi.fn(),
-  canManageOwned: vi.fn(() => true),
+  hasPermission: vi.fn(() => true),
 }));
 
 vi.mock("@/services/policyRewriteApi", () => ({
@@ -22,7 +22,7 @@ vi.mock("@/services/policyRewriteApi", () => ({
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({
     user: { id: 3 },
-    canManageOwned: mocks.canManageOwned,
+    hasPermission: mocks.hasPermission,
   }),
 }));
 
@@ -105,7 +105,7 @@ function mountButton(props: Record<string, unknown> = {}) {
 describe("RewritePolicyRenewButton", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.canManageOwned.mockReturnValue(true);
+    mocks.hasPermission.mockReturnValue(true);
     mocks.listRenewals.mockResolvedValue({ version: 3, renewals: [] });
   });
 
@@ -169,7 +169,7 @@ describe("RewritePolicyRenewButton", () => {
     expect(wrapper!.find("button").exists()).toBe(false);
 
     wrapper!.unmount();
-    mocks.canManageOwned.mockReturnValue(false);
+    mocks.hasPermission.mockReturnValue(false);
     mountButton();
     await flushPromises();
     expect(wrapper!.find("button").exists()).toBe(false);

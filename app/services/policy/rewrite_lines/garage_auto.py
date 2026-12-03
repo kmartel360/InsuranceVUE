@@ -453,7 +453,11 @@ def _contract_warnings(contract: dict[str, Any]) -> list[str]:
                 "O.E.F. 81 Family Protection uses a custom limit, but no limit amount is entered."
             )
         else:
-            sec1_limit = sec1.get("inclusive_limit") or sec1.get("bodily_injury_limit")
+            sec1_limit = (
+                sec1.get("inclusive_limit")
+                if sec1.get("inclusive_limit") is not None
+                else sec1.get("bodily_injury_limit")
+            )
             if sec1_limit is not None and endorsements["oef_81_limit"] > sec1_limit:
                 warnings.append("O.E.F. 81 Family Protection limit exceeds the Section 1 Liability limit.")
 

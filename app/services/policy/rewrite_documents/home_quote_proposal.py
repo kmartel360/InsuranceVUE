@@ -719,9 +719,9 @@ def _build_location_cards(locations: list[dict[str, Any]], styles: dict[str, Par
 
         right_w = 152
         left_w = CONTENT_W - 18 - right_w
-        right_stack: list = [pill(badge_text, tone="green", width=right_w)]
+        right_stack: list = [pill(_esc(badge_text), tone="green", width=right_w)]
         if cov_form and badge_text == ptype_label:
-            right_stack.extend([Spacer(1, 3), pill(cov_form.upper(), tone="blue", width=right_w)])
+            right_stack.extend([Spacer(1, 3), pill(_esc(cov_form.upper()), tone="blue", width=right_w)])
         elif prop.get("replacement_cost_guaranteed") is True:
             right_stack.extend([Spacer(1, 3), pill("GUARANTEED REPLACEMENT", tone="blue", width=right_w)])
 
@@ -769,7 +769,7 @@ def _build_location_cards(locations: list[dict[str, Any]], styles: dict[str, Par
             base_ded = _base_deductible(loc)
             occ = OCCUPANCY_LABELS.get(prop.get("occupancy_type") or "", "")
             sub_bits = [
-                b for b in (prop.get("structure_type"), f"Built {prop['year_built']}" if prop.get("year_built") else "", occ)
+                b for b in (_esc(prop["structure_type"]) if prop.get("structure_type") else "", f"Built {prop['year_built']}" if prop.get("year_built") else "", _esc(occ) if occ else "")
                 if b
             ]
             ded_txt = f"Base Deductible: <b>{_fmt_limit(base_ded)}</b>" if base_ded is not None else ""

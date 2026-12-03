@@ -67,7 +67,7 @@ from app.services.policy.rewrite_quote_api_service import (
     serialize_transaction,
 )
 from app.utils.core.audit import create_audit_log
-from app.utils.core.optimistic_locking import VersionMismatchError, check_version
+from app.utils.core.optimistic_locking import VersionMismatchError, check_version, increment_version
 from app.validation import DomainValidationError
 
 logger = get_logger(__name__)
@@ -687,13 +687,13 @@ def correct_quote_assets_route(
     actor: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> Any:
-    account = get_scoped_account(session, user=actor, customer_code=customer_code)
-    if account is None:
-        return _error_response("Account not found.", 404)
     if not user_is_admin(actor):
         return _error_response(
             "Administrator access is required to correct issued policy assets.", 403
         )
+    account = get_scoped_account(session, user=actor, customer_code=customer_code)
+    if account is None:
+        return _error_response("Account not found.", 404)
     quote = get_locked_account_quote(
         session, user=actor, customer_code=customer_code, quote_id=quote_id
     )
@@ -716,7 +716,8 @@ def correct_quote_assets_route(
         from app.services.policy import rewrite_change_service as changes
 
         line = session.get(models.LineOfBusiness, quote.line_of_business_id)
-        current_snapshot = changes.issued_snapshot(quote, changes.active_tip(quote))
+        tip = changes.active_tip(quote)
+        current_snapshot = changes.issued_snapshot(quote, tip)
         current_contract = current_snapshot["contract_data"]
         adapter = rewrite_lines.adapter_for(
             line,
@@ -742,17 +743,34 @@ def correct_quote_assets_route(
         corrected = rewrite_lines.freeze_locked_values(account, line, corrected)
 
         assets_were_unrecorded = quote.assets_unrecorded
-        current_snapshot["contract_data"] = json_safe(corrected)
-        quote.contract_data = json_safe(corrected)
-        if (
-            (adapter.key in ("home", "garage_auto") and corrected.get("locations"))
-            or (adapter.key == "auto" and (corrected.get("vehicles") or corrected.get("drivers")))
-            or adapter.key == "commercial"
-        ):
-            quote.assets_unrecorded = False
+        next_contract = json_safe(corrected)
+        if adapter.key in ("home", "garage_auto"):
+            next_assets_unrecorded = not bool(corrected.get("locations"))
+        elif adapter.key == "auto":
+            next_assets_unrecorded = False if (corrected.get("vehicles") or corrected.get("drivers")) else quote.assets_unrecorded
+        elif adapter.key == "commercial":
+            next_assets_unrecorded = False
+        else:
+            next_assets_unrecorded = quote.assets_unrecorded
+        if next_contract == current_contract and next_assets_unrecorded == quote.assets_unrecorded:
+            session.rollback()
+            return {
+                "success": True,
+                "data": {
+                    "quote": serialize_quote(session, quote),
+                    "revision_type": None,
+                },
+            }
+
+        current_snapshot["contract_data"] = next_contract
+        if tip is None:
+            quote.contract_data = next_contract
+        if quote.assets_unrecorded != next_assets_unrecorded:
+            quote.assets_unrecorded = next_assets_unrecorded
+        if not sa.inspect(quote).modified:
+            increment_version(quote)
         session.flush()
 
-        tip = changes.active_tip(quote)
         change_id = tip.id if tip else None
         has_prior_asset_revision = (
             session.execute(
@@ -899,8 +917,16 @@ def convert_policy_rewrite_contract_type_route(
                 "data": {"quote": serialize_quote(session, quote)},
             }
 
+        tip = changes.active_tip(quote) if quote.status == "issued" else None
+        if tip is not None:
+            session.rollback()
+            return _error_response(
+                "Reverse active mid-term changes before converting this policy's coverage form.",
+                409,
+            )
+
         source_contract = (
-            changes.issued_snapshot(quote, changes.active_tip(quote))["contract_data"]
+            changes.issued_snapshot(quote, None)["contract_data"]
             if quote.status == "issued"
             else quote.contract_data
         )
@@ -910,9 +936,8 @@ def convert_policy_rewrite_contract_type_route(
 
         revision_id = None
         if quote.status == "issued":
-            tip = changes.active_tip(quote)
-            change_id = tip.id if tip else None
-            current_snapshot = changes.issued_snapshot(quote, tip)
+            change_id = None
+            current_snapshot = changes.issued_snapshot(quote, None)
             current_snapshot["contract_data"] = json_safe(converted)
             has_prior_asset_revision = (
                 session.execute(
@@ -1285,8 +1310,6 @@ def issue_quote_route(
             session.rollback()
             return _error_response("A policy number is required before issue.", 422)
         normalized_policy_number = quote.policy_number.strip()
-        if quote.policy_number != normalized_policy_number:
-            quote.policy_number = normalized_policy_number
         if quote.premium is None:
             session.rollback()
             return _error_response(
@@ -1338,9 +1361,14 @@ def issue_quote_route(
                 403,
             )
 
+        issue_snapshot = deepcopy(review.contract_snapshot)
+        if quote.policy_number != normalized_policy_number:
+            quote.policy_number = normalized_policy_number
+        issue_snapshot["policy_number"] = normalized_policy_number
+
         issued_now = datetime.now(UTC).replace(tzinfo=None)
         transaction = issue_reviewed_quote(
-            quote, review.contract_snapshot, actor, statement_month, issued_now
+            quote, issue_snapshot, actor, statement_month, issued_now
         )
         create_audit_log(
             db,

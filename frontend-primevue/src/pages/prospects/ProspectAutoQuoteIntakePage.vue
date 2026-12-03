@@ -1282,14 +1282,32 @@ async function saveIntake() {
         drivers: imported.unmatchedDrivers.map((driver) => driver.details),
       };
     } else if (homeExtracted.value && homePolicyType.value) {
+      const catalogue = await homeReferenceApi.getCoverageCatalogue(homePolicyType.value);
+      const allowedCodes = new Set(
+        [...catalogue.coverages, ...catalogue.endorsements]
+          .map((item) => item.source_code ?? item.code ?? item.key ?? null)
+          .filter((code): code is string => !!code),
+      );
+      const locationId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `location-${Date.now()}-${Math.random().toString(16).slice(2)}`;
       contract = {
         schema_version: 2,
         locations: [
           {
-            location_id: crypto.randomUUID(),
+            location_id: locationId,
             policy_type: homePolicyType.value,
             property: homeExtracted.value.property,
-            coverages: homeExtracted.value.coverages,
+            coverages: homeExtracted.value.coverages.map((row) => ({
+              ...row,
+              code: allowedCodes.has(row.code)
+                ? row.code
+                : row.code.startsWith("other:")
+                  ? row.code
+                  : `other:${row.code}`,
+              source_pages: [...row.source_pages],
+            })),
             mortgages: [],
           },
         ],

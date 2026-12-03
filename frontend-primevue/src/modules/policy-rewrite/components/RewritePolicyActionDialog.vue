@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { rewritePolicyRoute } from "../services/navigation";
 import { computed, ref, watch, onBeforeUnmount } from "vue";
+import { getActivePinia } from "pinia";
 import { useRouter } from "vue-router";
+import { useAuthStore } from "@/stores/auth";
 import Dialog from "primevue/dialog";
 import Button from "primevue/button";
 import Message from "primevue/message";
@@ -38,6 +40,22 @@ const emit = defineEmits<{
   renewed: [renewal: PolicyRewriteLineQuote];
 }>();
 const router = useRouter();
+const authStore = getActivePinia() ? useAuthStore() : null;
+const canIssueRenewal = computed(() => {
+  if (!authStore) return true;
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission("policies.issue")
+    : true;
+});
+const canConfirmFinancials = computed(() => {
+  if (!authStore) return true;
+  if (typeof authStore.canManageOwned === "function") {
+    return authStore.canManageOwned("policies.confirm_financials", props.policy.writing_user_id);
+  }
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission("policies.confirm_financials")
+    : true;
+});
 const busy = ref(false);
 const error = ref("");
 const success = ref("");
@@ -97,6 +115,7 @@ const eligibleAgreements = computed(() =>
     })),
 );
 const canConfirmNow = computed(() => {
+  if (!canConfirmFinancials.value) return false;
   if (props.action === "renewal-cancel")
     return impact.value?.opening_transaction?.status === "confirmed";
   if (props.action === "restore")
@@ -258,6 +277,7 @@ async function submit() {
     const financials = finance.value === "confirmed" ? { statement_month: month.value } : null;
     if (props.action === "renew") {
       if (
+        !canIssueRenewal.value ||
         !validFinance.value ||
         premium.value == null ||
         !agreementId.value ||
@@ -780,7 +800,11 @@ async function submit() {
           :disabled="busy"
         />
         <p v-if="!canConfirmNow" class="text-sm text-surface-700">
-          Confirm now is unavailable until the original financials/amount are known and confirmed.
+          {{
+            !canConfirmFinancials
+              ? "You do not have permission to confirm financials for this policy. Leave financials pending instead."
+              : "Confirm now is unavailable until the original financials/amount are known and confirmed."
+          }}
         </p>
         <p v-if="action === 'restore'" class="text-sm text-surface-700">
           This choice applies to the cancellation withdrawal only; later change restorations are
@@ -822,7 +846,8 @@ async function submit() {
                 !reason.trim() || !validFinance
               : !validFinance ||
                 (action === 'renew'
-                ? !options ||
+                ? !canIssueRenewal ||
+                  !options ||
                   loadingOptions ||
                   options.can_issue === false ||
                   !agreementId ||

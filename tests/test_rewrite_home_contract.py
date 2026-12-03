@@ -87,7 +87,7 @@ def test_home_contract_schema_rejects_mortgage_entries_without_a_company_name():
     ("policy_type", "required"),
     [
         ("homeowner", {"dwelling", "detached_structures", "contents", "additional_living", "liability"}),
-        ("condo", {"contents", "improvements", "loss_assessment", "contingent_liability", "unit_owners_protection", "additional_living", "liability"}),
+        ("condo", {"contents", "improvements", "loss_assessment", "additional_living", "liability"}),
         ("tenant", {"contents", "additional_living", "liability"}),
     ],
 )

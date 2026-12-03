@@ -224,14 +224,10 @@ def _build_location_coverages(location: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _build_location_endorsements(location: dict[str, Any]) -> list[dict[str, str]]:
     """Build included water & property endorsements (excludes Claims Forgiveness)."""
-    prop = location.get("property") or {}
     cm = _cov_map(location)
     base_ded = _base_deductible(location)
     if base_ded is None:
         base_ded = _to_float(location.get("base_deductible"))
-    water_ded = _to_float(prop.get("water_damage_deductible"))
-    if water_ded is None:
-        water_ded = _to_float(location.get("water_damage_deductible"))
 
     rows: list[dict[str, str]] = []
     for code in _BINDER_ENDORSEMENT_CODES:
@@ -241,12 +237,7 @@ def _build_location_endorsements(location: dict[str, Any]) -> list[dict[str, str
         label = FRIENDLY_COVERAGE_LABELS.get(code, cov.get("label") or code.replace("_", " ").title())
         limit_str = _fmt_money_or(cov.get("limit_amount"), "Included")
         cov_ded = _to_float(cov.get("deductible"))
-        if cov_ded is not None:
-            ded_val = cov_ded
-        elif code in WATER_CODES and water_ded is not None:
-            ded_val = water_ded
-        else:
-            ded_val = base_ded
+        ded_val = cov_ded if cov_ded is not None else base_ded
         rows.append({
             "name": label,
             "limit": limit_str,

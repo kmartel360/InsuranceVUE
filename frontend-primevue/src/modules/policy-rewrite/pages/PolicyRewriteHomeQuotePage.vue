@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onActivated, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
@@ -16,15 +16,17 @@ const props = defineProps<{ customerCode: string; quoteId?: string }>();
 const route = useRoute();
 const router = useRouter();
 const tabStore = useTabStore();
-const pageKey = route.fullPath;
-const requestedReturn = typeof route.query.returnTo === "string" ? route.query.returnTo : "";
-const resolvedReturn = requestedReturn.startsWith("/accounts/")
-  ? router.resolve(requestedReturn)
-  : null;
-const returnTo =
-  resolvedReturn?.name === "account-detail" && resolvedReturn.params.id === props.customerCode
+const pageKey = computed(() => route.fullPath);
+const returnTo = computed(() => {
+  const requestedReturn = typeof route.query.returnTo === "string" ? route.query.returnTo : "";
+  const resolvedReturn = requestedReturn.startsWith("/accounts/")
+    ? router.resolve(requestedReturn)
+    : null;
+  return resolvedReturn?.name === "account-detail" &&
+    resolvedReturn.params.id === props.customerCode
     ? requestedReturn
     : `/accounts/${encodeURIComponent(props.customerCode)}?tab=quotes`;
+});
 
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
@@ -34,8 +36,11 @@ const loadError = ref("");
 const formKey = ref(0);
 const saving = ref(false);
 let completed = false;
+let loadSeq = 0;
 
 async function load() {
+  const seq = ++loadSeq;
+  const targetPageKey = pageKey.value;
   loading.value = true;
   loadError.value = "";
   try {
@@ -50,7 +55,12 @@ async function load() {
         ? Promise.resolve(null)
         : policyRewriteApi.getQuote<RewriteHomeContract>(props.customerCode, quoteId),
     ]);
-    if (loadedQuote && loadedQuote.coverage_type !== "home") {
+    if (seq !== loadSeq) return;
+    if (
+      loadedQuote &&
+      loadedQuote.contract_type !== "home" &&
+      loadedQuote.coverage_type !== "home"
+    ) {
       throw new Error("This quote does not use a Home contract.");
     }
     if (loadedQuote?.status !== undefined && loadedQuote.status !== "quote") {
@@ -62,26 +72,32 @@ async function load() {
     formKey.value += 1;
     completed = false;
     tabStore.setTitle(
-      pageKey,
+      targetPageKey,
       `${loadedQuote ? "Edit" : "New"} Home Quote · ${loadedAccount.name}`,
     );
   } catch (cause: unknown) {
+    if (seq !== loadSeq) return;
     const response = cause as { response?: { data?: { message?: string } } };
     loadError.value =
       response.response?.data?.message ??
       (cause instanceof Error ? cause.message : "Could not load the Home quote workspace.");
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 
 async function returnToAccount() {
+  const closingKey = pageKey.value;
   completed = true;
-  await router.push(returnTo);
-  tabStore.close(pageKey);
+  await router.push(returnTo.value);
+  tabStore.close(closingKey);
 }
 
 onMounted(() => void load());
+watch(
+  () => [props.customerCode, props.quoteId],
+  () => void load(),
+);
 onActivated(() => {
   if (completed) void load();
 });

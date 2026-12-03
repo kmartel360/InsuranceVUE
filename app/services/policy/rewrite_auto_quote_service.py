@@ -388,7 +388,10 @@ def validate_auto_contract(
     for_review=False,
     allowed_existing_driver_ids: set[int] | None = None,
 ):
-    from app.services.auto_policy.driver_contract import derive_driver_exclusions, validate_driver_assignments
+    from app.services.policy.rewrite_auto.driver_contract import (
+        derive_driver_exclusions,
+        validate_driver_assignments,
+    )
 
     try:
         validate_driver_assignments(

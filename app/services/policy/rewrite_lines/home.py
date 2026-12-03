@@ -23,7 +23,29 @@ _DOCUMENT_ENDORSEMENTS = (
     ("overland_water", "Overland Water"),
     ("ground_water", "Ground Water"),
     ("above_ground_water", "Above Ground Water Damage"),
+    ("service_line", "Service Line Coverage"),
+    ("bylaws", "By-Laws"),
+    ("claim_free_protection", "Claims Forgiveness"),
 )
+
+
+def home_locations(contract):
+    """Return a list of location dicts for both v2 (`locations`) and stored v1 Home contracts."""
+    if not isinstance(contract, dict):
+        return []
+    if isinstance(contract.get("locations"), list):
+        return contract["locations"]
+    if "policy_type" in contract and isinstance(contract.get("property"), dict):
+        return [
+            {
+                "location_id": "location-1",
+                "policy_type": contract.get("policy_type"),
+                "property": contract.get("property") or {},
+                "coverages": contract.get("coverages") or [],
+                "mortgages": contract.get("mortgages") or [],
+            }
+        ]
+    return []
 
 
 def _document_money(value, label):
@@ -54,7 +76,7 @@ def _validate(account, named_insureds, contract, for_review):
     if for_review and not named_insureds:
         raise PolicyRewriteQuoteError("At least one named insured is required to review a Home quote.")
     if for_review:
-        locations = contract.get("locations") or []
+        locations = home_locations(contract)
         if not locations:
             raise PolicyRewriteQuoteError(
                 "Add at least one property location before reviewing a Home quote.", 422
@@ -82,8 +104,80 @@ def _validate(account, named_insureds, contract, for_review):
             )
 
 
+def _contract_warnings(contract):
+    """Non-blocking Ontario habitational underwriting advisories."""
+    warnings = []
+    locations = home_locations(contract)
+    for index, location in enumerate(locations, start=1):
+        prefix = f"Location {index}" if len(locations) > 1 else "Home location"
+        policy_type = location.get("policy_type")
+        prop = location.get("property") or {}
+        covs = {
+            row["code"]: row
+            for row in (location.get("coverages") or [])
+            if isinstance(row, dict) and row.get("code")
+        }
+
+        def _limit(code: str, prop_key: str):
+            row = covs.get(code)
+            if row is not None:
+                return row.get("limit_amount") if row.get("status") == "included" else None
+            return prop.get(prop_key)
+
+        if policy_type == "homeowner" and _limit("dwelling", "dwelling_limit") is None:
+            warnings.append(f"{prefix}: Dwelling limit is not recorded.")
+        if _limit("contents", "contents_limit") is None:
+            warnings.append(f"{prefix}: Contents limit is not recorded.")
+        if _limit("liability", "liability_limit") is None:
+            warnings.append(f"{prefix}: Personal Liability limit is not recorded.")
+        base_ded = prop.get("base_deductible")
+        if base_ded is None:
+            warnings.append(f"{prefix}: Base deductible is not recorded.")
+
+        water_ded = prop.get("water_damage_deductible")
+        if base_ded is not None and water_ded is not None:
+            try:
+                if Decimal(str(water_ded)) < Decimal(str(base_ded)):
+                    warnings.append(
+                        f"{prefix}: Water Damage Deductible is lower than Base Deductible."
+                    )
+            except InvalidOperation:
+                pass
+
+        overland = covs.get("overland_water") or {}
+        sewer = covs.get("sewer_backup") or {}
+        if overland.get("status") == "included" and sewer.get("status") != "included":
+            warnings.append(
+                f"{prefix}: Overland Water is included without Sewer Backup (typically required together in Ontario)."
+            )
+
+        year_built = prop.get("year_built")
+        roof_year = prop.get("roof_year")
+        if isinstance(year_built, int) and isinstance(roof_year, int) and roof_year < year_built:
+            warnings.append(f"{prefix}: Roof updated year ({roof_year}) is earlier than year built ({year_built}).")
+
+        if prop.get("basement_present") is False and (prop.get("finished_basement_percent") or 0) > 0:
+            warnings.append(f"{prefix}: Finished basement percentage is entered while Basement is set to No.")
+
+        mortgages = location.get("mortgages") or []
+        mortgage_count = prop.get("mortgage_count")
+        if isinstance(mortgage_count, int) and mortgage_count > 0 and len(mortgages) < mortgage_count:
+            warnings.append(
+                f"{prefix}: {mortgage_count} mortgage(s) indicated, but only {len(mortgages)} mortgagee(s) recorded."
+            )
+
+        occupancy = prop.get("occupancy_type")
+        if policy_type == "tenant" and occupancy == "owner_occupied":
+            warnings.append(f"{prefix}: Occupancy is 'Owner Occupied' on a Tenant policy.")
+        elif policy_type == "homeowner" and occupancy == "tenant_occupied":
+            warnings.append(
+                f"{prefix}: Occupancy is 'Tenant Occupied' on a standard Homeowner policy (confirm rented dwelling endorsement)."
+            )
+    return warnings
+
+
 def _document_context(contract):
-    locations = deepcopy(contract.get("locations") or [])
+    locations = deepcopy(home_locations(contract))
     for location in locations:
         property_data = location.get("property") or {}
         location["risk_address_display"] = ", ".join(
@@ -171,6 +265,7 @@ HOME = register(LineAdapter(
     load_asset_correction=_load_asset_correction,
     term_policy=lambda line, contract: ANNUAL_OR_CUSTOM,
     validate_contract=_validate,
+    contract_warnings=_contract_warnings,
     list_identities={"locations": "location_id", "locations.coverages": "code"},
     renewal_resets={
         "coverages.premium": None,

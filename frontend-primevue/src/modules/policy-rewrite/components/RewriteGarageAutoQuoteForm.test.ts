@@ -301,6 +301,58 @@ describe("RewriteGarageAutoQuoteForm", () => {
     await flushPromises();
     expect(wrapper.text()).toContain("Garage Commercial · 15.00%");
   });
+
+  it("navigates to owned-customers tab on Section 5 / OEF 81 validation failure", async () => {
+    wrapper = mount(RewriteGarageAutoQuoteForm, {
+      props: {
+        customerCode: "123456",
+        account,
+        members,
+      },
+      global: {
+        plugins: [PrimeVue],
+        directives: { tooltip: () => {} },
+      },
+    });
+    await flushPromises();
+
+    const saveBtn = wrapper.findAll("button").find((btn) => btn.text().includes("Save as Quote"));
+    expect(saveBtn).toBeDefined();
+    const vm = wrapper.vm as unknown as {
+      activeTab: string;
+      agreementId: number | null;
+      form: {
+        contract: {
+          section_5_owned_automobiles: { rating_basis: string; rating_basis_other: string | null };
+          endorsements: {
+            oef_81_included: boolean;
+            oef_81_same_as_section_1: boolean;
+            oef_81_limit: number | null;
+          };
+        };
+      };
+    };
+    vm.agreementId = 55;
+    await flushPromises();
+
+    vm.activeTab = "policy-information";
+    vm.form.contract.section_5_owned_automobiles.rating_basis = "other";
+    vm.form.contract.section_5_owned_automobiles.rating_basis_other = "";
+    await saveBtn!.trigger("click");
+    await flushPromises();
+    expect(vm.activeTab).toBe("owned-customers");
+    expect(wrapper.text()).toContain("Section 5 rating basis");
+
+    vm.activeTab = "policy-information";
+    vm.form.contract.section_5_owned_automobiles.rating_basis = "monthly_average";
+    vm.form.contract.endorsements.oef_81_included = true;
+    vm.form.contract.endorsements.oef_81_same_as_section_1 = false;
+    vm.form.contract.endorsements.oef_81_limit = null;
+    await saveBtn!.trigger("click");
+    await flushPromises();
+    expect(vm.activeTab).toBe("owned-customers");
+    expect(wrapper.text()).toContain("OEF 81 limit");
+  });
 });
 
 describe("RewriteGarageAutoContractSnapshot", () => {

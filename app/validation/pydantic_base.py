@@ -43,7 +43,10 @@ def _coerce_finite_decimal(value: Any) -> Decimal:
 
 
 def _quantize_money(value: Decimal) -> Decimal:
-    return value.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
+    try:
+        return value.quantize(_TWO_PLACES, rounding=ROUND_HALF_UP)
+    except InvalidOperation as exc:
+        raise ValueError("Must be a valid monetary amount.") from exc
 
 
 PositiveStrictInt = Annotated[int, Field(strict=True, ge=1)]

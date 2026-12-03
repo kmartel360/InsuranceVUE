@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { getActivePinia } from "pinia";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import type { Account } from "@/services/accountsApi";
 import RewriteIssueDialog from "@/modules/policy-rewrite/components/RewriteIssueDialog.vue";
+import { useAuthStore } from "@/stores/auth";
 import { useTabStore } from "@/stores/tabs";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 import { policyRewriteApi, type PolicyRewriteLineQuote } from "@/services/policyRewriteApi";
@@ -22,6 +24,13 @@ const emit = defineEmits<{ reload: [switchTo?: string] }>();
 const toast = useToast();
 const router = useRouter();
 const tabStore = useTabStore();
+const authStore = getActivePinia() ? useAuthStore() : null;
+function canStrict(permission: string): boolean {
+  if (!authStore) return true;
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission(permission)
+    : true;
+}
 const withdrawingRewriteQuote = ref<PolicyRewriteLineQuote | null>(null);
 const withdrawRewriteLoading = ref(false);
 const withdrawRewriteError = ref("");
@@ -89,7 +98,7 @@ function openEditRewriteQuote(quote: PolicyRewriteLineQuote) {
 }
 
 function openRewriteDetail(quote: PolicyRewriteLineQuote) {
-  if (quote.status === "quote") return openEditRewriteQuote(quote);
+  if (quote.status === "quote" && canStrict("policies.write")) return openEditRewriteQuote(quote);
   tabStore.pendingNewTab = true;
   return router.push({
     name: rewritePolicyRoute(quote, "detail"),
@@ -168,7 +177,10 @@ function reloadRewriteIssue() {
 
 <template>
   <div>
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+    <div
+      v-if="canStrict('policies.write')"
+      class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3"
+    >
       <p class="text-sm text-surface-500 m-0">Choose a quote type to start a new policy.</p>
       <div class="flex flex-wrap items-center gap-2">
         <Button
@@ -340,6 +352,7 @@ function reloadRewriteIssue() {
                 @click="openRewriteDetail(quote)"
               />
               <RewriteDocumentActions
+                v-if="canStrict('documents.generate')"
                 :customer-code="customerCode"
                 :quote-id="quote.id"
                 :context="documentContextForQuote(quote)"
@@ -349,6 +362,7 @@ function reloadRewriteIssue() {
               />
               <template v-if="quote.status === 'quote'">
                 <Button
+                  v-if="canStrict('policies.write')"
                   icon="pi pi-pencil"
                   aria-label="Edit quote"
                   v-tooltip.top="'Edit quote'"
@@ -359,6 +373,7 @@ function reloadRewriteIssue() {
                   @click="openEditRewriteQuote(quote)"
                 />
                 <Button
+                  v-if="canStrict('policies.issue')"
                   icon="pi pi-check-circle"
                   aria-label="Issue quote"
                   v-tooltip.top="'Issue policy'"
@@ -369,6 +384,7 @@ function reloadRewriteIssue() {
                   @click="issueRewriteQuote(quote)"
                 />
                 <Button
+                  v-if="canStrict('policies.write')"
                   icon="pi pi-times-circle"
                   aria-label="Withdraw quote"
                   v-tooltip.top="'Withdraw draft'"
@@ -390,7 +406,6 @@ function reloadRewriteIssue() {
       v-model="showRewriteIssueDialog"
       :quote="issuingRewriteQuote"
       :customer-code="customerCode"
-      :account-owner-id="client?.writing_user_id ?? null"
       @issued="onRewriteIssued"
       @reload="reloadRewriteIssue"
     />

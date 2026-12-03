@@ -1,6 +1,7 @@
 mod commands;
 #[cfg(desktop)]
 mod desktop;
+mod outlook_drop;
 mod updater;
 
 use tauri::{AppHandle, WebviewUrl};
@@ -28,8 +29,12 @@ fn resolve_server_url(app: &AppHandle) -> String {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
+        .manage(outlook_drop::StagedDropStore::new())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_opener::init());
+
+    #[cfg(target_os = "windows")]
+    let builder = builder.manage(outlook_drop::HookedHwndRegistry::new());
 
     #[cfg(desktop)]
     let builder = builder
@@ -80,6 +85,7 @@ pub fn run() {
             commands::open_email_compose,
             commands::open_file,
             commands::download_file,
+            outlook_drop::take_dropped_file,
             updater::check_for_app_update,
             updater::install_app_update,
         ])

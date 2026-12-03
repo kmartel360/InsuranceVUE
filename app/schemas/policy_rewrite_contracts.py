@@ -111,9 +111,14 @@ def _check_finite_float(value: Any) -> Any:
     return num
 
 
+_MAX_CONTRACT_MONEY = Decimal("9999999999.99")
+
+
 def _validate_non_negative_decimal(value: Decimal) -> Decimal:
     if value < 0:
         raise ValueError("Must be greater than or equal to 0.")
+    if value > _MAX_CONTRACT_MONEY:
+        raise ValueError("Must be at most 9999999999.99.")
     return value
 
 
@@ -981,24 +986,24 @@ class RewriteHomePropertyInputModel(StrictModel):
     construction_type: StrictStr | None = Field(default=None, max_length=100)
     roof_type: StrictStr | None = Field(default=None, max_length=100)
     roof_year: NonBoolInt | None = Field(default=None, ge=1600, le=2100)
-    square_footage: NonBoolInt | None = Field(default=None, ge=0)
-    num_stories: NonBoolInt | None = Field(default=None, ge=0)
-    num_full_baths: NonBoolInt | None = Field(default=None, ge=0)
-    num_half_baths: NonBoolInt | None = Field(default=None, ge=0)
+    square_footage: NonBoolInt | None = Field(default=None, ge=0, le=1_000_000)
+    num_stories: NonBoolInt | None = Field(default=None, ge=0, le=100)
+    num_full_baths: NonBoolInt | None = Field(default=None, ge=0, le=100)
+    num_half_baths: NonBoolInt | None = Field(default=None, ge=0, le=100)
     occupancy_type: Literal["owner_occupied", "tenant_occupied", "seasonal"] | None = None
     structure_type: StrictStr | None = Field(default=None, max_length=100)
     dwelling_occupied_since: StrictIsoDate | None = None
-    mortgage_count: NonBoolInt | None = Field(default=None, ge=0)
-    family_count: NonBoolInt | None = Field(default=None, ge=0)
-    number_of_units: NonBoolInt | None = Field(default=None, ge=0)
+    mortgage_count: NonBoolInt | None = Field(default=None, ge=0, le=20)
+    family_count: NonBoolInt | None = Field(default=None, ge=0, le=50)
+    number_of_units: NonBoolInt | None = Field(default=None, ge=0, le=500)
     in_law_suite: bool | None = None
     basement_present: bool | None = None
     garage_type: StrictStr | None = Field(default=None, max_length=100)
-    garage_spaces: NonBoolInt | None = Field(default=None, ge=0)
-    basement_area_sqft: NonBoolInt | None = Field(default=None, ge=0)
+    garage_spaces: NonBoolInt | None = Field(default=None, ge=0, le=50)
+    basement_area_sqft: NonBoolInt | None = Field(default=None, ge=0, le=1_000_000)
     finished_basement_percent: NonBoolInt | None = Field(default=None, ge=0, le=100)
-    metres_to_hydrant: FiniteFloat | None = Field(default=None, ge=0)
-    kilometres_to_firehall: FiniteFloat | None = Field(default=None, ge=0)
+    metres_to_hydrant: FiniteFloat | None = Field(default=None, ge=0, le=100_000)
+    kilometres_to_firehall: FiniteFloat | None = Field(default=None, ge=0, le=10_000)
     coverage_type: StrictStr | None = Field(default=None, max_length=100)
     single_limit: bool | None = None
     replacement_cost_guaranteed: bool | None = None
@@ -1015,6 +1020,14 @@ class RewriteHomePropertyInputModel(StrictModel):
     water_damage_deductible: NonNegativeMoney | None = None
     all_risk_contents: bool | None = None
     all_peril_deductible: NonNegativeMoney | None = None
+
+    @field_validator("risk_province")
+    @classmethod
+    def _normalize_risk_province(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().upper()
+        return cleaned or None
 
 
 class RewriteHomeCoverageInputModel(StrictModel):
@@ -1106,14 +1119,14 @@ def _normalize_and_validate_home_location(location: dict[str, Any]) -> None:
     location["coverages"] = rows
 
     aliases: dict[str, str] = {
-        item["key"]: item.get("source_code", item["key"])
+        item["key"].lower(): item.get("source_code", item["key"])
         for item in COVERAGES
         if item.get("source_code")
     }
     for item in ENDORSEMENTS:
         aliases[item["code"].lower()] = item.get("source_code", item["code"].lower())
     for row in rows:
-        row["code"] = aliases.get(row["code"], row["code"])
+        row["code"] = aliases.get(row["code"].lower(), row["code"])
 
     codes = [row["code"] for row in rows]
     if len(codes) != len(set(codes)):
@@ -1159,40 +1172,53 @@ def _normalize_and_validate_home_location(location: dict[str, Any]) -> None:
 
     property_data = location["property"]
     rows_by_code = {row["code"]: row for row in rows}
+    provided_codes = set(rows_by_code.keys())
     for item in COVERAGES:
-        if not item.get("required") or policy_type not in item["applies_to"]:
-            continue
         code = item.get("source_code", item["key"])
-        row = rows_by_code.get(code)
-        if row is None:
-            row = {
-                "code": code,
-                "label": item["label"],
-                "status": "included",
-                "limit_amount": None,
-                "deductible": None,
-                "premium": None,
-                "source_pages": [],
-                "notes": None,
-            }
-            rows.append(row)
-            rows_by_code[code] = row
-        else:
-            row["status"] = "included"
         property_key = _HOME_PROPERTY_KEYS.get(code)
-        if property_key:
-            if row["limit_amount"] is None:
-                row["limit_amount"] = property_data.get(property_key)
-            if property_data.get(property_key) is None:
+        if policy_type not in item["applies_to"]:
+            if property_key:
+                property_data[property_key] = None
+            elif code == "unit_owners_protection":
+                property_data["unit_owners_protection"] = None
+            continue
+        row = rows_by_code.get(code)
+        if item.get("required"):
+            if row is None:
+                row = {
+                    "code": code,
+                    "label": item["label"],
+                    "status": "included",
+                    "limit_amount": property_data.get(property_key) if property_key else None,
+                    "deductible": None,
+                    "premium": None,
+                    "source_pages": [],
+                    "notes": None,
+                }
+                rows.append(row)
+                rows_by_code[code] = row
+            else:
+                row["status"] = "included"
+        if row is not None and property_key:
+            if code in provided_codes:
+                property_data[property_key] = (
+                    row["limit_amount"] if row["status"] == "included" else None
+                )
+            elif property_data.get(property_key) is None:
                 property_data[property_key] = row["limit_amount"]
     if policy_type == "condo":
-        property_data["unit_owners_protection"] = True
+        uop_row = rows_by_code.get("unit_owners_protection")
+        if uop_row is not None:
+            if uop_row["status"] == "included":
+                property_data["unit_owners_protection"] = True
+            elif uop_row["status"] == "unavailable":
+                property_data["unit_owners_protection"] = False
 
 
 class PolicyRewriteHomeAssetCorrectionContractInputModel(PolicyRewriteHomeContractInputModel):
     """Lenient Home contract schema for admin asset corrections (0 locations allowed)."""
 
-    locations: list[RewriteHomeLocationInputModel] = Field(default_factory=list)
+    locations: list[RewriteHomeLocationInputModel] = Field(default_factory=list, max_length=50)
 
 
 def validate_home_contract_input(payload: Any) -> dict[str, Any]:

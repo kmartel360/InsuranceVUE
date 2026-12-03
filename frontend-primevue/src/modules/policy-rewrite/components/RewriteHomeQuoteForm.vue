@@ -286,6 +286,8 @@ const importPolicyTypeLabel = computed(() => {
 const pdfInput = ref<HTMLInputElement | null>(null);
 let catalogueRequest = 0;
 let optionsRequest = 0;
+let mortgageSearchSeq = 0;
+let suppressCatalogueWatch = false;
 
 const selectedAgreement = computed(
   () => agreements.value.find((agreement) => agreement.id === agreementId.value) ?? null,
@@ -484,6 +486,28 @@ async function loadCatalogue(policyType: RewriteHomePolicyType | null) {
 
 async function loadOptions() {
   const currentRequest = ++optionsRequest;
+  if (props.quote?.renewal_of_id) {
+    const saved = props.quote;
+    const rawRate = Number(saved.commission_basis?.company?.rate);
+    agreements.value = [
+      {
+        id: saved.commission_agreement_id,
+        insurance_company_id: saved.insurance_company_id,
+        insurance_company_name: saved.insurance_company_name,
+        line_of_business_id: saved.line_of_business_id,
+        line_of_business_name: saved.line_of_business_name,
+        label: saved.commission_basis?.company?.label ?? "Renewal Agreement",
+        commission_rate: Number.isFinite(rawRate) ? rawRate : 0,
+        eligible: true,
+        eligibility_error: null,
+      },
+    ];
+    agreementId.value = saved.commission_agreement_id;
+    companyId.value = saved.insurance_company_id;
+    optionError.value = "";
+    loadingOptions.value = false;
+    return;
+  }
   const startDate = dateToIso(form.startDate);
   if (!startDate) {
     agreements.value = [];
@@ -496,6 +520,12 @@ async function loadOptions() {
     const result = await policyRewriteApi.quoteOptions(props.customerCode, startDate, "home");
     if (optionsRequest !== currentRequest) return;
     agreements.value = result.agreements;
+    if (
+      agreementId.value != null &&
+      !result.agreements.some((agreement) => agreement.id === agreementId.value)
+    ) {
+      agreementId.value = null;
+    }
     if (!agreementId.value && eligibleAgreements.value.length === 1) {
       agreementId.value = eligibleAgreements.value[0]?.id ?? null;
     }
@@ -512,7 +542,10 @@ async function loadOptions() {
 
 watch(
   () => [form.activeLocationId, activeLocation.value.policy_type] as const,
-  ([, value]) => void loadCatalogue(value),
+  ([, value]) => {
+    if (suppressCatalogueWatch) return;
+    void loadCatalogue(value);
+  },
 );
 watch(
   () => dateToIso(form.startDate),
@@ -539,6 +572,10 @@ function numberFieldValue(key: string) {
 }
 
 function setFieldValue(key: string, value: string | number | boolean | null) {
+  if (key === "dwelling_occupied_since" && typeof value === "string" && !value.trim()) {
+    activeLocation.value.property[key] = null;
+    return;
+  }
   activeLocation.value.property[key] = value;
 }
 
@@ -585,10 +622,13 @@ function removeMortgage(index: number) {
 }
 
 async function searchMortgageCompanies(event: { query: string }) {
+  const seq = ++mortgageSearchSeq;
   try {
     const result = await additionalInterestsApi.list({ search: event.query, per_page: 20 });
+    if (seq !== mortgageSearchSeq) return;
     mortgageSuggestions.value = result.data;
   } catch (error: unknown) {
+    if (seq !== mortgageSearchSeq) return;
     mortgageSuggestions.value = [];
     const response = error as { response?: { data?: { message?: string } } };
     toast.add({
@@ -603,7 +643,14 @@ async function searchMortgageCompanies(event: { query: string }) {
 
 function updateMortgageName(index: number, value: unknown) {
   if (typeof value === "string") {
-    activeLocation.value.mortgages[index]!.name = value;
+    const current = activeLocation.value.mortgages[index]!;
+    if (current.name !== value) {
+      current.name = value;
+      current.address = null;
+      current.city = null;
+      current.province = null;
+      current.postal_code = null;
+    }
   }
 }
 
@@ -650,8 +697,9 @@ function updateCoverageValue(
 ) {
   const row = activeLocation.value.coverages.find((coverage) => coverage.code === code);
   if (row) row[key] = value;
-  if (code === "liability" && key === "limit_amount") {
-    activeLocation.value.property.liability_limit = value;
+  const propertyKey = propertyLimitByCoverage[code];
+  if (propertyKey && key === "limit_amount") {
+    activeLocation.value.property[propertyKey] = value;
   }
 }
 
@@ -818,13 +866,20 @@ async function applyImport() {
   const isNewLocation = !form.locations.includes(targetLocation);
   const firstLocationImport = form.locations.length === 1 && !isNewLocation;
   if (isNewLocation) form.locations.push(targetLocation);
-  form.activeLocationId = targetLocation.location_id;
   const policyType = preview.policy_type ?? targetLocation.policy_type;
-  targetLocation.policy_type = policyType;
-  const importCatalogue =
-    catalogue.value?.selected_policy_type === policyType
-      ? catalogue.value
-      : await loadCatalogue(policyType);
+  suppressCatalogueWatch = true;
+  let importCatalogue: Awaited<ReturnType<typeof homeReferenceApi.getCoverageCatalogue>> | null =
+    null;
+  try {
+    form.activeLocationId = targetLocation.location_id;
+    targetLocation.policy_type = policyType;
+    importCatalogue =
+      catalogue.value?.selected_policy_type === policyType
+        ? catalogue.value
+        : await loadCatalogue(policyType);
+  } finally {
+    suppressCatalogueWatch = false;
+  }
   if (!importCatalogue) {
     formError.value = "Load the Home coverage definitions before applying this import.";
     return;
@@ -902,33 +957,61 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
     named_insured_ids: [...form.namedInsuredIds],
     contract_data: {
       schema_version: 2,
-      locations: form.locations.map((location) => ({
-        location_id: location.location_id,
-        policy_type: location.policy_type!,
-        property: {
-          ...location.property,
-          liability_limit:
-            location.coverages.find((coverage) => coverage.code === "liability")?.limit_amount ??
-            null,
-          contents_deductible: null,
-          all_peril_deductible: null,
-          all_risk_contents: null,
-        },
-        mortgages: mortgagePayload(location),
-        coverages: location.coverages
-          .filter(
-            (coverage) =>
-              !location.allowedCoverageCodes ||
-              location.allowedCoverageCodes.includes(coverage.code) ||
-              coverage.code.startsWith("other:"),
-          )
-          .map((coverage) => ({
-            ...coverage,
-            limit_amount: coverage.status === "unavailable" ? null : coverage.limit_amount,
-            deductible: coverage.status === "unavailable" ? null : coverage.deductible,
-            source_pages: [...coverage.source_pages],
-          })),
-      })),
+      locations: form.locations.map((location) => {
+        const covByCode = new Map(location.coverages.map((coverage) => [coverage.code, coverage]));
+        const syncedLimit = (code: string) => {
+          const row = covByCode.get(code);
+          return row && row.status === "included" ? row.limit_amount : null;
+        };
+        const uopRow = covByCode.get("unit_owners_protection");
+        const isHomeowner = location.policy_type === "homeowner";
+        const isCondo = location.policy_type === "condo";
+        const occupiedSince =
+          typeof location.property.dwelling_occupied_since === "string" &&
+          !location.property.dwelling_occupied_since.trim()
+            ? null
+            : location.property.dwelling_occupied_since;
+        return {
+          location_id: location.location_id,
+          policy_type: location.policy_type!,
+          property: {
+            ...location.property,
+            dwelling_occupied_since: occupiedSince,
+            dwelling_limit: isHomeowner ? syncedLimit("dwelling") : null,
+            detached_structures: isHomeowner ? syncedLimit("detached_structures") : null,
+            contents_limit: syncedLimit("contents"),
+            additional_living: syncedLimit("additional_living"),
+            liability_limit: syncedLimit("liability"),
+            improvements_limit: isCondo ? syncedLimit("improvements") : null,
+            loss_assessment: isCondo ? syncedLimit("loss_assessment") : null,
+            unit_owners_protection: isCondo
+              ? uopRow?.status === "included"
+                ? true
+                : uopRow?.status === "unavailable"
+                  ? false
+                  : (location.property.unit_owners_protection ?? null)
+              : null,
+            contents_deductible: null,
+            all_peril_deductible: null,
+            all_risk_contents: null,
+          },
+          mortgages: mortgagePayload(location),
+          coverages: location.coverages
+            .filter(
+              (coverage) =>
+                !location.allowedCoverageCodes ||
+                location.allowedCoverageCodes.includes(coverage.code) ||
+                coverage.code.startsWith("other:"),
+            )
+            .map((coverage) => ({
+              ...coverage,
+              limit_amount: coverage.status === "unavailable" ? null : coverage.limit_amount,
+              deductible: coverage.status === "unavailable" ? null : coverage.deductible,
+              premium: coverage.status === "unavailable" ? null : coverage.premium,
+              source_pages: [...coverage.source_pages],
+            })),
+        };
+      }),
     },
     // Home risk location lives on the Property tab, not in policy information.
     policy_information: {

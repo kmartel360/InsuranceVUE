@@ -73,8 +73,8 @@ COVERAGES = (
     {"key": "liability_limit", "source_code": "liability", "label": "Personal Liability", "kind": "limit", "applies_to": list(_ALL_TYPES), "required": True, "limit_presets": list(_LIABILITY_LIMIT_VALUES)},
     {"key": "improvements_limit", "source_code": "improvements", "label": "Improvements & Betterments", "kind": "limit", "applies_to": ["condo"], "required": True},
     {"key": "loss_assessment", "source_code": "loss_assessment", "label": "Loss Assessment", "kind": "limit", "applies_to": ["condo"], "required": True},
-    {"key": "contingent_liability", "source_code": "contingent_liability", "label": "Contingent Liability", "kind": "limit", "applies_to": ["condo"], "required": True},
-    {"key": "unit_owners_protection", "source_code": "unit_owners_protection", "label": "Unit Owner's Protection", "kind": "boolean", "applies_to": ["condo"], "required": True},
+    {"key": "contingent_liability", "source_code": "contingent_liability", "label": "Contingent Liability", "kind": "limit", "applies_to": ["condo"], "required": False},
+    {"key": "unit_owners_protection", "source_code": "unit_owners_protection", "label": "Unit Owner's Protection", "kind": "boolean", "applies_to": ["condo"], "required": False},
 )
 
 ENDORSEMENTS = (

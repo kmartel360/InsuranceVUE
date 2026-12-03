@@ -623,3 +623,97 @@ def test_retired_policy_rewrite_rollout_endpoint_and_column_removed(
         headers=admin_headers,
     )
     assert resp.status_code in (404, 405)
+
+
+def test_final_pass_money_overflow_whitespace_issue_assets_and_driver_exclusions(
+    compat_asgi_client, db, make_user, admin_headers, auth_headers
+):
+    from app.services.policy.rewrite_auto.driver_contract import derive_driver_exclusions
+
+    account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
+
+    # 1. Out-of-precision MoneyDecimal ("1e30") returns 422 instead of HTTP 500
+    bad_money = _quote_payload(member, company, lob, agreement)
+    bad_money["premium"] = "1e30"
+    resp = compat_asgi_client.post(base, json=bad_money, headers=admin_headers)
+    assert resp.status_code == 422
+
+    # 2. Untrimmed policy_number on reviewed quote issues cleanly without autoflush version deadlock
+    payload = _quote_payload(member, company, lob, agreement, policy_number="TRIM-100")
+    created = compat_asgi_client.post(base, json=payload, headers=admin_headers)
+    assert created.status_code == 201, created.json
+    quote_data = created.json["data"]
+    quote_row = db.session.get(models.PolicyRewriteQuote, quote_data["id"])
+    quote_row.policy_number = "  TRIM-100  "
+    db.session.commit()
+    reviewed = compat_asgi_client.post(
+        f"{base}/{quote_row.id}/review",
+        json={"version": quote_row.version},
+        headers=admin_headers,
+    )
+    assert reviewed.status_code == 200, reviewed.json
+    issued = compat_asgi_client.post(
+        f"{base}/{quote_row.id}/issue",
+        json={"version": quote_row.version, "financials": None},
+        headers=admin_headers,
+    )
+    assert issued.status_code == 200, issued.json
+    assert issued.json["data"]["policy_number"] == "TRIM-100"
+
+    # 3. Non-admin hits 403 on /assets even for a non-existent account (no 404/403 oracle)
+    oracle = compat_asgi_client.put(
+        "/api/accounts/NO-SUCH-ACCT/policy-rewrite/quotes/1/assets",
+        json={"version": 1, "contract_data": {}},
+        headers=auth_headers,
+    )
+    assert oracle.status_code == 403
+
+    # 4. No-op /assets correction short-circuits without breaking version or raising 409 on repeat
+    clean_contract = {
+        **issued.json["data"]["contract_data"],
+        "drivers": [
+            {k: v for k, v in d.items() if k != "member_snapshot"}
+            for d in issued.json["data"]["contract_data"]["drivers"]
+        ],
+    }
+    noop1 = compat_asgi_client.put(
+        f"{base}/{quote_row.id}/assets",
+        json={"version": issued.json["data"]["version"], "contract_data": clean_contract},
+        headers=admin_headers,
+    )
+    assert noop1.status_code == 200, noop1.json
+    assert noop1.json["data"]["revision_type"] is None
+    noop2 = compat_asgi_client.put(
+        f"{base}/{quote_row.id}/assets",
+        json={"version": noop1.json["data"]["quote"]["version"], "contract_data": clean_contract},
+        headers=admin_headers,
+    )
+    assert noop2.status_code == 200, noop2.json
+
+    # 5. Legacy driver role change from excluded -> principal clears opcf_28a
+    vehicles = [{"vehicle_key": "v1", "coverages": [{"coverage_code": "opcf_28a", "state": "included"}]}]
+    drivers = [{"principal_vehicle_key": "v1", "role": "principal"}]
+    derive_driver_exclusions(vehicles, drivers)
+    assert vehicles[0]["coverages"][0]["state"] == "excluded"
+
+    # 6. Garage Auto O.E.F. 81 comparison handles inclusive_limit = 0 without falsy fallback
+    garage_adapter = rewrite_lines.adapter_for(
+        SimpleNamespace(coverage_type="garage_auto", business_segment="commercial", is_active=True)
+    )
+    zero_sec1_warnings = garage_adapter.contract_warnings(
+        {
+            "schema_version": 1,
+            "section_1_liability": {
+                "included": True,
+                "inclusive_limit": 0,
+                "bodily_injury_limit": 5_000_000,
+            },
+            "endorsements": {
+                "oef_81_included": True,
+                "oef_81_same_as_section_1": False,
+                "oef_81_limit": 1_000_000,
+            },
+        }
+    )
+    assert any("exceeds the Section 1 Liability limit" in w for w in zero_sec1_warnings)

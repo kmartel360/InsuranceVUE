@@ -39,6 +39,10 @@ const textValue = computed(() =>
 );
 
 function update(value: unknown) {
+  if (props.field.kind === "date" && typeof value === "string" && !value.trim()) {
+    emit("update:modelValue", null);
+    return;
+  }
   if (
     value === null ||
     typeof value === "string" ||
@@ -48,6 +52,19 @@ function update(value: unknown) {
     emit("update:modelValue", value);
   }
 }
+
+const maxLength = computed(() => {
+  if (props.field.key === "risk_province") return 2;
+  if (props.field.key === "risk_postal_code") return 10;
+  if (props.field.key === "risk_address") return 256;
+  return 100;
+});
+
+const maxNumber = computed(() => {
+  if (props.field.kind === "year") return 2100;
+  if (props.field.key === "finished_basement_percent") return 100;
+  return undefined;
+});
 </script>
 
 <template>
@@ -67,6 +84,7 @@ function update(value: unknown) {
         option-value="value"
         :input-id="inputId"
         placeholder="Select an option"
+        show-clear
         fluid
         @update:model-value="update"
       />
@@ -86,7 +104,7 @@ function update(value: unknown) {
         :input-id="inputId"
         :use-grouping="false"
         :min="field.kind === 'year' ? 1600 : 0"
-        :max="field.kind === 'year' ? 2100 : undefined"
+        :max="maxNumber"
         :max-fraction-digits="field.kind === 'decimal' ? 2 : 0"
         fluid
         @update:model-value="update"
@@ -95,6 +113,7 @@ function update(value: unknown) {
         v-else
         :model-value="textValue"
         :type="field.kind === 'date' ? 'date' : 'text'"
+        :maxlength="field.kind === 'date' ? undefined : maxLength"
         :id="inputId"
         fluid
         @update:model-value="update"

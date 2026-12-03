@@ -1047,6 +1047,7 @@ it("loads saved Home contract values and updates the same quote with its version
               ...quote.contract_data.locations[0]!.property,
               base_deductible: 1000,
               all_peril_deductible: null,
+              unit_owners_protection: true,
             }),
             coverages: expect.arrayContaining([
               expect.objectContaining({ code: "other:all_risk_contents", status: "unknown" }),

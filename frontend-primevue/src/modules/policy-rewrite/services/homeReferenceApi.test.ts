@@ -84,3 +84,18 @@ it("adds an empty mortgage list to saved multi-location contracts that predate m
     }).locations[0]?.mortgages,
   ).toEqual([]);
 });
+
+it("preserves mortgages when normalizing a v1 Home contract to v2", () => {
+  const normalized = normalizeRewriteHomeContract({
+    schema_version: 1,
+    policy_type: "homeowner",
+    property: { risk_address: "10 Main Street" },
+    coverages: [],
+    mortgages: [
+      { name: "RBC", address: "1 Bay St", city: "Toronto", province: "ON", postal_code: "M5J 2J5" },
+    ],
+  });
+  expect(normalized.locations[0]?.mortgages).toEqual([
+    { name: "RBC", address: "1 Bay St", city: "Toronto", province: "ON", postal_code: "M5J 2J5" },
+  ]);
+});

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onActivated, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Menu from "primevue/menu";
@@ -65,6 +65,10 @@ async function openPolicyEmail() {
   showPolicyEmailDialog.value = true;
 }
 
+function canStrict(permissionKey: string): boolean {
+  return typeof auth.hasPermission === "function" ? auth.hasPermission(permissionKey) : true;
+}
+
 function canPolicy(permissionKey: string): boolean {
   const ownerId = quote.value?.writing_user_id ?? null;
   if (typeof auth.canManageOwned === "function") {
@@ -115,11 +119,23 @@ const moreMenuItems = computed<MenuItem[]>(() => {
       icon: "pi pi-arrow-right",
       command: () => renewRef.value?.openIssuedRenewal(),
     });
-  } else if (renewRef.value?.canWrite !== false && renewRef.value?.eligible !== false) {
+  } else if (renewRef.value?.canWrite === true && renewRef.value?.eligible === true) {
     lifecycleItems.push({
       label: "Renew Policy",
       icon: "pi pi-refresh",
       command: () => void renewRef.value?.openRenew(),
+    });
+  }
+  if (canStrict("policies.write") || canStrict("policies.cancel")) {
+    lifecycleItems.push({
+      label: "Policy Changes / Lifecycle",
+      icon: "pi pi-history",
+      command: () => {
+        void router.push({
+          name: "policy-rewrite-home-changes",
+          params: { customerCode: props.customerCode, quoteId: props.quoteId },
+        });
+      },
     });
   }
   if (lifecycleItems.length > 0) {
@@ -193,11 +209,16 @@ const statusLabel = computed(() =>
         : "Quote",
 );
 
+let loadSeq = 0;
+
 async function load() {
+  const seq = ++loadSeq;
+  const targetPath = router.currentRoute.value.fullPath;
   loading.value = true;
   error.value = "";
   quote.value = null;
   revisions.value = null;
+  activeTab.value = "policy-information";
   try {
     const id = Number(props.quoteId);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This Home policy link is invalid.");
@@ -205,7 +226,8 @@ async function load() {
       policyRewriteApi.getQuote<RewriteHomeContract>(props.customerCode, id),
       policyRewriteApi.getRevisions<RewriteHomeContract>(props.customerCode, id),
     ]);
-    if (loadedQuote.coverage_type !== "home")
+    if (seq !== loadSeq) return;
+    if (loadedQuote.contract_type !== "home" && loadedQuote.coverage_type !== "home")
       throw new Error("This quote does not use a Home contract.");
     const saved =
       loadedQuote.status === "issued"
@@ -215,24 +237,30 @@ async function load() {
     quote.value = loadedQuote;
     revisions.value = loadedRevisions;
     tabs.setTitle(
-      router.currentRoute.value.fullPath,
+      targetPath,
       `${loadedQuote.policy_number || `Home quote ${id}`} · Contract`,
     );
   } catch (cause: unknown) {
+    if (seq !== loadSeq) return;
     const response = cause as { response?: { data?: { message?: string } } };
     error.value =
       response.response?.data?.message ??
       (cause instanceof Error ? cause.message : "Could not load the saved Home contract.");
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 
 function backToPolicies() {
-  return router.push(`/accounts/${encodeURIComponent(props.customerCode)}?tab=policies`);
+  const tab = quote.value?.status === "issued" ? "policies" : "quotes";
+  return router.push(`/accounts/${encodeURIComponent(props.customerCode)}?tab=${tab}`);
 }
 
 onMounted(() => void load());
+watch(
+  () => [props.customerCode, props.quoteId],
+  () => void load(),
+);
 let firstActivation = true;
 onActivated(() => {
   if (firstActivation) {
@@ -436,10 +464,10 @@ onActivated(() => {
                 :show-missing-address-warning="!isHistoricalStub"
               />
             </TabPanel>
-            <TabPanel v-if="contract" value="property" class="pt-4">
+            <TabPanel v-if="contract && !isHistoricalStub" value="property" class="pt-4">
               <RewriteHomeContractSnapshot :contract="contract" />
             </TabPanel>
-            <TabPanel v-if="quote.status === 'issued'" value="documents" class="pt-4">
+            <TabPanel v-if="quote.status === 'issued' && !isHistoricalStub" value="documents" class="pt-4">
               <RewritePolicyDocumentsPanel
                 v-if="activeTab === 'documents'"
                 :refresh-key="documentsRefresh"

@@ -1397,6 +1397,7 @@ onActivated(() => {
               ><div class="flex items-center justify-end gap-1">
                 <Button
                   v-if="
+                    canStrict('documents.generate') &&
                     data.transaction.transaction_type === 'PCH' &&
                     data.revision?.change_id &&
                     data.revision?.change_status !== 'reversed'

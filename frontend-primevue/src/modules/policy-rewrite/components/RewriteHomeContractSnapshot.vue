@@ -47,8 +47,12 @@ function fieldLabel(key: string) {
 function propertyValue(key: string, value: string | number | boolean) {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number") {
+    if (key === "year_built" || key === "roof_year") return String(value);
+    if (key === "finished_basement_percent") return `${value}%`;
     return key.endsWith("_limit") ||
       key === "detached_structures" ||
+      key === "additional_living" ||
+      key === "loss_assessment" ||
       key === "base_deductible" ||
       key === "water_damage_deductible" ||
       key === "all_peril_deductible" ||
@@ -57,6 +61,7 @@ function propertyValue(key: string, value: string | number | boolean) {
       : value.toLocaleString("en-CA");
   }
   if (key === "dwelling_occupied_since") return formatDate(value);
+  if (key === "occupancy_type") return fieldLabel(value);
   return value;
 }
 

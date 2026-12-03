@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   canOpenOutlookClassic,
   checkForAppUpdate,
+  claimNativeDroppedFile,
   downloadNativeFile,
   getPlatformInfo,
   installAppUpdate,
   isAndroidShell,
   isDesktopShell,
   isTauri,
+  listenNativeFileDrag,
   openExternalUrl,
   openNativeFile,
   openOutlookCompose,
@@ -23,12 +25,18 @@ function setUserAgent(ua: string) {
   });
 }
 
-function setTauriBridge(invoke?: ReturnType<typeof vi.fn>) {
+function setTauriBridge(
+  invoke?: ReturnType<typeof vi.fn>,
+  listen?: ReturnType<typeof vi.fn>,
+) {
   if (invoke) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).__TAURI_INTERNALS__ = {};
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__TAURI__ = { core: { invoke } };
+    (window as any).__TAURI__ = {
+      core: { invoke },
+      ...(listen ? { event: { listen } } : {}),
+    };
   } else {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     delete (window as any).__TAURI_INTERNALS__;
@@ -157,5 +165,53 @@ describe("platform adapter", () => {
     const installMsg = await installAppUpdate();
     expect(installMsg).toContain("v2.1.0");
     expect(invoke).toHaveBeenCalledWith("install_app_update");
+  });
+
+  it("claims staged native dropped files and wires native drag listeners", async () => {
+    const rawBytes = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer;
+    const invoke = vi.fn().mockResolvedValue(rawBytes);
+    const registered: Record<string, (ev: { payload: unknown }) => void> = {};
+    const unlistenFns: Array<ReturnType<typeof vi.fn>> = [];
+    const listen = vi.fn(async (eventName: string, cb: (ev: { payload: unknown }) => void) => {
+      registered[eventName] = cb;
+      const fn = vi.fn();
+      unlistenFns.push(fn);
+      return fn;
+    });
+    setTauriBridge(invoke, listen);
+
+    const file = await claimNativeDroppedFile("drop-1", "RE_ Renewal.msg");
+    expect(invoke).toHaveBeenCalledWith("take_dropped_file", { id: "drop-1" });
+    expect(file.name).toBe("RE_ Renewal.msg");
+    expect(file.type).toBe("application/vnd.ms-outlook");
+    expect(file.size).toBe(4);
+
+    const onDragEnter = vi.fn();
+    const onDragLeave = vi.fn();
+    const onFileDrop = vi.fn();
+    const cleanup = await listenNativeFileDrag({ onDragEnter, onDragLeave, onFileDrop });
+
+    registered["insure://native-drag-enter"]?.({
+      payload: { filenames: ["RE_ Renewal.msg"], x: 120, y: 80 },
+    });
+    expect(onDragEnter).toHaveBeenCalledWith({ filenames: ["RE_ Renewal.msg"], x: 120, y: 80 });
+
+    registered["insure://native-drag-leave"]?.({ payload: undefined });
+    expect(onDragLeave).toHaveBeenCalledOnce();
+
+    registered["insure://native-file-drop"]?.({
+      payload: {
+        files: [{ id: "drop-1", fileName: "RE_ Renewal.msg", size: 4 }],
+        x: 120,
+        y: 80,
+      },
+    });
+    expect(onFileDrop).toHaveBeenCalledOnce();
+
+    cleanup();
+    expect(unlistenFns).toHaveLength(3);
+    for (const fn of unlistenFns) {
+      expect(fn).toHaveBeenCalledOnce();
+    }
   });
 });

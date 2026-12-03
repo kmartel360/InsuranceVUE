@@ -56,6 +56,8 @@ async function currentQuote<TContract>(id: number) {
   ]);
   if (quote.status !== "issued" || quote.contract_type !== props.coverageType)
     throw new Error("This policy is not supported by this asset editor.");
+  if (quote.is_historical_stub)
+    throw new Error("Historical stub terms are read-only and cannot have assets edited.");
   if (quote.version !== changes.version)
     throw new Error("The policy changed while loading. Reload before correcting assets.");
   return {

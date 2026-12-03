@@ -33,9 +33,39 @@ export interface OutlookComposeOptions {
   fileData: string;
 }
 
+export interface NativeDragEnterPayload {
+  filenames: string[];
+  x: number;
+  y: number;
+}
+
+export interface NativeDroppedFileMeta {
+  id: string;
+  fileName: string;
+  size: number;
+}
+
+export interface NativeFileDropPayload {
+  files: NativeDroppedFileMeta[];
+  x: number;
+  y: number;
+}
+
+export interface NativeFileDragHandlers {
+  onDragEnter?: (payload: NativeDragEnterPayload) => void;
+  onDragLeave?: () => void;
+  onFileDrop?: (payload: NativeFileDropPayload) => void;
+}
+
 interface TauriGlobal {
   core: {
     invoke: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+  };
+  event?: {
+    listen: <T = unknown>(
+      event: string,
+      handler: (event: { payload: T }) => void,
+    ) => Promise<() => void>;
   };
 }
 
@@ -191,4 +221,110 @@ export async function installAppUpdate(): Promise<string> {
     throw new Error("Tauri native bridge is not available.");
   }
   return tauri.core.invoke<string>("install_app_update");
+}
+
+function guessMimeTypeFromFilename(fileName: string): string {
+  const ext = fileName.trim().toLowerCase().split(".").pop() ?? "";
+  switch (ext) {
+    case "msg":
+      return "application/vnd.ms-outlook";
+    case "eml":
+      return "message/rfc822";
+    case "pdf":
+      return "application/pdf";
+    case "png":
+      return "image/png";
+    case "jpg":
+    case "jpeg":
+      return "image/jpeg";
+    case "webp":
+      return "image/webp";
+    case "docx":
+      return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    case "doc":
+      return "application/msword";
+    case "xlsx":
+      return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    case "csv":
+      return "text/csv";
+    case "txt":
+      return "text/plain";
+    default:
+      return "application/octet-stream";
+  }
+}
+
+/**
+ * Claim the raw bytes of a file staged by the native Windows OLE drop target
+ * (e.g. an email or attachment dragged directly out of Classic Outlook) and
+ * wrap them in a standard browser `File` object.
+ */
+export async function claimNativeDroppedFile(id: string, fileName: string): Promise<File> {
+  const tauri = getTauriGlobal();
+  if (!tauri) {
+    throw new Error("Tauri native bridge is not available.");
+  }
+  const raw = await tauri.core.invoke<ArrayBuffer | Uint8Array | number[]>("take_dropped_file", {
+    id,
+  });
+  const bytes =
+    raw instanceof ArrayBuffer ? new Uint8Array(raw) : new Uint8Array(raw);
+  return new File([bytes], fileName, { type: guessMimeTypeFromFilename(fileName) });
+}
+
+/**
+ * Subscribe to native Windows OLE virtual-file drag-and-drop events emitted
+ * by the Tauri shell (e.g. emails or attachments dragged directly from Classic
+ * Outlook). Returns an async cleanup function; no-ops in standard browsers.
+ */
+export async function listenNativeFileDrag(
+  handlers: NativeFileDragHandlers,
+): Promise<() => void> {
+  const tauri = getTauriGlobal();
+  if (!isTauri() || !tauri?.event?.listen) {
+    return () => {};
+  }
+
+  const unlisteners: Array<() => void> = [];
+  try {
+    if (handlers.onDragEnter) {
+      const cb = handlers.onDragEnter;
+      unlisteners.push(
+        await tauri.event.listen<NativeDragEnterPayload>("insure://native-drag-enter", (ev) => {
+          cb(ev.payload);
+        }),
+      );
+    }
+    if (handlers.onDragLeave) {
+      const cb = handlers.onDragLeave;
+      unlisteners.push(
+        await tauri.event.listen<void>("insure://native-drag-leave", () => {
+          cb();
+        }),
+      );
+    }
+    if (handlers.onFileDrop) {
+      const cb = handlers.onFileDrop;
+      unlisteners.push(
+        await tauri.event.listen<NativeFileDropPayload>("insure://native-file-drop", (ev) => {
+          cb(ev.payload);
+        }),
+      );
+    }
+  } catch {
+    for (const unlisten of unlisteners) {
+      unlisten();
+    }
+    return () => {};
+  }
+
+  return () => {
+    for (const unlisten of unlisteners) {
+      try {
+        unlisten();
+      } catch {
+        // ignore listener teardown errors
+      }
+    }
+  };
 }

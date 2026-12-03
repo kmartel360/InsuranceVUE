@@ -946,7 +946,7 @@ export interface RewriteAutoDriver {
   principal_vehicle_key?: string | null;
   licence_number?: string | null;
   licence_province?: string | null;
-  licence_class?: "G" | "G2" | "G1" | "M1" | "M2" | "M" | null;
+  licence_class?: RewriteLicenceClass | null;
   g1_date?: string | null;
   g2_date?: string | null;
   g_date?: string | null;
@@ -1282,9 +1282,8 @@ export const REWRITE_LICENCE_CLASSES = [
   "E",
   "F",
 ] as const;
-export function isRewriteLicenceClass(
-  value: string,
-): value is NonNullable<RewriteAutoDriver["licence_class"]> {
+export type RewriteLicenceClass = (typeof REWRITE_LICENCE_CLASSES)[number];
+export function isRewriteLicenceClass(value: string): value is RewriteLicenceClass {
   return REWRITE_LICENCE_CLASSES.some((item) => item === value);
 }
 export interface RewritePolicyInformation {

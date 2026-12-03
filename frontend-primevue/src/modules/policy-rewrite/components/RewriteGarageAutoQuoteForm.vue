@@ -694,7 +694,7 @@ async function save(action: "draft" | "issue" = "draft") {
     !cleanText(form.contract.section_5_owned_automobiles.rating_basis_other)
   ) {
     formError.value = "Describe the Section 5 rating basis when 'Other' is selected.";
-    activeTab.value = "owned-autos";
+    activeTab.value = "owned-customers";
     return;
   }
   if (
@@ -703,7 +703,7 @@ async function save(action: "draft" | "issue" = "draft") {
     (form.contract.endorsements.oef_81_limit == null || form.contract.endorsements.oef_81_limit <= 0)
   ) {
     formError.value = "Enter a custom OEF 81 limit or select 'Same as Section 1'.";
-    activeTab.value = "endorsements";
+    activeTab.value = "owned-customers";
     return;
   }
   let quotePayload: PolicyRewriteQuoteInput<RewriteGarageAutoContract>;

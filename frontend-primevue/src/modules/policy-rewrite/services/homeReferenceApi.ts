@@ -91,6 +91,7 @@ export interface RewriteHomeLegacyContract {
   policy_type: RewriteHomePolicyType;
   property: RewriteHomeProperty;
   coverages: RewriteHomeCoverage[];
+  mortgages?: RewriteHomeMortgage[];
 }
 
 export interface RewriteHomeCoverage {
@@ -138,7 +139,6 @@ export interface RewriteHomeCatalogueItem {
   empty_label?: string;
   limit_presets?: number[];
   suggested_limits?: number[];
-  placement_by_type?: Partial<Record<RewriteHomePolicyType, string>>;
   value_fields?: string[];
 }
 
@@ -163,7 +163,9 @@ export function normalizeRewriteHomeContract(value: unknown): RewriteHomeContrac
     isPolicyType(contract.policy_type) &&
     isProperty(contract.property) &&
     Array.isArray(contract.coverages) &&
-    contract.coverages.every(isHomeCoverage)
+    contract.coverages.every(isHomeCoverage) &&
+    (contract.mortgages === undefined ||
+      (Array.isArray(contract.mortgages) && contract.mortgages.every(isHomeMortgage)))
   ) {
     return {
       schema_version: 2,
@@ -173,7 +175,7 @@ export function normalizeRewriteHomeContract(value: unknown): RewriteHomeContrac
           policy_type: contract.policy_type,
           property: contract.property,
           coverages: contract.coverages,
-          mortgages: [],
+          mortgages: Array.isArray(contract.mortgages) ? contract.mortgages : [],
         },
       ],
     };
