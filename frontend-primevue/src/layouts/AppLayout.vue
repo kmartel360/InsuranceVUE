@@ -214,7 +214,7 @@ function onGlobalDragOver(event: DragEvent) {
   globalEmailDragActive.value = true;
 }
 
-function onGlobalDragLeave(event: DragEvent) {
+function onGlobalDragLeave() {
   if (!globalEmailDragActive.value) return;
   globalDragDepth.value = Math.max(0, globalDragDepth.value - 1);
   if (globalDragDepth.value === 0) {
