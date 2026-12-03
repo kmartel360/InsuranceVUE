@@ -210,6 +210,12 @@ class EmailLogItemResponse(LenientModel):
     customer_code: str | None = None
     policy_id: int | None = None
     activity_id: int | None = None
+    direction: str = "outbound"
+    from_email: str | None = None
+    from_name: str | None = None
+    sent_at: str | None = None
+    raw_filename: str | None = None
+    has_raw_file: bool = False
     template_key: str | None = None
     delivery_method: str
     status: str

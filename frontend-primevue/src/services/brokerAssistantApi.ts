@@ -38,6 +38,7 @@ export interface BrokerAssistantChatRequest {
   carriers?: string[];
   line_categories?: string[];
   include_page_context?: boolean;
+  include_correspondence?: boolean;
   page_context?: BrokerAssistantPageContextInput | null;
 }
 
@@ -49,6 +50,16 @@ export interface BrokerAssistantCitation {
   title?: string;
   filename: string;
   page: number;
+  excerpt: string;
+  score: number;
+}
+
+export interface BrokerAssistantCorrespondenceCitation {
+  kind: "inbound_email" | "outbound_email" | "activity";
+  id: number;
+  activity_id?: number | null;
+  date?: string | null;
+  title: string;
   excerpt: string;
   score: number;
 }
@@ -73,6 +84,8 @@ export interface BrokerAssistantChatResponse {
   model: string;
   key_source: "user" | "server" | "none";
   citations: BrokerAssistantCitation[];
+  correspondence_citations?: BrokerAssistantCorrespondenceCitation[];
+  correspondence_searched?: boolean;
   page_context_used?: BrokerAssistantPageContextSummary | null;
   manuals_searched: boolean;
   usage: BrokerAssistantUsage;

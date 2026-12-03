@@ -429,7 +429,7 @@ class EmailTemplate(db.Model):
 
 
 class EmailLog(db.Model):
-    """History of outbound client/prospect emails sent or exported from InsureManager."""
+    """History of outbound and inbound client/prospect emails logged in InsureManager."""
     __tablename__ = "email_logs"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -450,7 +450,22 @@ class EmailLog(db.Model):
         db.Integer,
         db.ForeignKey("client_activities.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
     )
+    direction = db.Column(
+        db.String(16),
+        nullable=False,
+        default="outbound",
+        server_default="outbound",
+        index=True,
+    )
+    from_email = db.Column(db.String(256), nullable=True, index=True)
+    from_name = db.Column(db.String(256), nullable=True)
+    sent_at = db.Column(db.DateTime, nullable=True, index=True)
+    message_id = db.Column(db.String(512), nullable=True, index=True)
+    content_hash = db.Column(db.String(64), nullable=True, index=True)
+    raw_file_path = db.Column(db.Text, nullable=True)
+    raw_filename = db.Column(db.String(255), nullable=True)
     template_key = db.Column(db.String(64), nullable=True)
     delivery_method = db.Column(db.String(32), nullable=False, default="smtp")
     status = db.Column(db.String(24), nullable=False, default="sent")
@@ -472,6 +487,12 @@ class EmailLog(db.Model):
             "customer_code": self.customer_code,
             "policy_id": self.policy_id,
             "activity_id": self.activity_id,
+            "direction": self.direction or "outbound",
+            "from_email": self.from_email,
+            "from_name": self.from_name,
+            "sent_at": self.sent_at.isoformat() if self.sent_at else None,
+            "raw_filename": self.raw_filename,
+            "has_raw_file": bool(self.raw_file_path),
             "template_key": self.template_key,
             "delivery_method": self.delivery_method,
             "status": self.status,

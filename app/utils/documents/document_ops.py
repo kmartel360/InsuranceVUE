@@ -30,6 +30,7 @@ from app.utils.uploads import secure_filename
 logger = logging.getLogger(__name__)
 
 IGNORED_SCAN_FILENAMES: frozenset[str] = frozenset({"thumbs.db", "desktop.ini"})
+IGNORED_SCAN_DIRS: frozenset[str] = frozenset({"_emails"})
 
 IMPORTABLE_EXTENSIONS: frozenset[str] = frozenset(
     {
@@ -108,9 +109,15 @@ def scan_untracked_files(
             root_path = Path(root)
             rel_parts = root_path.relative_to(base_dir).parts
             if not rel_parts:
-                dirs[:] = [d for d in dirs if d not in excluded and not d.startswith(".")]
+                dirs[:] = [
+                    d
+                    for d in dirs
+                    if d not in excluded and d not in IGNORED_SCAN_DIRS and not d.startswith(".")
+                ]
             else:
-                dirs[:] = [d for d in dirs if not d.startswith(".")]
+                dirs[:] = [
+                    d for d in dirs if d not in IGNORED_SCAN_DIRS and not d.startswith(".")
+                ]
 
             for filename in sorted(files):
                 if filename.startswith(".") or filename.lower() in IGNORED_SCAN_FILENAMES:

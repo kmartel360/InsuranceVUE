@@ -629,6 +629,7 @@ class FileStorageService:
 
         active_session = cls._resolve_session(session)
         from models import Document as _Doc
+        from models import EmailLog as _EmailLog
 
         docs = list(
             active_session.execute(
@@ -640,6 +641,29 @@ class FileStorageService:
             .all()
         )
         updated = cls._rewrite_document_paths(docs, old_dir, new_dir, renamed_map=renamed_map)
+
+        email_logs = list(
+            active_session.execute(
+                sa.select(_EmailLog).where(
+                    _EmailLog.customer_code.in_({old_customer_code, new_customer_code}),
+                    _EmailLog.raw_file_path.is_not(None),
+                )
+            )
+            .scalars()
+            .all()
+        )
+        old_resolved = old_dir.resolve()
+        new_resolved = new_dir.resolve()
+        for log in email_logs:
+            raw = log.raw_file_path
+            if not raw:
+                continue
+            resolved = cls.resolve_stored_path(str(raw))
+            if renamed_map and resolved in renamed_map:
+                log.raw_file_path = cls.to_stored_path(renamed_map[resolved])
+            elif resolved.is_relative_to(old_resolved):
+                rel_inside = resolved.relative_to(old_resolved)
+                log.raw_file_path = cls.to_stored_path(new_resolved / rel_inside)
 
         logger.info(
             "rename_client_directory: %s -> %s (%d Document row(s) updated)",

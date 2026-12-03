@@ -18,6 +18,7 @@ import { useAuthStore } from "@/stores/auth";
 import { downloadNative, viewNative } from "@/utils/native";
 import { formatDate } from "@/utils/formatters";
 import { accountsApi } from "@/services/accountsApi";
+import { isEmailFilename } from "@/services/emailIntakeApi";
 import EmailComposerDialog from "@/components/email/EmailComposerDialog.vue";
 import ImportDocumentsDialog from "@/components/documents/ImportDocumentsDialog.vue";
 import MergeDocumentsDialog from "@/components/documents/MergeDocumentsDialog.vue";
@@ -126,7 +127,17 @@ function onDropFiles(event: DragEvent) {
   if (!canUploadDocuments.value) return;
   const files = Array.from(event.dataTransfer?.files ?? []);
   if (files.length === 0) return;
-  droppedFiles.value = files;
+  const emailFile = files.find((f) => isEmailFilename(f.name));
+  if (emailFile && files.length === 1) {
+    window.dispatchEvent(new CustomEvent("insure:open-email-intake", { detail: { file: emailFile } }));
+    return;
+  }
+  const nonEmailFiles = files.filter((f) => !isEmailFilename(f.name));
+  if (emailFile) {
+    window.dispatchEvent(new CustomEvent("insure:open-email-intake", { detail: { file: emailFile } }));
+  }
+  if (nonEmailFiles.length === 0) return;
+  droppedFiles.value = nonEmailFiles;
   showUploadDialog.value = true;
 }
 

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
 import { activitiesApi } from "@/services/activitiesApi";
 import ActivityDialog from "@/components/ActivityDialog.vue";
 import CloseActivityDialog from "@/components/CloseActivityDialog.vue";
+import EmailActivityViewerDialog from "@/components/email/EmailActivityViewerDialog.vue";
 import { formatDate } from "@/utils/formatters";
 
 const props = defineProps<{
@@ -32,6 +33,7 @@ const activityFilter = ref(props.initialFilter ?? "all");
 const activityFilterOptions = [
   { label: "All Activities", value: "all" },
   { label: "Open Only", value: "open" },
+  { label: "Emails", value: "emails" },
   { label: "Policy Changes", value: "policy_change" },
   { label: "Documents", value: "documents" },
   { label: "Manual", value: "manual" },
@@ -41,6 +43,10 @@ const filteredActivities = computed(() => {
   const f = activityFilter.value;
   if (f === "all") return activities.value;
   if (f === "open") return activities.value.filter((a) => a.status === "open");
+  if (f === "emails")
+    return activities.value.filter(
+      (a) => a.activity_type === "email_received" || a.activity_type === "email_sent",
+    );
   if (f === "documents")
     return activities.value.filter(
       (a) => a.activity_type === "document_generated" || a.activity_type === "document_uploaded",
@@ -50,10 +56,33 @@ const filteredActivities = computed(() => {
 
 const showActivityDialog = ref(false);
 const showCloseDialog = ref(false);
+const showEmailViewer = ref(false);
+const viewingEmailActivityId = ref<number | null>(null);
 const activityToClose = ref<{ id: number; title: string; client_name?: string | null } | null>(
   null,
 );
 const closingActivityId = ref<number | null>(null);
+
+function isEmailActivity(a: Activity): boolean {
+  return a.activity_type === "email_received" || a.activity_type === "email_sent";
+}
+
+function openEmailViewer(a: Activity) {
+  viewingEmailActivityId.value = a.id;
+  showEmailViewer.value = true;
+}
+
+function openLogEmail() {
+  window.dispatchEvent(new CustomEvent("insure:open-email-intake", { detail: { file: null } }));
+}
+
+function onEmailIngested(event: Event) {
+  const detail = (event as CustomEvent<{ customerCode?: string }>).detail;
+  if (detail?.customerCode === props.customerCode) {
+    void load();
+    emit("changed");
+  }
+}
 
 async function load() {
   if (!props.customerCode) return;
@@ -136,7 +165,13 @@ function activityPrioritySeverity(p: string): "secondary" | "info" | "warn" | "d
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  void load();
+  window.addEventListener("insure:email-ingested", onEmailIngested);
+});
+onUnmounted(() => {
+  window.removeEventListener("insure:email-ingested", onEmailIngested);
+});
 defineExpose({ load, setFilter, openNewActivity });
 </script>
 
@@ -151,12 +186,22 @@ defineExpose({ load, setFilter, openNewActivity });
         size="small"
         class="w-44"
       />
-      <Button
-        icon="pi pi-plus"
-        label="New Activity"
-        size="small"
-        @click="showActivityDialog = true"
-      />
+      <div class="flex items-center gap-2">
+        <Button
+          icon="pi pi-envelope"
+          label="Log Email"
+          size="small"
+          severity="secondary"
+          outlined
+          @click="openLogEmail"
+        />
+        <Button
+          icon="pi pi-plus"
+          label="New Activity"
+          size="small"
+          @click="showActivityDialog = true"
+        />
+      </div>
     </div>
 
     <div v-if="loading" class="flex justify-center py-10">
@@ -243,26 +288,37 @@ defineExpose({ load, setFilter, openNewActivity });
           <span class="text-xs text-surface-500 line-clamp-2">{{ a.description ?? "—" }}</span>
         </template>
       </Column>
-      <Column style="width: 90px">
+      <Column style="width: 145px">
         <template #body="{ data: a }">
-          <Button
-            v-if="a.status === 'open'"
-            label="Close"
-            size="small"
-            severity="secondary"
-            text
-            :loading="closingActivityId === a.id"
-            @click="toggleActivityStatus(a)"
-          />
-          <Button
-            v-else
-            label="Reopen"
-            size="small"
-            severity="secondary"
-            text
-            :loading="closingActivityId === a.id"
-            @click="toggleActivityStatus(a)"
-          />
+          <div class="flex items-center justify-end gap-1">
+            <Button
+              v-if="isEmailActivity(a)"
+              icon="pi pi-envelope"
+              label="Read"
+              size="small"
+              severity="info"
+              text
+              @click="openEmailViewer(a)"
+            />
+            <Button
+              v-if="a.status === 'open'"
+              label="Close"
+              size="small"
+              severity="secondary"
+              text
+              :loading="closingActivityId === a.id"
+              @click="toggleActivityStatus(a)"
+            />
+            <Button
+              v-else
+              label="Reopen"
+              size="small"
+              severity="secondary"
+              text
+              :loading="closingActivityId === a.id"
+              @click="toggleActivityStatus(a)"
+            />
+          </div>
         </template>
       </Column>
     </DataTable>
@@ -277,6 +333,10 @@ defineExpose({ load, setFilter, openNewActivity });
       :activity="activityToClose"
       @update:visible="showCloseDialog = $event"
       @closed="onActivityClosed"
+    />
+    <EmailActivityViewerDialog
+      v-model="showEmailViewer"
+      :activity-id="viewingEmailActivityId"
     />
   </div>
 </template>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, watch } from "vue";
+import { computed, ref, onMounted, onUnmounted, watch } from "vue";
 import { getActivePinia } from "pinia";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import { documentsApi, type ClientDocument } from "@/services/documentsApi";
+import { isEmailFilename } from "@/services/emailIntakeApi";
 import { useAuthStore } from "@/stores/auth";
 import { viewNative, downloadNative } from "@/utils/native";
 import UploadDocumentDialog from "@/components/documents/UploadDocumentDialog.vue";
@@ -76,8 +77,25 @@ function onDropFiles(event: DragEvent) {
   if (!canUploadDocuments.value) return;
   const files = Array.from(event.dataTransfer?.files ?? []);
   if (files.length === 0) return;
-  droppedFiles.value = files;
+  const emailFile = files.find((f) => isEmailFilename(f.name));
+  if (emailFile && files.length === 1) {
+    window.dispatchEvent(new CustomEvent("insure:open-email-intake", { detail: { file: emailFile } }));
+    return;
+  }
+  const nonEmailFiles = files.filter((f) => !isEmailFilename(f.name));
+  if (emailFile) {
+    window.dispatchEvent(new CustomEvent("insure:open-email-intake", { detail: { file: emailFile } }));
+  }
+  if (nonEmailFiles.length === 0) return;
+  droppedFiles.value = nonEmailFiles;
   showUploadDialog.value = true;
+}
+
+function onEmailIngested(event: Event) {
+  const detail = (event as CustomEvent<{ customerCode?: string; savedDocs?: number }>).detail;
+  if (detail?.customerCode === props.customerCode && (detail.savedDocs ?? 0) > 0) {
+    void load();
+  }
 }
 
 async function load() {
@@ -156,7 +174,13 @@ function openUpload() {
   showUploadDialog.value = true;
 }
 
-onMounted(load);
+onMounted(() => {
+  void load();
+  window.addEventListener("insure:email-ingested", onEmailIngested);
+});
+onUnmounted(() => {
+  window.removeEventListener("insure:email-ingested", onEmailIngested);
+});
 defineExpose({ openUpload });
 
 const emit = defineEmits<{

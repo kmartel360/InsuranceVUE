@@ -95,6 +95,7 @@ def assistant_chat_route(
             carriers=payload.carriers or None,
             line_categories=payload.line_categories or None,
             include_page_context=payload.include_page_context,
+            include_correspondence=payload.include_correspondence,
             page_context_input=(
                 payload.page_context.model_dump() if payload.page_context is not None else None
             ),

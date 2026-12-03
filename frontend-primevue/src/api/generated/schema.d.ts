@@ -2640,6 +2640,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/emails/account-enrichment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email Account Enrichment Route
+         * @description Return policies, members, duplicate status, and missing contact info for a chosen account.
+         */
+        post: operations["email_account_enrichment_route_api_emails_account_enrichment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emails/by-activity/{activity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Email By Activity Route
+         * @description Return the ``EmailLog`` linked to a specific activity (for the Activities tab reader).
+         */
+        get: operations["get_email_by_activity_route_api_emails_by_activity__activity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emails/ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingest Email Route
+         * @description Log an inbound email to Activities + EmailLog, archive raw file, enrich contact, and file attachments.
+         */
+        post: operations["ingest_email_route_api_emails_ingest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emails/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Dropped Email Route
+         * @description Parse a dropped ``.eml`` or ``.msg`` file and suggest matching Accounts/Policies.
+         */
+        post: operations["parse_dropped_email_route_api_emails_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emails/{email_log_id}/raw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Raw Email Route
+         * @description Download the archived original ``.eml`` or ``.msg`` file for an in-scope email log.
+         */
+        get: operations["download_raw_email_route_api_emails__email_log_id__raw_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/google-calendar/auth-url": {
         parameters: {
             query?: never;
@@ -6146,10 +6246,26 @@ export interface components {
                 [key: string]: components["schemas"]["TemplateVariableResponse"][];
             };
         };
+        /** Body_ingest_email_route_api_emails_ingest_post */
+        Body_ingest_email_route_api_emails_ingest_post: {
+            /** File */
+            file?: string | null;
+            /** Metadata */
+            metadata: string;
+        };
         /** Body_parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post */
         Body_parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post: {
             /** File */
             file?: string | null;
+        };
+        /** Body_parse_dropped_email_route_api_emails_parse_post */
+        Body_parse_dropped_email_route_api_emails_parse_post: {
+            /** Current Customer Code */
+            current_customer_code?: string | null;
+            /** Current Quote Id */
+            current_quote_id?: string | null;
+            /** File */
+            file: string;
         };
         /** Body_parse_home_quote_route_api_policy_rewrite_home_parse_quote_post */
         Body_parse_home_quote_route_api_policy_rewrite_home_parse_quote_post: {
@@ -6513,6 +6629,13 @@ export interface components {
         BrokerAssistantChatData: {
             /** Citations */
             citations: components["schemas"]["BrokerAssistantCitation"][];
+            /** Correspondence Citations */
+            correspondence_citations?: components["schemas"]["BrokerAssistantCorrespondenceCitation"][];
+            /**
+             * Correspondence Searched
+             * @default false
+             */
+            correspondence_searched: boolean;
             /**
              * Key Source
              * @enum {string}
@@ -6540,6 +6663,11 @@ export interface components {
         BrokerAssistantChatRequest: {
             /** Carriers */
             carriers?: string[];
+            /**
+             * Include Correspondence
+             * @default true
+             */
+            include_correspondence: boolean;
             /**
              * Include Page Context
              * @default true
@@ -6585,6 +6713,29 @@ export interface components {
              * Title
              * @default
              */
+            title: string;
+        };
+        /** BrokerAssistantCorrespondenceCitation */
+        BrokerAssistantCorrespondenceCitation: {
+            /** Activity Id */
+            activity_id?: number | null;
+            /** Date */
+            date?: string | null;
+            /** Excerpt */
+            excerpt: string;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "inbound_email" | "outbound_email" | "activity";
+            /**
+             * Score
+             * @default 0
+             */
+            score: number;
+            /** Title */
             title: string;
         };
         /** BrokerAssistantManualInfo */
@@ -8029,6 +8180,107 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** EmailAccountEnrichmentContext */
+        EmailAccountEnrichmentContext: {
+            /** Account Name */
+            account_name: string;
+            /** Customer Code */
+            customer_code: string;
+            /** Duplicate Log Id */
+            duplicate_log_id?: number | null;
+            /** Duplicate Logged At */
+            duplicate_logged_at?: string | null;
+            /** Existing Emails */
+            existing_emails?: string[];
+            /** Members */
+            members?: components["schemas"]["EmailAccountMemberOption"][];
+            /** Missing Emails */
+            missing_emails?: string[];
+            /** Missing Phones */
+            missing_phones?: string[];
+            /** Policies */
+            policies?: components["schemas"]["EmailAccountPolicyOption"][];
+        };
+        /** EmailAccountEnrichmentRequest */
+        EmailAccountEnrichmentRequest: {
+            /** Candidate Emails */
+            candidate_emails?: string[];
+            /** Candidate Phones */
+            candidate_phones?: string[];
+            /** Content Hash */
+            content_hash?: string | null;
+            /** Customer Code */
+            customer_code: string;
+            /** Message Id */
+            message_id?: string | null;
+        };
+        /** EmailAccountEnrichmentResponse */
+        EmailAccountEnrichmentResponse: {
+            data: components["schemas"]["EmailAccountEnrichmentContext"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** EmailAccountMatchCandidate */
+        EmailAccountMatchCandidate: {
+            /** Account Name */
+            account_name: string;
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "high" | "medium" | "context";
+            /** Customer Code */
+            customer_code: string;
+            /** Duplicate Log Id */
+            duplicate_log_id?: number | null;
+            /** Duplicate Logged At */
+            duplicate_logged_at?: string | null;
+            /** Existing Emails */
+            existing_emails?: string[];
+            /** Match Reasons */
+            match_reasons?: string[];
+            /** Matched Policy Id */
+            matched_policy_id?: number | null;
+            /** Matched Policy Number */
+            matched_policy_number?: string | null;
+            /** Members */
+            members?: components["schemas"]["EmailAccountMemberOption"][];
+            /** Missing Emails */
+            missing_emails?: string[];
+            /** Missing Phones */
+            missing_phones?: string[];
+            /** Policies */
+            policies?: components["schemas"]["EmailAccountPolicyOption"][];
+            /** Score */
+            score: number;
+        };
+        /** EmailAccountMemberOption */
+        EmailAccountMemberOption: {
+            /** Emails */
+            emails?: string[];
+            /** Id */
+            id: number;
+            /** Is Primary */
+            is_primary: boolean;
+            /** Member Type */
+            member_type: string;
+            /** Name */
+            name: string;
+        };
+        /** EmailAccountPolicyOption */
+        EmailAccountPolicyOption: {
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+            /** Policy Number */
+            policy_number?: string | null;
+            /** Status */
+            status: string;
+        };
         /** EmailAdHocRenderRequest */
         EmailAdHocRenderRequest: {
             /**
@@ -8112,12 +8364,38 @@ export interface components {
             /** Subject */
             subject: string;
         };
+        /** EmailByActivityResponse */
+        EmailByActivityResponse: {
+            /** Email Log */
+            email_log?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** EmailCategoryOption */
         EmailCategoryOption: {
             /** Label */
             label: string;
             /** Value */
             value: string;
+        };
+        /** EmailContactEnrichmentResult */
+        EmailContactEnrichmentResult: {
+            /** Added Email */
+            added_email?: string | null;
+            /** Added Phone */
+            added_phone?: string | null;
+            /** Target */
+            target?: string | null;
+            /**
+             * Updated
+             * @default false
+             */
+            updated: boolean;
         };
         /** EmailDeliveryCapabilitiesResponse */
         EmailDeliveryCapabilitiesResponse: {
@@ -8181,6 +8459,25 @@ export interface components {
              */
             use_branded_html: boolean;
         };
+        /** EmailIngestResponse */
+        EmailIngestResponse: {
+            /** Activity Id */
+            activity_id: number;
+            contact_enrichment: components["schemas"]["EmailContactEnrichmentResult"];
+            /** Email Log */
+            email_log: {
+                [key: string]: unknown;
+            };
+            /** Saved Documents */
+            saved_documents?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
         /** EmailLogExternalRequest */
         EmailLogExternalRequest: {
             /** Attachments */
@@ -8240,12 +8537,30 @@ export interface components {
             customer_code?: string | null;
             /** Delivery Method */
             delivery_method: string;
+            /**
+             * Direction
+             * @default outbound
+             */
+            direction: string;
             /** Error Message */
             error_message?: string | null;
+            /** From Email */
+            from_email?: string | null;
+            /** From Name */
+            from_name?: string | null;
+            /**
+             * Has Raw File
+             * @default false
+             */
+            has_raw_file: boolean;
             /** Id */
             id: number;
             /** Policy Id */
             policy_id?: number | null;
+            /** Raw Filename */
+            raw_filename?: string | null;
+            /** Sent At */
+            sent_at?: string | null;
             /** Status */
             status: string;
             /** Subject */
@@ -8272,6 +8587,32 @@ export interface components {
             email_log_id?: number | null;
             /** Message */
             message: string;
+        };
+        /** EmailParseResponse */
+        EmailParseResponse: {
+            /** Matches */
+            matches?: components["schemas"]["EmailAccountMatchCandidate"][];
+            parsed: components["schemas"]["ParsedEmailPayload"];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+        };
+        /** EmailParsedAttachmentInfo */
+        EmailParsedAttachmentInfo: {
+            /** Allowed For Documents */
+            allowed_for_documents: boolean;
+            /** Content Type */
+            content_type: string;
+            /** Filename */
+            filename: string;
+            /** Index */
+            index: number;
+            /** Is Inline Signature Image */
+            is_inline_signature_image: boolean;
+            /** Size */
+            size: number;
         };
         /** EmailQuoteProposalAttachment */
         EmailQuoteProposalAttachment: {
@@ -9692,6 +10033,40 @@ export interface components {
              * @default true
              */
             success: boolean;
+        };
+        /** ParsedEmailPayload */
+        ParsedEmailPayload: {
+            /** Attachments */
+            attachments?: components["schemas"]["EmailParsedAttachmentInfo"][];
+            /**
+             * Body Text
+             * @default
+             */
+            body_text: string;
+            /** Cc Emails */
+            cc_emails?: string[];
+            /** Content Hash */
+            content_hash: string;
+            /**
+             * From Email
+             * @default
+             */
+            from_email: string;
+            /**
+             * From Name
+             * @default
+             */
+            from_name: string;
+            /** Message Id */
+            message_id?: string | null;
+            /** Sent At */
+            sent_at?: string | null;
+            /** Signature Phones */
+            signature_phones?: string[];
+            /** Subject */
+            subject: string;
+            /** To Emails */
+            to_emails?: string[];
         };
         /** PasswordResetResponse */
         PasswordResetResponse: {
@@ -20123,6 +20498,167 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmailTemplateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    email_account_enrichment_route_api_emails_account_enrichment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailAccountEnrichmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAccountEnrichmentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_email_by_activity_route_api_emails_by_activity__activity_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailByActivityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_email_route_api_emails_ingest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_ingest_email_route_api_emails_ingest_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailIngestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_dropped_email_route_api_emails_parse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_parse_dropped_email_route_api_emails_parse_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailParseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_raw_email_route_api_emails__email_log_id__raw_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email_log_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

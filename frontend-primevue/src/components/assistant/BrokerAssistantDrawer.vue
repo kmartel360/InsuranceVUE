@@ -82,29 +82,50 @@
       <div
         class="mx-2 mb-2 rounded border border-surface-200 bg-surface-50/70 p-2.5 flex flex-col gap-2 dark:bg-surface-900/50"
       >
-        <!-- Active Page Context Chip -->
+        <!-- Active Page Context & Correspondence Chips -->
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <button
-            v-if="hasPageEntity"
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer"
-            :class="
-              includePageContext
-                ? 'border-primary/40 bg-primary/10 text-primary'
-                : 'border-surface-300 bg-surface-0 text-surface-500 line-through'
-            "
-            :title="
-              includePageContext
-                ? 'Active page context enabled (RBAC-scoped & PII-redacted). Click to exclude.'
-                : 'Page context excluded. Click to include active page.'
-            "
-            data-testid="assistant-page-context-toggle"
-            @click="includePageContext = !includePageContext"
-          >
-            <i class="pi pi-shield text-[11px]" aria-hidden="true" />
-            <span>{{ pageContextBadgeLabel }}</span>
-            <span class="opacity-70">· PII redacted</span>
-          </button>
+          <div v-if="hasPageEntity" class="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer"
+              :class="
+                includePageContext
+                  ? 'border-primary/40 bg-primary/10 text-primary'
+                  : 'border-surface-300 bg-surface-0 text-surface-500 line-through'
+              "
+              :title="
+                includePageContext
+                  ? 'Active page context enabled (RBAC-scoped & PII-redacted). Click to exclude.'
+                  : 'Page context excluded. Click to include active page.'
+              "
+              data-testid="assistant-page-context-toggle"
+              @click="includePageContext = !includePageContext"
+            >
+              <i class="pi pi-shield text-[11px]" aria-hidden="true" />
+              <span>{{ pageContextBadgeLabel }}</span>
+              <span class="opacity-70">· PII redacted</span>
+            </button>
+            <button
+              v-if="includePageContext"
+              type="button"
+              class="inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer"
+              :class="
+                includeCorrespondence
+                  ? 'border-emerald-400/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-surface-300 bg-surface-0 text-surface-500 line-through'
+              "
+              :title="
+                includeCorrespondence
+                  ? 'Account emails & activity notes included (PII-redacted). Click to exclude.'
+                  : 'Account emails & notes excluded. Click to search correspondence.'
+              "
+              data-testid="assistant-correspondence-toggle"
+              @click="includeCorrespondence = !includeCorrespondence"
+            >
+              <i class="pi pi-envelope text-[10px]" aria-hidden="true" />
+              <span>Emails &amp; notes</span>
+            </button>
+          </div>
           <span
             v-else
             class="inline-flex items-center gap-1.5 text-[11px] text-surface-500"
@@ -327,6 +348,11 @@
                       entry.citations.length === 1 ? "" : "s"
                     }}
                   </span>
+                  <span v-if="entry.correspondenceCitations && entry.correspondenceCitations.length > 0">
+                    · {{ entry.correspondenceCitations.length }} email/activity note{{
+                      entry.correspondenceCitations.length === 1 ? "" : "s"
+                    }}
+                  </span>
                 </div>
 
                 <Button
@@ -402,6 +428,53 @@
                   </div>
                 </div>
               </div>
+
+              <!-- Account Correspondence & Activity Citations Accordion -->
+              <div
+                v-if="entry.correspondenceCitations && entry.correspondenceCitations.length > 0"
+                class="mt-2 pt-2 border-t border-surface-100"
+                data-testid="assistant-correspondence-citations"
+              >
+                <button
+                  type="button"
+                  class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer bg-transparent border-0 p-0"
+                  @click="toggleCorrespondence(entry.id)"
+                >
+                  <i
+                    class="pi text-[10px]"
+                    :class="
+                      expandedCorrespondence.has(entry.id) ? 'pi-chevron-down' : 'pi-chevron-right'
+                    "
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {{ expandedCorrespondence.has(entry.id) ? "Hide" : "Show" }} redacted email &amp;
+                    activity excerpts ({{ entry.correspondenceCitations.length }})
+                  </span>
+                </button>
+
+                <div
+                  v-if="expandedCorrespondence.has(entry.id)"
+                  class="mt-2 flex flex-col gap-1.5"
+                >
+                  <div
+                    v-for="(item, cIdx) in entry.correspondenceCitations"
+                    :key="`${item.kind}-${item.id}-${cIdx}`"
+                    class="rounded border border-emerald-200/70 bg-emerald-50/40 p-2 text-[11px] dark:border-emerald-900/50 dark:bg-emerald-950/20"
+                  >
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <span class="font-semibold text-surface-900 truncate">
+                        {{ correspondenceKindLabel(item.kind) }}
+                        <template v-if="item.date"> · {{ item.date }}</template>
+                      </span>
+                      <span class="text-[10px] text-surface-500 truncate max-w-[180px]">
+                        {{ item.title }}
+                      </span>
+                    </div>
+                    <p class="m-0 text-surface-600 leading-snug">{{ item.excerpt }}</p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </template>
@@ -472,6 +545,7 @@ import {
   sendBrokerAssistantChat,
   viewBrokerAssistantManualPdf,
   type BrokerAssistantCitation,
+  type BrokerAssistantCorrespondenceCitation,
   type BrokerAssistantMode,
   type BrokerAssistantPageContextInput,
   type BrokerAssistantPageContextSummary,
@@ -486,6 +560,7 @@ interface ThreadEntry {
   role: "user" | "assistant";
   content: string;
   citations?: BrokerAssistantCitation[];
+  correspondenceCitations?: BrokerAssistantCorrespondenceCitation[];
   pageContextUsed?: BrokerAssistantPageContextSummary | null;
 }
 
@@ -508,6 +583,7 @@ const mode = ref<BrokerAssistantMode>("auto");
 const selectedLine = ref<string>("all");
 const selectedCarriers = ref<string[]>([]);
 const includePageContext = ref(true);
+const includeCorrespondence = ref(true);
 
 const lineFilterOptions: Array<{ label: string; value: string }> = [
   { label: "All Lines", value: "all" },
@@ -520,6 +596,7 @@ const sending = ref(false);
 const chatError = ref<string | null>(null);
 const copiedId = ref<number | null>(null);
 const expandedCitations = ref<Set<number>>(new Set());
+const expandedCorrespondence = ref<Set<number>>(new Set());
 const messagesEl = ref<HTMLElement | null>(null);
 
 let nextEntryId = 1;
@@ -690,6 +767,8 @@ async function handleSend() {
       carriers: selectedCarriers.value,
       line_categories: selectedLine.value !== "all" ? [selectedLine.value] : [],
       include_page_context: includePageContext.value && hasPageEntity.value,
+      include_correspondence:
+        includePageContext.value && includeCorrespondence.value && hasPageEntity.value,
       page_context: includePageContext.value ? activePageContext.value : null,
     });
 
@@ -698,6 +777,7 @@ async function handleSend() {
       role: "assistant",
       content: response.reply,
       citations: response.citations,
+      correspondenceCitations: response.correspondence_citations ?? [],
       pageContextUsed: response.page_context_used ?? null,
     });
   } catch (err: unknown) {
@@ -723,6 +803,22 @@ function toggleCitations(entryId: number) {
   expandedCitations.value = next;
 }
 
+function toggleCorrespondence(entryId: number) {
+  const next = new Set(expandedCorrespondence.value);
+  if (next.has(entryId)) {
+    next.delete(entryId);
+  } else {
+    next.add(entryId);
+  }
+  expandedCorrespondence.value = next;
+}
+
+function correspondenceKindLabel(kind: BrokerAssistantCorrespondenceCitation["kind"]): string {
+  if (kind === "inbound_email") return "Inbound Email";
+  if (kind === "outbound_email") return "Outbound Email";
+  return "Activity";
+}
+
 async function copyReply(entry: ThreadEntry) {
   try {
     await navigator.clipboard.writeText(entry.content);
@@ -739,6 +835,7 @@ function clearConversation() {
   thread.value = [];
   chatError.value = null;
   expandedCitations.value = new Set();
+  expandedCorrespondence.value = new Set();
 }
 
 async function openManualPdf(cite: BrokerAssistantCitation) {

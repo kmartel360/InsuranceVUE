@@ -1,7 +1,29 @@
 <template>
   <div
     class="fixed inset-0 flex overflow-hidden bg-surface-ground transition-colors duration-200"
+    data-testid="app-layout-shell"
+    @dragenter="onGlobalDragEnter"
+    @dragover="onGlobalDragOver"
+    @dragleave="onGlobalDragLeave"
+    @drop="onGlobalDrop"
   >
+    <!-- Global Drop-Anywhere Email Overlay -->
+    <div
+      v-if="globalEmailDragActive"
+      data-testid="global-email-drop-overlay"
+      class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-primary/[0.08] backdrop-blur-[2px] border-4 border-dashed border-primary"
+    >
+      <div class="rounded-lg bg-surface-0/95 px-8 py-6 text-center shadow-lg border border-primary/30 max-w-md mx-4">
+        <i class="pi pi-envelope text-4xl text-primary block mb-2.5" aria-hidden="true" />
+        <p class="m-0 text-base font-semibold text-surface-900">
+          Drop email (.eml / .msg) to log to Activities
+        </p>
+        <p class="m-0 mt-1 text-xs text-surface-500">
+          Automatically matches the client &amp; policy, offers contact updates, and files attachments to Documents.
+        </p>
+      </div>
+    </div>
+
     <!-- Mobile backdrop -->
     <Transition name="backdrop-fade">
       <div
@@ -82,11 +104,19 @@
 
     <!-- Global Broker AI Assistant drawer -->
     <BrokerAssistantDrawer v-model:visible="assistantOpen" />
+
+    <!-- Global Drop-Anywhere Email Intake dialog -->
+    <EmailIntakeDialog
+      v-model="emailIntakeOpen"
+      :initial-file="droppedEmailFile"
+      :current-customer-code="activeRouteCustomerCode"
+      :current-quote-id="activeRouteQuoteId"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import Toast from "primevue/toast";
 import ConfirmDialog from "primevue/confirmdialog";
@@ -96,16 +126,127 @@ import AppHeader from "@/components/layout/AppHeader.vue";
 import AppTabBar from "@/components/layout/AppTabBar.vue";
 import AppUpdateBanner from "@/components/layout/AppUpdateBanner.vue";
 import BrokerAssistantDrawer from "@/components/assistant/BrokerAssistantDrawer.vue";
+import EmailIntakeDialog from "@/components/email/EmailIntakeDialog.vue";
+import { isEmailFilename } from "@/services/emailIntakeApi";
 import { useTabStore } from "@/stores/tabs";
 import { usePullToRefresh } from "@/composables/usePullToRefresh";
 
 const sidebarCollapsed = ref(false);
 const mobileDrawerOpen = ref(false);
 const assistantOpen = ref(false);
+const emailIntakeOpen = ref(false);
+const droppedEmailFile = ref<File | null>(null);
+const globalEmailDragActive = ref(false);
+const globalDragDepth = ref(0);
 const mainEl = ref<HTMLElement | null>(null);
 const route = useRoute();
 const tabStore = useTabStore();
 const { isPulling, pullPx, isRefreshing } = usePullToRefresh(mainEl);
+
+const activeRouteCustomerCode = computed<string | null>(() => {
+  const raw = route.params.customerCode;
+  if (typeof raw === "string" && raw.trim()) return raw.trim();
+  if (route.name === "account-detail" && typeof route.params.id === "string") {
+    return route.params.id.trim();
+  }
+  return null;
+});
+
+const activeRouteQuoteId = computed<number | null>(() => {
+  const raw = route.params.quoteId;
+  if (typeof raw === "string" && /^\d+$/.test(raw.trim())) {
+    return Number.parseInt(raw.trim(), 10);
+  }
+  return null;
+});
+
+watch(emailIntakeOpen, (open) => {
+  if (!open) droppedEmailFile.value = null;
+});
+
+function isInsideLocalDropzone(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(
+      '[data-testid="account-documents-dropzone"], [data-testid="policy-documents-dropzone"], [data-testid="email-intake-dialog"]',
+    ),
+  );
+}
+
+function dragHasFiles(event: DragEvent): boolean {
+  const types = event.dataTransfer?.types;
+  return !!types && Array.from(types).includes("Files");
+}
+
+function dragLooksLikeEmail(event: DragEvent): boolean {
+  const items = event.dataTransfer?.items;
+  if (!items || items.length === 0) return true;
+  for (const item of Array.from(items)) {
+    if (item.kind !== "file") continue;
+    const t = (item.type || "").toLowerCase();
+    // Browsers frequently report "" for .msg/.eml during dragover, or message/rfc822 / vnd.ms-outlook
+    if (t === "" || t === "message/rfc822" || t.includes("ms-outlook") || t.includes("rfc822")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function onGlobalDragEnter(event: DragEvent) {
+  if (!dragHasFiles(event) || isInsideLocalDropzone(event.target) || !dragLooksLikeEmail(event)) {
+    return;
+  }
+  event.preventDefault();
+  globalDragDepth.value += 1;
+  globalEmailDragActive.value = true;
+}
+
+function onGlobalDragOver(event: DragEvent) {
+  if (!dragHasFiles(event) || isInsideLocalDropzone(event.target) || !dragLooksLikeEmail(event)) {
+    if (isInsideLocalDropzone(event.target)) {
+      globalEmailDragActive.value = false;
+      globalDragDepth.value = 0;
+    }
+    return;
+  }
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  globalEmailDragActive.value = true;
+}
+
+function onGlobalDragLeave(event: DragEvent) {
+  if (!globalEmailDragActive.value) return;
+  globalDragDepth.value = Math.max(0, globalDragDepth.value - 1);
+  if (globalDragDepth.value === 0) {
+    globalEmailDragActive.value = false;
+  }
+}
+
+function onGlobalDrop(event: DragEvent) {
+  globalDragDepth.value = 0;
+  globalEmailDragActive.value = false;
+  if (event.defaultPrevented) return;
+  const files = Array.from(event.dataTransfer?.files ?? []);
+  const emailFile = files.find((f) => isEmailFilename(f.name));
+  if (!emailFile) return;
+  event.preventDefault();
+  droppedEmailFile.value = emailFile;
+  emailIntakeOpen.value = true;
+}
+
+function onOpenEmailIntakeEvent(event: Event) {
+  const custom = event as CustomEvent<{ file?: File | null }>;
+  droppedEmailFile.value = custom.detail?.file ?? null;
+  emailIntakeOpen.value = true;
+}
+
+onMounted(() => {
+  window.addEventListener("insure:open-email-intake", onOpenEmailIntakeEvent);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("insure:open-email-intake", onOpenEmailIntakeEvent);
+});
 
 function handleToggleSidebar() {
   if (window.innerWidth < 768) {

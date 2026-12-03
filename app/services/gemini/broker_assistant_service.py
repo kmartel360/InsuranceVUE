@@ -155,8 +155,9 @@ You help licensed brokers with:
 
 Strict rules you MUST follow:
 - Ground carrier-specific underwriting answers ONLY in the provided Underwriting Manual Excerpts. Always cite the carrier and page number inline as `[Carrier, p. X]` (for example, `[Intact, p. 42]`).
-- If the provided excerpts do not cover a specific carrier's rule, state clearly that it was not found in the retrieved manual excerpts rather than guessing or inventing a rule.
-- Clearly distinguish between (a) facts from the retrieved carrier underwriting manuals, (b) details from the active redacted account/policy context, and (c) general Ontario insurance knowledge (OAP 1 / FSRA / RIBO).
+- When answering questions about past client/underwriter communications or account history, ground answers in the provided Account Correspondence & Activity Excerpts and cite them inline as `[Inbound Email, YYYY-MM-DD]`, `[Outbound Email, YYYY-MM-DD]`, or `[Activity, YYYY-MM-DD]`.
+- If the provided excerpts do not cover a specific carrier's rule or client communication, state clearly that it was not found in the retrieved excerpts rather than guessing or inventing details.
+- Clearly distinguish between (a) facts from the retrieved carrier underwriting manuals, (b) details from the active redacted account/policy context and correspondence timeline, and (c) general Ontario insurance knowledge (OAP 1 / FSRA / RIBO).
 - Never invent coverage limits, premiums, discounts, or binding authority. Remind the broker to confirm final eligibility/binding authority with the insurer's portal or underwriter when a risk is borderline.
 - Never ask the broker to paste sensitive PII (driver's licence numbers, SINs, exact DOBs, banking info, or full street addresses). When drafting client emails, use clean placeholders such as `[Client Name]`, `[Policy Number]`, or `[Effective Date]`.
 - Keep responses concise, structured with clear bullet points or short comparison tables, and directly actionable for a busy broker.
@@ -513,9 +514,265 @@ def _infer_active_line_category(detail: dict[str, Any] | None) -> str | None:
     return None
 
 
+def _build_account_pii_scrubber(session: Session, account: models.Account):
+    """Build a dynamic per-account PII scrubber for free-text emails & activity notes.
+
+    Redacts the active account's name, linked member names/company names, street
+    addresses, and stored contact values BEFORE applying general regex scrubbing.
+    """
+    name_terms: set[str] = set()
+    address_terms: set[str] = set()
+
+    for raw in (account.name, account.contact):
+        cleaned = (raw or "").strip()
+        if len(cleaned) >= 3:
+            name_terms.add(cleaned)
+    for raw in (account.address1, account.address2):
+        cleaned = (raw or "").strip()
+        if len(cleaned) >= 5:
+            address_terms.add(cleaned)
+
+    member_rows = (
+        session.execute(
+            sa.select(models.AccountMember)
+            .join(
+                models.AccountMemberLink,
+                models.AccountMemberLink.member_id == models.AccountMember.id,
+            )
+            .where(models.AccountMemberLink.customer_code == account.customer_code)
+        )
+        .scalars()
+        .all()
+    )
+    for member in member_rows:
+        full_name = f"{member.first_name or ''} {member.last_name or ''}".strip()
+        for raw in (member.company_name, full_name, member.first_name, member.last_name):
+            cleaned = (raw or "").strip()
+            if len(cleaned) >= 3:
+                name_terms.add(cleaned)
+        for addr in member.addresses or []:
+            if isinstance(addr, dict):
+                for key in ("address1", "address2"):
+                    cleaned = (addr.get(key) or "").strip()
+                    if len(cleaned) >= 5:
+                        address_terms.add(cleaned)
+
+    # Sort longest-first so full names/addresses match before partial tokens.
+    name_pattern = (
+        re.compile(
+            "|".join(rf"\b{re.escape(term)}\b" for term in sorted(name_terms, key=len, reverse=True)),
+            re.IGNORECASE,
+        )
+        if name_terms
+        else None
+    )
+    addr_pattern = (
+        re.compile(
+            "|".join(re.escape(term) for term in sorted(address_terms, key=len, reverse=True)),
+            re.IGNORECASE,
+        )
+        if address_terms
+        else None
+    )
+
+    def _scrub(text: str) -> str:
+        if not text:
+            return ""
+        out = text
+        if addr_pattern is not None:
+            out = addr_pattern.sub("[redacted-address]", out)
+        if name_pattern is not None:
+            out = name_pattern.sub("[Client]", out)
+        return scrub_pii_text(out)
+
+    return _scrub
+
+
+def search_account_correspondence(
+    session: Session,
+    user: Any,
+    *,
+    customer_code: str,
+    query: str,
+    quote_id: int | None = None,
+    top_k: int = 6,
+) -> list[dict[str, Any]]:
+    """Retrieve RBAC-scoped, PII-redacted email & activity excerpts for the active account.
+
+    Uses PostgreSQL full-text ranking (``websearch_to_tsquery``) with a recency
+    fallback so both targeted questions and broad summaries work reliably.
+    """
+    account = session.get(models.Account, customer_code)
+    if account is None or not account_in_scope(user, account):
+        return []
+
+    scrub = _build_account_pii_scrubber(session, account)
+    cleaned_query = (query or "").strip()
+
+    hits: list[dict[str, Any]] = []
+    linked_activity_ids: set[int] = set()
+    seen_keys: set[tuple[str, int]] = set()
+
+    # 1. PostgreSQL full-text search across EmailLog for this account
+    if cleaned_query:
+        try:
+            ts_vec = sa.func.to_tsvector(
+                "english",
+                sa.func.coalesce(models.EmailLog.subject, "")
+                + sa.literal(" ")
+                + sa.func.coalesce(models.EmailLog.body_text, ""),
+            )
+            ts_q = sa.func.websearch_to_tsquery("english", cleaned_query)
+            rank_col = sa.func.ts_rank_cd(ts_vec, ts_q).label("rank")
+            email_rows = session.execute(
+                sa.select(models.EmailLog, rank_col)
+                .where(
+                    models.EmailLog.customer_code == customer_code,
+                    ts_vec.op("@@")(ts_q),
+                )
+                .order_by(rank_col.desc(), models.EmailLog.created_at.desc())
+                .limit(top_k)
+            ).all()
+            for log, rank in email_rows:
+                kind = "inbound_email" if (log.direction or "outbound") == "inbound" else "outbound_email"
+                score = float(rank or 0.0) + (0.25 if quote_id and log.policy_id == quote_id else 0.0)
+                dt = log.sent_at or log.created_at
+                raw_excerpt = (log.body_text or "").strip()
+                redacted_body = scrub(raw_excerpt)[:900]
+                redacted_title = scrub(log.subject or "(No Subject)")[:180]
+                hits.append(
+                    {
+                        "kind": kind,
+                        "id": log.id,
+                        "activity_id": log.activity_id,
+                        "date": dt.strftime("%Y-%m-%d") if dt else None,
+                        "title": redacted_title,
+                        "excerpt": redacted_body,
+                        "score": round(score, 4),
+                    }
+                )
+                seen_keys.add(("email", log.id))
+                if log.activity_id:
+                    linked_activity_ids.add(log.activity_id)
+        except Exception:
+            logger.warning("broker_assistant.email_fts_failed", exc_info=True)
+
+        # 2. PostgreSQL full-text search across ClientActivity for this account
+        try:
+            act_vec = sa.func.to_tsvector(
+                "english",
+                sa.func.coalesce(models.ClientActivity.title, "")
+                + sa.literal(" ")
+                + sa.func.coalesce(models.ClientActivity.description, "")
+                + sa.literal(" ")
+                + sa.func.coalesce(models.ClientActivity.notes, ""),
+            )
+            ts_q = sa.func.websearch_to_tsquery("english", cleaned_query)
+            rank_col = sa.func.ts_rank_cd(act_vec, ts_q).label("rank")
+            act_stmt = (
+                sa.select(models.ClientActivity, rank_col)
+                .where(
+                    models.ClientActivity.client_customer_code == customer_code,
+                    act_vec.op("@@")(ts_q),
+                )
+                .order_by(rank_col.desc(), models.ClientActivity.created_at.desc())
+                .limit(top_k)
+            )
+            if linked_activity_ids:
+                act_stmt = act_stmt.where(models.ClientActivity.id.notin_(linked_activity_ids))
+            act_rows = session.execute(act_stmt).all()
+            for act, rank in act_rows:
+                score = float(rank or 0.0) + (
+                    0.25 if quote_id and act.related_policy_id == quote_id else 0.0
+                )
+                body_parts = [p for p in (act.description, act.notes) if p and p.strip()]
+                redacted_body = scrub("\n".join(body_parts))[:700]
+                redacted_title = scrub(act.title or "Activity")[:180]
+                hits.append(
+                    {
+                        "kind": "activity",
+                        "id": act.id,
+                        "activity_id": act.id,
+                        "date": act.created_at.strftime("%Y-%m-%d") if act.created_at else None,
+                        "title": redacted_title,
+                        "excerpt": redacted_body,
+                        "score": round(score, 4),
+                    }
+                )
+                seen_keys.add(("activity", act.id))
+        except Exception:
+            logger.warning("broker_assistant.activity_fts_failed", exc_info=True)
+
+    # 3. Recency fallback if FTS returned fewer than 4 items (supports broad summaries)
+    if len(hits) < 4:
+        recent_emails = (
+            session.execute(
+                sa.select(models.EmailLog)
+                .where(models.EmailLog.customer_code == customer_code)
+                .order_by(
+                    sa.func.coalesce(models.EmailLog.sent_at, models.EmailLog.created_at).desc(),
+                    models.EmailLog.id.desc(),
+                )
+                .limit(4)
+            )
+            .scalars()
+            .all()
+        )
+        for log in recent_emails:
+            if ("email", log.id) in seen_keys:
+                continue
+            kind = "inbound_email" if (log.direction or "outbound") == "inbound" else "outbound_email"
+            dt = log.sent_at or log.created_at
+            hits.append(
+                {
+                    "kind": kind,
+                    "id": log.id,
+                    "activity_id": log.activity_id,
+                    "date": dt.strftime("%Y-%m-%d") if dt else None,
+                    "title": scrub(log.subject or "(No Subject)")[:180],
+                    "excerpt": scrub((log.body_text or "").strip())[:900],
+                    "score": 0.1 if (quote_id and log.policy_id == quote_id) else 0.05,
+                }
+            )
+            seen_keys.add(("email", log.id))
+            if log.activity_id:
+                linked_activity_ids.add(log.activity_id)
+
+        recent_acts_stmt = (
+            sa.select(models.ClientActivity)
+            .where(models.ClientActivity.client_customer_code == customer_code)
+            .order_by(models.ClientActivity.created_at.desc(), models.ClientActivity.id.desc())
+            .limit(4)
+        )
+        if linked_activity_ids:
+            recent_acts_stmt = recent_acts_stmt.where(
+                models.ClientActivity.id.notin_(linked_activity_ids)
+            )
+        for act in session.execute(recent_acts_stmt).scalars().all():
+            if ("activity", act.id) in seen_keys:
+                continue
+            body_parts = [p for p in (act.description, act.notes) if p and p.strip()]
+            hits.append(
+                {
+                    "kind": "activity",
+                    "id": act.id,
+                    "activity_id": act.id,
+                    "date": act.created_at.strftime("%Y-%m-%d") if act.created_at else None,
+                    "title": scrub(act.title or "Activity")[:180],
+                    "excerpt": scrub("\n".join(body_parts))[:700],
+                    "score": 0.08 if (quote_id and act.related_policy_id == quote_id) else 0.03,
+                }
+            )
+            seen_keys.add(("activity", act.id))
+
+    hits.sort(key=lambda item: (-float(item["score"]), item["date"] or ""), reverse=False)
+    return hits[:top_k]
+
+
 def _format_context_block(
     page_context: dict[str, Any] | None,
     uw_hits: list[ManualSearchHit],
+    correspondence_hits: list[dict[str, Any]] | None = None,
 ) -> str:
     sections: list[str] = []
 
@@ -529,6 +786,25 @@ def _format_context_block(
             f"{serialized}\n"
             "```"
         )
+
+    if correspondence_hits:
+        kind_labels = {
+            "inbound_email": "Inbound Email",
+            "outbound_email": "Outbound Email",
+            "activity": "Activity",
+        }
+        c_lines = [
+            "### ACCOUNT CORRESPONDENCE & ACTIVITY EXCERPTS (RBAC-Scoped, PII Redacted)",
+            "Use these redacted emails and activity notes to answer questions about client/underwriter communications and cite `[Inbound Email, YYYY-MM-DD]`, `[Outbound Email, YYYY-MM-DD]`, or `[Activity, YYYY-MM-DD]`:",
+        ]
+        for idx, item in enumerate(correspondence_hits, start=1):
+            label = kind_labels.get(item["kind"], "Activity")
+            dt_label = item.get("date") or "undated"
+            c_lines.append(
+                f"\n[Timeline {idx}: {label}, {dt_label} — {item['title']}]\n"
+                f"{item['excerpt']}"
+            )
+        sections.append("\n".join(c_lines))
 
     if uw_hits:
         lines = [
@@ -580,6 +856,7 @@ def run_broker_assistant_chat(
     carriers: list[str] | None = None,
     line_categories: list[str] | None = None,
     include_page_context: bool = True,
+    include_correspondence: bool = True,
     page_context_input: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run one broker assistant turn with UW manual retrieval + PII-safe page context."""
@@ -650,7 +927,30 @@ def run_broker_assistant_chat(
         else:
             uw_hits = raw_hits
 
-    context_block = _format_context_block(page_ctx_payload, uw_hits)
+    correspondence_hits: list[dict[str, Any]] = []
+    correspondence_searched = False
+    active_customer_code = (
+        page_context_input.get("customer_code")
+        if isinstance(page_context_input, dict)
+        else None
+    )
+    active_quote_id = (
+        page_context_input.get("quote_id")
+        if isinstance(page_context_input, dict)
+        else None
+    )
+    if include_page_context and include_correspondence and active_customer_code:
+        correspondence_searched = True
+        correspondence_hits = search_account_correspondence(
+            session,
+            user,
+            customer_code=str(active_customer_code),
+            query=latest_user_text,
+            quote_id=active_quote_id,
+            top_k=6,
+        )
+
+    context_block = _format_context_block(page_ctx_payload, uw_hits, correspondence_hits)
 
     gemini_contents: list[dict[str, Any]] = []
     for idx, msg in enumerate(trimmed_messages):
@@ -712,6 +1012,23 @@ def run_broker_assistant_chat(
         for hit in uw_hits
     ]
 
+    correspondence_citations = [
+        {
+            "kind": item["kind"],
+            "id": item["id"],
+            "activity_id": item["activity_id"],
+            "date": item["date"],
+            "title": item["title"],
+            "excerpt": (
+                item["excerpt"][:_MAX_EXCERPT_DISPLAY_CHARS].rstrip() + "…"
+                if len(item["excerpt"]) > _MAX_EXCERPT_DISPLAY_CHARS
+                else item["excerpt"]
+            ),
+            "score": item["score"],
+        }
+        for item in correspondence_hits
+    ]
+
     logger.info(
         "broker_assistant.chat_completed",
         user_id=getattr(user, "id", None),
@@ -720,6 +1037,8 @@ def run_broker_assistant_chat(
         mode=mode,
         manuals_searched=manuals_searched,
         citation_count=len(citations),
+        correspondence_searched=correspondence_searched,
+        correspondence_citation_count=len(correspondence_citations),
         has_page_context=page_ctx_summary is not None,
     )
 
@@ -728,6 +1047,8 @@ def run_broker_assistant_chat(
         "model": model,
         "key_source": key_source,
         "citations": citations,
+        "correspondence_citations": correspondence_citations,
+        "correspondence_searched": correspondence_searched,
         "page_context_used": page_ctx_summary,
         "manuals_searched": manuals_searched,
         "usage": usage,

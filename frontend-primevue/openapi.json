@@ -4093,6 +4093,31 @@
         "title": "AvailableVariablesEnvelope",
         "type": "object"
       },
+      "Body_ingest_email_route_api_emails_ingest_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "metadata": {
+            "title": "Metadata",
+            "type": "string"
+          }
+        },
+        "required": [
+          "metadata"
+        ],
+        "title": "Body_ingest_email_route_api_emails_ingest_post",
+        "type": "object"
+      },
       "Body_parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post": {
         "properties": {
           "file": {
@@ -4109,6 +4134,42 @@
           }
         },
         "title": "Body_parse_auto_quote_route_api_policy_rewrite_auto_parse_quote_post",
+        "type": "object"
+      },
+      "Body_parse_dropped_email_route_api_emails_parse_post": {
+        "properties": {
+          "current_customer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Customer Code"
+          },
+          "current_quote_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Quote Id"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_parse_dropped_email_route_api_emails_parse_post",
         "type": "object"
       },
       "Body_parse_home_quote_route_api_policy_rewrite_home_parse_quote_post": {
@@ -5438,6 +5499,18 @@
             "title": "Citations",
             "type": "array"
           },
+          "correspondence_citations": {
+            "items": {
+              "$ref": "#/components/schemas/BrokerAssistantCorrespondenceCitation"
+            },
+            "title": "Correspondence Citations",
+            "type": "array"
+          },
+          "correspondence_searched": {
+            "default": false,
+            "title": "Correspondence Searched",
+            "type": "boolean"
+          },
           "key_source": {
             "enum": [
               "user",
@@ -5511,6 +5584,11 @@
             "maxItems": 20,
             "title": "Carriers",
             "type": "array"
+          },
+          "include_correspondence": {
+            "default": true,
+            "title": "Include Correspondence",
+            "type": "boolean"
           },
           "include_page_context": {
             "default": true,
@@ -5619,6 +5697,66 @@
           "score"
         ],
         "title": "BrokerAssistantCitation",
+        "type": "object"
+      },
+      "BrokerAssistantCorrespondenceCitation": {
+        "properties": {
+          "activity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Id"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "inbound_email",
+              "outbound_email",
+              "activity"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "score": {
+            "default": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "excerpt"
+        ],
+        "title": "BrokerAssistantCorrespondenceCitation",
         "type": "object"
       },
       "BrokerAssistantManualInfo": {
@@ -10537,6 +10675,342 @@
         "title": "EffectiveAccessResponse",
         "type": "object"
       },
+      "EmailAccountEnrichmentContext": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "duplicate_log_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Log Id"
+          },
+          "duplicate_logged_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Logged At"
+          },
+          "existing_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Existing Emails",
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/EmailAccountMemberOption"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "missing_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Emails",
+            "type": "array"
+          },
+          "missing_phones": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Phones",
+            "type": "array"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/EmailAccountPolicyOption"
+            },
+            "title": "Policies",
+            "type": "array"
+          }
+        },
+        "required": [
+          "customer_code",
+          "account_name"
+        ],
+        "title": "EmailAccountEnrichmentContext",
+        "type": "object"
+      },
+      "EmailAccountEnrichmentRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_emails": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 25,
+            "title": "Candidate Emails",
+            "type": "array"
+          },
+          "candidate_phones": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Candidate Phones",
+            "type": "array"
+          },
+          "content_hash": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Hash"
+          },
+          "customer_code": {
+            "maxLength": 6,
+            "minLength": 6,
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          }
+        },
+        "required": [
+          "customer_code"
+        ],
+        "title": "EmailAccountEnrichmentRequest",
+        "type": "object"
+      },
+      "EmailAccountEnrichmentResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmailAccountEnrichmentContext"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "EmailAccountEnrichmentResponse",
+        "type": "object"
+      },
+      "EmailAccountMatchCandidate": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "context"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "customer_code": {
+            "title": "Customer Code",
+            "type": "string"
+          },
+          "duplicate_log_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Log Id"
+          },
+          "duplicate_logged_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Logged At"
+          },
+          "existing_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Existing Emails",
+            "type": "array"
+          },
+          "match_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Match Reasons",
+            "type": "array"
+          },
+          "matched_policy_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Policy Id"
+          },
+          "matched_policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Policy Number"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/EmailAccountMemberOption"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "missing_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Emails",
+            "type": "array"
+          },
+          "missing_phones": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Phones",
+            "type": "array"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/EmailAccountPolicyOption"
+            },
+            "title": "Policies",
+            "type": "array"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "customer_code",
+          "account_name",
+          "confidence",
+          "score"
+        ],
+        "title": "EmailAccountMatchCandidate",
+        "type": "object"
+      },
+      "EmailAccountMemberOption": {
+        "properties": {
+          "emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "member_type": {
+            "title": "Member Type",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "member_type",
+          "is_primary"
+        ],
+        "title": "EmailAccountMemberOption",
+        "type": "object"
+      },
+      "EmailAccountPolicyOption": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "label"
+        ],
+        "title": "EmailAccountPolicyOption",
+        "type": "object"
+      },
       "EmailAdHocRenderRequest": {
         "properties": {
           "body": {
@@ -10706,6 +11180,29 @@
         "title": "EmailAiAssistResponse",
         "type": "object"
       },
+      "EmailByActivityResponse": {
+        "properties": {
+          "email_log": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Log"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "title": "EmailByActivityResponse",
+        "type": "object"
+      },
       "EmailCategoryOption": {
         "properties": {
           "label": {
@@ -10722,6 +11219,50 @@
           "label"
         ],
         "title": "EmailCategoryOption",
+        "type": "object"
+      },
+      "EmailContactEnrichmentResult": {
+        "properties": {
+          "added_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added Email"
+          },
+          "added_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added Phone"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "updated": {
+            "default": false,
+            "title": "Updated",
+            "type": "boolean"
+          }
+        },
+        "title": "EmailContactEnrichmentResult",
         "type": "object"
       },
       "EmailDeliveryCapabilitiesResponse": {
@@ -10897,6 +11438,42 @@
         "title": "EmailExportEmlRequest",
         "type": "object"
       },
+      "EmailIngestResponse": {
+        "properties": {
+          "activity_id": {
+            "title": "Activity Id",
+            "type": "integer"
+          },
+          "contact_enrichment": {
+            "$ref": "#/components/schemas/EmailContactEnrichmentResult"
+          },
+          "email_log": {
+            "additionalProperties": true,
+            "title": "Email Log",
+            "type": "object"
+          },
+          "saved_documents": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Saved Documents",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email_log",
+          "activity_id",
+          "contact_enrichment"
+        ],
+        "title": "EmailIngestResponse",
+        "type": "object"
+      },
       "EmailLogExternalRequest": {
         "additionalProperties": false,
         "properties": {
@@ -11064,6 +11641,11 @@
             "title": "Delivery Method",
             "type": "string"
           },
+          "direction": {
+            "default": "outbound",
+            "title": "Direction",
+            "type": "string"
+          },
           "error_message": {
             "anyOf": [
               {
@@ -11074,6 +11656,33 @@
               }
             ],
             "title": "Error Message"
+          },
+          "from_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Email"
+          },
+          "from_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Name"
+          },
+          "has_raw_file": {
+            "default": false,
+            "title": "Has Raw File",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -11089,6 +11698,28 @@
               }
             ],
             "title": "Policy Id"
+          },
+          "raw_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Filename"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
           },
           "status": {
             "title": "Status",
@@ -11190,6 +11821,68 @@
           "message"
         ],
         "title": "EmailMessageResponse",
+        "type": "object"
+      },
+      "EmailParseResponse": {
+        "properties": {
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/EmailAccountMatchCandidate"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
+          "parsed": {
+            "$ref": "#/components/schemas/ParsedEmailPayload"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "parsed"
+        ],
+        "title": "EmailParseResponse",
+        "type": "object"
+      },
+      "EmailParsedAttachmentInfo": {
+        "properties": {
+          "allowed_for_documents": {
+            "title": "Allowed For Documents",
+            "type": "boolean"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "is_inline_signature_image": {
+            "title": "Is Inline Signature Image",
+            "type": "boolean"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "index",
+          "filename",
+          "content_type",
+          "size",
+          "is_inline_signature_image",
+          "allowed_for_documents"
+        ],
+        "title": "EmailParsedAttachmentInfo",
         "type": "object"
       },
       "EmailQuoteProposalAttachment": {
@@ -15720,6 +16413,89 @@
           "message"
         ],
         "title": "OrganizationDeleteResponse",
+        "type": "object"
+      },
+      "ParsedEmailPayload": {
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/EmailParsedAttachmentInfo"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "body_text": {
+            "default": "",
+            "title": "Body Text",
+            "type": "string"
+          },
+          "cc_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cc Emails",
+            "type": "array"
+          },
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "from_email": {
+            "default": "",
+            "title": "From Email",
+            "type": "string"
+          },
+          "from_name": {
+            "default": "",
+            "title": "From Name",
+            "type": "string"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "signature_phones": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Signature Phones",
+            "type": "array"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "to_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "To Emails",
+            "type": "array"
+          }
+        },
+        "required": [
+          "subject",
+          "content_hash"
+        ],
+        "title": "ParsedEmailPayload",
         "type": "object"
       },
       "PasswordResetResponse": {
@@ -39360,6 +40136,218 @@
         "summary": "Reset Email Template Route",
         "tags": [
           "email-templates"
+        ]
+      }
+    },
+    "/api/emails/account-enrichment": {
+      "post": {
+        "description": "Return policies, members, duplicate status, and missing contact info for a chosen account.",
+        "operationId": "email_account_enrichment_route_api_emails_account_enrichment_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAccountEnrichmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailAccountEnrichmentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Email Account Enrichment Route",
+        "tags": [
+          "Email Intake"
+        ]
+      }
+    },
+    "/api/emails/by-activity/{activity_id}": {
+      "get": {
+        "description": "Return the ``EmailLog`` linked to a specific activity (for the Activities tab reader).",
+        "operationId": "get_email_by_activity_route_api_emails_by_activity__activity_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "activity_id",
+            "required": true,
+            "schema": {
+              "title": "Activity Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailByActivityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Email By Activity Route",
+        "tags": [
+          "Email Intake"
+        ]
+      }
+    },
+    "/api/emails/ingest": {
+      "post": {
+        "description": "Log an inbound email to Activities + EmailLog, archive raw file, enrich contact, and file attachments.",
+        "operationId": "ingest_email_route_api_emails_ingest_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ingest_email_route_api_emails_ingest_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailIngestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ingest Email Route",
+        "tags": [
+          "Email Intake"
+        ]
+      }
+    },
+    "/api/emails/parse": {
+      "post": {
+        "description": "Parse a dropped ``.eml`` or ``.msg`` file and suggest matching Accounts/Policies.",
+        "operationId": "parse_dropped_email_route_api_emails_parse_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_dropped_email_route_api_emails_parse_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailParseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Parse Dropped Email Route",
+        "tags": [
+          "Email Intake"
+        ]
+      }
+    },
+    "/api/emails/{email_log_id}/raw": {
+      "get": {
+        "description": "Download the archived original ``.eml`` or ``.msg`` file for an in-scope email log.",
+        "operationId": "download_raw_email_route_api_emails__email_log_id__raw_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "email_log_id",
+            "required": true,
+            "schema": {
+              "title": "Email Log Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Download Raw Email Route Api Emails  Email Log Id  Raw Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Raw Email Route",
+        "tags": [
+          "Email Intake"
         ]
       }
     },

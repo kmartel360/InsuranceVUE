@@ -21,6 +21,7 @@ class MergePreviewChanged(ValueError):
 ACCOUNT_REFERENCES = (
     (models.ClientActivity, "client_customer_code", "activities"),
     (models.Document, "client_customer_code", "documents"),
+    (models.EmailLog, "customer_code", "email_logs"),
     (models.Referral, "referrer_customer_code", "referrals_given"),
     (models.Referral, "converted_customer_code", "referrals_converted"),
     (models.PolicyRewriteQuote, "client_customer_code", "rewrite_quotes"),

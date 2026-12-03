@@ -54,6 +54,7 @@ class BrokerAssistantChatRequest(BaseModel):
     carriers: list[str] = Field(default_factory=list, max_length=20)
     line_categories: list[str] = Field(default_factory=list, max_length=10)
     include_page_context: bool = True
+    include_correspondence: bool = True
     page_context: BrokerAssistantPageContextInput | None = None
 
 
@@ -67,6 +68,16 @@ class BrokerAssistantCitation(BaseModel):
     page: int
     excerpt: str
     score: float
+
+
+class BrokerAssistantCorrespondenceCitation(BaseModel):
+    kind: Literal["inbound_email", "outbound_email", "activity"]
+    id: int
+    activity_id: int | None = None
+    date: str | None = None
+    title: str
+    excerpt: str
+    score: float = 0.0
 
 
 class BrokerAssistantPageContextSummary(BaseModel):
@@ -89,6 +100,10 @@ class BrokerAssistantChatData(BaseModel):
     model: str
     key_source: Literal["user", "server", "none"]
     citations: list[BrokerAssistantCitation]
+    correspondence_citations: list[BrokerAssistantCorrespondenceCitation] = Field(
+        default_factory=list
+    )
+    correspondence_searched: bool = False
     page_context_used: BrokerAssistantPageContextSummary | None = None
     manuals_searched: bool
     usage: BrokerAssistantUsage

@@ -40,6 +40,7 @@ pypdf==7.2.0
 pdfplumber==0.11.11
 img2pdf==0.6.3
 pytesseract==0.3.13
+extract-msg==0.58.3
 
 # Google Calendar OAuth + Contacts
 google-auth-oauthlib==1.5.0
