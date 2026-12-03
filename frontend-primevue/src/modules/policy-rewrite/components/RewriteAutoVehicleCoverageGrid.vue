@@ -924,13 +924,38 @@ function onToggleCoverage(code: string, waivedValue: boolean) {
   );
 }
 
+const MAX_IMPORT_PDF_BYTES = 25 * 1024 * 1024;
+
 async function onImportFile(event: Event) {
   const input = event.target as HTMLInputElement;
-  if (!input.files?.length || !props.importFile) return;
+  const file = input.files?.[0];
+  if (!file || !props.importFile) return;
   try {
-    await props.importFile(input.files[0]);
-  } catch {
-    toast.add({ severity: "error", summary: "Import failed", life: 3000 });
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      toast.add({
+        severity: "error",
+        summary: "Invalid file",
+        detail: "Please select an Applied Systems quote PDF (.pdf).",
+        life: 4000,
+      });
+      return;
+    }
+    if (file.size === 0 || file.size > MAX_IMPORT_PDF_BYTES) {
+      toast.add({
+        severity: "error",
+        summary: "Invalid file size",
+        detail: "PDF must be non-empty and 25 MB or smaller.",
+        life: 4000,
+      });
+      return;
+    }
+    await props.importFile(file);
+  } catch (err: unknown) {
+    const response = err as { response?: { data?: { message?: string } } };
+    const detail =
+      response.response?.data?.message ??
+      (err instanceof Error ? err.message : "Could not import coverages from the PDF.");
+    toast.add({ severity: "error", summary: "Import failed", detail, life: 4500 });
   } finally {
     input.value = "";
   }

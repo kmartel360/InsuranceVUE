@@ -60,18 +60,33 @@ def _document_endorsements(coverages):
         elif code == "opcf_40":
             value = coverage.get("deductible")
         if value is not None and value != "":
-            try:
-                amount = Decimal(str(value))
-            except InvalidOperation as error:
-                raise PolicyRewriteQuoteError(f"The saved Auto endorsement {code} limit is invalid.", 409) from error
-            if not amount.is_finite() or amount < 0 or code == "opcf_43" and amount != amount.to_integral_value():
-                raise PolicyRewriteQuoteError(f"The saved Auto endorsement {code} limit is invalid.", 409)
             if code == "opcf_43":
-                label += f" - {int(amount)} months"
-            elif code == "opcf_40":
-                label += f" - ${amount:,.2f} deductible"
+                raw_str = str(value).strip()
+                try:
+                    amount = Decimal(raw_str)
+                except InvalidOperation:
+                    label += f" - {raw_str}"
+                else:
+                    if not amount.is_finite() or amount <= 0 or amount != amount.to_integral_value():
+                        raise PolicyRewriteQuoteError(
+                            f"The saved Auto endorsement {code} limit is invalid.", 409
+                        )
+                    label += f" - {int(amount)} months"
             else:
-                label += f" - ${amount:,.2f}"
+                try:
+                    amount = Decimal(str(value))
+                except InvalidOperation as error:
+                    raise PolicyRewriteQuoteError(
+                        f"The saved Auto endorsement {code} limit is invalid.", 409
+                    ) from error
+                if not amount.is_finite() or amount < 0:
+                    raise PolicyRewriteQuoteError(
+                        f"The saved Auto endorsement {code} limit is invalid.", 409
+                    )
+                if code == "opcf_40":
+                    label += f" - ${amount:,.2f} deductible"
+                else:
+                    label += f" - ${amount:,.2f}"
         lines.append(label)
     return "\n".join(lines)
 
@@ -106,28 +121,97 @@ def _validate_asset_correction(account, named_insureds, contract, current_contra
 
 
 def _term_policy(line, contract):
-    commercial = line.business_segment == "commercial" or any(
-        vehicle.get("is_commercial") for vehicle in contract.get("vehicles") or []
-    )
-    return ANNUAL_OR_CUSTOM if commercial else PERSONAL_AUTO_TERM
+    vehicles = (contract or {}).get("vehicles") or []
+    if getattr(line, "business_segment", None) == "commercial" or any(
+        isinstance(vehicle, dict) and vehicle.get("is_commercial")
+        for vehicle in vehicles
+    ):
+        return ANNUAL_OR_CUSTOM
+    return PERSONAL_AUTO_TERM
 
 
-def _parse_quote(path):
-    from app.services.policy.rewrite_auto.quote_preview import parse_auto_quote_preview
-
-    return parse_auto_quote_preview(path)
+_PHYSICAL_DAMAGE_CODES = ("all_perils", "collision", "comprehensive", "specified_perils")
 
 
-def _coverage_catalogue(effective_date, ownership="owned", *, commercial=False):
-    from app.services.policy.rewrite_auto.coverage_catalogue import get_coverage_catalogue
+def _contract_warnings(contract) -> list[str]:
+    """Return non-blocking Ontario Auto (OAP 1) statutory & coverage advisories."""
+    warnings: list[str] = []
+    vehicles = contract.get("vehicles") or []
+    for idx, vehicle in enumerate(vehicles, start=1):
+        if not isinstance(vehicle, dict):
+            continue
+        label = " ".join(
+            str(vehicle.get(k)).strip()
+            for k in ("year", "make", "model")
+            if vehicle.get(k) is not None and str(vehicle.get(k)).strip()
+        ) or f"Vehicle {idx}"
+        covs = {
+            row["coverage_code"]: row
+            for row in (vehicle.get("coverages") or [])
+            if isinstance(row, dict) and row.get("coverage_code")
+        }
+        if not covs:
+            continue
 
-    return get_coverage_catalogue(effective_date, ownership, commercial=commercial)
+        tpl = covs.get("tpl")
+        if tpl is None or tpl.get("state") == "excluded":
+            warnings.append(f"{label}: Third-Party Liability (statutory in Ontario) is not included.")
+        elif tpl.get("state") == "included" and tpl.get("limit_amount") is not None:
+            try:
+                tpl_limit = Decimal(str(tpl["limit_amount"]))
+                if tpl_limit.is_finite() and tpl_limit < Decimal("200000"):
+                    warnings.append(
+                        f"{label}: Third-Party Liability limit (${tpl_limit:,.0f}) is below Ontario's $200,000 statutory minimum."
+                    )
+            except InvalidOperation:
+                pass
+
+        for req_code, req_label in (
+            ("accident_benefits", "Accident Benefits"),
+            ("uninsured", "Uninsured Automobile"),
+        ):
+            row = covs.get(req_code)
+            if row is not None and row.get("state") == "excluded":
+                warnings.append(f"{label}: {req_label} (statutory in Ontario) is excluded.")
+
+        included = {code for code, row in covs.items() if row.get("state") == "included"}
+        dcpd = covs.get("dcpd")
+        if dcpd is not None and dcpd.get("state") == "excluded":
+            opcf49_conflicts = [c for c in ("collision", "all_perils", "loss_of_use") if c in included]
+            if opcf49_conflicts:
+                warnings.append(
+                    f"{label}: OPCF 49 (DCPD declined) conflicts with included {', '.join(opcf49_conflicts)}."
+                )
+
+        if "loss_of_use" in included:
+            has_pd = any(code in included for code in _PHYSICAL_DAMAGE_CODES)
+            if not has_pd:
+                warnings.append(
+                    f"{label}: Loss of Use (OPCF 20) is included without physical damage coverage."
+                )
+
+        ownership = vehicle.get("ownership")
+        if ownership == "leased" and "opcf_5a" not in included:
+            warnings.append(f"{label}: Leased vehicle is missing OPCF 5A (Permission to Rent or Lease).")
+        elif ownership == "financed" and "opcf_23a" not in included and "opcf_23b" not in included:
+            warnings.append(f"{label}: Financed vehicle is missing OPCF 23A/23B (Lienholder Protection).")
+
+        if "opcf_43" in included and vehicle.get("purchase_condition") == "used":
+            warnings.append(
+                f"{label}: OPCF 43 (Waiver of Depreciation) is normally limited to new or demonstrator vehicles."
+            )
+        if "opcf_21a" in included and "opcf_21b" in included:
+            warnings.append(
+                f"{label}: OPCF 21A (Monthly Reporting Fleet) and OPCF 21B (Blanket Fleet) are both included."
+            )
+
+    return warnings
 
 
 def _document_context(contract):
     vehicles = deepcopy(contract.get("vehicles") or [])
     remarks = contract.get("application_remarks") or {}
-    vehicle_remarks = {row["vehicle_key"]: row for row in remarks.get("vehicle_records", [])}
+    vehicle_remarks = {row["vehicle_key"]: row for row in (remarks.get("vehicle_records") or [])}
     for vehicle in vehicles:
         if vehicle.get("vehicle_key") in vehicle_remarks:
             vehicle["application_remarks"] = deepcopy(vehicle_remarks[vehicle["vehicle_key"]])
@@ -165,15 +249,19 @@ def _document_context(contract):
         for row in loss_rows:
             if row.get("earned_premium") is not None:
                 try:
-                    total_premium += Decimal(str(row["earned_premium"]))
+                    val = Decimal(str(row["earned_premium"]))
+                    if val.is_finite() and val >= 0:
+                        total_premium += val
                 except InvalidOperation:
                     pass
             if row.get("incurred_losses") is not None:
                 try:
-                    total_losses += Decimal(str(row["incurred_losses"]))
+                    val = Decimal(str(row["incurred_losses"]))
+                    if val.is_finite() and val >= 0:
+                        total_losses += val
                 except InvalidOperation:
                     pass
-            if isinstance(row.get("claims_count"), int):
+            if isinstance(row.get("claims_count"), int) and not isinstance(row.get("claims_count"), bool):
                 total_claims += row["claims_count"]
         loss_ratio = (
             float((total_losses / total_premium * Decimal("100")).quantize(Decimal("0.01")))
@@ -185,7 +273,9 @@ def _document_context(contract):
         for v in vehicles:
             if v.get("purchase_price") is not None:
                 try:
-                    total_value += Decimal(str(v["purchase_price"]))
+                    val = Decimal(str(v["purchase_price"]))
+                    if val.is_finite() and val >= 0:
+                        total_value += val
                 except InvalidOperation:
                     pass
         result["fleet_summary"] = {
@@ -312,10 +402,19 @@ def _prepare_change(account, named_insureds, baseline_contract, source_contract,
                 driver["role"] = baseline.get("role")
                 driver["principal_vehicle_key"] = baseline.get("principal_vehicle_key")
 
-    validate_auto_contract(account, named_insureds, contract)
     source_drivers = {
         row["member_id"]: row for row in (source_contract.get("drivers") or [])
     }
+    validate_auto_contract(
+        account,
+        named_insureds,
+        contract,
+        allowed_existing_driver_ids=set(source_drivers),
+    )
+    for driver in contract["drivers"]:
+        old = source_drivers.get(driver["member_id"])
+        if old and "member_snapshot" in old:
+            driver["member_snapshot"] = deepcopy(old["member_snapshot"])
     snapshot_auto_drivers(account, contract)
     for driver in contract["drivers"]:
         old = source_drivers.get(driver["member_id"])
@@ -355,8 +454,7 @@ AUTO = register(LineAdapter(
         "vehicles.endorsement_packages.quoted_premium": None,
     },
     prepare_renewal=_prepare_renewal,
-    parse_quote=_parse_quote,
-    coverage_catalogue=_coverage_catalogue,
+    contract_warnings=_contract_warnings,
     document_context=_document_context,
     document_field_definitions=_document_field_definitions,
 ))

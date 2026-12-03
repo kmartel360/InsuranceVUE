@@ -102,9 +102,6 @@ def _account_fields_to_include(
                 "follow_up_date",
                 "do_not_solicit",
                 "estimated_annual_premium",
-                "policy_rewrite_enabled",
-                "policy_rewrite_available",
-                "policy_rewrite_global_enabled",
                 "is_test_data",
             ]
         )
@@ -691,65 +688,6 @@ def deactivate_account(
     client.active = False
     session.commit()
     logger.info("crm.account.deactivated", customer_code=customer_code, actor_id=actor.id)
-
-
-def update_policy_rewrite_enrollment(
-    session: Session,
-    *,
-    actor: models.User,
-    customer_code: str,
-    enabled: bool,
-    version: int,
-) -> dict[str, Any]:
-    from app.services.policy.rewrite_rollout import (
-        is_policy_rewrite_available,
-        is_policy_rewrite_globally_enabled,
-    )
-
-    account = session.execute(
-        sa.select(models.Account)
-        .where(models.Account.customer_code == customer_code)
-        .with_for_update()
-    ).scalar_one_or_none()
-    if account is None:
-        raise CrmServiceError("Client not found.", status_code=404)
-
-    check_version(account, version)
-    old_value = account.policy_rewrite_enabled
-    if enabled and not old_value and not is_policy_rewrite_globally_enabled(lock=True):
-        session.rollback()
-        raise CrmServiceError(
-            "The global pilot switch must be enabled before enrolling accounts.",
-            status_code=409,
-            error="Policy rewrite pilot is disabled",
-        )
-
-    if old_value != enabled:
-        account.policy_rewrite_enabled = enabled
-        create_audit_log(
-            db,
-            operation="update",
-            entity_type="account",
-            entity_id=account.customer_code,
-            changes={"policy_rewrite_enabled": {"old": old_value, "new": enabled}},
-            note="Policy rewrite pilot enrollment changed.",
-        )
-        session.commit()
-    else:
-        session.rollback()
-
-    logger.info(
-        "crm.account.policy_rewrite_enrollment_updated",
-        customer_code=customer_code,
-        enabled=enabled,
-        actor_id=actor.id,
-    )
-    return {
-        "policy_rewrite_enabled": bool(account.policy_rewrite_enabled),
-        "policy_rewrite_available": bool(is_policy_rewrite_available(account)),
-        "policy_rewrite_global_enabled": bool(is_policy_rewrite_globally_enabled()),
-        "version": int(account.version),
-    }
 
 
 def merge_or_preview_accounts(

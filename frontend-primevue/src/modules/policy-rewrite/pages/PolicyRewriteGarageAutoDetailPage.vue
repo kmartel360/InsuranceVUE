@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onActivated, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Menu from "primevue/menu";
@@ -47,12 +47,16 @@ const renewRef = ref<InstanceType<typeof RewritePolicyRenewButton>>();
 const servicingRef = ref<InstanceType<typeof RewritePolicyServicing>>();
 const moreMenuRef = ref();
 
+function canStrict(permissionKey: string): boolean {
+  return typeof auth.hasPermission === "function" ? auth.hasPermission(permissionKey) : true;
+}
+
 function canPolicy(permissionKey: string): boolean {
   const ownerId = quote.value?.writing_user_id ?? null;
   if (typeof auth.canManageOwned === "function") {
     return auth.canManageOwned(permissionKey, ownerId);
   }
-  return typeof auth.hasPermission === "function" ? auth.hasPermission(permissionKey) : true;
+  return canStrict(permissionKey);
 }
 
 const isHistoricalStub = computed(() => Boolean(quote.value?.is_historical_stub));
@@ -97,23 +101,25 @@ const moreMenuItems = computed<MenuItem[]>(() => {
       icon: "pi pi-arrow-right",
       command: () => renewRef.value?.openIssuedRenewal(),
     });
-  } else if (renewRef.value?.canWrite !== false && renewRef.value?.eligible !== false) {
+  } else if (renewRef.value?.canWrite === true && renewRef.value?.eligible === true) {
     lifecycleItems.push({
       label: "Renew Policy",
       icon: "pi pi-refresh",
       command: () => void renewRef.value?.openRenew(),
     });
   }
-  lifecycleItems.push({
-    label: "Policy Changes / Lifecycle",
-    icon: "pi pi-sliders-h",
-    command: () => {
-      void router.push({
-        name: "policy-rewrite-garage-auto-changes",
-        params: { customerCode: props.customerCode, quoteId: props.quoteId },
-      });
-    },
-  });
+  if (canStrict("policies.write") || canStrict("policies.cancel")) {
+    lifecycleItems.push({
+      label: "Policy Changes / Lifecycle",
+      icon: "pi pi-sliders-h",
+      command: () => {
+        void router.push({
+          name: "policy-rewrite-garage-auto-changes",
+          params: { customerCode: props.customerCode, quoteId: props.quoteId },
+        });
+      },
+    });
+  }
   if (lifecycleItems.length > 0) {
     groups.push({ label: "Policy Lifecycle", items: lifecycleItems });
   }
@@ -185,7 +191,10 @@ const statusLabel = computed(() =>
         : "Quote",
 );
 
+let loadSeq = 0;
+
 async function load() {
+  const seq = ++loadSeq;
   loading.value = true;
   error.value = "";
   quote.value = null;
@@ -199,6 +208,7 @@ async function load() {
       policyRewriteApi.getQuote<RewriteGarageAutoContract>(props.customerCode, id),
       policyRewriteApi.getRevisions<RewriteGarageAutoContract>(props.customerCode, id),
     ]);
+    if (seq !== loadSeq) return;
     if (
       loadedQuote.contract_type !== "garage_auto" &&
       loadedQuote.coverage_type !== "garage_auto"
@@ -212,20 +222,26 @@ async function load() {
       `${loadedQuote.policy_number || `Garage Auto quote ${id}`} · Contract`,
     );
   } catch (cause: unknown) {
+    if (seq !== loadSeq) return;
     const response = cause as { response?: { data?: { message?: string } } };
     error.value =
       response.response?.data?.message ??
       (cause instanceof Error ? cause.message : "Could not load the saved Garage Auto contract.");
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 
 function backToPolicies() {
-  return router.push(`/accounts/${encodeURIComponent(props.customerCode)}?tab=policies`);
+  const tab = quote.value?.status === "issued" ? "policies" : "quotes";
+  return router.push(`/accounts/${encodeURIComponent(props.customerCode)}?tab=${tab}`);
 }
 
 onMounted(() => void load());
+watch(
+  () => [props.customerCode, props.quoteId],
+  () => void load(),
+);
 let firstActivation = true;
 onActivated(() => {
   if (firstActivation) {
@@ -293,7 +309,7 @@ onActivated(() => {
 
           <div class="flex flex-wrap items-center gap-2">
             <RewriteDocumentActions
-              v-if="!isHistoricalStub"
+              v-if="!isHistoricalStub && canStrict('documents.generate')"
               :customer-code="customerCode"
               :quote-id="quote.id"
               :context="documentContextForQuote(quote)"

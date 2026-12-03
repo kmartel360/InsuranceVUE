@@ -14,7 +14,6 @@ class TermPolicy:
     label: str
     months: tuple[int, ...]
     allow_custom_dates: bool
-    default_months: int = 12
 
 
 ANNUAL_OR_CUSTOM = TermPolicy(label="Annual", months=(12,), allow_custom_dates=True)
@@ -39,8 +38,6 @@ class LineAdapter:
     list_identities: dict[str, str] = field(default_factory=dict)
     # "list.field" values that belong to the old term and are cleared on renewal copy.
     renewal_resets: dict[str, Any] = field(default_factory=dict)
-    parse_quote: Callable[[str], dict] | None = None
-    coverage_catalogue: Callable[..., dict] | None = None
     # (line, loaded_contract) -> stored contract bound to the line's current definition.
     bind_line: Callable[[Any, dict], dict] | None = None
     # (line, copied_contract) -> contract adjusted for the renewal term.
@@ -256,7 +253,7 @@ def contract_of(snapshot):
 
 
 def contract_type(line, contract=None):
-    """Name the contract shape a quote uses, e.g. ``auto``, ``home`` or ``template``."""
+    """Name the contract shape a quote uses, e.g. ``auto``, ``home``, ``garage_auto``, or ``form``."""
     adapter = _contract_adapter(contract)
     if adapter is None and line is not None:
         adapter = _ADAPTERS.get(_line_key(line))

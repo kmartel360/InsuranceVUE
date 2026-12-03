@@ -5,14 +5,15 @@ printout supplies rated coverage and premiums, never the comparison summary.
 Absent optional coverages are declined; missing required evidence stays unknown.
 """
 
+from contextlib import nullcontext
 import json
 import re
-from calendar import monthrange
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 import pdfplumber
 
+from app.services.policy.rewrite_lines.base import add_months
 from .applied_systems_auto_extractor import (
     AppliedSystemsExtractor, _parse_date, _parse_vehicle_page,
 )
@@ -21,6 +22,7 @@ from .pak_catalogue import extract_endorsement_packages
 
 
 _NUMBER = r"\d[\d,]*(?:\.\d+)?(?:[ \t]*[MK]\b)?"
+_MAX_PARSED_AMOUNT = Decimal("1000000000000")
 _DETAIL = re.compile(
     r"^([\w][\w '&.\-]*)\n(?:[\w\-]+[ \t]*\|[ \t]*)?"
     r"(?:New Business|Renewal(?: Business)?|Policy Change|Endorsement)\s*\|\s*"
@@ -38,8 +40,26 @@ def _amount(raw):
     if raw is None:
         return None
     value = raw.strip().upper().replace(",", "").replace("$", "").replace(" ", "")
+    if not value:
+        return None
     multiplier = 1000000 if value.endswith("M") else 1000 if value.endswith("K") else 1
-    return float(Decimal(value.rstrip("MK")) * multiplier)
+    number_part = value.rstrip("MK")
+    if not number_part:
+        return None
+    try:
+        numeric = Decimal(number_part) * multiplier
+    except InvalidOperation:
+        return None
+    if not numeric.is_finite() or abs(numeric) > _MAX_PARSED_AMOUNT:
+        return None
+    return float(numeric)
+
+
+def _parse_non_negative_int(raw):
+    if not raw:
+        return None
+    cleaned = raw.replace(",", "").strip()
+    return int(cleaned) if cleaned.isdigit() else None
 
 
 def _first_amount(text, pattern):
@@ -91,7 +111,6 @@ _TRAILING_WRAP = re.compile(
     r"(?:[ \t]+(?:\)|etc\.\)|\(Increased\)|Rehabilitation,\s*and Attendant Care(?:\s*\(Increased\))?))+[ \t]*$",
     re.I,
 )
-_PREM_TOKEN = re.compile(r"(?:^|[ \t])(\$?\d[\d,]*(?:\.\d{2})?)(?=[ \t]|$)")
 
 
 def _line_premium(line, operator_count=1):
@@ -107,7 +126,10 @@ def _line_premium(line, operator_count=1):
     trailing = []
     for tok in reversed(tokens):
         if re.fullmatch(r"\$?\d[\d,]*(?:\.\d{2})?", tok):
-            trailing.append(float(Decimal(tok.replace("$", "").replace(",", ""))))
+            parsed = _amount(tok)
+            if parsed is None:
+                break
+            trailing.append(parsed)
         else:
             break
     trailing.reverse()
@@ -144,7 +166,7 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None, extract_premiums=Fa
     # Continuations may break a benefit label across lines.
     text = re.sub(r"\n(?:Rehabilitation,\s*and Attendant Care|etc\.)", " ", text)
     text = re.sub(
-        rf"(^[ \t]*(?:-\s*)?Death[^\n]*?/[ \t]*)([^\n]*)\n[ \t]*(\$?{_NUMBER})[ \t]*$",
+        rf"(^[ \t]*(?:-\s*)?Death[^/\n]*/[ \t]*)([^\n]*)\n[ \t]*(\$?{_NUMBER})[ \t]*$",
         r"\1\3 \2", text, flags=re.M | re.I,
     )
     op_cols = _operator_column_count(text) if extract_premiums else 1
@@ -216,7 +238,10 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None, extract_premiums=Fa
     ]:
         if re.search(decline_pattern, text, re.M | re.I):
             put(code, included=False)
-    if re.search(r"(?:OPCF\s*49|DCPD.*(?:Declined|Opt.out))", text, re.I):
+    if re.search(
+        r"^(?:#?(?:OPCF[ \t]*)?49\b|Direct Compensation[^\n]*\b(?:Declined|Opt[- ]?out)\b)",
+        text, re.M | re.I,
+    ):
         put("dcpd", included=False, notes=json.dumps({"catalogue_dcpd_selection": "declined"}))
     duration = re.search(r"^(?:#?43[AR]?|OPCF\s*43[AR]?)\b.*?(\d+)\s*months", text, re.M | re.I)
     if duration:
@@ -230,6 +255,8 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None, extract_premiums=Fa
     # even when the carrier printout omits individual sub-endorsement rows.
     for pack in endorsement_packages or []:
         for cov_code in pack.get("coverage_codes") or []:
+            if cov_code == "loss_of_use" and rows.get("dcpd", {}).get("is_waived"):
+                continue
             if cov_code not in rows:
                 put(cov_code)
 
@@ -257,7 +284,10 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None, extract_premiums=Fa
                 ab_breakdown[field] = b_prem
     lost_ed = re.search(r"^(?:-\s*)?Lost Education(?:al)? Expenses(.*)$", text, re.M | re.I)
     if lost_ed:
-        tail_amounts = [_amount(m.group(1)) for m in re.finditer(rf"\(?\$?({_NUMBER})", lost_ed.group(1))]
+        tail_amounts = [
+            val for m in re.finditer(rf"\(?\$?({_NUMBER})", lost_ed.group(1))
+            if (val := _amount(m.group(1))) is not None
+        ]
         # Standard Ontario Lost Education is $15,000. Carriers such as Pembridge omit the
         # limit column and print only PRIN. and TOTALS premiums (e.g. "1 1"), while
         # entered summaries may print "(0)".
@@ -280,9 +310,9 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None, extract_premiums=Fa
     if death:
         spouse = _amount(death.group(1))
         dependant = _amount(death.group(2))
-        if dependant is not None:
+        if spouse is not None and dependant is not None:
             ab["death_benefit"] = f"{spouse / 1000:g}k_{dependant / 1000:g}k"
-        else:
+        elif spouse is not None:
             ab["source_death_spouse_amount"] = spouse
             warnings.append("Death benefit dependant amount is not recorded; confirm the pair.")
         if extract_premiums:
@@ -361,15 +391,28 @@ def _coverage_rows(text, *, rated, warnings, catalogue=None, extract_premiums=Fa
 
 def _column_values(words, labels):
     """Values immediately above a label row, assigned by actual x positions."""
-    starts = []
-    for label in labels:
-        candidates = [word for word in words if word["text"] == label]
-        if not candidates:
-            return {}
-        starts.append(candidates[0])
-    top = starts[0]["top"]
-    if any(abs(word["top"] - top) > 2 for word in starts):
+    if not labels:
         return {}
+    first_candidates = [word for word in words if word["text"] == labels[0]]
+    starts = None
+    for first in first_candidates:
+        top = first["top"]
+        row = [first]
+        for label in labels[1:]:
+            match = next(
+                (word for word in words if word["text"] == label and abs(word["top"] - top) <= 2),
+                None,
+            )
+            if match is None:
+                row = None
+                break
+            row.append(match)
+        if row is not None:
+            starts = row
+            break
+    if not starts:
+        return {}
+    top = starts[0]["top"]
     above = [word for word in words if 2 < top - word["top"] < 18]
     return {
         label: " ".join(word["text"] for word in above
@@ -379,7 +422,7 @@ def _column_values(words, labels):
     }
 
 
-def build_auto_quote_preview(extracted, pdf_path):
+def build_auto_quote_preview(extracted, pdf_path, *, pdf=None):
     pages = extracted["metadata"]["pages_text"]
     detailed = [(index, match) for index, text in enumerate(pages) if (match := _DETAIL.search(text))]
     warnings = []
@@ -430,7 +473,14 @@ def build_auto_quote_preview(extracted, pdf_path):
     else:
         warnings.append("Confirm a supported effective date before editing imported coverages.")
     vehicles = []
-    with pdfplumber.open(pdf_path) as pdf:
+    words_cache = {}
+    pdf_ctx = nullcontext(pdf) if pdf is not None else pdfplumber.open(pdf_path)
+    with pdf_ctx as active_pdf:
+        def page_words(idx):
+            if idx not in words_cache:
+                words_cache[idx] = active_pdf.pages[idx].extract_words()
+            return words_cache[idx]
+
         vehicle_pages = [(i, text) for i, text in enumerate(pages) if _SOURCE_VEHICLE.search(text)]
         for order, (page_index, text) in enumerate(vehicle_pages):
             number = int(_SOURCE_VEHICLE.search(text).group(1))
@@ -445,7 +495,15 @@ def build_auto_quote_preview(extracted, pdf_path):
                 if prefix != following:
                     break
             base = _parse_vehicle_page(entered)
-            use = _column_values(pdf.pages[page_index].extract_words(), ["Primary", "Annual", "Business", "Daily"])
+            words = page_words(page_index)
+            use = _column_values(words, ["Primary", "Annual", "Business", "Daily"])
+            leased_cols = _column_values(words, ["Garaging", "Single", "MVD", "Leased", "Cylinders"])
+            leased_val = (leased_cols.get("Leased") or "").strip().lower()
+            ownership = (
+                "leased" if leased_val == "yes"
+                else "owned" if leased_val == "no"
+                else base.get("ownership")
+            )
             rated = blocks.get(number)
             if rated:
                 footer = _VEHICLE_FOOTER.search(rated)
@@ -502,15 +560,17 @@ def build_auto_quote_preview(extracted, pdf_path):
                             "is_waived": True, "endorsements": [], "notes": None,
                         })
             rating = re.search(r"Class/Liability/Collision\s+([\w]+)/([\w]+)/([\w]+)", rated or "")
-            premiums = re.findall(r"^Total Premium\s+\$([\d,.]+)", rated or "", re.M)
+            premiums = re.findall(r"^Total Premium\s+\$(\d[\d,]*(?:\.\d{2})?)", rated or "", re.M)
             roles = re.findall(r"^(.+?)\s*\((Prn|Sec|Occ|Exc)\)\s*$", entered, re.M | re.I)
+            business_km = _parse_non_negative_int(use.get("Business"))
             vehicles.append({
-                **{key: base.get(key) for key in ("year", "make", "model", "vin", "ownership", "purchase_date", "purchase_condition", "km_at_purchase")},
+                **{key: base.get(key) for key in ("year", "make", "model", "vin", "purchase_date", "purchase_condition", "km_at_purchase")},
+                "ownership": ownership,
                 "source_vehicle_number": number, "trim": None,
                 "use_code": use.get("Primary", "").lower() or None,
-                "annual_km": int(use["Annual"]) if use.get("Annual", "").isdigit() else None,
-                "km_one_way": int(use["Daily"]) if use.get("Daily", "").isdigit() else None,
-                "business_km": int(use["Business"]) if use.get("Business", "").isdigit() else 0,
+                "annual_km": _parse_non_negative_int(use.get("Annual")),
+                "km_one_way": _parse_non_negative_int(use.get("Daily")),
+                "business_km": business_km if business_km is not None else 0,
                 "class_rating": rating.group(1) if rating else None,
                 "liability_star": rating.group(2) if rating else None,
                 "collision_star": rating.group(3) if rating else None,
@@ -521,8 +581,6 @@ def build_auto_quote_preview(extracted, pdf_path):
                 "packages": raw_packages,
                 "endorsement_packages": endorsement_packages,
             })
-            if not re.search(r"\b(?:Owned|Leased|Financed)\b", entered, re.I):
-                vehicles[-1]["ownership"] = None
             unsupported = [
                 line.strip()
                 for line_idx, line in enumerate(source_text.splitlines())
@@ -556,7 +614,7 @@ def build_auto_quote_preview(extracted, pdf_path):
                     match = re.search(r"\b(G1|G2|G|M1|M2|M)\s+\d{2}/\d{2}/\d{4}", line)
                     if match:
                         driver["licence_class"] = match.group(1)
-                all_words = pdf.pages[index].extract_words()
+                all_words = page_words(index)
                 header_tops = sorted(
                     word["top"] for word_i, word in enumerate(all_words)
                     if word["text"] == "Driver"
@@ -604,6 +662,7 @@ def build_auto_quote_preview(extracted, pdf_path):
                         entry["speed_kmh"] = int(speed.group(1))
                 for entry in driver["lapses"]:
                     entry.pop("id", None)
+                break
             roles = {entry["role"] for vehicle in vehicles for entry in vehicle["driver_roles"] if entry["name"].casefold() == name}
             driver["role"] = next(iter(roles)) if len(roles) == 1 else None
             drivers.append(driver)
@@ -613,15 +672,11 @@ def build_auto_quote_preview(extracted, pdf_path):
     if re.match(r"^(?:Mr|Mrs|Ms|Miss|Dr)\.?$", first, re.I):
         parts = last.split(maxsplit=1)
         first, last = parts[0] if parts else "", parts[1] if len(parts) > 1 else ""
-    total = re.search(r"^Total Premium\s+\$([\d,.]+)\s*$", selected_pages[0], re.M) if selected_pages else None
+    total = re.search(r"^Total Premium\s+\$(\d[\d,]*(?:\.\d{2})?)\s*$", selected_pages[0], re.M) if selected_pages else None
     expiry = None
     term = re.search(r"^(6|12) Months? Premium\b", selected_pages[0], re.M | re.I) if selected_pages else None
     if effective and term:
-        start = date.fromisoformat(effective)
-        month_index = start.year * 12 + start.month - 1 + int(term.group(1))
-        year, month = divmod(month_index, 12)
-        month += 1
-        expiry = date(year, month, min(start.day, monthrange(year, month)[1])).isoformat()
+        expiry = add_months(date.fromisoformat(effective), int(term.group(1))).isoformat()
     return {
         "schema_version": 2, "catalogue_version": catalogue["catalogue_version"] if catalogue else None,
         "insured_name": " ".join(part for part in (first, last) if part) or None,
@@ -644,18 +699,14 @@ def build_auto_quote_preview(extracted, pdf_path):
     }
 
 
-def extract_auto_quote_with_preview(pdf_path):
+def parse_auto_quote_preview(pdf_path):
     from pdfminer.pdfparser import PDFSyntaxError
     from pdfminer.pdfdocument import PDFPasswordIncorrect
     from pdfplumber.utils.exceptions import PdfminerException
 
     try:
-        extracted = AppliedSystemsExtractor(pdf_path).extract_all()
-        extracted["auto_quote_preview"] = build_auto_quote_preview(extracted, pdf_path)
-        return extracted
+        with pdfplumber.open(pdf_path) as pdf:
+            extracted = AppliedSystemsExtractor(pdf_path).extract_all(pdf=pdf)
+            return build_auto_quote_preview(extracted, pdf_path, pdf=pdf)
     except (PDFSyntaxError, PDFPasswordIncorrect, PdfminerException) as exc:
         raise ValueError("The PDF is unreadable or password protected. Upload an unlocked text-layer Auto quote PDF.") from exc
-
-
-def parse_auto_quote_preview(pdf_path):
-    return extract_auto_quote_with_preview(pdf_path)["auto_quote_preview"]

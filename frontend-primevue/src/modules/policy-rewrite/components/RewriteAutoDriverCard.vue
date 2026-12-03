@@ -709,6 +709,7 @@
     header="Multiple driving histories found"
     modal
     :style="{ width: '640px', maxWidth: '95vw' }"
+    @hide="dismissCandidateChooser"
   >
     <p class="text-sm text-surface-500 mb-3">
       This person has driver records on file that don't agree with each other. Pick the one to pull
@@ -795,7 +796,7 @@ const collapsed = ref(
 const GENDERS = ["Male", "Female", "Non-binary", "Prefer not to say"];
 const MARITAL_STATUSES = ["Single", "Married", "Common-law", "Divorced", "Widowed", "Separated"];
 const RELATIONSHIPS = ["Self", "Spouse", "Child", "Parent", "Sibling", "Other"];
-const LICENCE_CLASSES = ["G", "G2", "G1", "M", "M2", "A", "B", "C", "D", "E", "F"];
+const LICENCE_CLASSES = ["G", "G2", "G1", "M", "M2", "M1", "A", "AZ", "B", "C", "D", "DZ", "E", "F"];
 const PROVINCES = ["ON", "AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "PE", "QC", "SK", "YT"];
 const assignments = computed(() => driverAssignments(driver.value, props.vehicles ?? []));
 const suggestedRole = computed(() =>
@@ -862,27 +863,26 @@ async function onMemberSelected(member: MemberSearchResult) {
     return;
   }
 
-  const updated: AutoDriver = {
-    ...props.modelValue,
-    member_id: member.id,
-    first_name: member.first_name || props.modelValue.first_name,
-    last_name: member.last_name || props.modelValue.last_name,
-    date_of_birth: member.dob ?? props.modelValue.date_of_birth ?? null,
-  };
-
   try {
     const { data: latest, candidates } = await autoReferenceApi.getLatestDriverForMember(
       member.id,
       props.modelValue.id,
     );
+    const merged: AutoDriver = {
+      ...props.modelValue,
+      member_id: member.id,
+      first_name: member.first_name || props.modelValue.first_name,
+      last_name: member.last_name || props.modelValue.last_name,
+      date_of_birth: member.dob ?? props.modelValue.date_of_birth ?? null,
+    };
     if (candidates && candidates.length) {
       pendingCandidates.value = candidates;
-      driverPendingUpdate.value = updated;
+      driverPendingUpdate.value = merged;
       showCandidateChooser.value = true;
       return;
     }
     if (latest) {
-      applyHistory(updated, latest);
+      applyHistory(merged, latest);
       toast.add({
         severity: "success",
         summary: "Driver linked",
@@ -897,6 +897,8 @@ async function onMemberSelected(member: MemberSearchResult) {
         life: 4000,
       });
     }
+    emit("update:modelValue", merged);
+    return;
   } catch {
     toast.add({
       severity: "warn",
@@ -906,7 +908,13 @@ async function onMemberSelected(member: MemberSearchResult) {
     });
   }
 
-  emit("update:modelValue", updated);
+  emit("update:modelValue", {
+    ...props.modelValue,
+    member_id: member.id,
+    first_name: member.first_name || props.modelValue.first_name,
+    last_name: member.last_name || props.modelValue.last_name,
+    date_of_birth: member.dob ?? props.modelValue.date_of_birth ?? null,
+  });
 }
 
 function applyHistory(target: AutoDriver, source: AutoDriver) {
@@ -932,13 +940,23 @@ const pendingCandidates = ref<AutoDriver[]>([]);
 const driverPendingUpdate = ref<AutoDriver | null>(null);
 
 function chooseCandidate(candidate: AutoDriver) {
-  if (driverPendingUpdate.value) {
-    applyHistory(driverPendingUpdate.value, candidate);
-    emit("update:modelValue", driverPendingUpdate.value);
-  }
-  showCandidateChooser.value = false;
-  pendingCandidates.value = [];
+  const pending = driverPendingUpdate.value;
   driverPendingUpdate.value = null;
+  pendingCandidates.value = [];
+  showCandidateChooser.value = false;
+  if (pending) {
+    applyHistory(pending, candidate);
+    emit("update:modelValue", pending);
+  }
+}
+
+function dismissCandidateChooser() {
+  const pending = driverPendingUpdate.value;
+  driverPendingUpdate.value = null;
+  pendingCandidates.value = [];
+  if (pending) {
+    emit("update:modelValue", pending);
+  }
 }
 
 function addConviction() {

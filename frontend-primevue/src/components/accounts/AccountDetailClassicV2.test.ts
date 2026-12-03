@@ -89,7 +89,6 @@ function makeClient(overrides: Partial<Client> = {}): Client {
     created_at: "2019-05-01T10:00:00Z",
     updated_at: "2026-11-01T10:00:00Z",
     version: 5,
-    policy_rewrite_global_enabled: true,
     total_premium: 4780,
     total_premium_formatted: "$4,780.00",
     total_commission: 685.5,

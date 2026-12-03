@@ -152,39 +152,28 @@ function navigateNewQuote(routeName: string) {
   });
 }
 
-const newQuoteMenuItems = computed<MenuItem[]>(() => {
-  if (!props.client.policy_rewrite_global_enabled) {
-    return [
-      {
-        label: "Open Quotes Tab",
-        icon: "pi pi-clock",
-        command: () => emit("update:activeTab", "quotes"),
-      },
-    ];
-  }
-  return [
-    {
-      label: "Auto Policy Quote",
-      icon: "pi pi-car",
-      command: () => navigateNewQuote("policy-rewrite-auto-quote-new"),
-    },
-    {
-      label: "Home / Property Quote",
-      icon: "pi pi-home",
-      command: () => navigateNewQuote("policy-rewrite-home-quote-new"),
-    },
-    {
-      label: "Commercial Policy Quote",
-      icon: "pi pi-building",
-      command: () => navigateNewQuote("policy-rewrite-commercial-quote-new"),
-    },
-    {
-      label: "Garage Auto Quote",
-      icon: "pi pi-car",
-      command: () => navigateNewQuote("policy-rewrite-garage-auto-quote-new"),
-    },
-  ];
-});
+const newQuoteMenuItems = computed<MenuItem[]>(() => [
+  {
+    label: "Auto Policy Quote",
+    icon: "pi pi-car",
+    command: () => navigateNewQuote("policy-rewrite-auto-quote-new"),
+  },
+  {
+    label: "Home / Property Quote",
+    icon: "pi pi-home",
+    command: () => navigateNewQuote("policy-rewrite-home-quote-new"),
+  },
+  {
+    label: "Commercial Policy Quote",
+    icon: "pi pi-building",
+    command: () => navigateNewQuote("policy-rewrite-commercial-quote-new"),
+  },
+  {
+    label: "Garage Auto Quote",
+    icon: "pi pi-car",
+    command: () => navigateNewQuote("policy-rewrite-garage-auto-quote-new"),
+  },
+]);
 
 // ── KPI Calculations (v2.0: Total Commission replaces Next Renewal) ──────────
 

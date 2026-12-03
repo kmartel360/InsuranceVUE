@@ -7,6 +7,7 @@ import Message from "primevue/message";
 import Select from "primevue/select";
 import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
+import { todayAppDateIso } from "@/utils/datetime";
 import type {
   RewriteAutoFleetAdjustmentBasis,
   RewriteAutoFleetDriverReviewFrequency,
@@ -149,7 +150,7 @@ function update<K extends keyof RewriteAutoFleetSchedule>(
 
 function addLossYear() {
   if (props.readonly) return;
-  const currentYear = new Date().getFullYear();
+  const currentYear = Number(todayAppDateIso().slice(0, 4));
   const nextYear = `${currentYear - lossRows.value.length - 1}-${currentYear - lossRows.value.length}`;
   update("loss_experience", [
     ...lossRows.value,

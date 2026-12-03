@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onActivated, onMounted, ref } from "vue";
+import { onActivated, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
@@ -69,7 +69,10 @@ async function currentQuote<TContract>(id: number) {
   };
 }
 
+let loadSeq = 0;
+
 async function load() {
+  const seq = ++loadSeq;
   loading.value = true;
   error.value = "";
   autoQuote.value = null;
@@ -80,24 +83,30 @@ async function load() {
       throw new Error("Administrator access is required to correct policy assets.");
     const id = Number(props.quoteId);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This policy link is invalid.");
-    [account.value, members.value] = await Promise.all([
+    const [loadedAccount, loadedMembers] = await Promise.all([
       accountsApi.get(props.customerCode),
       membersApi.listForAccount(props.customerCode),
     ]);
+    if (seq !== loadSeq) return;
+    account.value = loadedAccount;
+    members.value = loadedMembers;
     if (props.coverageType === "home") {
       const quote = await currentQuote<RewriteHomeContract>(id);
+      if (seq !== loadSeq) return;
       homeQuote.value = {
         ...quote,
         contract_data: normalizeRewriteHomeContract(quote.contract_data),
       };
     } else if (props.coverageType === "garage_auto") {
       const quote = await currentQuote<RewriteGarageAutoContract>(id);
+      if (seq !== loadSeq) return;
       garageAutoQuote.value = {
         ...quote,
         contract_data: normalizeGarageAutoContract(quote.contract_data),
       };
     } else {
       const quote = await currentQuote<PolicyRewriteQuote["contract_data"]>(id);
+      if (seq !== loadSeq) return;
       if (
         !Array.isArray(quote.contract_data.vehicles) ||
         !Array.isArray(quote.contract_data.drivers)
@@ -107,12 +116,13 @@ async function load() {
     }
     formKey.value++;
   } catch (cause) {
+    if (seq !== loadSeq) return;
     const response = cause as { response?: { data?: { message?: string } } };
     error.value =
       response.response?.data?.message ??
       (cause instanceof Error ? cause.message : "The policy assets could not be loaded.");
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 
@@ -126,6 +136,10 @@ async function save<TContract>(payload: PolicyRewriteQuoteInput<TContract>) {
 }
 
 onMounted(() => void load());
+watch(
+  () => [props.customerCode, props.quoteId, props.coverageType],
+  () => void load(),
+);
 let firstActivation = true;
 onActivated(() => {
   if (firstActivation) firstActivation = false;

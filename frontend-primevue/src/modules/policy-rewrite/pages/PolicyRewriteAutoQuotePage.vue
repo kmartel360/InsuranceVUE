@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onActivated, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
@@ -15,15 +15,17 @@ const props = defineProps<{ customerCode: string; quoteId?: string }>();
 const route = useRoute();
 const router = useRouter();
 const tabStore = useTabStore();
-const pageKey = route.fullPath;
-const requestedReturn = typeof route.query.returnTo === "string" ? route.query.returnTo : "";
-const resolvedReturn = requestedReturn.startsWith("/accounts/")
-  ? router.resolve(requestedReturn)
-  : null;
-const returnTo =
-  resolvedReturn?.name === "account-detail" && resolvedReturn.params.id === props.customerCode
+const pageKey = computed(() => route.fullPath);
+const returnTo = computed(() => {
+  const requestedReturn = typeof route.query.returnTo === "string" ? route.query.returnTo : "";
+  const resolvedReturn = requestedReturn.startsWith("/accounts/")
+    ? router.resolve(requestedReturn)
+    : null;
+  return resolvedReturn?.name === "account-detail" &&
+    resolvedReturn.params.id === props.customerCode
     ? requestedReturn
     : `/accounts/${encodeURIComponent(props.customerCode)}?tab=quotes`;
+});
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
 const quote = ref<PolicyRewriteQuote | null>(null);
@@ -32,8 +34,10 @@ const loadError = ref("");
 const formKey = ref(0);
 const saving = ref(false);
 let completed = false;
+let loadSeq = 0;
 
 async function load() {
+  const seq = ++loadSeq;
   loading.value = true;
   loadError.value = "";
   try {
@@ -48,13 +52,15 @@ async function load() {
         ? Promise.resolve(null)
         : policyRewriteApi.getAutoQuote(props.customerCode, quoteId),
     ]);
+    if (seq !== loadSeq) return;
     if (loadedQuote?.status === "issued") {
       throw new Error("This Auto quote has already been issued and cannot be edited.");
     }
-    if (!loadedQuote && !loadedAccount.policy_rewrite_global_enabled) {
-      throw new Error(
-        "New Auto quotes are globally paused. Existing rewrite quotes remain available.",
-      );
+    if (loadedQuote?.status === "withdrawn") {
+      throw new Error("This Auto quote has been withdrawn and cannot be edited.");
+    }
+    if (loadedQuote && loadedQuote.status !== "quote") {
+      throw new Error("Only unissued Auto quotes can be edited.");
     }
     account.value = loadedAccount;
     members.value = loadedMembers;
@@ -62,26 +68,32 @@ async function load() {
     formKey.value += 1;
     completed = false;
     tabStore.setTitle(
-      pageKey,
+      pageKey.value,
       `${props.quoteId ? "Edit" : "New"} Auto Quote · ${loadedAccount.name}`,
     );
   } catch (error: unknown) {
+    if (seq !== loadSeq) return;
     const response = error as { response?: { data?: { message?: string } } };
     loadError.value =
       response.response?.data?.message ??
       (error instanceof Error ? error.message : "Could not load the Auto quote workspace.");
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 
 async function returnToAccount() {
   completed = true;
-  await router.push(returnTo);
-  tabStore.close(pageKey);
+  const key = pageKey.value;
+  await router.push(returnTo.value);
+  tabStore.close(key);
 }
 
 onMounted(() => void load());
+watch(
+  () => [props.customerCode, props.quoteId],
+  () => void load(),
+);
 onActivated(() => {
   if (completed) void load();
 });
@@ -108,6 +120,7 @@ onActivated(() => {
       @saved="returnToAccount"
       @cancel="returnToAccount"
       @busy="saving = $event"
+      @reload="load"
     >
       <template #heading>
         <div class="flex flex-wrap items-center gap-3">
@@ -126,7 +139,7 @@ onActivated(() => {
               {{ quoteId ? "Edit Auto Quote" : "New Auto Quote" }}
             </h2>
             <p class="text-xs text-surface-500 m-0 mt-0.5">
-              Ontario OAP-1<span v-if="account"> · {{ account.name }}</span> · Policy rewrite pilot
+              Ontario OAP-1<span v-if="account"> · {{ account.name }}</span>
             </p>
           </div>
           <RewriteDocumentActions

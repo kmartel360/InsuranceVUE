@@ -14,7 +14,6 @@ def _pipeline_fixture(db, test_user, *, expiry=None):
         brokerage_id=brokerage.id,
         branch_id=branch.id,
         writing_user_id=test_user.id,
-        policy_rewrite_enabled=True,
     )
     company = models.InsuranceCompany(name="Rewrite renewal pipeline insurer")
     lob = models.LineOfBusiness(

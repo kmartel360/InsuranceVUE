@@ -6,17 +6,18 @@ Slice B3 lifecycle routers (changes, cancellations, corrections, renewals).
 
 from __future__ import annotations
 
-import shutil
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
 import models
-from app.services.auth.rbac import account_in_scope
+from app.observability import get_logger
+from app.services.auth.rbac import account_in_scope, apply_account_visibility
 from app.services.policy import rewrite_lines
 from app.services.policy.rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
@@ -24,6 +25,11 @@ from app.services.policy.rewrite_auto_quote_service import (
     opening_transaction_type,
     resolve_commission_basis,
 )
+
+logger = get_logger(__name__)
+
+_MAX_QUOTE_PDF_BYTES = 25 * 1024 * 1024  # hard ceiling even if global upload limit is higher
+_PDF_CHUNK_SIZE = 65_536
 
 
 def serialize_transaction(transaction: Any) -> dict[str, Any] | None:
@@ -54,10 +60,16 @@ def serialize_quote(
     quote: Any,
     transaction: Any = None,
     transactions: list[Any] | None = None,
+    *,
+    line: Any = None,
+    coverage_state: dict[str, Any] | None = None,
+    lifecycle_transactions: list[Any] | None = None,
 ) -> dict[str, Any]:
     from app.services.policy import rewrite_cancellation_service as cancellations
 
-    line = session.get(models.LineOfBusiness, quote.line_of_business_id)
+    if line is None:
+        line = session.get(models.LineOfBusiness, quote.line_of_business_id)
+    cov_state = coverage_state if coverage_state is not None else cancellations.coverage_state(quote)
     result: dict[str, Any] = {
         "id": quote.id,
         "version": quote.version,
@@ -70,7 +82,7 @@ def serialize_quote(
         "opening_premium_unrecorded": quote.opening_premium_unrecorded,
         "assets_unrecorded": quote.assets_unrecorded,
         "is_historical_stub": quote.is_historical_stub,
-        **cancellations.coverage_state(quote),
+        **cov_state,
         "policy_number": quote.policy_number,
         "insurance_company_id": quote.insurance_company_id,
         "insurance_company_name": quote.commission_basis["company"]["name"],
@@ -105,8 +117,13 @@ def serialize_quote(
             quote.branch_id, quote.writing_user_id
         )
     if transactions is not None:
+        lc_tx = (
+            lifecycle_transactions
+            if lifecycle_transactions is not None
+            else cancellations.transactions(quote)
+        )
         result["financial_summary"] = financial_summary(
-            transactions + cancellations.transactions(quote),
+            transactions + lc_tx,
             opening_premium_unrecorded=quote.opening_premium_unrecorded,
         )
     return result
@@ -126,6 +143,9 @@ def get_locked_account_quote(
     customer_code: str,
     quote_id: int,
 ) -> Any | None:
+    # Authorize account scope BEFORE acquiring a FOR UPDATE row lock.
+    if get_scoped_account(session, user=user, customer_code=customer_code) is None:
+        return None
     quote = session.execute(
         sa.select(models.PolicyRewriteQuote)
         .where(
@@ -134,10 +154,6 @@ def get_locked_account_quote(
         )
         .with_for_update()
     ).scalar_one_or_none()
-    if quote is None:
-        return None
-    if get_scoped_account(session, user=user, customer_code=customer_code) is None:
-        return None
     return quote
 
 
@@ -176,6 +192,7 @@ def build_quote_options(
     elif coverage_type == "commercial":
         stmt = stmt.where(
             models.LineOfBusiness.business_segment == "commercial",
+            models.LineOfBusiness.coverage_builder_rewrite_form_id.is_(None),
             sa.or_(
                 models.LineOfBusiness.coverage_type.is_(None),
                 models.LineOfBusiness.coverage_type.notin_(("auto", "home", "garage_auto")),
@@ -227,6 +244,69 @@ def build_quote_options(
             if company_ids
             else {}
         )
+        # Pre-check account-level commission prerequisites once (invariant across agreements).
+        account_prereq_error: str | None = None
+        if not account.brokerage_id or not account.branch_id or not account.writing_user_id:
+            account_prereq_error = (
+                "The account must have a brokerage, branch, and writing agent before a policy-rewrite quote can be created."
+            )
+        else:
+            branch = session.get(models.Branch, account.branch_id)
+            if not branch or branch.brokerage_id != account.brokerage_id:
+                account_prereq_error = (
+                    "The account branch must belong to its assigned brokerage before a policy-rewrite quote can be created."
+                )
+            else:
+                from decimal import Decimal
+
+                def _is_active_on(agr: Any) -> bool:
+                    return bool(
+                        agr.is_active
+                        and (agr.effective_date is None or agr.effective_date <= start_date)
+                        and (agr.end_date is None or agr.end_date >= start_date)
+                    )
+
+                bbas = [
+                    r
+                    for r in session.execute(
+                        sa.select(models.BrokerageBranchAgreement).where(
+                            models.BrokerageBranchAgreement.brokerage_id == account.brokerage_id,
+                            models.BrokerageBranchAgreement.branch_id == account.branch_id,
+                            models.BrokerageBranchAgreement.transaction_type == "NBS",
+                            models.BrokerageBranchAgreement.is_active.is_(True),
+                        )
+                    )
+                    .scalars()
+                    .all()
+                    if _is_active_on(r)
+                ]
+                ucas = [
+                    r
+                    for r in session.execute(
+                        sa.select(models.UserCommissionAgreement).where(
+                            models.UserCommissionAgreement.branch_id == account.branch_id,
+                            models.UserCommissionAgreement.user_id == account.writing_user_id,
+                            models.UserCommissionAgreement.transaction_type == "NBS",
+                            models.UserCommissionAgreement.is_active.is_(True),
+                        )
+                    )
+                    .scalars()
+                    .all()
+                    if _is_active_on(r)
+                ]
+                if len(bbas) != 1:
+                    account_prereq_error = (
+                        "Exactly one active NBS brokerage/branch agreement must apply on the term start date."
+                    )
+                elif len(ucas) != 1:
+                    account_prereq_error = (
+                        "Exactly one active NBS writing-agent agreement must apply on the term start date."
+                    )
+                elif Decimal("100") - Decimal(bbas[0].brokerage_percentage) - Decimal(ucas[0].user_percentage) < 0:
+                    account_prereq_error = (
+                        "The NBS brokerage and writing-agent percentages exceed 100%."
+                    )
+
         for row in rows:
             if not (
                 row.transaction_types is None
@@ -235,19 +315,19 @@ def build_quote_options(
                 continue
             line = lines_by_id.get(row.line_of_business_id)
             company = companies_by_id.get(row.insurance_company_id)
-            eligible = not bool(row.criteria)
+            eligible = True
             error_msg: str | None = None
-            try:
-                resolve_commission_basis(
-                    account,
-                    row.insurance_company_id,
-                    row.line_of_business_id,
-                    row.id,
-                    start_date,
-                )
-            except PolicyRewriteQuoteError as err:
+            if account_prereq_error is not None:
                 eligible = False
-                error_msg = str(err)
+                error_msg = account_prereq_error
+            elif not line or not rewrite_lines.is_supported(line):
+                eligible = False
+                error_msg = "Select an active supported rewrite line of business."
+            elif row.criteria:
+                eligible = False
+                error_msg = (
+                    "The selected insurer agreement has underwriting criteria that this rewrite quote flow cannot yet evaluate."
+                )
             agreements.append(
                 {
                     "id": row.id,
@@ -314,6 +394,7 @@ def list_account_quotes(
                     .is_not(None),
                     sa.and_(
                         models.LineOfBusiness.business_segment == "commercial",
+                        models.LineOfBusiness.coverage_builder_rewrite_form_id.is_(None),
                         sa.or_(
                             models.LineOfBusiness.coverage_type.is_(None),
                             models.LineOfBusiness.coverage_type.notin_(("auto", "home", "garage_auto")),
@@ -340,12 +421,25 @@ def list_account_quotes(
         .scalars()
         .all()
     )
+    quote_ids = [q.id for q in quotes]
     tx_by_quote: dict[int, list[Any]] = {q.id: [] for q in quotes}
-    if quotes:
+    lc_tx_by_quote: dict[int, list[Any]] = {q.id: [] for q in quotes}
+    active_cancel_by_quote: dict[int, Any] = {}
+    lines_by_id: dict[int, Any] = {}
+    if quote_ids:
+        lob_ids = {q.line_of_business_id for q in quotes}
+        lines_by_id = {
+            lob.id: lob
+            for lob in session.execute(
+                sa.select(models.LineOfBusiness).where(models.LineOfBusiness.id.in_(lob_ids))
+            )
+            .scalars()
+            .all()
+        }
         tx_rows = (
             session.execute(
                 sa.select(models.PolicyRewriteTransaction).where(
-                    models.PolicyRewriteTransaction.quote_id.in_([q.id for q in quotes])
+                    models.PolicyRewriteTransaction.quote_id.in_(quote_ids)
                 )
             )
             .scalars()
@@ -354,12 +448,44 @@ def list_account_quotes(
         for row in tx_rows:
             tx_by_quote[row.quote_id].append(row)
 
+        lc_rows = (
+            session.execute(
+                sa.select(models.PolicyRewriteLifecycleTransaction)
+                .where(models.PolicyRewriteLifecycleTransaction.quote_id.in_(quote_ids))
+                .order_by(models.PolicyRewriteLifecycleTransaction.id.asc())
+            )
+            .scalars()
+            .all()
+        )
+        for row in lc_rows:
+            lc_tx_by_quote[row.quote_id].append(row)
+
+        cancel_rows = (
+            session.execute(
+                sa.select(models.PolicyRewriteCancellation).where(
+                    models.PolicyRewriteCancellation.quote_id.in_(quote_ids),
+                    models.PolicyRewriteCancellation.restored_at.is_(None),
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for cancel in cancel_rows:
+            active_cancel_by_quote[cancel.quote_id] = cancel
+
+    from app.services.policy import rewrite_cancellation_service as cancellations
+
     return [
         serialize_quote(
             session,
             quote,
             next((row for row in tx_by_quote[quote.id] if row.transaction_type in ("NBS", "RWL")), None),
             tx_by_quote[quote.id],
+            line=lines_by_id.get(quote.line_of_business_id),
+            coverage_state=cancellations.coverage_state(
+                quote, cancellation=active_cancel_by_quote.get(quote.id)
+            ),
+            lifecycle_transactions=lc_tx_by_quote[quote.id],
         )
         for quote in quotes
     ]
@@ -424,21 +550,39 @@ def _serialize_rewrite_driver_candidate(quote: Any, driver: dict[str, Any], memb
 def get_driver_history(
     session: Session,
     *,
+    user: models.User,
     member_id: int,
     exclude_id: int | None = None,
 ) -> dict[str, Any]:
-    """Read driver history for ``member_id`` from Policy Rewrite Auto quotes."""
+    """Read driver history for ``member_id`` from in-scope Policy Rewrite Auto quotes."""
     stmt = (
         sa.select(models.PolicyRewriteQuote)
+        .join(
+            models.Account,
+            models.Account.customer_code == models.PolicyRewriteQuote.client_customer_code,
+        )
         .join(
             models.LineOfBusiness,
             models.LineOfBusiness.id == models.PolicyRewriteQuote.line_of_business_id,
         )
-        .where(models.LineOfBusiness.coverage_type == "auto")
+        .where(
+            models.LineOfBusiness.coverage_type == "auto",
+            models.PolicyRewriteQuote.status != "withdrawn",
+        )
         .order_by(models.PolicyRewriteQuote.updated_at.desc(), models.PolicyRewriteQuote.id.desc())
     )
+    stmt = apply_account_visibility(stmt, user)
     if exclude_id is not None:
         stmt = stmt.where(models.PolicyRewriteQuote.id != exclude_id)
+
+    bind = session.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        stmt = stmt.where(
+            sa.cast(models.PolicyRewriteQuote.contract_data, postgresql.JSONB)["drivers"].contains(
+                [{"member_id": member_id}]
+            )
+        )
+    stmt = stmt.limit(200)
 
     candidates: list[dict[str, Any]] = []
     for quote in session.execute(stmt).scalars().all():
@@ -470,10 +614,35 @@ def get_driver_history(
 
 
 def parse_uploaded_quote_pdf(file_stream: Any, *, prefix: str, parser: Any) -> dict[str, Any]:
+    from app.utils.documents.document_service import DocumentService
+
+    max_bytes = min(DocumentService._get_max_file_size(), _MAX_QUOTE_PDF_BYTES)
     with TemporaryDirectory(prefix=prefix) as directory:
         path = Path(directory) / "quote.pdf"
         file_stream.seek(0)
+        total = 0
+        checked_header = False
         with path.open("wb") as out:
-            shutil.copyfileobj(file_stream, out)
-        return parser(str(path))
+            while True:
+                chunk = file_stream.read(_PDF_CHUNK_SIZE)
+                if not chunk:
+                    break
+                if not checked_header:
+                    checked_header = True
+                    if not chunk.startswith(b"%PDF-"):
+                        raise ValueError("Uploaded file is not a valid PDF document.")
+                total += len(chunk)
+                if total > max_bytes:
+                    limit_mb = max(1, max_bytes // (1024 * 1024))
+                    raise ValueError(f"PDF exceeds the maximum allowed size of {limit_mb} MB.")
+                out.write(chunk)
+        if total == 0:
+            raise ValueError("Uploaded PDF file is empty.")
+        try:
+            return parser(str(path))
+        except ValueError:
+            raise
+        except Exception as exc:
+            logger.warning("rewrite.quote_pdf.parse_failed", error=str(exc))
+            raise ValueError("Could not parse the uploaded PDF file.") from exc
 

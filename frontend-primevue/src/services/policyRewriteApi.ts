@@ -880,7 +880,7 @@ export interface RewriteAutoVehicle {
   ownership?: "owned" | "leased" | "financed" | null;
   purchase_price?: number | string | null;
   purchase_date?: string | null;
-  purchase_condition?: "new" | "used" | null;
+  purchase_condition?: "new" | "used" | "demo" | null;
   km_at_purchase?: number | null;
   lienholder_name?: string | null;
   lienholder_address?: string | null;
@@ -1266,7 +1266,22 @@ export const REWRITE_AUTO_COVERAGES = [
   ["opcf_30", "OPCF 30 – Removing Coverage for Attached Machinery"],
   ["opcf_40", "OPCF 40 – Fire & Theft Deductible"],
 ] as const;
-export const REWRITE_LICENCE_CLASSES = ["G", "G1", "G2", "M1", "M2", "M"] as const;
+export const REWRITE_LICENCE_CLASSES = [
+  "G",
+  "G1",
+  "G2",
+  "M1",
+  "M2",
+  "M",
+  "A",
+  "AZ",
+  "B",
+  "C",
+  "D",
+  "DZ",
+  "E",
+  "F",
+] as const;
 export function isRewriteLicenceClass(
   value: string,
 ): value is NonNullable<RewriteAutoDriver["licence_class"]> {
@@ -2035,13 +2050,17 @@ export interface RewriteRenewalOptions {
 
 type ApiEnvelope<T> = { success: boolean; data: T };
 
+function accountPolicyRewritePath(customerCode: string): string {
+  return `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite`;
+}
+
 export const policyRewriteApi = {
   async correctionContext(
     customerCode: string,
     quoteId: number,
   ): Promise<RewriteCorrectionContext> {
     const response = await api.get<ApiEnvelope<RewriteCorrectionContext>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/corrections`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/corrections`,
     );
     return response.data.data;
   },
@@ -2054,7 +2073,7 @@ export const policyRewriteApi = {
     payload: RewriteTransactionEdit,
   ): Promise<{ version: number }> {
     const response = await api.patch<ApiEnvelope<{ version: number }>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/transactions/${ledger}/${transactionId}`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/transactions/${ledger}/${transactionId}`,
       payload,
     );
     return response.data.data;
@@ -2071,7 +2090,7 @@ export const policyRewriteApi = {
     },
   ): Promise<{ version: number }> {
     const response = await api.patch<ApiEnvelope<{ version: number }>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/policy-number`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/policy-number`,
       payload,
     );
     return response.data.data;
@@ -2083,7 +2102,7 @@ export const policyRewriteApi = {
     source: RewriteAutoRemarksPrintSource,
   ): Promise<Blob> {
     const response = await api.get<Blob>(
-      `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite/quotes/${quoteId}/auto-remarks`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/auto-remarks`,
       { params: source, responseType: "blob" },
     );
     return response.data;
@@ -2095,7 +2114,7 @@ export const policyRewriteApi = {
     source?: RewriteAutoQuoteProposalSource,
   ): Promise<{ blob: Blob; filename: string }> {
     const response = await api.get<Blob>(
-      `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite/quotes/${quoteId}/auto-quote-proposal`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/auto-quote-proposal`,
       { params: source, responseType: "blob" },
     );
     const disposition = String(response.headers?.["content-disposition"] ?? "");
@@ -2117,7 +2136,7 @@ export const policyRewriteApi = {
     source?: RewriteAutoQuoteProposalSource,
   ): Promise<RewriteAutoQuoteEmailDraft> {
     const response = await api.get<ApiEnvelope<RewriteAutoQuoteEmailDraft>>(
-      `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite/quotes/${quoteId}/auto-quote-proposal/email-draft`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/auto-quote-proposal/email-draft`,
       { params: source },
     );
     return response.data.data;
@@ -2129,7 +2148,7 @@ export const policyRewriteApi = {
     source?: RewriteAutoQuoteProposalSource,
   ): Promise<{ blob: Blob; filename: string }> {
     const response = await api.get<Blob>(
-      `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite/quotes/${quoteId}/home-quote-proposal`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/home-quote-proposal`,
       { params: source, responseType: "blob" },
     );
     const disposition = String(response.headers?.["content-disposition"] ?? "");
@@ -2151,7 +2170,7 @@ export const policyRewriteApi = {
     source?: RewriteAutoQuoteProposalSource,
   ): Promise<RewriteAutoQuoteEmailDraft> {
     const response = await api.get<ApiEnvelope<RewriteAutoQuoteEmailDraft>>(
-      `/accounts/${encodeURIComponent(customerCode)}/policy-rewrite/quotes/${quoteId}/home-quote-proposal/email-draft`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/home-quote-proposal/email-draft`,
       { params: source },
     );
     return response.data.data;
@@ -2161,7 +2180,7 @@ export const policyRewriteApi = {
     quoteId: number,
   ): Promise<PolicyRewriteChanges<TContract>> {
     const response = await api.get<ApiEnvelope<PolicyRewriteChanges<TContract>>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/changes`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/changes`,
     );
     return response.data.data;
   },
@@ -2172,7 +2191,7 @@ export const policyRewriteApi = {
     effectiveAt: string,
   ): Promise<PolicyRewriteChangeResult<TContract>> {
     const response = await api.post<ApiEnvelope<PolicyRewriteChangeResult<TContract>>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/changes`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/changes`,
       { version, effective_at: effectiveAt },
     );
     return response.data.data;
@@ -2184,7 +2203,7 @@ export const policyRewriteApi = {
     payload: PolicyRewriteChangeInput<TContract>,
   ): Promise<PolicyRewriteChangeResult<TContract>> {
     const response = await api.put<ApiEnvelope<PolicyRewriteChangeResult<TContract>>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/changes/${changeId}`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/changes/${changeId}`,
       payload,
     );
     return response.data.data;
@@ -2202,7 +2221,7 @@ export const policyRewriteApi = {
     },
   ): Promise<PolicyRewriteChangeResult<TContract>> {
     const response = await api.post<ApiEnvelope<PolicyRewriteChangeResult<TContract>>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/changes/${changeId}/${action}`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/changes/${changeId}/${action}`,
       payload,
     );
     return response.data.data;
@@ -2216,7 +2235,7 @@ export const policyRewriteApi = {
     const response = await api.post<
       ApiEnvelope<{ version: number; transaction: PolicyRewriteChangeTransaction }>
     >(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/changes/transactions/${transactionId}/finalize`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/changes/transactions/${transactionId}/finalize`,
       payload,
     );
     return response.data.data;
@@ -2233,7 +2252,7 @@ export const policyRewriteApi = {
         version: number;
         renewals: Array<PolicyRewriteQuote<TContract> & { source_stale?: boolean }>;
       }>
-    >(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/renewals`);
+    >(`${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/renewals`);
     return response.data.data;
   },
   async renewalOptions(
@@ -2242,7 +2261,7 @@ export const policyRewriteApi = {
     insurerIssuedAt?: string,
   ): Promise<RewriteRenewalOptions> {
     const response = await api.get<ApiEnvelope<RewriteRenewalOptions>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/renewals/options`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/renewals/options`,
       insurerIssuedAt ? { params: { insurer_issued_at: insurerIssuedAt } } : undefined,
     );
     return response.data.data;
@@ -2260,7 +2279,7 @@ export const policyRewriteApi = {
   ): Promise<{ version: number; renewal: PolicyRewriteQuote<TContract> }> {
     const response = await api.post<
       ApiEnvelope<{ version: number; renewal: PolicyRewriteQuote<TContract> }>
-    >(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/renewals`, payload);
+    >(`${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/renewals`, payload);
     return response.data.data;
   },
   async issueRenewal<TContract = RewriteAutoContract>(
@@ -2277,7 +2296,7 @@ export const policyRewriteApi = {
   ): Promise<{ version: number; renewal: PolicyRewriteQuote<TContract> }> {
     const response = await api.post<
       ApiEnvelope<{ version: number; renewal: PolicyRewriteQuote<TContract> }>
-    >(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/renewals/issue`, payload);
+    >(`${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/renewals/issue`, payload);
     return response.data.data;
   },
   async listAutoCancellations(
@@ -2285,7 +2304,7 @@ export const policyRewriteApi = {
     quoteId: number,
   ): Promise<RewriteCancellationHistory> {
     const response = await api.get<ApiEnvelope<RewriteCancellationHistory>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/cancellations`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/cancellations`,
     );
     return response.data.data;
   },
@@ -2296,7 +2315,7 @@ export const policyRewriteApi = {
     renewal: boolean,
   ): Promise<RewriteCancellationPreview> {
     const response = await api.post<ApiEnvelope<RewriteCancellationPreview>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/${renewal ? "renewal-cancellation" : "cancellations"}/preview`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/${renewal ? "renewal-cancellation" : "cancellations"}/preview`,
       payload,
     );
     return response.data.data;
@@ -2310,7 +2329,7 @@ export const policyRewriteApi = {
     renewal: boolean,
   ): Promise<RewriteCancellationHistory> {
     const response = await api.post<ApiEnvelope<RewriteCancellationHistory>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/${renewal ? "renewal-cancellation" : "cancellations"}`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/${renewal ? "renewal-cancellation" : "cancellations"}`,
       payload,
     );
     return response.data.data;
@@ -2326,7 +2345,7 @@ export const policyRewriteApi = {
     },
   ): Promise<RewriteCancellationHistory> {
     const response = await api.post<ApiEnvelope<RewriteCancellationHistory>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/cancellations/${cancellationId}/restore`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/cancellations/${cancellationId}/restore`,
       payload,
     );
     return response.data.data;
@@ -2338,7 +2357,7 @@ export const policyRewriteApi = {
     payload: { version: number; premium: number; statement_month: string },
   ): Promise<RewriteCancellationHistory> {
     const response = await api.post<ApiEnvelope<RewriteCancellationHistory>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/cancellations/transactions/${transactionId}/finalize`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/cancellations/transactions/${transactionId}/finalize`,
       payload,
     );
     return response.data.data;
@@ -2355,84 +2374,14 @@ export const policyRewriteApi = {
     },
   ): Promise<RewriteCancellationHistory> {
     const response = await api.post<ApiEnvelope<RewriteCancellationHistory>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/cancellations/transactions/${transactionId}/adjust`,
-      payload,
-    );
-    return response.data.data;
-  },
-  async autoRenewalOptions(
-    customerCode: string,
-    quoteId: number,
-    insurerIssuedAt?: string,
-  ): Promise<RewriteRenewalOptions> {
-    const response = await api.get<ApiEnvelope<RewriteRenewalOptions>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/renewals/options`,
-      insurerIssuedAt ? { params: { insurer_issued_at: insurerIssuedAt } } : undefined,
-    );
-    return response.data.data;
-  },
-  async createAutoRenewal(
-    customerCode: string,
-    quoteId: number,
-    payload: {
-      version: number;
-      insurer_issued_at?: string;
-      commission_agreement_id?: number;
-      expiry_date: string;
-      premium: number;
-    },
-  ): Promise<{ version: number; renewal: PolicyRewriteQuote }> {
-    const response = await api.post<ApiEnvelope<{ version: number; renewal: PolicyRewriteQuote }>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/renewals`,
-      payload,
-    );
-    return response.data.data;
-  },
-  async renewAutoPolicy(
-    customerCode: string,
-    quoteId: number,
-    payload: {
-      version: number;
-      insurer_issued_at?: string;
-      commission_agreement_id?: number;
-      expiry_date: string;
-      premium: number;
-      financials: PolicyRewriteIssueFinancials | null;
-    },
-  ): Promise<{ version: number; renewal: PolicyRewriteQuote }> {
-    const response = await api.post<ApiEnvelope<{ version: number; renewal: PolicyRewriteQuote }>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/renewals/issue`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/cancellations/transactions/${transactionId}/adjust`,
       payload,
     );
     return response.data.data;
   },
   async listAutoChanges(customerCode: string, quoteId: number): Promise<PolicyRewriteChanges> {
     const response = await api.get<ApiEnvelope<PolicyRewriteChanges>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/changes`,
-    );
-    return response.data.data;
-  },
-  async startAutoChange(
-    customerCode: string,
-    quoteId: number,
-    version: number,
-    effectiveAt: string,
-  ): Promise<PolicyRewriteChangeResult> {
-    const response = await api.post<ApiEnvelope<PolicyRewriteChangeResult>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/changes`,
-      { version, effective_at: effectiveAt },
-    );
-    return response.data.data;
-  },
-  async updateAutoChange(
-    customerCode: string,
-    quoteId: number,
-    changeId: number,
-    payload: PolicyRewriteChangeInput,
-  ): Promise<PolicyRewriteChangeResult> {
-    const response = await api.put<ApiEnvelope<PolicyRewriteChangeResult>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/changes/${changeId}`,
-      payload,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/changes`,
     );
     return response.data.data;
   },
@@ -2448,7 +2397,7 @@ export const policyRewriteApi = {
     },
   ): Promise<PolicyRewriteChangeResult> {
     const response = await api.post<ApiEnvelope<PolicyRewriteChangeResult>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/changes/${changeId}/${action}`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/changes/${changeId}/${action}`,
       payload,
     );
     return response.data.data;
@@ -2462,7 +2411,7 @@ export const policyRewriteApi = {
     const response = await api.post<
       ApiEnvelope<{ version: number; transaction: PolicyRewriteChangeTransaction }>
     >(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/changes/transactions/${transactionId}/finalize`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/changes/transactions/${transactionId}/finalize`,
       payload,
     );
     return response.data.data;
@@ -2477,7 +2426,7 @@ export const policyRewriteApi = {
     coverageType: "auto" | "home" | "template" | "form" | "commercial" | "garage_auto",
   ): Promise<PolicyRewriteQuoteOptions> {
     const response = await api.get<ApiEnvelope<PolicyRewriteQuoteOptions>>(
-      `/accounts/${customerCode}/policy-rewrite/quote-options`,
+      `${accountPolicyRewritePath(customerCode)}/quote-options`,
       { params: { start_date: startDate, coverage_type: coverageType } },
     );
     return response.data.data;
@@ -2487,7 +2436,7 @@ export const policyRewriteApi = {
     customerCode: string,
     coverageType?: "auto" | "home" | "template" | "form" | "commercial" | "garage_auto",
   ): Promise<PolicyRewriteLineQuote[]> {
-    const path = `/accounts/${customerCode}/policy-rewrite/quotes`;
+    const path = `${accountPolicyRewritePath(customerCode)}/quotes`;
     const response = coverageType
       ? await api.get<ApiEnvelope<PolicyRewriteLineQuote[]>>(path, {
           params: { coverage_type: coverageType },
@@ -2501,7 +2450,7 @@ export const policyRewriteApi = {
     quoteId: number,
   ): Promise<PolicyRewriteQuote<TContract>> {
     const response = await api.get<ApiEnvelope<PolicyRewriteQuote<TContract>>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}`,
     );
     return response.data.data;
   },
@@ -2510,7 +2459,7 @@ export const policyRewriteApi = {
     lineOfBusinessId: number,
   ): Promise<PolicyRewriteFormBundle> {
     const response = await api.get<ApiEnvelope<PolicyRewriteFormBundle>>(
-      `/accounts/${customerCode}/policy-rewrite/lines/${lineOfBusinessId}/coverage-form`,
+      `${accountPolicyRewritePath(customerCode)}/lines/${lineOfBusinessId}/coverage-form`,
     );
     return response.data.data;
   },
@@ -2533,7 +2482,7 @@ export const policyRewriteApi = {
         quote: PolicyRewriteQuote<TContract>;
         revision_type: "asset_baseline" | "asset_edit";
       }>
-    >(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/assets`, payload);
+    >(`${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/assets`, payload);
     return response.data.data;
   },
   async convertContractType<TContract = Record<string, unknown>>(
@@ -2549,7 +2498,7 @@ export const policyRewriteApi = {
         quote: PolicyRewriteQuote<TContract>;
         revision_id?: number | null;
       }>
-    >(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/convert-contract-type`, payload);
+    >(`${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/convert-contract-type`, payload);
     return response.data.data;
   },
 
@@ -2558,7 +2507,7 @@ export const policyRewriteApi = {
     quoteId: number,
   ): Promise<PolicyRewriteRevisionDetail<TContract>> {
     const response = await api.get<ApiEnvelope<PolicyRewriteRevisionDetail<TContract>>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/revisions`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/revisions`,
     );
     return response.data.data;
   },
@@ -2568,7 +2517,7 @@ export const policyRewriteApi = {
     payload: PolicyRewriteQuoteInput<TContract>,
   ): Promise<PolicyRewriteQuote<TContract>> {
     const response = await api.post<ApiEnvelope<PolicyRewriteQuote<TContract>>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes`,
+      `${accountPolicyRewritePath(customerCode)}/quotes`,
       payload,
     );
     return response.data.data;
@@ -2580,7 +2529,7 @@ export const policyRewriteApi = {
     payload: PolicyRewriteQuoteInput<TContract> & { version: number },
   ): Promise<PolicyRewriteQuote<TContract>> {
     const response = await api.put<ApiEnvelope<PolicyRewriteQuote<TContract>>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}`,
       payload,
     );
     return response.data.data;
@@ -2592,14 +2541,14 @@ export const policyRewriteApi = {
     version: number,
   ): Promise<PolicyRewriteLineQuote> {
     const response = await api.post<ApiEnvelope<{ quote: PolicyRewriteLineQuote }>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/withdraw`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/withdraw`,
       { version },
     );
     return response.data.data.quote;
   },
 
   async reviewQuote(customerCode: string, quoteId: number, version: number): Promise<void> {
-    await api.post(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/review`, {
+    await api.post(`${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/review`, {
       version,
     });
   },
@@ -2611,23 +2560,15 @@ export const policyRewriteApi = {
     financials?: PolicyRewriteIssueFinancials | null,
   ): Promise<PolicyRewriteLineQuote> {
     const response = await api.post<ApiEnvelope<PolicyRewriteLineQuote>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/issue`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/issue`,
       { version, ...(financials === undefined ? {} : { financials }) },
-    );
-    return response.data.data;
-  },
-
-  async listAutoQuotes(customerCode: string): Promise<PolicyRewriteQuote[]> {
-    const response = await api.get<ApiEnvelope<PolicyRewriteQuote[]>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes`,
-      { params: { coverage_type: "auto" } },
     );
     return response.data.data;
   },
 
   async getAutoQuote(customerCode: string, quoteId: number): Promise<PolicyRewriteQuote> {
     const response = await api.get<ApiEnvelope<PolicyRewriteQuote>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}`,
     );
     return response.data.data;
   },
@@ -2637,7 +2578,7 @@ export const policyRewriteApi = {
     quoteId: number,
   ): Promise<PolicyRewriteRevisionDetail> {
     const response = await api.get<ApiEnvelope<PolicyRewriteRevisionDetail>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/revisions`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/revisions`,
     );
     return response.data.data;
   },
@@ -2647,7 +2588,7 @@ export const policyRewriteApi = {
     payload: PolicyRewriteQuoteInput,
   ): Promise<PolicyRewriteQuote> {
     const response = await api.post<ApiEnvelope<PolicyRewriteQuote>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes`,
+      `${accountPolicyRewritePath(customerCode)}/quotes`,
       payload,
     );
     return response.data.data;
@@ -2659,39 +2600,8 @@ export const policyRewriteApi = {
     payload: PolicyRewriteQuoteInput & { version: number },
   ): Promise<PolicyRewriteQuote> {
     const response = await api.put<ApiEnvelope<PolicyRewriteQuote>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}`,
       payload,
-    );
-    return response.data.data;
-  },
-
-  async withdrawAutoQuote(
-    customerCode: string,
-    quoteId: number,
-    version: number,
-  ): Promise<PolicyRewriteQuote> {
-    const response = await api.post<ApiEnvelope<{ quote: PolicyRewriteQuote }>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/withdraw`,
-      { version },
-    );
-    return response.data.data.quote;
-  },
-
-  async reviewAutoQuote(customerCode: string, quoteId: number, version: number): Promise<void> {
-    await api.post(`/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/review`, {
-      version,
-    });
-  },
-
-  async issueAutoQuote(
-    customerCode: string,
-    quoteId: number,
-    version: number,
-    financials?: PolicyRewriteIssueFinancials | null,
-  ): Promise<PolicyRewriteQuote> {
-    const response = await api.post<ApiEnvelope<PolicyRewriteQuote>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/issue`,
-      { version, ...(financials === undefined ? {} : { financials }) },
     );
     return response.data.data;
   },
@@ -2702,7 +2612,7 @@ export const policyRewriteApi = {
     payload: { version: number; statement_month: string },
   ): Promise<PolicyRewriteFinancialResult> {
     const response = await api.post<ApiEnvelope<PolicyRewriteFinancialResult>>(
-      `/accounts/${customerCode}/policy-rewrite/quotes/${quoteId}/finalize-financials`,
+      `${accountPolicyRewritePath(customerCode)}/quotes/${quoteId}/finalize-financials`,
       payload,
     );
     return response.data.data;

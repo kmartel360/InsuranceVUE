@@ -77,13 +77,16 @@ const HEADER_ALIASES: Record<string, (typeof HEADERS)[number]> = {
   lessor: "lienholder_name",
 };
 
+const MAX_FLEET_CSV_ROWS = 500;
+
 function escapeCsvCell(value: unknown): string {
   if (value == null) return "";
   const str = String(value);
-  if (/[",\r\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
+  const safe = /^[\t\r ]*[=+\-@]/.test(str) ? `'${str}` : str;
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return str;
+  return safe;
 }
 
 function parseCsvRows(text: string): string[][] {
@@ -218,6 +221,13 @@ export function parseFleetVehiclesCsv(
       warnings: [],
     };
   }
+  if (rows.length - 1 > MAX_FLEET_CSV_ROWS) {
+    return {
+      vehicles: [],
+      errors: [`CSV exceeds the maximum of ${MAX_FLEET_CSV_ROWS} vehicle rows.`],
+      warnings: [],
+    };
+  }
 
   const colMap = new Map<(typeof HEADERS)[number], number>();
   rows[0].forEach((rawHeader, idx) => {
@@ -293,6 +303,23 @@ export function parseFleetVehiclesCsv(
     const commRaw = get("is_commercial").toLowerCase();
     const is_commercial = commRaw ? !["false", "no", "0", "n"].includes(commRaw) : true;
 
+    const parseWarnInt = (raw: string, fieldLabel: string): number | null => {
+      if (!raw) return null;
+      const parsed = parseOptionalInt(raw);
+      if (parsed === null) {
+        warnings.push(`Row ${rowNum}: ignored invalid ${fieldLabel} "${raw}".`);
+      }
+      return parsed;
+    };
+    const parseWarnNumber = (raw: string, fieldLabel: string): number | null => {
+      if (!raw) return null;
+      const parsed = parseOptionalNumber(raw);
+      if (parsed === null) {
+        warnings.push(`Row ${rowNum}: ignored invalid ${fieldLabel} "${raw}".`);
+      }
+      return parsed;
+    };
+
     vehicles.push({
       year,
       make: make.slice(0, 100),
@@ -300,13 +327,13 @@ export function parseFleetVehiclesCsv(
       trim: get("trim").slice(0, 100) || null,
       vin,
       plate: get("plate").toUpperCase().slice(0, 15) || null,
-      gvw: parseOptionalInt(get("gvw")),
-      purchase_price: parseOptionalNumber(get("purchase_price")),
+      gvw: parseWarnInt(get("gvw"), "GVW"),
+      purchase_price: parseWarnNumber(get("purchase_price"), "purchase price"),
       ownership,
       use_code,
-      normal_radius: parseOptionalInt(get("normal_radius")),
-      max_radius: parseOptionalInt(get("max_radius")),
-      annual_km: parseOptionalInt(get("annual_km")),
+      normal_radius: parseWarnInt(get("normal_radius"), "normal radius"),
+      max_radius: parseWarnInt(get("max_radius"), "max radius"),
+      annual_km: parseWarnInt(get("annual_km"), "annual km"),
       is_commercial,
       lienholder_name: get("lienholder_name").slice(0, 255) || null,
     });

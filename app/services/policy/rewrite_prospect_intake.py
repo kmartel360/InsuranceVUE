@@ -11,9 +11,7 @@ from app.services.account_service import assign_creation_ownership
 from app.services.policy.rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
     prepare_quote_data,
-    require_new_quote_rollout,
 )
-from app.services.policy.rewrite_rollout import is_policy_rewrite_globally_enabled
 from app.services.quote_import_service import append_imported_member_contacts
 from app.utils.core.audit import create_audit_log
 from app.utils.core.optimistic_locking import check_version
@@ -35,8 +33,6 @@ def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
                 "Auto/Home PDF quote intake only supports personal accounts.", 400
             )
     else:
-        if not is_policy_rewrite_globally_enabled(lock=True):
-            raise PolicyRewriteQuoteError("Policy rewrite is globally disabled for new quotes.", 409)
         account = models.Account(
             customer_code=models.Account.generate_customer_code(),
             customer_type="personal", name=data["account_name"].strip(),
@@ -53,7 +49,6 @@ def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
                 "writing_user_id": account.writing_user_id,
             }}, note="Created through rewrite quote PDF intake.",
         )
-    require_new_quote_rollout(account)
     line = db.session.get(models.LineOfBusiness, data["quote"]["line_of_business_id"])
     if line is None or line.coverage_type != data["coverage_type"]:
         raise PolicyRewriteQuoteError("Select a line of business matching this PDF type.")

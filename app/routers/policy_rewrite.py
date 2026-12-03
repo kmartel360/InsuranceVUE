@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 from typing import Annotated, Any
 
 import sqlalchemy as sa
-from fastapi import Body, Depends, File, Query, UploadFile, status
+from fastapi import Body, Depends, File, Path, Query, UploadFile, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -53,7 +53,6 @@ from app.services.policy.rewrite_auto_quote_service import (
     json_safe,
     opening_transaction_type,
     prepare_quote_data,
-    require_new_quote_rollout,
 )
 from app.services.policy.rewrite_quote_api_service import (
     assets_ready_for_review,
@@ -277,15 +276,17 @@ def parse_auto_quote_route(
     response_model=RewriteDriverHistoryEnvelope,
 )
 def auto_driver_history_route(
-    member_id: int,
-    query: Annotated[RewriteAutoDriverHistoryQuery, Query()],
+    member_id: int = Path(..., ge=1),
+    query: Annotated[RewriteAutoDriverHistoryQuery, Query()] = ...,
     user: models.User = Depends(require_permission("policies.read")),
     session: Session = Depends(get_db),
 ) -> Any:
     member = session.get(models.AccountMember, member_id)
     if member is None or not member_in_scope(user, member):
         return _error_response("Member not found.", 404)
-    return get_driver_history(session, member_id=member_id, exclude_id=query.exclude_id)
+    return get_driver_history(
+        session, user=user, member_id=member_id, exclude_id=query.exclude_id
+    )
 
 
 @router.get("/policy-rewrite/home/coverage-catalogue", response_model=RewriteEnvelope)
@@ -369,7 +370,7 @@ def get_account_quote_options_route(
 )
 def get_line_coverage_form_route(
     customer_code: str,
-    line_id: int,
+    line_id: int = Path(..., ge=1),
     user: models.User = Depends(require_permission("policies.read")),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -406,7 +407,7 @@ def get_line_coverage_form_route(
 
 @router.get("/policy-rewrite/quotes/{quote_id}/coverage-form", response_model=RewriteEnvelope)
 def get_quote_coverage_form_route(
-    quote_id: int,
+    quote_id: int = Path(..., ge=1),
     user: models.User = Depends(require_permission("policies.read")),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -492,7 +493,6 @@ def create_account_quote_route(
 
     data = _dump_quote_payload(payload)
     try:
-        require_new_quote_rollout(account)
         quote_data = prepare_quote_data(account, data, actor.id)
         quote = _QuoteModel(
             client_customer_code=customer_code,
@@ -543,7 +543,7 @@ def create_account_quote_route(
 )
 def get_account_quote_route(
     customer_code: str,
-    quote_id: int,
+    quote_id: int = Path(..., ge=1),
     user: models.User = Depends(require_permission("policies.read")),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -577,8 +577,8 @@ def get_account_quote_route(
 )
 def update_account_quote_route(
     customer_code: str,
-    quote_id: int,
     payload: PolicyRewriteQuoteUpdateRequest,
+    quote_id: int = Path(..., ge=1),
     actor: models.User = Depends(require_permission("policies.write")),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -597,6 +597,9 @@ def update_account_quote_route(
 
     try:
         check_version(quote, expected_version)
+        if quote.status == "withdrawn":
+            session.rollback()
+            return _error_response("A withdrawn policy quote cannot be edited.", 409)
         if quote.status != "quote":
             session.rollback()
             return _error_response("An issued policy quote cannot be edited.", 409)
@@ -640,7 +643,7 @@ def update_account_quote_route(
                 "previous_version": quote.version,
                 "changed_fields": changed_fields,
             },
-            note="Policy-rewrite Auto quote updated.",
+            note="Policy-rewrite quote updated.",
         )
         session.commit()
     except (VersionMismatchError, StaleDataError):
@@ -679,8 +682,8 @@ def update_account_quote_route(
 )
 def correct_quote_assets_route(
     customer_code: str,
-    quote_id: int,
     payload: PolicyRewriteAssetCorrectionRequest,
+    quote_id: int = Path(..., ge=1),
     actor: models.User = Depends(get_current_user),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -836,15 +839,15 @@ def correct_quote_assets_route(
 )
 def convert_policy_rewrite_contract_type_route(
     customer_code: str,
-    quote_id: int,
     payload: PolicyRewriteConvertContractTypeRequest,
+    quote_id: int = Path(..., ge=1),
     actor: models.User = Depends(require_permission("policies.write")),
     session: Session = Depends(get_db),
 ) -> Any:
     """Convert an existing policy/quote to its Line of Business's configured coded form."""
+    from app.services.policy import rewrite_cancellation_service as cancellations
     from app.services.policy import rewrite_change_service as changes
     from app.services.policy.rewrite_lines import garage_auto as garage_auto_line
-    from app.utils.core.optimistic_locking import increment_version
 
     account = get_scoped_account(session, user=actor, customer_code=customer_code)
     if account is None:
@@ -857,23 +860,32 @@ def convert_policy_rewrite_contract_type_route(
         return _error_response("Policy-rewrite quote not found.", 404)
 
     if quote.status == "issued" and not user_is_admin(actor):
+        session.rollback()
         return _error_response(
             "Administrator access is required to switch the coverage form of an issued policy.",
             403,
         )
-    if quote.status == "quote" and not user_can_manage_owned(
-        actor, "policies.write", quote.writing_user_id
-    ):
-        return _error_response("You do not have permission to edit this quote.", 403)
     if quote.status not in ("quote", "issued"):
+        session.rollback()
         return _error_response(
             "Only draft quotes or issued policies can switch coverage forms.", 409
+        )
+    if quote.is_historical_stub:
+        session.rollback()
+        return _error_response(
+            "Historical stub terms are read-only and cannot switch coverage forms.", 409
+        )
+    if quote.status == "issued" and cancellations.active_cancellation(quote) is not None:
+        session.rollback()
+        return _error_response(
+            "A cancelled policy cannot switch coverage forms.", 409
         )
 
     try:
         check_version(quote, payload.version)
         line = session.get(models.LineOfBusiness, quote.line_of_business_id)
         if line is None or line.coverage_type != payload.target_contract_type:
+            session.rollback()
             return _error_response(
                 "This policy's line of business is not configured for the requested coverage form.",
                 422,
@@ -881,6 +893,7 @@ def convert_policy_rewrite_contract_type_route(
 
         current_type = rewrite_lines.contract_type(line, quote.contract_data)
         if current_type == payload.target_contract_type:
+            session.rollback()
             return {
                 "success": True,
                 "data": {"quote": serialize_quote(session, quote)},
@@ -893,7 +906,6 @@ def convert_policy_rewrite_contract_type_route(
         )
         converted = garage_auto_line.default_contract_from_commercial(source_contract)
         quote.contract_data = json_safe(converted)
-        increment_version(quote)
         session.flush()
 
         revision_id = None
@@ -979,8 +991,8 @@ def convert_policy_rewrite_contract_type_route(
 )
 def withdraw_quote_route(
     customer_code: str,
-    quote_id: int,
     payload: PolicyRewriteQuoteVersionCommand,
+    quote_id: int = Path(..., ge=1),
     actor: models.User = Depends(require_permission("policies.write")),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -1026,7 +1038,7 @@ def withdraw_quote_route(
                 "status": quote.status,
                 "renewal_of_id": quote.renewal_of_id,
             },
-            note="Unissued policy-rewrite Auto quote withdrawn; saved revisions retained.",
+            note="Unissued policy-rewrite quote withdrawn; saved revisions retained.",
         )
         session.flush()
         serialized = serialize_quote(session, quote)
@@ -1057,7 +1069,7 @@ def withdraw_quote_route(
 )
 def get_quote_revisions_route(
     customer_code: str,
-    quote_id: int,
+    quote_id: int = Path(..., ge=1),
     user: models.User = Depends(require_permission("policies.read")),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -1138,8 +1150,8 @@ def get_quote_revisions_route(
 )
 def review_quote_route(
     customer_code: str,
-    quote_id: int,
     payload: PolicyRewriteQuoteVersionCommand,
+    quote_id: int = Path(..., ge=1),
     actor: models.User = Depends(require_permission("policies.write")),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -1202,7 +1214,7 @@ def review_quote_route(
                 entity_type="policy_rewrite_quote",
                 entity_id=quote.id,
                 changes={"reviewed_version": quote.version},
-                note="Policy-rewrite Auto quote reviewed.",
+                note="Policy-rewrite quote reviewed.",
             )
             session.commit()
     except (VersionMismatchError, StaleDataError):
@@ -1230,14 +1242,16 @@ def review_quote_route(
 )
 def issue_quote_route(
     customer_code: str,
-    quote_id: int,
     payload: PolicyRewriteQuoteIssueRequest,
+    quote_id: int = Path(..., ge=1),
     actor: models.User = Depends(require_permission("policies.issue")),
     session: Session = Depends(get_db),
 ) -> Any:
     account = get_scoped_account(session, user=actor, customer_code=customer_code)
     if account is None:
         return _error_response("Account not found.", 404)
+    if not account.active:
+        return _error_response("Cannot issue a policy on a deactivated account.", 409)
     quote = get_locked_account_quote(
         session, user=actor, customer_code=customer_code, quote_id=quote_id
     )
@@ -1247,9 +1261,17 @@ def issue_quote_route(
     financials_provided = "financials" in payload.model_fields_set
     try:
         check_version(quote, payload.version)
+        if quote.status == "withdrawn":
+            session.rollback()
+            return _error_response("A withdrawn quote cannot be issued.", 409)
         if quote.status != "quote":
             session.rollback()
             return _error_response("This quote has already been issued.", 409)
+        if quote.assets_unrecorded:
+            session.rollback()
+            return _error_response(
+                "Record and save the policy assets before issuing this policy.", 422
+            )
         line = session.get(models.LineOfBusiness, quote.line_of_business_id)
         if rewrite_lines.is_supported(line):
             rewrite_lines.validate_term(
@@ -1262,6 +1284,9 @@ def issue_quote_route(
         if not quote.policy_number or not quote.policy_number.strip():
             session.rollback()
             return _error_response("A policy number is required before issue.", 422)
+        normalized_policy_number = quote.policy_number.strip()
+        if quote.policy_number != normalized_policy_number:
+            quote.policy_number = normalized_policy_number
         if quote.premium is None:
             session.rollback()
             return _error_response(
@@ -1273,7 +1298,9 @@ def issue_quote_route(
                 sa.select(models.PolicyRewriteQuote.id)
                 .where(
                     models.PolicyRewriteQuote.id != quote.id,
-                    models.PolicyRewriteQuote.policy_number == quote.policy_number,
+                    models.PolicyRewriteQuote.insurance_company_id == quote.insurance_company_id,
+                    models.PolicyRewriteQuote.policy_number == normalized_policy_number,
+                    models.PolicyRewriteQuote.renewal_of_id.is_(None),
                     models.PolicyRewriteQuote.status == "issued",
                 )
                 .limit(1)
@@ -1281,7 +1308,8 @@ def issue_quote_route(
             if duplicate is not None:
                 session.rollback()
                 return _error_response(
-                    "That policy number is already in use in the rewrite workflow.", 409
+                    "That policy number is already in use for this insurer in the rewrite workflow.",
+                    409,
                 )
 
         review = session.execute(
@@ -1294,9 +1322,6 @@ def issue_quote_route(
         if review is None:
             session.rollback()
             return _error_response("Review the current quote version before issuing it.", 409)
-
-        if quote.assets_unrecorded:
-            quote.assets_unrecorded = False
 
         statement_month = quote.statement_month
         if financials_provided:
@@ -1353,7 +1378,7 @@ def issue_quote_route(
                     )
                 },
             },
-            note="Policy-rewrite Auto policy issued.",
+            note="Policy-rewrite policy issued.",
         )
         session.commit()
     except (VersionMismatchError, StaleDataError):
@@ -1392,8 +1417,8 @@ def issue_quote_route(
 )
 def finalize_quote_financials_route(
     customer_code: str,
-    quote_id: int,
     payload: PolicyRewriteFinancialFinalizeRequest,
+    quote_id: int = Path(..., ge=1),
     actor: models.User = Depends(require_permission("policies.read")),
     session: Session = Depends(get_db),
 ) -> Any:

@@ -60,9 +60,13 @@ def require_change_allowed(quote, change=None):
                 raise PolicyRewriteQuoteError("Cancellation invalidated this draft. Keep it for reference and start a fresh draft after restoration.", 409)
 
 
-def coverage_state(quote, now=None):
+_UNSET = object()
+
+
+def coverage_state(quote, now=None, *, cancellation=_UNSET):
     now = now or datetime.now(UTC)
-    cancellation = active_cancellation(quote)
+    if cancellation is _UNSET:
+        cancellation = active_cancellation(quote)
     start = datetime.combine(quote.start_date, time(0, 1), changes.TORONTO)
     expiry = datetime.combine(quote.expiry_date, time(0, 1), changes.TORONTO)
     return {

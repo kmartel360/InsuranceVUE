@@ -78,6 +78,7 @@ import {
   catalogueCoverageErrors,
   applyOwnershipCoverageRequirements,
 } from "@/modules/policy-rewrite/services/autoCoverageCompatibility";
+import { todayAppDateIso } from "@/utils/datetime";
 
 const props = defineProps<{
   customerCode: string;
@@ -95,6 +96,7 @@ const emit = defineEmits<{
   cancel: [];
   saved: [action?: "issue"];
   busy: [value: boolean];
+  reload: [];
 }>();
 
 const toast = useToast();
@@ -104,6 +106,7 @@ const saveAction = ref<"draft" | "issue">("draft");
 const importing = ref(false);
 const linkingDriver = ref<string | null>(null);
 const memberConflict = ref(false);
+const quoteConflict = ref(false);
 const refreshingMembers = ref(false);
 const loadingDriverHistory = ref(false);
 const showIdentityConfirmation = ref(false);
@@ -230,8 +233,7 @@ const identityFields = [
 ] as const;
 
 function todayLocal() {
-  const today = new Date();
-  return new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return isoToDate(todayAppDateIso());
 }
 
 function dateToIso(value: Date | null) {
@@ -464,40 +466,110 @@ function exportFleetScheduleCsv() {
   downloadCsvBlob(exportFleetVehiclesCsv(form.vehicles), name);
 }
 
+const MAX_FLEET_CSV_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_PDF_BYTES = 25 * 1024 * 1024;
+
+function pruneRemovedVehicleFromDrivers(removedKey: string) {
+  for (const driver of form.drivers) {
+    if (driver.vehicle_assignments) {
+      driver.vehicle_assignments = driver.vehicle_assignments.filter(
+        (entry) => entry.vehicle_key !== removedKey,
+      );
+      const roles = new Set(driver.vehicle_assignments.map((entry) => entry.role));
+      driver.role = roles.size === 1 ? driver.vehicle_assignments[0]!.role : null;
+      const principals = driver.vehicle_assignments.filter((entry) => entry.role === "principal");
+      driver.principal_vehicle_key = principals.length === 1 ? principals[0]!.vehicle_key : null;
+    } else if (driver.principal_vehicle_key === removedKey) {
+      driver.principal_vehicle_key = null;
+    }
+  }
+  for (const pending of pendingDrivers.value) {
+    if (pending.details.vehicle_assignments) {
+      pending.details.vehicle_assignments = pending.details.vehicle_assignments.filter(
+        (entry) => entry.vehicle_key !== removedKey,
+      );
+    }
+    if (pending.details.principal_vehicle_key === removedKey) {
+      pending.details.principal_vehicle_key = null;
+    }
+  }
+}
+
 async function importFleetCsv(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
   if (!file) return;
   fleetCsvNotice.value = "";
-  const text = await file.text();
+  if (!file.name.toLowerCase().endsWith(".csv")) {
+    fleetCsvNotice.value = "Please select a CSV file (.csv).";
+    return;
+  }
+  if (file.size === 0 || file.size > MAX_FLEET_CSV_BYTES) {
+    fleetCsvNotice.value = "CSV file must be non-empty and 5 MB or smaller.";
+    return;
+  }
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    fleetCsvNotice.value = "Could not read the selected CSV file.";
+    return;
+  }
   const existingVins = new Set(form.vehicles.map((v) => (v.vin || "").toUpperCase()).filter(Boolean));
   const parsed = parseFleetVehiclesCsv(text, existingVins);
   if (parsed.errors.length && !parsed.vehicles.length) {
     fleetCsvNotice.value = parsed.errors.join(" ");
     return;
   }
-  const replaceEmptyStarter =
-    form.vehicles.length === 1 && !form.vehicles[0].make.trim() && !form.vehicles[0].model.trim();
-  const imported: QuoteVehicleForm[] = parsed.vehicles.map((row) => ({
-    ...emptyVehicle(row.is_commercial),
-    year: row.year,
-    make: row.make,
-    model: row.model,
-    trim: row.trim,
-    vin: row.vin,
-    plate: row.plate,
-    gvw: row.gvw,
-    purchase_price: row.purchase_price,
-    ownership: row.ownership,
-    use_code: row.use_code,
-    normal_radius: row.normal_radius,
-    max_radius: row.max_radius,
-    annual_km: row.annual_km,
-    is_commercial: row.is_commercial,
-    lienholder_name: row.lienholder_name,
-  }));
-  form.vehicles = replaceEmptyStarter ? imported : [...form.vehicles, ...imported];
+  const starterKey =
+    form.vehicles.length === 1 && !form.vehicles[0].make.trim() && !form.vehicles[0].model.trim()
+      ? form.vehicles[0].vehicle_key
+      : null;
+  const imported: QuoteVehicleForm[] = parsed.vehicles.map((row) => {
+    const base = emptyVehicle(row.is_commercial);
+    const coverages = catalogue.value
+      ? rewriteCoveragesFromEditor(
+          applyOwnershipCoverageRequirements(
+            recordedRewriteCoveragesForEditor(base.coverages),
+            catalogue.value,
+            row.ownership,
+          ),
+          base.coverages,
+        ).map((coverage) => ({
+          ...coverage,
+          limit_amount: coverage.limit_amount == null ? null : Number(coverage.limit_amount),
+          deductible: coverage.deductible == null ? null : Number(coverage.deductible),
+          quoted_premium: coverage.quoted_premium == null ? null : Number(coverage.quoted_premium),
+        }))
+      : base.coverages;
+    return {
+      ...base,
+      year: row.year,
+      make: row.make,
+      model: row.model,
+      trim: row.trim,
+      vin: row.vin,
+      plate: row.plate,
+      gvw: row.gvw,
+      purchase_price: row.purchase_price,
+      ownership: row.ownership,
+      use_code: row.use_code,
+      normal_radius: row.normal_radius,
+      max_radius: row.max_radius,
+      annual_km: row.annual_km,
+      is_commercial: row.is_commercial,
+      lienholder_name: row.lienholder_name,
+      coverages,
+    };
+  });
+  if (starterKey) {
+    form.vehicles = imported;
+    pruneRemovedVehicleFromDrivers(starterKey);
+    pruneVehicleRemarks();
+  } else {
+    form.vehicles = [...form.vehicles, ...imported];
+  }
   if (Object.keys(form.fleetSchedule).length > 0) {
     applyBlanketFleetCoverages(form.fleetSchedule, false);
   }
@@ -525,6 +597,7 @@ function applyBlanketFleetCoverages(schedule: RewriteAutoFleetSchedule, notify =
 
   for (const vehicle of form.vehicles) {
     const byCode = new Map(vehicle.coverages.map((c) => [c.coverage_code, { ...c }]));
+    const dcpdDeclined = byCode.get("dcpd")?.state === "excluded";
     const ensure = (
       code: string,
       patch: {
@@ -544,9 +617,24 @@ function applyBlanketFleetCoverages(schedule: RewriteAutoFleetSchedule, notify =
       byCode.set(code, { ...prev, ...patch });
     };
     if (tpl != null) ensure("tpl", { state: "included", limit_amount: tpl });
-    if (apDed != null) ensure("all_perils", { state: "included", deductible: apDed });
-    if (colDed != null) ensure("collision", { state: "included", deductible: colDed });
-    if (compDed != null) ensure("comprehensive", { state: "included", deductible: compDed });
+    if (apDed != null) {
+      if (!dcpdDeclined) {
+        ensure("all_perils", { state: "included", deductible: apDed });
+        if (byCode.has("collision")) ensure("collision", { state: "excluded" });
+        if (byCode.has("comprehensive")) ensure("comprehensive", { state: "excluded" });
+        if (byCode.has("specified_perils")) ensure("specified_perils", { state: "excluded" });
+      }
+    } else {
+      if (colDed != null && !dcpdDeclined) {
+        ensure("collision", { state: "included", deductible: colDed });
+        if (byCode.has("all_perils")) ensure("all_perils", { state: "excluded" });
+      }
+      if (compDed != null) {
+        ensure("comprehensive", { state: "included", deductible: compDed });
+        if (byCode.has("all_perils")) ensure("all_perils", { state: "excluded" });
+        if (byCode.has("specified_perils")) ensure("specified_perils", { state: "excluded" });
+      }
+    }
     if (basis === "opcf_21b_blanket") {
       ensure("opcf_21b", { state: "included" });
       if (byCode.has("opcf_21a")) ensure("opcf_21a", { state: "excluded" });
@@ -638,6 +726,10 @@ async function parsePdf(file: File) {
     importError.value = "Choose an Applied Rating Services PDF file.";
     return;
   }
+  if (file.size === 0 || file.size > MAX_IMPORT_PDF_BYTES) {
+    importError.value = "PDF file must be non-empty and 25 MB or smaller.";
+    return;
+  }
   importing.value = true;
 
   try {
@@ -703,11 +795,12 @@ async function applyPdfImport(mode: AutoQuoteImportMode = "replace") {
       );
     importPreview.value = null;
     perVehicleImport.value = null;
-    activeTab.value = "coverages";
+    activeTab.value = "vehicles";
     return;
   }
   if (mode === "append") {
-    form.vehicles.push(...imported.vehicles.map((vehicle) => vehicleForm(vehicle, false)));
+    const isLegacySchema = sourcePreview.value?.schema_version !== 2;
+    form.vehicles.push(...imported.vehicles.map((vehicle) => vehicleForm(vehicle, isLegacySchema)));
     const ids = new Set(form.drivers.map((driver) => driver.member_id));
     const duplicate = imported.drivers.filter((driver) => ids.has(driver.member_id));
     if (duplicate.length)
@@ -722,48 +815,50 @@ async function applyPdfImport(mode: AutoQuoteImportMode = "replace") {
     activeTab.value = "vehicles";
     return;
   }
+  const isLegacySchema = sourcePreview.value?.schema_version !== 2;
   const oldStart = dateToIso(form.startDate);
   const defaultExpiry = isoToDate(oldStart);
   defaultExpiry.setFullYear(defaultExpiry.getFullYear() + 1);
-  if (!props.assetCorrection && imported.effectiveDate) {
-    const adjustExpiry = dateToIso(form.expiryDate) === dateToIso(defaultExpiry);
-    form.startDate = isoToDate(imported.effectiveDate);
-    if (adjustExpiry) {
-      form.expiryDate = isoToDate(imported.effectiveDate);
-      form.expiryDate.setFullYear(form.expiryDate.getFullYear() + 1);
-    }
-  }
-  if (imported.vehicles.length)
-    form.vehicles = imported.vehicles.map((vehicle) =>
-      vehicleForm(vehicle, sourcePreview.value?.schema_version !== 2),
-    );
-  form.drivers = imported.drivers;
-  pendingDrivers.value = imported.unmatchedDrivers;
-  if (!props.assetCorrection) {
-    form.namedInsuredIds = imported.namedInsuredIds;
-    form.premium = imported.premium;
-  }
-  importWarnings.value = [
-    ...imported.warnings,
-    ...(props.assetCorrection
-      ? []
-      : ["Review the expiry date: the PDF parser does not extract it."]),
-    "Missing PDF fields remain unrecorded. Review limits and checkboxes.",
-  ];
-  if (pruneVehicleRemarks())
-    importWarnings.value.push(
-      "Vehicle-specific application remarks for replaced vehicles were cleared; policy-wide remarks were retained.",
-    );
-  formError.value = "";
-  importPreview.value = null;
-  if (props.assetCorrection) {
-    sourcePreview.value = null;
-    activeTab.value = "vehicles";
-    return;
-  }
   importing.value = true;
-
   try {
+    if (!props.assetCorrection && imported.effectiveDate) {
+      const parsedEffective = isoToDate(imported.effectiveDate);
+      if (!Number.isNaN(parsedEffective.getTime())) {
+        const adjustExpiry = dateToIso(form.expiryDate) === dateToIso(defaultExpiry);
+        form.startDate = parsedEffective;
+        if (adjustExpiry) {
+          const nextExpiry = new Date(parsedEffective);
+          nextExpiry.setFullYear(nextExpiry.getFullYear() + 1);
+          form.expiryDate = nextExpiry;
+        }
+      }
+    }
+    if (imported.vehicles.length)
+      form.vehicles = imported.vehicles.map((vehicle) => vehicleForm(vehicle, isLegacySchema));
+    form.drivers = imported.drivers;
+    pendingDrivers.value = imported.unmatchedDrivers;
+    if (!props.assetCorrection) {
+      form.namedInsuredIds = imported.namedInsuredIds;
+      form.premium = imported.premium;
+    }
+    importWarnings.value = [
+      ...imported.warnings,
+      ...(props.assetCorrection
+        ? []
+        : ["Review the expiry date: the PDF parser does not extract it."]),
+      "Missing PDF fields remain unrecorded. Review limits and checkboxes.",
+    ];
+    if (pruneVehicleRemarks())
+      importWarnings.value.push(
+        "Vehicle-specific application remarks for replaced vehicles were cleared; policy-wide remarks were retained.",
+      );
+    formError.value = "";
+    importPreview.value = null;
+    if (props.assetCorrection) {
+      sourcePreview.value = null;
+      activeTab.value = "vehicles";
+      return;
+    }
     agreementId.value = null;
     await loadOptions();
     const carrier = imported.carrier?.trim().toLowerCase();
@@ -1041,7 +1136,7 @@ function updateVehicle(index: number, edited: AutoVehicle) {
   const useClass = edited.use_class;
   if (
     (ownership != null && !["owned", "leased", "financed"].includes(ownership)) ||
-    (condition != null && !["new", "used"].includes(condition)) ||
+    (condition != null && !["new", "used", "demo"].includes(condition)) ||
     (useClass != null && ![35, 36, 44].includes(useClass))
   ) {
     formError.value =
@@ -1063,7 +1158,8 @@ function updateVehicle(index: number, edited: AutoVehicle) {
       ownership === "owned" || ownership === "leased" || ownership === "financed"
         ? ownership
         : null,
-    purchase_condition: condition === "new" || condition === "used" ? condition : null,
+    purchase_condition:
+      condition === "new" || condition === "used" || condition === "demo" ? condition : null,
     use_class: useClass === 35 || useClass === 36 || useClass === 44 ? useClass : null,
     purchase_price: edited.purchase_price ?? null,
     pleasure_pct: edited.pleasure_pct ?? null,
@@ -1208,13 +1304,16 @@ watch(
   },
 );
 
+let commercialCatalogueSeq = 0;
 watch(isCommercialAuto, async (commercial) => {
   const effectiveDate = props.changeDraft?.effectiveDate ?? dateToIso(form.startDate);
   if (!effectiveDate || !catalogue.value) return;
   const expectedProduct = commercial ? "commercial_auto_irca" : "private_passenger_auto";
   if (catalogue.value.product === expectedProduct) return;
+  const seq = ++commercialCatalogueSeq;
   try {
     const updated = await autoCoverageCatalogueApi.get(effectiveDate, "owned", commercial);
+    if (seq !== commercialCatalogueSeq) return;
     catalogue.value = updated;
     if (!props.quote && commercial) {
       for (const vehicle of form.vehicles) {
@@ -1239,16 +1338,7 @@ function removeVehicle(index: number) {
   const [removed] = form.vehicles.splice(index, 1);
   pruneVehicleRemarks();
   if (removed) {
-    for (const driver of form.drivers) {
-      if (driver.vehicle_assignments) {
-        driver.vehicle_assignments = driver.vehicle_assignments.filter(
-          (entry) => entry.vehicle_key !== removed.vehicle_key,
-        );
-      }
-      if (driver.principal_vehicle_key === removed.vehicle_key) {
-        driver.principal_vehicle_key = "";
-      }
-    }
+    pruneRemovedVehicleFromDrivers(removed.vehicle_key);
   }
 }
 
@@ -1403,7 +1493,9 @@ async function confirmMemberLink() {
 function historyDriver(driver: AutoDriver, original?: RewriteAutoDriver): RewriteAutoDriver {
   const licence = driver.licence_class;
   if (licence && !isRewriteLicenceClass(licence))
-    throw new Error(`Unsupported licence class "${licence}". Select G, G1, G2, M1, M2 or M.`);
+    throw new Error(
+      `Unsupported licence class "${licence}". Select a supported Ontario licence class.`,
+    );
   const {
     id: _id,
     auto_policy_id: _policyId,
@@ -1513,11 +1605,20 @@ function chooseCandidate(source?: AutoDriver) {
     showCandidateChooser.value = false;
     candidateTarget.value = null;
     candidateDrivers.value = [];
+    candidateIndex.value = null;
   } catch (error: unknown) {
     formError.value =
       error instanceof Error ? error.message : "Could not copy the selected driving history.";
     showCandidateChooser.value = false;
+    candidateTarget.value = null;
+    candidateDrivers.value = [];
+    candidateIndex.value = null;
   }
+}
+function dismissCandidateChooser() {
+  candidateTarget.value = null;
+  candidateDrivers.value = [];
+  candidateIndex.value = null;
 }
 onBeforeUnmount(() => finishMemberLink(false));
 
@@ -1539,6 +1640,13 @@ function validateForm() {
     if (Number.isNaN(form.startDate.getTime()) || Number.isNaN(form.expiryDate.getTime()))
       return "Enter valid effective and expiry dates.";
     if (form.expiryDate <= form.startDate) return "Expiry must be after the effective date.";
+    if (
+      form.statementMonth.trim() &&
+      !/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(form.statementMonth.trim())
+    ) {
+      activeTab.value = "policy-information";
+      return "Enter a statement month in YYYY-MM format.";
+    }
     if (
       props.quote?.renewal_of_id &&
       !props.changeDraft &&
@@ -1598,7 +1706,7 @@ function validateForm() {
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
           throw new Error("Invalid benefits object");
       } catch {
-        activeTab.value = "coverages";
+        activeTab.value = "vehicles";
         return "Correct the vehicle's Accident Benefits settings before saving. Expand its coverage panel to use standard benefits.";
       }
     }
@@ -1708,7 +1816,7 @@ async function save(action: "draft" | "issue" = "draft") {
       );
   if (errors.length) {
     formError.value = errors.join(" ");
-    activeTab.value = "coverages";
+    activeTab.value = "vehicles";
     return;
   }
   identityChanges.value = changedMemberIdentities();
@@ -1761,6 +1869,7 @@ async function confirmIdentityAndSave() {
 
 async function persistQuote() {
   saving.value = true;
+  quoteConflict.value = false;
 
   try {
     const payload = quotePayload();
@@ -1799,7 +1908,8 @@ async function persistQuote() {
     if (saveAction.value === "issue") emit("saved", "issue");
     else emit("saved");
   } catch (error: unknown) {
-    const response = error as { response?: { data?: { message?: string } } };
+    const response = error as { response?: { status?: number; data?: { message?: string } } };
+    quoteConflict.value = response.response?.status === 409;
     formError.value =
       response.response?.data?.message ??
       (error instanceof Error ? error.message : "Could not save this Auto quote.");
@@ -2304,7 +2414,7 @@ watch(
               </div>
               <DriverCard
                 v-for="(driver, index) in form.drivers"
-                :key="index"
+                :key="driver.member_id"
                 :model-value="driverEditor(driver)"
                 :vehicles="form.vehicles.map(vehicleEditor)"
                 :effective-date="dateToIso(form.startDate)"
@@ -2324,7 +2434,12 @@ watch(
         </TabPanels>
       </Tabs>
     </fieldset>
-    <Message v-if="formError || memberConflict" severity="error" :closable="false" class="mt-4">
+    <Message
+      v-if="formError || memberConflict || quoteConflict"
+      severity="error"
+      :closable="false"
+      class="mt-4"
+    >
       {{ formError }}
       <Button
         v-if="memberConflict"
@@ -2334,6 +2449,14 @@ watch(
         size="small"
         :loading="refreshingMembers"
         @click="reloadMemberContext"
+      />
+      <Button
+        v-if="quoteConflict && quote"
+        label="Reload quote"
+        icon="pi pi-refresh"
+        text
+        size="small"
+        @click="emit('reload')"
       />
     </Message>
 
@@ -2526,6 +2649,7 @@ watch(
       header="Multiple driving histories found"
       modal
       :style="{ width: '640px', maxWidth: '95vw' }"
+      @hide="dismissCandidateChooser"
     >
       <p class="text-sm text-surface-500">
         This person has driver records on file that do not agree. Pick the history to copy, or

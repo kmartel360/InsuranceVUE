@@ -92,6 +92,9 @@ class RewritePolicyInformationInput(StrictModel):
     risk_postal_code: str | None = Field(default=None, max_length=32)
 
 
+_MAX_PREMIUM = Decimal("9999999999.99")
+
+
 class PolicyRewriteQuoteCreateRequest(StrictModel):
     insurance_company_id: PositiveStrictInt
     line_of_business_id: PositiveStrictInt
@@ -103,9 +106,17 @@ class PolicyRewriteQuoteCreateRequest(StrictModel):
     contract_type: Literal["commercial"] | None = None
     policy_information: RewritePolicyInformationInput | None = None
     policy_number: str | None = Field(default=None, max_length=64)
-    premium: MoneyDecimal | None = Field(default=None, ge=Decimal("0"))
+    premium: MoneyDecimal | None = Field(default=None, ge=Decimal("0"), le=_MAX_PREMIUM)
     statement_month: str | None = None
     notes: str | None = Field(default=None, max_length=4000)
+
+    @field_validator("policy_number")
+    @classmethod
+    def _normalize_policy_number(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
 
     @field_validator("statement_month")
     @classmethod
@@ -141,9 +152,17 @@ class PolicyRewriteProspectQuoteInput(StrictModel):
     contract_type: Literal["commercial"] | None = None
     policy_information: RewritePolicyInformationInput | None = None
     policy_number: str | None = Field(default=None, max_length=64)
-    premium: MoneyDecimal | None = Field(default=None, ge=Decimal("0"))
+    premium: MoneyDecimal | None = Field(default=None, ge=Decimal("0"), le=_MAX_PREMIUM)
     statement_month: str | None = None
     notes: str | None = Field(default=None, max_length=4000)
+
+    @field_validator("policy_number")
+    @classmethod
+    def _normalize_policy_number(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
 
     @field_validator("statement_month")
     @classmethod

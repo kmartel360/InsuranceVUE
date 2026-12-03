@@ -1,27 +1,21 @@
-"""Vehicle-specific roles shared by production state and rewrite contracts."""
+"""Vehicle-specific driver roles for Policy Rewrite Auto contracts."""
 
 from copy import deepcopy
 
 DRIVER_ROLES = ("principal", "secondary", "occasional", "excluded")
 
 
-def driver_assignments(driver, vehicles, *, vehicle_key="vehicle_uuid"):
+def driver_assignments(driver, vehicles, *, vehicle_key="vehicle_key"):
     recorded = driver.get("vehicle_assignments")
     if recorded is not None:
         return deepcopy(recorded)
     legacy_key = driver.get("principal_vehicle_key")
-    if not legacy_key and driver.get("principal_vehicle_id"):
-        vehicle = next(
-            (row for row in vehicles if row.get("id") == driver["principal_vehicle_id"]),
-            None,
-        )
-        legacy_key = vehicle.get(vehicle_key) if vehicle else None
     if legacy_key and driver.get("role") in DRIVER_ROLES:
         return [{"vehicle_key": legacy_key, "role": driver["role"]}]
     return []
 
 
-def validate_driver_assignments(vehicles, drivers, *, vehicle_key="vehicle_uuid"):
+def validate_driver_assignments(vehicles, drivers, *, vehicle_key="vehicle_key"):
     keys = {vehicle[vehicle_key] for vehicle in vehicles}
     principals = set()
     for driver in drivers:
@@ -39,51 +33,38 @@ def validate_driver_assignments(vehicles, drivers, *, vehicle_key="vehicle_uuid"
                 principals.add(key)
 
 
-def normalize_driver_details(driver):
-    """Validate new JSON fields and serialize dates before JSON persistence."""
-    from app.schemas.crm_internal import normalize_driver_details_payload
-    from app.validation import DomainValidationError
-
-    fields = {key: driver[key] for key in ("suspensions", "vehicle_assignments") if key in driver}
-    try:
-        return {**driver, **normalize_driver_details_payload(fields)}
-    except DomainValidationError as exc:
-        raise ValueError(f"Invalid driver history or assignments: {exc.details}") from exc
-
-
-def legacy_assignment_fields(assignments, vehicles):
-    roles = {entry["role"] for entry in assignments}
-    principals = [entry["vehicle_key"] for entry in assignments if entry["role"] == "principal"]
-    vehicle_id = None
-    if len(principals) == 1:
-        vehicle_id = next(
-            (vehicle["id"] for vehicle in vehicles if vehicle["vehicle_uuid"] == principals[0]),
-            None,
-        )
-    return {"role": next(iter(roles)) if len(roles) == 1 else None,
-            "principal_vehicle_id": vehicle_id}
-
-
-def derive_driver_exclusions(vehicles, drivers, *, vehicle_key="vehicle_uuid"):
-    """Keep the compatibility endorsement in step with explicit vehicle roles."""
-    if drivers and all(driver.get("vehicle_assignments") is None for driver in drivers):
+def derive_driver_exclusions(vehicles, drivers, *, vehicle_key="vehicle_key"):
+    """Keep OPCF 28A in step with explicit or legacy excluded-driver assignments."""
+    has_explicit = any(driver.get("vehicle_assignments") is not None for driver in drivers)
+    has_legacy_excluded = any(
+        driver.get("vehicle_assignments") is None
+        and driver.get("principal_vehicle_key")
+        and driver.get("role") == "excluded"
+        for driver in drivers
+    )
+    if drivers and not has_explicit and not has_legacy_excluded:
         return
     excluded = {
-        entry["vehicle_key"] for driver in drivers
+        entry["vehicle_key"]
+        for driver in drivers
         for entry in driver_assignments(driver, vehicles, vehicle_key=vehicle_key)
         if entry["role"] == "excluded"
     }
     for vehicle in vehicles:
         rows = vehicle.setdefault("coverages", [])
-        row = next((row for row in rows if row["coverage_code"] == "opcf_28a"), None)
+        row = next((r for r in rows if r.get("coverage_code") == "opcf_28a"), None)
         included = vehicle[vehicle_key] in excluded
         if row is None:
             if not included:
                 continue
-            row = {"coverage_code": "opcf_28a"}
+            row = {
+                "coverage_code": "opcf_28a",
+                "state": "included",
+                "limit_amount": None,
+                "deductible": None,
+                "notes": None,
+                "endorsements": [],
+            }
             rows.append(row)
-        if vehicle_key == "vehicle_key":
-            row["state"] = "included" if included else "excluded"
         else:
-            row["is_waived"] = not included
-            row.pop("is_unrecorded", None)
+            row["state"] = "included" if included else "excluded"

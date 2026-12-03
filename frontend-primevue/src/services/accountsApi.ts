@@ -278,7 +278,6 @@ export interface Account {
   updated_at: string | null;
   version: number;
   is_test_data?: boolean;
-  policy_rewrite_global_enabled?: boolean;
   total_premium: number | null;
   total_premium_formatted: string | null;
   total_commission: number | null;

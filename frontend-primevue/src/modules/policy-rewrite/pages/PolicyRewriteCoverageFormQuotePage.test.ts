@@ -246,7 +246,6 @@ beforeEach(() => {
     city: "Ottawa",
     province: "ON",
     postal_code: "K1A 0A1",
-    policy_rewrite_global_enabled: true,
   });
   mocks.members.mockResolvedValue([
     member(7, "insured", "Jane"),

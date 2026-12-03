@@ -170,7 +170,7 @@ function reloadRewriteIssue() {
   <div>
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
       <p class="text-sm text-surface-500 m-0">Choose a quote type to start a new policy.</p>
-      <div v-if="client?.policy_rewrite_global_enabled" class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <Button
           label="New Auto Quote"
           icon="pi pi-plus"
@@ -208,14 +208,6 @@ function reloadRewriteIssue() {
         />
       </div>
     </div>
-    <Message
-      v-if="client && !client.policy_rewrite_global_enabled"
-      severity="warn"
-      :closable="false"
-      class="mb-3"
-    >
-      New quotes are globally paused. Existing policies and quotes remain accessible.
-    </Message>
     <section>
       <h3 class="text-base font-semibold text-surface-900 m-0">Quotes</h3>
       <p class="text-sm text-surface-500 m-0 mt-0.5 mb-3">

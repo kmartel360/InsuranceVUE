@@ -394,7 +394,6 @@
                   option-label="name"
                   placeholder="Search lender / lessor…"
                   fluid
-                  force-selection
                   @complete="searchLienholders"
                   @item-select="onLienholderSelect"
                   @clear="clearLienholder"
@@ -532,9 +531,22 @@ function clearLienholder() {
 }
 
 function onLienholderInput(val: unknown) {
-  // Allow free-text entry — store raw string if user types instead of selecting
+  // Allow free-text entry — clear stale address fields from a previously selected directory lender
   if (typeof val === "string") {
-    emit("update:modelValue", { ...props.modelValue, lienholder_name: val || null });
+    const trimmed = val || null;
+    const nameChanged = trimmed !== (props.modelValue.lienholder_name ?? null);
+    emit("update:modelValue", {
+      ...props.modelValue,
+      lienholder_name: trimmed,
+      ...(nameChanged
+        ? {
+            lienholder_address: null,
+            lienholder_city: null,
+            lienholder_province: null,
+            lienholder_postal: null,
+          }
+        : {}),
+    });
   }
 }
 
@@ -557,6 +569,7 @@ const USE_CLASS_OPTIONS = [
 const CONDITION_OPTIONS = [
   { value: "new", label: "New" },
   { value: "used", label: "Used" },
+  { value: "demo", label: "Demo" },
 ];
 
 const purchaseDate = computed(() =>

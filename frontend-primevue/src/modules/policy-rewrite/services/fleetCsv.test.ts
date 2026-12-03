@@ -58,4 +58,38 @@ describe("fleetCsv", () => {
     expect(invalid.vehicles).toHaveLength(0);
     expect(invalid.errors).toHaveLength(2);
   });
+
+  it("neutralizes spreadsheet formula prefixes on export and warns on invalid numeric cells", () => {
+    const csv = exportFleetVehiclesCsv([
+      {
+        year: 2024,
+        make: "=CMD|' /C calc'!A0",
+        model: "+SUM(A1:A2)",
+        trim: "-1+1",
+        lienholder_name: "@HYPERLINK(\"https://evil.test\")",
+      },
+    ]);
+    expect(csv).toContain("'=CMD|' /C calc'!A0");
+    expect(csv).toContain("'+SUM(A1:A2)");
+    expect(csv).toContain("'-1+1");
+    expect(csv).toContain("\"'@HYPERLINK(\"\"https://evil.test\"\")\"");
+
+    const badNums = parseFleetVehiclesCsv(
+      "year,make,model,gvw,purchase_price,annual_km\n2024,Ford,F-350,-100,not-a-num,-50\n",
+    );
+    expect(badNums.errors).toEqual([]);
+    expect(badNums.vehicles).toHaveLength(1);
+    expect(badNums.vehicles[0]!.gvw).toBeNull();
+    expect(badNums.vehicles[0]!.purchase_price).toBeNull();
+    expect(badNums.vehicles[0]!.annual_km).toBeNull();
+    expect(badNums.warnings).toHaveLength(3);
+  });
+
+  it("rejects CSV uploads exceeding the row limit", () => {
+    const rows = ["year,make,model"];
+    for (let i = 0; i < 501; i++) rows.push("2024,Ford,F-350");
+    const parsed = parseFleetVehiclesCsv(rows.join("\n"));
+    expect(parsed.vehicles).toHaveLength(0);
+    expect(parsed.errors[0]).toContain("500");
+  });
 });

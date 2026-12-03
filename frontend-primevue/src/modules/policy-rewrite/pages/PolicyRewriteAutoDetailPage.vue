@@ -123,12 +123,16 @@ watch(selectedId, () => {
 const revision = computed(() => detail.value?.revisions.find((row) => row.id === selectedId.value));
 const snapshot = computed(() => revision.value?.contract_snapshot);
 
+function canStrict(permissionKey: string): boolean {
+  return typeof auth.hasPermission === "function" ? auth.hasPermission(permissionKey) : true;
+}
+
 function canPolicy(permissionKey: string): boolean {
   const ownerId = snapshot.value?.commission_basis?.agent?.id ?? null;
   if (typeof auth.canManageOwned === "function") {
     return auth.canManageOwned(permissionKey, ownerId);
   }
-  return typeof auth.hasPermission === "function" ? auth.hasPermission(permissionKey) : true;
+  return canStrict(permissionKey);
 }
 
 const isHistoricalStub = computed(() => Boolean(detail.value?.is_historical_stub));
@@ -206,24 +210,28 @@ const moreMenuItems = computed<MenuItem[]>(() => {
       icon: "pi pi-arrow-right",
       command: () => renewRef.value?.openIssuedRenewal(),
     });
-  } else if (renewRef.value?.canWrite !== false && renewRef.value?.eligible !== false) {
+  } else if (renewRef.value?.canWrite === true && renewRef.value?.eligible === true) {
     lifecycleItems.push({
       label: "Renew Policy",
       icon: "pi pi-refresh",
       command: () => void renewRef.value?.openRenew(),
     });
   }
-  lifecycleItems.push({
-    label: "Cancel / Manage Lifecycle",
-    icon: "pi pi-sliders-h",
-    command: () => {
-      void router.push({
-        name: "policy-rewrite-auto-changes",
-        params: { customerCode: props.customerCode, quoteId: props.quoteId },
-      });
-    },
-  });
-  groups.push({ label: "Policy Lifecycle", items: lifecycleItems });
+  if (canStrict("policies.write") || canStrict("policies.cancel")) {
+    lifecycleItems.push({
+      label: "Cancel / Manage Lifecycle",
+      icon: "pi pi-sliders-h",
+      command: () => {
+        void router.push({
+          name: "policy-rewrite-auto-changes",
+          params: { customerCode: props.customerCode, quoteId: props.quoteId },
+        });
+      },
+    });
+  }
+  if (lifecycleItems.length > 0) {
+    groups.push({ label: "Policy Lifecycle", items: lifecycleItems });
+  }
 
   const servicingItems: MenuItem[] = [];
   if (canPolicy("policies.edit_policy_number")) {
@@ -412,7 +420,10 @@ async function viewFinancials() {
   await nextTick();
   financialSection.value?.focus();
 }
+let loadSeq = 0;
+
 async function load() {
+  const seq = ++loadSeq;
   loading.value = true;
   error.value = "";
   detail.value = null;
@@ -433,6 +444,7 @@ async function load() {
     const id = Number(props.quoteId);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This policy link is invalid.");
     const loaded = await policyRewriteApi.getAutoRevisions(props.customerCode, id);
+    if (seq !== loadSeq) return;
     detail.value = loaded;
     selectRevision();
     if (loaded.status === "issued") {
@@ -441,6 +453,7 @@ async function load() {
           policyRewriteApi.listAutoChanges(props.customerCode, id),
           policyRewriteApi.listAutoCancellations(props.customerCode, id),
         ]);
+        if (seq !== loadSeq) return;
         if (changes.version !== loaded.version || cancellations.version !== loaded.version)
           throw new Error(
             "The policy changed while loading transaction history. Reload before continuing.",
@@ -450,6 +463,7 @@ async function load() {
         historyVersion.value = changes.version;
         historyLoaded.value = true;
       } catch {
+        if (seq !== loadSeq) return;
         historyError.value =
           "Transaction history could not be loaded consistently. Reload before continuing.";
       }
@@ -459,12 +473,13 @@ async function load() {
       loaded.revisions.find((row) => row.id === selectedId.value)?.contract_snapshot.policy_number;
     tabs.setTitle(router.currentRoute.value.fullPath, `${number || `Auto quote ${id}`} · Contract`);
   } catch (cause: unknown) {
+    if (seq !== loadSeq) return;
     const response = cause as { response?: { data?: { message?: string } } };
     error.value =
       response.response?.data?.message ??
       (cause instanceof Error ? cause.message : "Could not load the saved Auto contract.");
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 async function finalizeFinancials() {
@@ -483,6 +498,7 @@ async function finalizeFinancials() {
       { version: detail.value.version, statement_month: statementMonth.value },
     );
     detail.value = { ...detail.value, version: result.version, transaction: result.transaction };
+    historyVersion.value = result.version;
     financialSuccess.value = "Financials finalized. The issued contract is unchanged.";
   } catch (cause: unknown) {
     const response = cause as { response?: { status?: number; data?: { message?: string } } };
@@ -500,6 +516,10 @@ function back() {
   );
 }
 onMounted(load);
+watch(
+  () => [props.customerCode, props.quoteId],
+  () => void load(),
+);
 let firstActivation = true;
 onActivated(() => {
   if (firstActivation) {
@@ -581,7 +601,7 @@ onActivated(() => {
         <!-- 3 Focused Header Controls -->
         <div v-if="detail" class="flex flex-wrap items-center gap-2">
           <Button
-            v-if="detail.status === 'issued' && !isHistoricalStub"
+            v-if="detail.status === 'issued' && !isHistoricalStub && canStrict('policies.write')"
             label="Policy Change"
             icon="pi pi-file-edit"
             size="small"
@@ -604,7 +624,7 @@ onActivated(() => {
             @click="openPolicyEmail"
           />
           <RewriteDocumentActions
-            v-if="!isHistoricalStub"
+            v-if="!isHistoricalStub && canStrict('documents.generate')"
             :customer-code="customerCode"
             :quote-id="Number(quoteId)"
             :context="documentContext"
@@ -772,7 +792,7 @@ onActivated(() => {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <span>No reviewed snapshot yet. Snapshots are created when the quote is reviewed.</span>
           <Button
-            v-if="detail.status === 'quote'"
+            v-if="detail.status === 'quote' && canStrict('policies.write')"
             label="Edit quote"
             icon="pi pi-pencil"
             size="small"
@@ -1090,7 +1110,11 @@ onActivated(() => {
                     >{{ financialError }}</Message
                   >
                   <form
-                    v-if="detail.transaction.status === 'pending' && !issuedRevisionMissing"
+                    v-if="
+                      detail.transaction.status === 'pending' &&
+                      !issuedRevisionMissing &&
+                      canPolicy('policies.confirm_financials')
+                    "
                     class="mt-5 space-y-3 border-t border-surface-200 pt-4"
                     @submit.prevent="finalizeFinancials"
                   >
@@ -1227,6 +1251,7 @@ onActivated(() => {
             ><template #body="{ data }"
               ><div class="flex gap-1">
                 <Button
+                  v-if="canStrict('policies.write')"
                   icon="pi pi-pencil"
                   text
                   size="small"
@@ -1235,6 +1260,7 @@ onActivated(() => {
                   :disabled="withdrawing"
                   @click="openDraft(data)"
                 /><Button
+                  v-if="canStrict('documents.generate')"
                   icon="pi pi-file-pdf"
                   text
                   size="small"
@@ -1252,6 +1278,7 @@ onActivated(() => {
                     }
                   "
                 /><Button
+                  v-if="canStrict('policies.write')"
                   icon="pi pi-times"
                   text
                   severity="danger"

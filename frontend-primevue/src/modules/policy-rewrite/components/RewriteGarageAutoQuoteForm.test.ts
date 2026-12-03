@@ -72,7 +72,6 @@ const account = {
   city: "Ottawa",
   province: "ON",
   postal_code: "K1A 0B1",
-  policy_rewrite_global_enabled: true,
 } as never;
 
 const members = [

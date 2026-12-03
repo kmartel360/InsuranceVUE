@@ -385,10 +385,7 @@ _ACCOUNT_DEFAULT_FIELDS: tuple[str, ...] = (
     "postal_code",
     "notes",
     "active",
-    "policy_rewrite_enabled",
     "is_test_data",
-    "policy_rewrite_available",
-    "policy_rewrite_global_enabled",
     "is_prospect",
     "lifecycle_status",
     "source",
@@ -432,7 +429,6 @@ def dump_account(
             "postal_code",
             "notes",
             "active",
-            "policy_rewrite_enabled",
             "is_test_data",
             "is_prospect",
             "lifecycle_status",
@@ -457,14 +453,6 @@ def dump_account(
             out["created_at"] = _fmt_date(account.created_at)
         elif field == "updated_at":
             out["updated_at"] = _fmt_date(account.updated_at)
-        elif field == "policy_rewrite_available":
-            from app.services.policy.rewrite_rollout import is_policy_rewrite_available
-
-            out["policy_rewrite_available"] = is_policy_rewrite_available(account)
-        elif field == "policy_rewrite_global_enabled":
-            from app.services.policy.rewrite_rollout import is_policy_rewrite_globally_enabled
-
-            out["policy_rewrite_global_enabled"] = is_policy_rewrite_globally_enabled()
         elif field == "account_members":
             members = getattr(account, "account_members", None)
             out["account_members"] = (
@@ -484,53 +472,6 @@ def dump_accounts(
         dump_account(account, only=only, include_events=include_events)
         for account in accounts
     ]
-
-
-# ---------------------------------------------------------------------------
-# Auto driver details normalization (used by driver_contract.py)
-# ---------------------------------------------------------------------------
-
-
-class AutoDriverAssignmentModel(StrictModel):
-    vehicle_key: StrictStr = Field(min_length=1, max_length=64)
-    role: Literal["principal", "secondary", "occasional", "excluded"]
-
-
-class AutoDriverSuspensionModel(StrictModel):
-    date: StrictIsoDate | None = None
-    description: StrictStr | None = Field(default=None, max_length=1000)
-    duration_months: NonBoolNonNegativeInt | None = None
-    reinstate_date: StrictIsoDate | None = None
-
-    @model_validator(mode="after")
-    def validate_dates(self) -> AutoDriverSuspensionModel:
-        if self.date and self.reinstate_date and self.reinstate_date < self.date:
-            raise DomainValidationError(
-                {"reinstate_date": ["Reinstatement cannot precede suspension."]}
-            )
-        return self
-
-
-class AutoDriverDetailsModel(StrictModel):
-    suspensions: list[AutoDriverSuspensionModel] = Field(default_factory=list, max_length=200)
-    vehicle_assignments: list[AutoDriverAssignmentModel] | None = Field(
-        default=None, max_length=100
-    )
-
-
-def normalize_driver_details_payload(fields: Mapping[str, Any]) -> dict[str, Any]:
-    """Validate and JSON-normalize ``suspensions`` and ``vehicle_assignments``."""
-    model = validate_payload(AutoDriverDetailsModel, fields)
-    result: dict[str, Any] = {}
-    if "suspensions" in model.model_fields_set:
-        result["suspensions"] = [item.model_dump(mode="json") for item in model.suspensions]
-    if "vehicle_assignments" in model.model_fields_set:
-        result["vehicle_assignments"] = (
-            None
-            if model.vehicle_assignments is None
-            else [item.model_dump(mode="json") for item in model.vehicle_assignments]
-        )
-    return result
 
 
 # ---------------------------------------------------------------------------

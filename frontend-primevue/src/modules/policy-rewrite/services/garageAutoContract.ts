@@ -763,6 +763,15 @@ export function applyAutoOptionsToGarageAb(
   ab: GarageSection2AccidentBenefits,
   options: AccidentBenefitsOptions,
 ): void {
+  const clearUncheckedPremiums = (row: {
+    included?: boolean;
+    premium: number | null;
+    advance_premium: number | null;
+  }) => {
+    row.premium = null;
+    row.advance_premium = null;
+  };
+
   if (options.med_rehab_upgrade === "130k") {
     ab.medical_rehab_attendant_care.option = "130000";
     ab.medical_rehab_attendant_care.limit = 130_000;
@@ -772,17 +781,23 @@ export function applyAutoOptionsToGarageAb(
   } else {
     ab.medical_rehab_attendant_care.option = "standard";
     ab.medical_rehab_attendant_care.limit = null;
+    clearUncheckedPremiums(ab.medical_rehab_attendant_care);
   }
 
   ab.optional_catastrophic_impairment.included = Boolean(options.med_rehab_catastrophic);
   ab.optional_catastrophic_impairment.limit = options.med_rehab_catastrophic ? 1_000_000 : null;
+  if (!ab.optional_catastrophic_impairment.included) {
+    clearUncheckedPremiums(ab.optional_catastrophic_impairment);
+  }
 
   ab.income_replacement.included = options.income_replacement !== "none";
   ab.income_replacement.weekly_limit =
     options.income_replacement !== "none" ? Number(options.income_replacement) : null;
+  if (!ab.income_replacement.included) clearUncheckedPremiums(ab.income_replacement);
 
   ab.non_earner.included = options.non_earner !== "none";
   ab.non_earner.limit = options.non_earner !== "none" ? 185 : null;
+  if (!ab.non_earner.included) clearUncheckedPremiums(ab.non_earner);
 
   ab.caregiver.included = options.caregiver !== "none";
   ab.caregiver.condition =
@@ -792,11 +807,14 @@ export function applyAutoOptionsToGarageAb(
         ? "an_impairment"
         : "catastrophic_only";
   ab.caregiver.limit = options.caregiver !== "none" ? 250 : null;
+  if (!ab.caregiver.included) clearUncheckedPremiums(ab.caregiver);
 
   ab.lost_educational_expenses.included = options.lost_education !== "none";
   ab.lost_educational_expenses.limit = options.lost_education !== "none" ? 15_000 : null;
+  if (!ab.lost_educational_expenses.included) clearUncheckedPremiums(ab.lost_educational_expenses);
 
   ab.expenses_of_visitors.included = Boolean(options.visitors_expenses);
+  if (!ab.expenses_of_visitors.included) clearUncheckedPremiums(ab.expenses_of_visitors);
 
   ab.housekeeping_home_maintenance.included = options.housekeeping !== "none";
   ab.housekeeping_home_maintenance.condition =
@@ -806,8 +824,12 @@ export function applyAutoOptionsToGarageAb(
         ? "an_impairment"
         : "catastrophic_only";
   ab.housekeeping_home_maintenance.limit = options.housekeeping !== "none" ? 100 : null;
+  if (!ab.housekeeping_home_maintenance.included) {
+    clearUncheckedPremiums(ab.housekeeping_home_maintenance);
+  }
 
   ab.damage_to_personal_items.included = Boolean(options.personal_items);
+  if (!ab.damage_to_personal_items.included) clearUncheckedPremiums(ab.damage_to_personal_items);
 
   ab.death.included = options.death_benefit !== "none";
   ab.death.limit =
@@ -816,12 +838,16 @@ export function applyAutoOptionsToGarageAb(
       : options.death_benefit === "50k_20k" || options.death_benefit === "50k_10k"
         ? 50_000
         : 25_000;
+  if (!ab.death.included) clearUncheckedPremiums(ab.death);
 
   ab.funeral.included = options.funeral !== "none";
   ab.funeral.limit = options.funeral === "none" ? null : Number(options.funeral);
+  if (!ab.funeral.included) clearUncheckedPremiums(ab.funeral);
 
   ab.dependant_care.included = options.dependant_care !== "none";
   ab.dependant_care.limit = options.dependant_care !== "none" ? 150 : null;
+  if (!ab.dependant_care.included) clearUncheckedPremiums(ab.dependant_care);
 
   ab.indexation.included = Boolean(options.indexation);
+  if (!ab.indexation.included) clearUncheckedPremiums(ab.indexation);
 }

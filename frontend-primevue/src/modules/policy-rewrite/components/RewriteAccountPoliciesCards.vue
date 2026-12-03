@@ -18,6 +18,7 @@ import {
 import { useTabStore } from "@/stores/tabs";
 import { useAuthStore } from "@/stores/auth";
 import { formatCurrency, formatDate } from "@/utils/formatters";
+import { todayAppDateIso } from "@/utils/datetime";
 import { rewritePolicyRoute } from "../services/navigation";
 import { canRenewPolicy } from "../services/renewalEligibility";
 import {
@@ -75,23 +76,29 @@ async function copyPolicyNumber(policyNumber: string) {
   }
 }
 
-function canForOwner(key: string, ownerId?: number | null): boolean {
-  const effectiveOwner = ownerId ?? props.accountOwnerId ?? null;
-  if (typeof authStore.canManageOwned === "function") {
-    return authStore.canManageOwned(key, effectiveOwner);
-  }
-  if (effectiveOwner != null && authStore.user?.id === effectiveOwner) return true;
+const OWNER_AWARE_POLICY_PERMISSIONS = new Set([
+  "policies.confirm_financials",
+  "policies.edit_transactions",
+  "policies.edit_policy_number",
+]);
+
+function hasStrictPermission(key: string): boolean {
   return typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : true;
 }
 
 function canForPolicy(key: string, policy: PolicyRewriteLineQuote): boolean {
-  return (
-    canForOwner(key, policy.writing_user_id) ||
-    (props.accountOwnerId != null && authStore.user?.id === props.accountOwnerId)
-  );
+  if (OWNER_AWARE_POLICY_PERMISSIONS.has(key)) {
+    if (typeof authStore.canManageOwned === "function") {
+      return authStore.canManageOwned(key, policy.writing_user_id ?? null);
+    }
+    if (policy.writing_user_id != null && authStore.user?.id === policy.writing_user_id) {
+      return true;
+    }
+  }
+  return hasStrictPermission(key);
 }
 
-const canWriteAccountPolicies = computed(() => canForOwner("policies.write"));
+const canWriteAccountPolicies = computed(() => hasStrictPermission("policies.write"));
 
 const expanded = ref<Record<number, boolean>>({});
 const historical = ref(false);
@@ -223,9 +230,8 @@ function daysUntilExpiry(policy: PolicyRewriteLineQuote): number | null {
     policy.term_state === "expired"
   )
     return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const expiry = new Date(policy.expiry_date + "T00:00:00");
+  const today = new Date(`${todayAppDateIso()}T00:00:00`);
+  const expiry = new Date(`${policy.expiry_date}T00:00:00`);
   if (Number.isNaN(expiry.getTime())) return null;
   return Math.ceil((expiry.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
 }
@@ -547,6 +553,7 @@ watch(
         </p>
       </div>
       <Button
+        v-if="canWriteAccountPolicies"
         label="New Policy Quote"
         icon="pi pi-plus"
         size="small"
@@ -816,7 +823,12 @@ watch(
               <template #body="{ data: row }">
                 <span class="tabular-nums text-surface-500">
                   {{
-                    Number(row.transaction.insurer_rate ?? p.commission_basis.company.rate) * 100
+                    Number(
+                      (
+                        Number(row.transaction.insurer_rate ?? p.commission_basis.company.rate) *
+                        100
+                      ).toFixed(4),
+                    )
                   }}%
                 </span>
               </template>

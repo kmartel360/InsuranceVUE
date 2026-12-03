@@ -14,14 +14,12 @@ def _work_queue_fixture(db, test_user):
         brokerage_id=brokerage.id,
         branch_id=branch.id,
         writing_user_id=test_user.id,
-        policy_rewrite_enabled=True,
     )
     prospect = make_account(
         db,
         brokerage_id=brokerage.id,
         branch_id=branch.id,
         writing_user_id=test_user.id,
-        policy_rewrite_enabled=True,
         is_prospect=True,
         lifecycle_status="prospect",
     )
@@ -706,7 +704,6 @@ def test_cross_sell_opportunities_exclude_commercial_accounts_and_commercial_lin
         brokerage_id=brokerage.id,
         branch_id=branch.id,
         writing_user_id=test_user.id,
-        policy_rewrite_enabled=True,
         customer_type="commercial",
         name="Acme Contracting Ltd.",
     )
@@ -727,7 +724,6 @@ def test_cross_sell_opportunities_exclude_commercial_accounts_and_commercial_lin
         brokerage_id=brokerage.id,
         branch_id=branch.id,
         writing_user_id=test_user.id,
-        policy_rewrite_enabled=True,
         customer_type="personal",
         name="Personal With Comm Auto",
     )

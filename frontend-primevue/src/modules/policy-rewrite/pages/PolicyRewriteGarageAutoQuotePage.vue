@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onActivated, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
@@ -16,15 +16,17 @@ const props = defineProps<{ customerCode: string; quoteId?: string }>();
 const route = useRoute();
 const router = useRouter();
 const tabStore = useTabStore();
-const pageKey = route.fullPath;
-const requestedReturn = typeof route.query.returnTo === "string" ? route.query.returnTo : "";
-const resolvedReturn = requestedReturn.startsWith("/accounts/")
-  ? router.resolve(requestedReturn)
-  : null;
-const returnTo =
-  resolvedReturn?.name === "account-detail" && resolvedReturn.params.id === props.customerCode
+const pageKey = computed(() => route.fullPath);
+const returnTo = computed(() => {
+  const requestedReturn = typeof route.query.returnTo === "string" ? route.query.returnTo : "";
+  const resolvedReturn = requestedReturn.startsWith("/accounts/")
+    ? router.resolve(requestedReturn)
+    : null;
+  return resolvedReturn?.name === "account-detail" &&
+    resolvedReturn.params.id === props.customerCode
     ? requestedReturn
     : `/accounts/${encodeURIComponent(props.customerCode)}?tab=quotes`;
+});
 
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
@@ -34,8 +36,10 @@ const loadError = ref("");
 const formKey = ref(0);
 const saving = ref(false);
 let completed = false;
+let loadSeq = 0;
 
 async function load() {
+  const seq = ++loadSeq;
   loading.value = true;
   loadError.value = "";
   try {
@@ -50,6 +54,7 @@ async function load() {
         ? Promise.resolve(null)
         : policyRewriteApi.getQuote<RewriteGarageAutoContract>(props.customerCode, quoteId),
     ]);
+    if (seq !== loadSeq) return;
     if (
       loadedQuote &&
       loadedQuote.contract_type !== "garage_auto" &&
@@ -60,21 +65,17 @@ async function load() {
     if (loadedQuote?.status !== undefined && loadedQuote.status !== "quote") {
       throw new Error("Only unissued Garage Auto quotes can be edited.");
     }
-    if (!loadedQuote && !loadedAccount.policy_rewrite_global_enabled) {
-      throw new Error(
-        "New Garage Auto quotes are globally paused. Existing rewrite quotes remain available.",
-      );
-    }
     account.value = loadedAccount;
     members.value = loadedMembers;
     quote.value = loadedQuote;
     formKey.value += 1;
     completed = false;
     tabStore.setTitle(
-      pageKey,
+      pageKey.value,
       `${loadedQuote ? "Edit" : "New"} Garage Auto Quote · ${loadedAccount.name}`,
     );
   } catch (cause: unknown) {
+    if (seq !== loadSeq) return;
     const response = cause as { response?: { data?: { message?: string } } };
     loadError.value =
       response.response?.data?.message ??
@@ -82,17 +83,22 @@ async function load() {
         ? cause.message
         : "Could not load the Garage Auto quote workspace.");
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
 
 async function returnToAccount() {
   completed = true;
-  await router.push(returnTo);
-  tabStore.close(pageKey);
+  const key = pageKey.value;
+  await router.push(returnTo.value);
+  tabStore.close(key);
 }
 
 onMounted(() => void load());
+watch(
+  () => [props.customerCode, props.quoteId],
+  () => void load(),
+);
 onActivated(() => {
   if (completed) void load();
 });

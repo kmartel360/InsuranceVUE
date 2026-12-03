@@ -50,9 +50,6 @@ class AccountRecordResponse(LenientModel):
     follow_up_date: str | None = None
     do_not_solicit: bool | None = None
     estimated_annual_premium: float | None = None
-    policy_rewrite_enabled: bool | None = None
-    policy_rewrite_available: bool | None = None
-    policy_rewrite_global_enabled: bool | None = None
     is_test_data: bool | None = None
     policies: list[dict[str, Any]] | None = None
     quotes: list[dict[str, Any]] | None = None
@@ -101,28 +98,6 @@ class GeneratedCustomerCodeData(LenientModel):
 class GeneratedCustomerCodeResponse(LenientModel):
     success: bool = True
     data: GeneratedCustomerCodeData
-
-
-# ---------------------------------------------------------------------------
-# Account Policy Rewrite Enrollment
-# ---------------------------------------------------------------------------
-
-
-class AccountPolicyRewriteEnrollmentRequest(StrictModel):
-    enabled: bool
-    version: PositiveStrictInt
-
-
-class AccountPolicyRewriteEnrollmentData(LenientModel):
-    policy_rewrite_enabled: bool
-    policy_rewrite_available: bool
-    policy_rewrite_global_enabled: bool
-    version: int
-
-
-class AccountPolicyRewriteEnrollmentResponse(LenientModel):
-    success: bool = True
-    data: AccountPolicyRewriteEnrollmentData
 
 
 # ---------------------------------------------------------------------------

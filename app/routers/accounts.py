@@ -24,8 +24,6 @@ from app.schemas.accounts import (
     AccountMergePreviewResponse,
     AccountMergeRequest,
     AccountMergeResultResponse,
-    AccountPolicyRewriteEnrollmentRequest,
-    AccountPolicyRewriteEnrollmentResponse,
     AccountRecordResponse,
     AccountSearchResultResponse,
     ChangeCustomerCodeRequest,
@@ -55,7 +53,6 @@ from app.services.crm import (
     retry_test_reset_cleanup,
     search_accounts,
     update_account,
-    update_policy_rewrite_enrollment,
 )
 from app.utils.core.optimistic_locking import VersionMismatchError
 from app.validation import DomainValidationError
@@ -225,30 +222,6 @@ def delete_account_route(
         session.rollback()
         return _crm_error_response(exc)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.put(
-    "/accounts/{customer_code}/policy-rewrite",
-    response_model=AccountPolicyRewriteEnrollmentResponse,
-)
-def update_account_policy_rewrite_route(
-    customer_code: str,
-    payload: AccountPolicyRewriteEnrollmentRequest,
-    actor: models.User = Depends(require_admin),
-    session: Session = Depends(get_db),
-) -> Any:
-    try:
-        data = update_policy_rewrite_enrollment(
-            session,
-            actor=actor,
-            customer_code=customer_code,
-            enabled=payload.enabled,
-            version=payload.version,
-        )
-    except CrmServiceError as exc:
-        session.rollback()
-        return _crm_error_response(exc)
-    return {"success": True, "data": data}
 
 
 @router.post(

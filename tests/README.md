@@ -31,7 +31,7 @@ After the disposable database setup above:
 .venv/bin/python -m pytest -q --disable-warnings \
   tests/test_policy_rewrite_pdf_lifecycle.py \
   tests/test_policy_rewrite_changes.py tests/test_policy_rewrite_auto_quotes.py \
-  tests/test_account_reset.py tests/test_policy_rewrite_rollout.py \
+  tests/test_account_reset.py \
   tests/test_policy_rewrite_cancellations.py tests/test_policy_rewrite_renewals.py \
   tests/test_policy_rewrite_renewal_cancellation.py
 ```

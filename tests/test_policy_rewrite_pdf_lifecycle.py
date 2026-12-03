@@ -466,7 +466,7 @@ def test_pdf_reset_and_repeat_same_policy_identity(issued_policy, admin_headers,
     assert models.PolicyRewriteChange.query.count() == 0
     assert models.AuditLog.query.count() > audit_count
     assert all(db.session.get(models.AccountMember, key) is None for key in member_ids)
-    account = make_account(db, customer_code=code, policy_rewrite_enabled=True, **context)
+    account = make_account(db, customer_code=code, **context)
     members = [make_member(db, account, first_name="Synthetic", last_name=f"Driver {index + 1}")
                for index in range(len(pdf_quote[1]["drivers"]))]
     with (FIXTURES / pdf_quote[0]["file"]).open("rb") as source:

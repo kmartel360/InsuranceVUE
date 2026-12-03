@@ -1,4 +1,4 @@
-"""Business rules for isolated Auto quotes in the policy-rewrite workflow."""
+"""Business rules for quotes, commission basis, and issuance in the policy-rewrite workflow."""
 
 from copy import deepcopy
 from datetime import date
@@ -8,7 +8,6 @@ import sqlalchemy as sa
 
 import models
 from app.extensions import db
-from app.services.policy.rewrite_rollout import is_policy_rewrite_globally_enabled
 from app.utils.core.optimistic_locking import increment_version
 
 CENT = Decimal("0.01")
@@ -26,15 +25,20 @@ def json_safe(value):
     return value
 
 
+def _normalize_policy_number(value):
+    if value is None:
+        return None
+    cleaned = str(value).strip()
+    return cleaned or None
+
+
 def prepare_quote_data(account, data, user_id, *, renewal=None):
     from app.services.policy import rewrite_lines
 
-    line = db.session.execute(
-        sa.select(models.LineOfBusiness).where(
-            models.LineOfBusiness.id == data["line_of_business_id"],
-            models.LineOfBusiness.is_active.is_(True),
+    if not getattr(account, "active", True):
+        raise PolicyRewriteQuoteError(
+            "Cannot create or edit a quote on a deactivated account.", 409
         )
-    ).scalar_one_or_none()
     company = db.session.get(models.InsuranceCompany, data["insurance_company_id"])
     if not company:
         raise PolicyRewriteQuoteError("Select an active insurance company.")
@@ -43,6 +47,7 @@ def prepare_quote_data(account, data, user_id, *, renewal=None):
         data["commission_agreement_id"], data["start_date"],
         **({"transaction_type": "RWL", "insurer_date": data["start_date"]} if renewal else {}),
     )
+    line = db.session.get(models.LineOfBusiness, data["line_of_business_id"])
     named_insureds = snapshot_named_insureds(account, data["named_insured_ids"])
     contract = rewrite_lines.prepare_contract(
         account, line, named_insureds, data["contract_data"],
@@ -60,7 +65,7 @@ def prepare_quote_data(account, data, user_id, *, renewal=None):
         "writing_user_id": account.writing_user_id,
         "start_date": data["start_date"],
         "expiry_date": data["expiry_date"],
-        "policy_number": data["policy_number"],
+        "policy_number": _normalize_policy_number(data.get("policy_number")),
         "premium": data["premium"],
         "statement_month": data["statement_month"],
         "named_insureds": named_insureds,
@@ -143,7 +148,19 @@ def issue_reviewed_quote(quote, snapshot, user, statement_month, issued_at):
         status="confirmed" if statement_month else "pending", agreement_snapshot=deepcopy(quote.commission_basis),
     )
     if statement_month:
-        (transaction.gross_commission, transaction.brokerage_amount, transaction.branch_amount, transaction.agent_amount) = saved_financial_amounts(transaction, snapshot, expected_type=transaction.transaction_type)
+        (
+            transaction.gross_commission,
+            transaction.brokerage_amount,
+            transaction.branch_amount,
+            transaction.agent_amount,
+        ) = saved_financial_amounts(
+            transaction, snapshot, expected_type=transaction.transaction_type
+        )
+    else:
+        # Validate basis and contract alignment even when issuing with financials pending.
+        saved_financial_amounts(
+            transaction, snapshot, expected_type=transaction.transaction_type
+        )
     revision = models.PolicyRewriteRevision(
         quote_id=quote.id, quote_version=quote.version, revision_type="issue",
         contract_snapshot=deepcopy(snapshot), created_by_user_id=user.id,
@@ -322,7 +339,7 @@ def snapshot_auto_drivers(account, auto_contract):
     member_ids = {driver["member_id"] for driver in auto_contract.get("drivers", [])}
     if not member_ids:
         return auto_contract
-    links = db.session.execute(
+    active_links = db.session.execute(
         sa.select(models.AccountMemberLink)
         .join(models.AccountMember)
         .where(
@@ -331,9 +348,29 @@ def snapshot_auto_drivers(account, auto_contract):
             models.AccountMemberLink.end_date.is_(None),
         )
     ).scalars().all()
-    members = {link.member_id: link.member for link in links}
+    members = {link.member_id: link.member for link in active_links}
+    missing_ids = member_ids - set(members)
+    if missing_ids:
+        # Preserve/fallback for historical ended links (e.g. admin asset corrections or mid-term changes)
+        historical_links = db.session.execute(
+            sa.select(models.AccountMemberLink)
+            .join(models.AccountMember)
+            .where(
+                models.AccountMemberLink.customer_code == account.customer_code,
+                models.AccountMemberLink.member_id.in_(missing_ids),
+            )
+        ).scalars().all()
+        for link in historical_links:
+            members.setdefault(link.member_id, link.member)
     for driver in auto_contract["drivers"]:
-        member = members[driver["member_id"]]
+        member_id = driver["member_id"]
+        member = members.get(member_id)
+        if member is None:
+            if isinstance(driver.get("member_snapshot"), dict) and driver["member_snapshot"]:
+                continue
+            raise PolicyRewriteQuoteError(
+                "Every Auto driver must be a member linked to this account."
+            )
         driver["member_snapshot"] = {
             "company_name": member.company_name,
             "first_name": member.first_name,
@@ -409,25 +446,27 @@ def validate_auto_contract(
 
     if for_review and not insured_ids:
         raise PolicyRewriteQuoteError("At least one named insured is required to review an Auto quote.")
-
-
-def require_new_quote_rollout(account):
-    if not is_policy_rewrite_globally_enabled(lock=True):
-        raise PolicyRewriteQuoteError(
-            "New policy-rewrite quotes are globally paused.", 409
-        )
+    if for_review and not vehicles:
+        raise PolicyRewriteQuoteError("Add at least one vehicle before reviewing an Auto quote.")
 
 
 def commission_amounts(premium, basis):
-    gross = (Decimal(premium) * Decimal(basis["company"]["rate"])).quantize(
+    gross = (Decimal(str(premium)) * Decimal(str(basis["company"]["rate"]))).quantize(
         CENT, rounding=ROUND_HALF_UP
     )
-    brokerage = (gross * Decimal(basis["brokerage"]["percentage"]) / 100).quantize(
+    brokerage = (gross * Decimal(str(basis["brokerage"]["percentage"])) / 100).quantize(
         CENT, rounding=ROUND_HALF_UP
     )
-    agent = (gross * Decimal(basis["agent"]["percentage"]) / 100).quantize(
-        CENT, rounding=ROUND_HALF_UP
-    )
+    allow_chargeback = (basis.get("agent") or {}).get("allow_chargeback", True)
+    branch_pct = Decimal(str(basis["branch"]["percentage"]))
+    if gross < 0 and allow_chargeback is False:
+        agent = Decimal("0.00")
+    elif branch_pct == 0:
+        agent = gross - brokerage
+    else:
+        agent = (gross * Decimal(str(basis["agent"]["percentage"])) / 100).quantize(
+            CENT, rounding=ROUND_HALF_UP
+        )
     branch = gross - brokerage - agent
     return gross, brokerage, branch, agent
 
@@ -446,7 +485,7 @@ def financial_summary(transactions, *, opening_premium_unrecorded=False):
 
 def financial_basis_identity(basis):
     identity = deepcopy(basis)
-    for field in ("id", "rate", "effective_date", "label"):
+    for field in ("id", "name", "rate", "effective_date", "label"):
         identity["company"].pop(field, None)
     for tier in ("brokerage", "branch", "agent"):
         identity[tier].pop("percentage", None)
@@ -465,14 +504,17 @@ def has_financial_correction(transaction, *, basis_only=False):
         )
         .order_by(models.AuditLog.id.desc())
     ).scalars().first()
-    if audit is None:
+    if audit is None or not audit.changes:
         return False
-    correction = json.loads(audit.changes)
-    after = correction["after"]
+    try:
+        correction = json.loads(audit.changes)
+        after = correction["after"]
+    except (TypeError, ValueError, KeyError):
+        return False
     return (
-        correction["quote_id"] == transaction.quote_id
-        and after["agreement_snapshot"] == transaction.agreement_snapshot
-        and (basis_only or after["premium"] == (str(transaction.premium) if transaction.premium is not None else None))
+        correction.get("quote_id") == transaction.quote_id
+        and after.get("agreement_snapshot") == transaction.agreement_snapshot
+        and (basis_only or after.get("premium") == (str(transaction.premium) if transaction.premium is not None else None))
     )
 
 
@@ -558,6 +600,8 @@ def finalize_financials(quote, statement_month):
         transaction.agent_amount,
     ) = amounts
     transaction.status = "confirmed"
+    if quote.opening_premium_unrecorded:
+        quote.opening_premium_unrecorded = False
     from .rewrite_cancellation_service import propagate_inverse_premiums
 
     db.session.flush()

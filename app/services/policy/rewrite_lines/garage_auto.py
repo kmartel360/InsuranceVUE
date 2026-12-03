@@ -42,12 +42,6 @@ BenefitConditionLiteral = Literal["catastrophic_only", "an_impairment"]
 Section5RatingBasisLiteral = Literal["monthly_average", "co_insurance", "other"]
 Section5SubsectionLiteral = Literal["5.1.2", "5.1.3", "5.1.4"]
 
-SECTION_5_SUBSECTION_LABELS: dict[str, str] = {
-    "5.1.2": "5.1.2 Comprehensive (excl. collision/upset & open lot theft)",
-    "5.1.3": "5.1.3 Specified Perils (excl. open lot theft)",
-    "5.1.4": "5.1.4 Specified Perils (excl. theft)",
-}
-
 
 def location_letter(index: int) -> str:
     """Return OAF 4 location label: A, B, C, ..., Z, AA, AB..."""
@@ -217,7 +211,9 @@ class GarageSection5OwnedAutosModel(StrictModel):
     )
     rating_basis: Section5RatingBasisLiteral | None = None
     rating_basis_other: ShortText | None = None
-    location_coverages: list[GarageSection5LocationCoverageModel] = Field(default_factory=list)
+    location_coverages: list[GarageSection5LocationCoverageModel] = Field(
+        default_factory=list, max_length=26
+    )
 
     @field_validator("location_coverages")
     @classmethod
@@ -251,7 +247,7 @@ class GarageSection6CustomersAutosModel(StrictModel):
         default_factory=GarageSection6CollisionModel
     )
     specified_perils_locations: list[GarageSection6LocationCoverageModel] = Field(
-        default_factory=list
+        default_factory=list, max_length=26
     )
 
     @field_validator("specified_perils_locations")
@@ -398,12 +394,70 @@ class GarageAutoContractModel(StrictModel):
 
 
 def _load(contract):
+    payload = {} if contract is None else contract
     try:
-        return validate_payload(GarageAutoContractModel, contract or {}).model_dump(mode="json")
+        return validate_payload(GarageAutoContractModel, payload).model_dump(mode="json")
     except DomainValidationError as error:
         raise PolicyRewriteQuoteError(
             f"Invalid Garage Auto contract data: {error.details}", 422
         ) from error
+
+
+def _contract_warnings(contract: dict[str, Any]) -> list[str]:
+    """Return non-blocking Ontario Garage Auto (OAF 4) statutory & consistency advisories."""
+    warnings: list[str] = []
+    sec1 = contract.get("section_1_liability") or {}
+    if not sec1.get("included", True):
+        warnings.append("Section 1 (Third-Party Liability) is mandatory in Ontario.")
+    else:
+        inclusive = sec1.get("inclusive_limit")
+        bi = sec1.get("bodily_injury_limit")
+        pd = sec1.get("property_damage_limit")
+        if inclusive is not None and (bi is not None or pd is not None):
+            warnings.append("Section 1 has both inclusive and split BI/PD limits populated.")
+        effective_limit = inclusive if inclusive is not None else bi
+        if effective_limit is not None and effective_limit < 200_000:
+            warnings.append(
+                f"Section 1 liability limit (${effective_limit:,.0f}) is below Ontario's $200,000 statutory minimum."
+            )
+
+    sec2 = contract.get("section_2_accident_benefits") or {}
+    if not sec2.get("standard_benefits_included", True):
+        warnings.append("Section 2 (Standard Accident Benefits) is mandatory in Ontario.")
+
+    sec3 = contract.get("section_3_uninsured_auto") or {}
+    if not sec3.get("included", True):
+        warnings.append("Section 3 (Uninsured Automobile) is mandatory in Ontario.")
+
+    sec5 = contract.get("section_5_owned_automobiles") or {}
+    sec5_coll = (sec5.get("collision_upset") or {}).get("included")
+    sec5_locs = sec5.get("location_coverages") or []
+    has_sec5_loc = any(bool(row.get("subsections_insured")) for row in sec5_locs if isinstance(row, dict))
+    endorsements = contract.get("endorsements") or {}
+    if endorsements.get("oef_71_included") and (sec5_coll or has_sec5_loc):
+        warnings.append(
+            "O.E.F. 71 (Excluding Owned Automobiles) conflicts with active Section 5 Owned Automobile coverages."
+        )
+    for row in sec5_locs:
+        if isinstance(row, dict) and len(row.get("subsections_insured") or []) > 1:
+            warnings.append(
+                f"Section 5 location {row.get('location_id')} selects multiple mutually exclusive subsections ({', '.join(row.get('subsections_insured') or [])})."
+            )
+    if sec5.get("rating_basis") == "other" and not (sec5.get("rating_basis_other") or "").strip():
+        warnings.append(
+            "Section 5 rating basis is set to 'Other' without a description."
+        )
+    if endorsements.get("oef_81_included") and not endorsements.get("oef_81_same_as_section_1", True):
+        if endorsements.get("oef_81_limit") is None:
+            warnings.append(
+                "O.E.F. 81 Family Protection uses a custom limit, but no limit amount is entered."
+            )
+        else:
+            sec1_limit = sec1.get("inclusive_limit") or sec1.get("bodily_injury_limit")
+            if sec1_limit is not None and endorsements["oef_81_limit"] > sec1_limit:
+                warnings.append("O.E.F. 81 Family Protection limit exceeds the Section 1 Liability limit.")
+
+    return warnings
 
 
 def _validate(account, named_insureds, contract, for_review):
@@ -541,6 +595,8 @@ def _document_field_definitions(contract):
 def _is_garage_auto_contract(contract: Any) -> bool:
     return (
         isinstance(contract, dict)
+        and "form_id" not in contract
+        and "commercial_schema_version" not in contract
         and "section_5_owned_automobiles" in contract
         and "section_6_customers_automobiles" in contract
     )
@@ -554,39 +610,59 @@ def is_blank_commercial_contract(contract: Any) -> bool:
 
     blank = CommercialContractModel(commercial_schema_version=1).to_dict()
     candidate = deepcopy(contract)
+    cand_postal = candidate.pop("postal_address", None)
     blank.pop("postal_address", None)
-    candidate.pop("postal_address", None)
+    if isinstance(cand_postal, dict) and any(
+        isinstance(v, str) and v.strip()
+        for k, v in cand_postal.items()
+        if k != "province"
+    ):
+        return False
     return candidate == blank
+
+
+def _clip(value: Any, limit: int) -> str | None:
+    if not isinstance(value, str):
+        return None
+    trimmed = value.strip()
+    return trimmed[:limit] if trimmed else None
 
 
 def default_contract_from_commercial(source: Any = None) -> dict[str, Any]:
     """Build a valid Garage Auto (OAF 4) contract, carrying over any commercial locations/ops."""
     locations: list[dict[str, Any]] = []
+    seen_loc_ids: set[str] = set()
     description: str | None = None
 
     if isinstance(source, dict):
         ops = source.get("operations")
-        if isinstance(ops, dict) and isinstance(ops.get("description"), str):
-            trimmed = ops["description"].strip()
-            if trimmed:
-                description = trimmed
-        for loc in source.get("locations") or []:
-            if not isinstance(loc, dict):
-                continue
-            addr = loc.get("address") if isinstance(loc.get("address"), dict) else {}
-            loc_id = str(loc.get("location_id") or "").strip() or f"loc-{len(locations) + 1}"
-            locations.append(
-                {
-                    "location_id": loc_id,
-                    "address1": addr.get("address1"),
-                    "address2": addr.get("address2"),
-                    "city": addr.get("city"),
-                    "province": addr.get("province") or "ON",
-                    "postal_code": addr.get("postal_code"),
-                    "building": False,
-                    "lot": False,
-                }
-            )
+        if isinstance(ops, dict):
+            description = _clip(ops.get("description"), 4000)
+        raw_locs = source.get("locations")
+        if isinstance(raw_locs, list):
+            for loc in raw_locs[:26]:
+                if not isinstance(loc, dict):
+                    continue
+                addr = loc.get("address") if isinstance(loc.get("address"), dict) else {}
+                base_id = _clip(loc.get("location_id"), 128) or f"loc-{len(locations) + 1}"
+                loc_id = base_id
+                suffix = 2
+                while loc_id in seen_loc_ids:
+                    loc_id = f"{base_id[:120]}-{suffix}"
+                    suffix += 1
+                seen_loc_ids.add(loc_id)
+                locations.append(
+                    {
+                        "location_id": loc_id,
+                        "address1": _clip(addr.get("address1"), 256),
+                        "address2": _clip(addr.get("address2"), 256),
+                        "city": _clip(addr.get("city"), 128),
+                        "province": _clip(addr.get("province"), 64) or "ON",
+                        "postal_code": _clip(addr.get("postal_code"), 32),
+                        "building": False,
+                        "lot": False,
+                    }
+                )
 
     if not locations:
         locations = [
@@ -637,6 +713,7 @@ GARAGE_AUTO = register(
         },
         renewal_resets={
             "application.new_policy": False,
+            "application.replacing_policy_number": None,
             "section_1_liability.bodily_injury_premium": None,
             "section_1_liability.property_damage_premium": None,
             "section_1_liability.advance_premium": None,
@@ -678,6 +755,7 @@ GARAGE_AUTO = register(
             "premium_summary.minimum_retained_premium": None,
             "premium_summary.total_advance_premium": None,
         },
+        contract_warnings=_contract_warnings,
         document_context=_document_context,
         document_field_definitions=_document_field_definitions,
     )

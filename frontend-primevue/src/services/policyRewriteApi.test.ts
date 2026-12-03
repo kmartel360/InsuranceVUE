@@ -12,12 +12,12 @@ const mocks = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn(), put: vi.fn() }));
 vi.mock("@/services/api", () => ({ api: { post: mocks.post, get: mocks.get, put: mocks.put } }));
 afterEach(() => vi.resetAllMocks());
 
-it("lists Auto records through the generic endpoint with an explicit line filter", async () => {
+it("lists Auto records through the generic endpoint with an explicit line filter and encodes customerCode", async () => {
   const quotes = [{ id: 9, contract_data: { vehicles: [], drivers: [] } }];
   mocks.get.mockResolvedValue({ data: { success: true, data: quotes } });
-  expect(await policyRewriteApi.listAutoQuotes("123456")).toEqual(quotes);
+  expect(await policyRewriteApi.listQuotes("AB/123", "auto")).toEqual(quotes);
   expect(mocks.get).toHaveBeenCalledExactlyOnceWith(
-    "/accounts/123456/policy-rewrite/quotes",
+    "/accounts/AB%2F123/policy-rewrite/quotes",
     { params: { coverage_type: "auto" } },
   );
 });
@@ -96,7 +96,7 @@ it("prepares renewal with actual insurer issuance and withdraws only the selecte
     expiry_date: "2028-01-01",
     premium: 0,
   };
-  await policyRewriteApi.createAutoRenewal("123456", 9, renewal);
+  await policyRewriteApi.createRenewal("123456", 9, renewal);
   expect(mocks.post).toHaveBeenLastCalledWith(
     "/accounts/123456/policy-rewrite/quotes/9/renewals",
     renewal,
@@ -127,7 +127,7 @@ it.each([null, { statement_month: "2026-11" }])(
   async (financials) => {
     const result = { id: 9, status: "issued" };
     mocks.post.mockResolvedValue({ data: { success: true, data: result } });
-    expect(await policyRewriteApi.issueAutoQuote("123456", 9, 4, financials)).toEqual(result);
+    expect(await policyRewriteApi.issueQuote("123456", 9, 4, financials)).toEqual(result);
     expect(mocks.post).toHaveBeenCalledExactlyOnceWith(
       "/accounts/123456/policy-rewrite/quotes/9/issue",
       { version: 4, financials },
@@ -137,7 +137,7 @@ it.each([null, { statement_month: "2026-11" }])(
 );
 it("preserves version-only issue callers without implicitly choosing pending", async () => {
   mocks.post.mockResolvedValue({ data: { success: true, data: {} } });
-  await policyRewriteApi.issueAutoQuote("123456", 9, 4);
+  await policyRewriteApi.issueQuote("123456", 9, 4);
   expect(mocks.post).toHaveBeenCalledWith("/accounts/123456/policy-rewrite/quotes/9/issue", {
     version: 4,
   });

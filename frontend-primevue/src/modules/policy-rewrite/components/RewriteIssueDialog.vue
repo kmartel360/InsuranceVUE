@@ -31,11 +31,7 @@ const authStore = getActivePinia() ? useAuthStore() : null;
 const canConfirmFinancials = computed(() => {
   if (!authStore) return true;
   if (typeof authStore.canManageOwned === "function") {
-    return (
-      authStore.canManageOwned("policies.confirm_financials", props.quote.writing_user_id) ||
-      (props.accountOwnerId != null &&
-        authStore.canManageOwned("policies.confirm_financials", props.accountOwnerId))
-    );
+    return authStore.canManageOwned("policies.confirm_financials", props.quote.writing_user_id);
   }
   return typeof authStore.hasPermission === "function"
     ? authStore.hasPermission("policies.confirm_financials")

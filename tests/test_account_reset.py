@@ -148,7 +148,7 @@ def test_same_fake_account_and_issued_number_can_be_retested_after_reset(
     company_id, lob_id, agreement_id = company.id, lob.id, agreement.id
     for cycle in range(2):
         if cycle:
-            account = make_account(db, customer_code=code, policy_rewrite_enabled=True, **assignments)
+            account = make_account(db, customer_code=code, **assignments)
             member = make_member(db, account)
         else:
             account = db.session.get(models.Account, code)

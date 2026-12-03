@@ -518,17 +518,39 @@ class RewriteAutoCoverageInputModel(StrictModel):
         dict[Annotated[StrictStr, Field(min_length=1, max_length=64)], NonNegativeMoney | None]
         | None
     ) = None
-    endorsements: list[dict[StrictStr, StrictStr]] = Field(default_factory=list)
+    endorsements: list[dict[StrictStr, StrictStr]] = Field(default_factory=list, max_length=50)
     notes: StrictStr | None = Field(default=None, max_length=2000)
+
+    @field_validator("quoted_premium_breakdown")
+    @classmethod
+    def _cap_breakdown(
+        cls, value: dict[str, Decimal | None] | None
+    ) -> dict[str, Decimal | None] | None:
+        if value is not None and len(value) > 30:
+            raise ValueError("quoted_premium_breakdown may have at most 30 entries.")
+        return value
+
+    @field_validator("endorsements")
+    @classmethod
+    def _validate_endorsements(
+        cls, value: list[dict[str, str]]
+    ) -> list[dict[str, str]]:
+        for entry in value:
+            if len(entry) > 20:
+                raise ValueError("Each endorsement entry may have at most 20 fields.")
+            for k, v in entry.items():
+                if not k or len(k) > 128 or len(v) > 512:
+                    raise ValueError("Endorsement keys must be 1–128 chars and values at most 512 chars.")
+        return value
 
 
 class RewriteAutoEndorsementPackageInputModel(StrictModel):
     code: PakCode
     label: StrictStr | None = Field(default=None, max_length=120)
     items: list[Annotated[StrictStr, Field(min_length=1, max_length=16)]] = Field(
-        default_factory=list
+        default_factory=list, max_length=16
     )
-    coverage_codes: list[AutoCoverageCode] = Field(default_factory=list)
+    coverage_codes: list[AutoCoverageCode] = Field(default_factory=list, max_length=16)
     quoted_premium: NonNegativeMoney | None = None
 
     @model_validator(mode="before")
@@ -548,6 +570,21 @@ class RewriteAutoEndorsementPackageInputModel(StrictModel):
             ]
         return updated
 
+    @model_validator(mode="after")
+    def _validate_pak_items(self) -> RewriteAutoEndorsementPackageInputModel:
+        if self.items:
+            from app.services.policy.rewrite_auto.pak_catalogue import PAK_DEFINITIONS
+
+            allowed_items = {
+                item for combo in PAK_DEFINITIONS.get(self.code, ()) for item in combo
+            }
+            unknown = [item for item in self.items if item not in allowed_items]
+            if unknown:
+                raise ValueError(
+                    f"Unsupported items for {self.code}: {', '.join(unknown)}."
+                )
+        return self
+
 
 class RewriteAutoVehicleInputModel(StrictModel):
     vehicle_key: StrictStr = Field(min_length=1, max_length=64)
@@ -558,14 +595,14 @@ class RewriteAutoVehicleInputModel(StrictModel):
     vin: StrictStr | None = Field(default=None, max_length=17)
     plate: StrictStr | None = Field(default=None, max_length=15)
     use_code: Literal["pleasure", "commute", "business", "farm"] | None = None
-    annual_km: NonBoolInt | None = Field(default=None, ge=0)
-    km_one_way: NonBoolInt | None = Field(default=None, ge=0)
-    business_km: NonBoolInt = Field(default=0, ge=0)
+    annual_km: NonBoolInt | None = Field(default=None, ge=0, le=2_000_000)
+    km_one_way: NonBoolInt | None = Field(default=None, ge=0, le=50_000)
+    business_km: NonBoolInt = Field(default=0, ge=0, le=2_000_000)
     ownership: Literal["owned", "leased", "financed"] | None = None
     purchase_price: NonNegativeMoney | None = None
     purchase_date: StrictIsoDate | None = None
-    purchase_condition: Literal["new", "used"] | None = None
-    km_at_purchase: NonBoolInt | None = Field(default=None, ge=0)
+    purchase_condition: Literal["new", "used", "demo"] | None = None
+    km_at_purchase: NonBoolInt | None = Field(default=None, ge=0, le=5_000_000)
     lienholder_name: StrictStr | None = Field(default=None, max_length=255)
     lienholder_address: StrictStr | None = Field(default=None, max_length=255)
     lienholder_city: StrictStr | None = Field(default=None, max_length=100)
@@ -575,16 +612,16 @@ class RewriteAutoVehicleInputModel(StrictModel):
     use_class: UseClassInt | None = None
     pleasure_pct: PercentMoney | None = None
     business_pct: PercentMoney | None = None
-    normal_radius: NonBoolInt | None = Field(default=None, ge=0)
-    max_radius: NonBoolInt | None = Field(default=None, ge=0)
-    gvw: NonBoolInt | None = Field(default=None, ge=0)
+    normal_radius: NonBoolInt | None = Field(default=None, ge=0, le=50_000)
+    max_radius: NonBoolInt | None = Field(default=None, ge=0, le=50_000)
+    gvw: NonBoolInt | None = Field(default=None, ge=0, le=500_000)
     class_rating: StrictStr | None = Field(default=None, max_length=10)
     liability_star: StrictStr | None = Field(default=None, max_length=5)
     collision_star: StrictStr | None = Field(default=None, max_length=5)
     quoted_premium: NonNegativeMoney | None = None
-    coverages: list[RewriteAutoCoverageInputModel] = Field(default_factory=list)
+    coverages: list[RewriteAutoCoverageInputModel] = Field(default_factory=list, max_length=50)
     endorsement_packages: list[RewriteAutoEndorsementPackageInputModel] = Field(
-        default_factory=list
+        default_factory=list, max_length=20
     )
 
     @model_validator(mode="before")
@@ -595,6 +632,24 @@ class RewriteAutoVehicleInputModel(StrictModel):
             updated["business_km"] = 0
             return updated
         return data
+
+    @model_validator(mode="after")
+    def _validate_vehicle_bounds(self) -> RewriteAutoVehicleInputModel:
+        if self.annual_km is not None and self.business_km > self.annual_km:
+            raise ValueError("Business km cannot exceed annual km.")
+        if (
+            self.normal_radius is not None
+            and self.max_radius is not None
+            and self.normal_radius > self.max_radius
+        ):
+            raise ValueError("Normal operating radius cannot exceed maximum radius.")
+        if (
+            self.pleasure_pct is not None
+            and self.business_pct is not None
+            and self.pleasure_pct + self.business_pct > Decimal("100")
+        ):
+            raise ValueError("Pleasure and business use percentages cannot exceed 100%.")
+        return self
 
 
 class RewriteAutoConvictionInputModel(StrictModel):
@@ -649,9 +704,15 @@ class RewriteAutoClaimInputModel(StrictModel):
 
 class RewriteAutoLapseInputModel(StrictModel):
     date: StrictIsoDate | None = None
-    duration_months: NonBoolInt | None = Field(default=None, ge=0)
+    duration_months: NonBoolInt | None = Field(default=None, ge=0, le=1200)
     description: StrictStr | None = Field(default=None, max_length=1000)
     reinstate_date: StrictIsoDate | None = None
+
+    @model_validator(mode="after")
+    def _validate_dates(self) -> RewriteAutoLapseInputModel:
+        if self.date and self.reinstate_date and self.reinstate_date < self.date:
+            raise ValueError("Reinstatement cannot precede lapse.")
+        return self
 
 
 class RewriteAutoDriverAssignmentModel(StrictModel):
@@ -699,16 +760,18 @@ class RewriteAutoDriverInputModel(RewriteAutoDriverDetailsModel):
     principal_vehicle_key: StrictStr | None = Field(default=None, max_length=64)
     licence_number: StrictStr | None = Field(default=None, max_length=20)
     licence_province: StrictStr | None = Field(default=None, max_length=5)
-    licence_class: Literal["G", "G2", "G1", "M1", "M2", "M"] | None = None
+    licence_class: (
+        Literal["G", "G2", "G1", "M1", "M2", "M", "A", "AZ", "B", "C", "D", "DZ", "E", "F"] | None
+    ) = None
     g1_date: StrictIsoDate | None = None
     g2_date: StrictIsoDate | None = None
     g_date: StrictIsoDate | None = None
     years_licensed: NonBoolInt | None = Field(default=None, ge=0, le=100)
     drivers_training: bool = False
     relationship: StrictStr | None = Field(default=None, max_length=50)
-    convictions: list[RewriteAutoConvictionInputModel] = Field(default_factory=list)
-    claims: list[RewriteAutoClaimInputModel] = Field(default_factory=list)
-    lapses: list[RewriteAutoLapseInputModel] = Field(default_factory=list)
+    convictions: list[RewriteAutoConvictionInputModel] = Field(default_factory=list, max_length=200)
+    claims: list[RewriteAutoClaimInputModel] = Field(default_factory=list, max_length=200)
+    lapses: list[RewriteAutoLapseInputModel] = Field(default_factory=list, max_length=200)
     occupation: StrictStr | None = Field(default=None, max_length=100)
     retired: bool = False
     continuously_insured_since: StrictIsoDate | None = None
@@ -877,8 +940,12 @@ class RewriteAutoAssetCorrectionClaimInputModel(RewriteAutoClaimInputModel):
 
 
 class RewriteAutoAssetCorrectionDriverInputModel(RewriteAutoDriverInputModel):
-    convictions: list[RewriteAutoAssetCorrectionConvictionInputModel] = Field(default_factory=list)
-    claims: list[RewriteAutoAssetCorrectionClaimInputModel] = Field(default_factory=list)
+    convictions: list[RewriteAutoAssetCorrectionConvictionInputModel] = Field(
+        default_factory=list, max_length=200
+    )
+    claims: list[RewriteAutoAssetCorrectionClaimInputModel] = Field(
+        default_factory=list, max_length=200
+    )
 
 
 class RewriteAutoAssetCorrectionContractInputModel(RewriteAutoContractInputModel):
@@ -957,7 +1024,9 @@ class RewriteHomeCoverageInputModel(StrictModel):
     limit_amount: NonNegativeMoney | None = None
     deductible: NonNegativeMoney | None = None
     premium: NonNegativeMoney | None = None
-    source_pages: list[Annotated[StrictInt, Field(ge=1)]] = Field(default_factory=list)
+    source_pages: list[Annotated[StrictInt, Field(ge=1)]] = Field(
+        default_factory=list, max_length=100
+    )
     notes: StrictStr | None = Field(default=None, max_length=2000)
 
 
@@ -980,13 +1049,16 @@ class RewriteHomeLocationInputModel(StrictModel):
     location_id: StrictStr = Field(min_length=1, max_length=64)
     policy_type: HomePolicyType
     property: RewriteHomePropertyInputModel
-    coverages: list[RewriteHomeCoverageInputModel] = Field(default_factory=list)
-    mortgages: list[RewriteHomeMortgageInputModel] = Field(default_factory=list)
+    coverages: list[RewriteHomeCoverageInputModel] = Field(default_factory=list, max_length=200)
+    mortgages: list[RewriteHomeMortgageInputModel] = Field(default_factory=list, max_length=20)
+
+
+_V1_HOME_KEYS = frozenset({"schema_version", "policy_type", "property", "coverages", "mortgages"})
 
 
 class PolicyRewriteHomeContractInputModel(StrictModel):
     schema_version: SchemaVersionTwo = 2
-    locations: list[RewriteHomeLocationInputModel] = Field(min_length=1)
+    locations: list[RewriteHomeLocationInputModel] = Field(min_length=1, max_length=50)
 
     @model_validator(mode="before")
     @classmethod
@@ -995,6 +1067,12 @@ class PolicyRewriteHomeContractInputModel(StrictModel):
             return data
         if "policy_type" not in data or "property" not in data:
             return data
+        extra = set(data.keys()) - _V1_HOME_KEYS
+        if extra:
+            raise ValueError(f"Unexpected fields in Home v1 contract: {', '.join(sorted(extra))}.")
+        sv = data.get("schema_version")
+        if sv is not None and (isinstance(sv, bool) or sv != 1):
+            raise ValueError("Single-location Home contracts must have schema_version 1.")
         return {
             "schema_version": 2,
             "locations": [

@@ -54,8 +54,13 @@ def _validate(account, named_insureds, contract, for_review):
     if for_review and not named_insureds:
         raise PolicyRewriteQuoteError("At least one named insured is required to review a Home quote.")
     if for_review:
+        locations = contract.get("locations") or []
+        if not locations:
+            raise PolicyRewriteQuoteError(
+                "Add at least one property location before reviewing a Home quote.", 422
+            )
         incomplete_locations = []
-        for index, location in enumerate(contract["locations"], start=1):
+        for index, location in enumerate(locations, start=1):
             property_data = location["property"]
             missing_fields = []
             for item in PROPERTY_FIELDS:
@@ -75,18 +80,6 @@ def _validate(account, named_insureds, contract, for_review):
                 + ".",
                 422,
             )
-
-
-def _parse_quote(path):
-    from app.services.policy.rewrite_home.quote_preview import parse_home_quote_preview
-
-    return parse_home_quote_preview(path)
-
-
-def _coverage_catalogue(policy_type=None):
-    from app.services.policy.rewrite_home.coverage_catalogue import get_home_coverage_catalogue
-
-    return get_home_coverage_catalogue(policy_type)
 
 
 def _document_context(contract):
@@ -185,8 +178,6 @@ HOME = register(LineAdapter(
         "locations.coverages.premium": None,
         "locations.coverages.source_pages": [],
     },
-    parse_quote=_parse_quote,
-    coverage_catalogue=_coverage_catalogue,
     document_context=_document_context,
     document_field_definitions=_document_field_definitions,
 ))

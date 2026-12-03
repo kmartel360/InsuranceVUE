@@ -192,23 +192,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/accounts/{customer_code}/policy-rewrite": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update Account Policy Rewrite Route */
-        put: operations["update_account_policy_rewrite_route_api_accounts__customer_code__policy_rewrite_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/accounts/{customer_code}/policy-rewrite/certificates": {
         parameters: {
             query?: never;
@@ -5199,33 +5182,6 @@ export interface components {
             /** Total */
             total: number;
         };
-        /** AccountPolicyRewriteEnrollmentData */
-        AccountPolicyRewriteEnrollmentData: {
-            /** Policy Rewrite Available */
-            policy_rewrite_available: boolean;
-            /** Policy Rewrite Enabled */
-            policy_rewrite_enabled: boolean;
-            /** Policy Rewrite Global Enabled */
-            policy_rewrite_global_enabled: boolean;
-            /** Version */
-            version: number;
-        };
-        /** AccountPolicyRewriteEnrollmentRequest */
-        AccountPolicyRewriteEnrollmentRequest: {
-            /** Enabled */
-            enabled: boolean;
-            /** Version */
-            version: number;
-        };
-        /** AccountPolicyRewriteEnrollmentResponse */
-        AccountPolicyRewriteEnrollmentResponse: {
-            data: components["schemas"]["AccountPolicyRewriteEnrollmentData"];
-            /**
-             * Success
-             * @default true
-             */
-            success: boolean;
-        };
         /**
          * AccountRecordResponse
          * @description Account wire record supporting dynamic field projections (``include=...``).
@@ -5283,12 +5239,6 @@ export interface components {
             policies?: {
                 [key: string]: unknown;
             }[] | null;
-            /** Policy Rewrite Available */
-            policy_rewrite_available?: boolean | null;
-            /** Policy Rewrite Enabled */
-            policy_rewrite_enabled?: boolean | null;
-            /** Policy Rewrite Global Enabled */
-            policy_rewrite_global_enabled?: boolean | null;
             /** Postal Code */
             postal_code?: string | null;
             /** Primary Email */
@@ -14689,41 +14639,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountMergePreviewResponse"] | components["schemas"]["AccountMergeResultResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_account_policy_rewrite_route_api_accounts__customer_code__policy_rewrite_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                customer_code: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AccountPolicyRewriteEnrollmentRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccountPolicyRewriteEnrollmentResponse"];
                 };
             };
             /** @description Validation Error */

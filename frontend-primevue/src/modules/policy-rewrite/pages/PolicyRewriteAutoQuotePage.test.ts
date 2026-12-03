@@ -26,7 +26,7 @@ vi.mock("vue-router", () => ({
 
 let wrapper: VueWrapper;
 beforeEach(() => {
-  mocks.getAccount.mockResolvedValue({ name: "Jane Doe", policy_rewrite_global_enabled: true });
+  mocks.getAccount.mockResolvedValue({ name: "Jane Doe" });
   mocks.getMembers.mockResolvedValue([]);
   mocks.push.mockResolvedValue(undefined);
 });
@@ -43,17 +43,6 @@ async function open(quoteId?: string) {
 }
 
 describe("Routed rewrite Auto workspace", () => {
-  it("ignores historical account availability flags when global creation is enabled", async () => {
-    mocks.getAccount.mockResolvedValue({
-      name: "Jane Doe",
-      policy_rewrite_global_enabled: true,
-      policy_rewrite_available: false,
-      policy_rewrite_enabled: false,
-    });
-    await open();
-    expect(wrapper.findComponent(PolicyRewriteAutoQuoteForm).exists()).toBe(true);
-    expect(wrapper.text()).not.toContain("globally paused");
-  });
   it("loads the account and linked members and returns to Quotes after saving", async () => {
     await open();
     expect(mocks.getAccount).toHaveBeenCalledWith("100001");
@@ -65,21 +54,13 @@ describe("Routed rewrite Auto workspace", () => {
     expect(mocks.close).toHaveBeenCalledWith("/quote-workspace");
   });
 
-  it("loads existing quotes even when creation is switched off", async () => {
-    mocks.getAccount.mockResolvedValue({ name: "Jane Doe", policy_rewrite_global_enabled: false });
+  it("loads existing draft quotes for editing", async () => {
     mocks.getQuote.mockResolvedValue({ id: 9, version: 7, status: "quote" });
     await open("9");
     expect(mocks.getQuote).toHaveBeenCalledWith("100001", 9);
     expect(wrapper.findComponent(PolicyRewriteAutoQuoteForm).props()).toEqual(
       expect.objectContaining({ quote: { id: 9, version: 7, status: "quote" } }),
     );
-  });
-
-  it("blocks new quotes only when global creation is paused", async () => {
-    mocks.getAccount.mockResolvedValue({ name: "Jane Doe", policy_rewrite_global_enabled: false });
-    await open();
-    expect(wrapper.text()).toContain("globally paused");
-    expect(wrapper.findComponent(PolicyRewriteAutoQuoteForm).exists()).toBe(false);
   });
 
   it("shows account-scoped read errors without opening an empty edit form", async () => {
@@ -89,10 +70,16 @@ describe("Routed rewrite Auto workspace", () => {
     expect(wrapper.findComponent(PolicyRewriteAutoQuoteForm).exists()).toBe(false);
   });
 
-  it("does not edit an issued quote", async () => {
+  it("does not edit an issued or withdrawn quote", async () => {
     mocks.getQuote.mockResolvedValue({ status: "issued" });
     await open("9");
     expect(wrapper.text()).toContain("already been issued");
+    expect(wrapper.findComponent(PolicyRewriteAutoQuoteForm).exists()).toBe(false);
+
+    wrapper.unmount();
+    mocks.getQuote.mockResolvedValue({ status: "withdrawn" });
+    await open("10");
+    expect(wrapper.text()).toContain("withdrawn");
     expect(wrapper.findComponent(PolicyRewriteAutoQuoteForm).exists()).toBe(false);
   });
 });

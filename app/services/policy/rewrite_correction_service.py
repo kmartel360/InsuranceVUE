@@ -175,6 +175,8 @@ def edit_transaction(quote, ledger, transaction_id, data):
     if amounts_changed:
         target.premium = data["premium"]
         target.agreement_snapshot = basis
+        if target.transaction_type in ("NBS", "RWL") and quote.opening_premium_unrecorded:
+            quote.opening_premium_unrecorded = False
         if target.status == "confirmed":
             for field, amount in zip(MONEY_FIELDS, commission_amounts(target.premium, basis)):
                 setattr(target, field, amount)

@@ -25,7 +25,7 @@ vi.mock("vue-router", () => ({
 vi.mock("@/stores/tabs", () => ({ useTabStore: () => ({}) }));
 vi.mock("@/services/policyRewriteApi", () => ({
   policyRewriteApi: {
-    listAutoQuotes: mocks.listRewrite,
+    listQuotes: mocks.listRewrite,
     reviewQuote: mocks.review,
     issueQuote: mocks.issue,
     withdrawQuote: mocks.withdraw,
@@ -42,7 +42,7 @@ it("offers only current quote choices without an enrollment or legacy mode", asy
   wrapper = shallowMount(ClientQuotesTab, {
     props: {
       customerCode: "123456",
-      client: { policy_rewrite_global_enabled: true } as Account,
+      client: {} as Account,
     },
     global: {
       directives: { tooltip: () => {} },
@@ -65,19 +65,6 @@ it("offers only current quote choices without an enrollment or legacy mode", asy
   expect(wrapper.findAllComponents({ name: "DataTable" })).toHaveLength(1);
   expect(wrapper.findComponent({ name: "NewPolicyDialog" }).exists()).toBe(false);
   expect(wrapper.text()).not.toMatch(/legacy|enroll|opt.in|policy-rewrite/i);
-});
-
-it("keeps the quote list accessible while global creation is paused", async () => {
-  const component = await openRewriteRows([
-    { id: 8, version: 1, status: "quote" } as PolicyRewriteQuote,
-  ]);
-  await component.setProps({ client: { policy_rewrite_global_enabled: false } as Account });
-  expect(component.findAllComponents({ name: "DataTable" })).toHaveLength(1);
-  expect(component.findAll("button").some((button) => /New .* Quote/.test(button.text()))).toBe(
-    false,
-  );
-  expect(component.text()).toContain("globally paused");
-  expect(component.findComponent({ name: "NewPolicyDialog" }).exists()).toBe(false);
 });
 
 async function openRewriteRows(rows: PolicyRewriteQuote[] = []) {

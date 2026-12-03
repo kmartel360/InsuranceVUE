@@ -10,7 +10,6 @@ from .account_crm_service import (
     merge_or_preview_accounts,
     search_accounts,
     update_account,
-    update_policy_rewrite_enrollment,
 )
 from .activity_service import (
     create_activity,
@@ -113,7 +112,6 @@ __all__ = [
     "update_activity",
     "update_additional_interest",
     "update_member_global",
-    "update_policy_rewrite_enrollment",
     "update_prospect",
     "update_relationship_type",
 ]

@@ -21,9 +21,9 @@ from tests.factories import make_account, make_branch, make_member
 
 
 def test_rewrite_schemas_do_not_inherit_legacy_driver_validation():
-    from app.schemas.crm_internal import AutoDriverDetailsModel
+    from app.schemas import crm_internal
 
-    assert not issubclass(RewriteAutoDriverInputModel, AutoDriverDetailsModel)
+    assert not hasattr(crm_internal, "AutoDriverDetailsModel")
     assert issubclass(RewriteAutoDriverInputModel, RewriteAutoDriverDetailsModel)
     loaded = validate_auto_driver_input({
         "member_id": 1,
@@ -553,14 +553,14 @@ def test_rewrite_reference_endpoints_use_owned_services_and_do_not_create_record
 
     def parse(path):
         captured_paths.append(path)
-        assert Path(path).read_bytes() == b"test pdf"
+        assert Path(path).read_bytes() == b"%PDF-1.4\ntest pdf"
         return parsed
 
     monkeypatch.setattr(quote_preview, "parse_auto_quote_preview", parse)
     counts = (models.PolicyRewriteQuote.query.count(),)
     response = client.post(
         "/api/policy-rewrite/auto/parse-quote",
-        data={"file": (io.BytesIO(b"test pdf"), "quote.pdf")},
+        data={"file": (io.BytesIO(b"%PDF-1.4\ntest pdf"), "quote.pdf")},
         headers=admin_headers,
     )
     assert response.status_code == 200
@@ -593,7 +593,7 @@ def test_rewrite_pdf_error_is_explicit_and_cleans_temporary_file(compat_asgi_cli
     monkeypatch.setattr(quote_preview, "parse_auto_quote_preview", fail)
     response = compat_asgi_client.post(
         "/api/policy-rewrite/auto/parse-quote",
-        data={"file": (io.BytesIO(b"bad pdf"), "quote.pdf")},
+        data={"file": (io.BytesIO(b"%PDF-1.4\nbad pdf"), "quote.pdf")},
         headers=admin_headers,
     )
     assert response.status_code == 400
@@ -667,7 +667,7 @@ def test_rewrite_member_history_bridge_is_read_only_and_preserves_ambiguity(
     assert models.PolicyRewriteQuote.query.count() == 2
 
 
-def _rewrite_auto_setup(db, make_user, *, enrolled=True):
+def _rewrite_auto_setup(db, make_user):
     brokerage = models.Brokerage(name="Rewrite test brokerage")
     db.session.add(brokerage)
     db.session.flush()
@@ -682,7 +682,6 @@ def _rewrite_auto_setup(db, make_user, *, enrolled=True):
         brokerage_id=brokerage.id,
         branch_id=branch.id,
         writing_user_id=writer.id,
-        policy_rewrite_enabled=enrolled,
     )
     member = make_member(db, account)
     company = models.InsuranceCompany(name="Rewrite test insurer")
@@ -712,19 +711,10 @@ def _rewrite_auto_setup(db, make_user, *, enrolled=True):
         transaction_type="NBS",
         user_percentage=Decimal("60"),
     )
-    setting = models.SystemSettings(
-        key="policy_rewrite.enabled",
-        value="true",
-        value_type="bool",
-        category="system",
-        description="Global policy rewrite pilot switch.",
-        is_editable=True,
-    )
     db.session.add_all([
         company_agreement,
         brokerage_agreement,
         user_agreement,
-        setting,
     ])
     db.session.commit()
     return account, member, company, lob, company_agreement
@@ -924,11 +914,11 @@ def test_prospect_rewrite_import_rolls_back_identities_when_quote_validation_fai
     assert models.PolicyRewriteQuote.query.count() == 0
 
 
-@pytest.mark.parametrize("enrolled,stale", [(False, False), (True, True)])
-def test_prospect_rewrite_import_ignores_enrollment_but_checks_contact_versions(
-    compat_asgi_client, db, make_user, admin_headers, enrolled, stale,
+@pytest.mark.parametrize("stale", [False, True])
+def test_prospect_rewrite_import_checks_contact_versions(
+    compat_asgi_client, db, make_user, admin_headers, stale,
 ):
-    account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user, enrolled=enrolled)
+    account, member, company, lob, agreement = _rewrite_auto_setup(db, make_user)
     quote = _quote_payload(member, company, lob, agreement)
     quote.pop("named_insured_ids")
     command = {"key": "existing", "member_id": member.id}
@@ -1295,8 +1285,6 @@ def test_finalize_rewrite_financials_uses_issued_inputs_and_preserves_contract(
         app, db, make_user, admin_headers, premium=premium,
     )
     revisions = client.get(f"{path}/revisions", headers=admin_headers).json["data"]["revisions"]
-    account.policy_rewrite_enabled = False
-    models.SystemSettings.query.filter_by(key="policy_rewrite.enabled").one().set_typed_value(False)
     agreement.commission_rate = Decimal("0.50")
     models.UserCommissionAgreement.query.one().user_percentage = Decimal("20")
     db.session.commit()
@@ -1489,7 +1477,10 @@ def test_finalize_rewrite_financials_is_authenticated_and_account_scoped(
     assert models.PolicyRewriteTransaction.query.one().status == "pending"
 
 
-@pytest.mark.parametrize("licence_class", ["G", "G1", "G2", "M1", "M2", "M"])
+@pytest.mark.parametrize(
+    "licence_class",
+    ["G", "G1", "G2", "M1", "M2", "M", "A", "AZ", "B", "C", "D", "DZ", "E", "F"],
+)
 def test_rewrite_driver_accepts_the_six_editor_licence_classes(licence_class):
     loaded = validate_auto_driver_input({
         "member_id": 1, "licence_class": licence_class,
@@ -1497,7 +1488,7 @@ def test_rewrite_driver_accepts_the_six_editor_licence_classes(licence_class):
     assert loaded["licence_class"] == licence_class
 
 
-@pytest.mark.parametrize("licence_class", ["A", "B", "C", "D", "E", "F", "Other"])
+@pytest.mark.parametrize("licence_class", ["Other", "X", "Z", "Class 5"])
 def test_rewrite_driver_rejects_unsupported_licence_classes(licence_class):
     with pytest.raises(ValidationError):
         validate_auto_driver_input({
@@ -1593,32 +1584,6 @@ def test_transplanted_auto_editor_fields_roundtrip_and_issue_the_reviewed_addres
     assert issue.contract_snapshot == review.contract_snapshot
 
 
-def test_new_rewrite_quotes_ignore_enrollment_but_respect_global_pause(
-    compat_asgi_client, db, make_user, admin_headers
-):
-    account, member, company, lob, agreement = _rewrite_auto_setup(
-        db, make_user, enrolled=False
-    )
-    response = compat_asgi_client.post(
-        f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
-        json=_quote_payload(member, company, lob, agreement),
-        headers=admin_headers,
-    )
-    assert response.status_code == 201
-    assert models.PolicyRewriteQuote.query.count() == 1
-    setting = models.SystemSettings.query.filter_by(key="policy_rewrite.enabled").one()
-    setting.set_typed_value(False)
-    db.session.commit()
-
-    response = compat_asgi_client.post(
-        f"/api/accounts/{account.customer_code}/policy-rewrite/quotes",
-        json=_quote_payload(member, company, lob, agreement),
-        headers=admin_headers,
-    )
-    assert response.status_code == 409
-    assert models.PolicyRewriteQuote.query.count() == 1
-
-
 @pytest.mark.parametrize("statement_month", [None, "2026-12"])
 def test_rewrite_quote_review_issue_view_uses_immutable_snapshots(
     compat_asgi_client, db, make_user, admin_headers, statement_month,
@@ -1651,10 +1616,6 @@ def test_rewrite_quote_review_issue_view_uses_immutable_snapshots(
     db.session.commit()
     issued = client.post(f"{path}/issue", json={"version": version}, headers=admin_headers)
     assert issued.status_code == 200, issued.json
-    account.policy_rewrite_enabled = False
-    setting = models.SystemSettings.query.filter_by(key="policy_rewrite.enabled").one()
-    setting.set_typed_value(False)
-    db.session.commit()
 
     audits_before = models.AuditLog.query.filter_by(entity_type="policy_rewrite_quote").count()
     result = client.get(f"{path}/revisions", headers=admin_headers)
@@ -1858,9 +1819,6 @@ def test_rewrite_quote_versioning_and_commission_snapshot_survive_global_shutdow
         headers=admin_headers,
     )
     assert reviewed.status_code == 200, reviewed.get_json()
-    setting = models.SystemSettings.query.filter_by(key="policy_rewrite.enabled").one()
-    setting.set_typed_value(False)
-    db.session.commit()
     options = client.get(
         f"/api/accounts/{account.customer_code}/policy-rewrite/quote-options",
         query_string={"start_date": "2026-12-01", "coverage_type": "auto"},
@@ -2175,7 +2133,9 @@ def test_rewrite_document_generation_keeps_runtime_inputs_transient(
     output_paths = []
     monkeypatch.setattr(DocumentService, "PROJECT_ROOT", project_root)
 
-    def build_directory(cls, client_customer_code, client_name=None, policy_number=None):
+    def build_directory(
+        cls, client_customer_code, client_name=None, policy_number=None, quote_id=None
+    ):
         return storage_root / client_customer_code / (policy_number or "general")
 
     monkeypatch.setattr(
@@ -2368,7 +2328,7 @@ def test_auto_asset_correction_route_allows_drivers_without_vehicles(
         path + "/assets",
         headers=admin_headers,
         json={
-            "version": issued["version"],
+            "version": quote.version,
             "contract_data": {
                 "vehicles": [],
                 "drivers": [
@@ -2382,7 +2342,7 @@ def test_auto_asset_correction_route_allows_drivers_without_vehicles(
         },
     )
     assert response.status_code == 200, response.json
-    updated = response.json["data"]
+    updated = response.json["data"]["quote"]
     assert updated["contract_data"]["vehicles"] == []
     assert len(updated["contract_data"]["drivers"]) == 1
     assert updated["assets_unrecorded"] is False

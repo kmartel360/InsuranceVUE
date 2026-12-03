@@ -29,9 +29,6 @@ class Account(VersionedMixin, db.Model):
     postal_code = db.Column(db.String(32))
     notes = db.Column(db.Text, nullable=True)
     active = db.Column(db.Boolean, default=True)
-    policy_rewrite_enabled = db.Column(
-        db.Boolean, nullable=False, default=False, server_default=db.false()
-    )
     is_test_data = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     # Prospect / lifecycle fields (used to represent prospects without a separate table)
     is_prospect = db.Column(db.Boolean, nullable=False, default=False, index=True)

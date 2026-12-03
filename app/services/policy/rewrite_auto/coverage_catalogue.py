@@ -1,4 +1,4 @@
-"""Backend-owned catalogue for new Ontario private-passenger quote drafts.
+"""Backend-owned catalogue for new Ontario private-passenger and commercial (IRCA) auto quote drafts.
 
 This is not a claims calculator or a replacement for recorded coverage. Carrier
 availability and unverified statutory combinations are deliberately separate.
@@ -11,7 +11,9 @@ SCHEMA_VERSION = 1
 MINIMUM_EFFECTIVE_DATE = date(2016, 6, 1)
 REFORM_DATE = date(2026, 7, 1)
 OWNERSHIPS = ("owned", "leased", "financed")
-DEDUCTIBLES = (0, 500, 1000, 1500, 2000, 2500, 5000)
+DCPD_DEDUCTIBLES = (0, 500, 1000, 1500, 2000, 2500, 5000)
+PHYSICAL_DAMAGE_DEDUCTIBLES = (500, 1000, 1500, 2000, 2500, 5000)
+DEDUCTIBLES = DCPD_DEDUCTIBLES
 PHYSICAL_DAMAGE = ("all_perils", "collision", "comprehensive", "specified_perils")
 
 SOURCES = {
@@ -84,13 +86,13 @@ def get_coverage_catalogue(
         _coverage("accident_benefits", "Accident Benefits", "core",
                   required=True, included=True),
         _coverage("dcpd", "Direct Compensation - Property Damage", "core",
-                  included=True, deductible=0, deductibles=DEDUCTIBLES,
+                  included=True, deductible=0, deductibles=DCPD_DEDUCTIBLES,
                   aliases=("Direct Compensation",)),
         _coverage("uninsured", "Uninsured automobile", "core",
                   required=True, included=True),
         *[
             _coverage(code, label, "physical_damage", deductible=1000,
-                      deductibles=DEDUCTIBLES)
+                      deductibles=PHYSICAL_DAMAGE_DEDUCTIBLES)
             for code, label in (
                 ("all_perils", "All Perils"), ("collision", "Collision"),
                 ("comprehensive", "Comprehensive"), ("specified_perils", "Specified Perils"),
@@ -109,7 +111,7 @@ def get_coverage_catalogue(
         _coverage("opcf_5a", "OPCF 5A - Permission to Rent or Lease", "endorsement",
                   included=ownership == "leased"),
         _coverage("opcf_23a", "OPCF 23A - Lienholder Protection", "endorsement",
-                  included=ownership == "financed"),
+                  included=ownership == "financed" and not commercial),
         _coverage("opcf_43", "OPCF 43 - Waiver of Depreciation", "endorsement",
                   duration_months=(24, 36, 48, 60)),
         _coverage("opcf_28a", "OPCF 28A - Excluded Driver", "endorsement"),
@@ -131,7 +133,7 @@ def get_coverage_catalogue(
             _coverage("opcf_21b", "OPCF 21B - Blanket Basis Fleet", "endorsement",
                       aliases=("OPCF 21B",)),
             _coverage("opcf_23b", "OPCF 23B - Standard Mortgage Endorsement (Commercial)", "endorsement",
-                      aliases=("OPCF 23B",)),
+                      included=ownership == "financed", aliases=("OPCF 23B",)),
             _coverage("opcf_25a", "OPCF 25A - Alteration", "endorsement",
                       aliases=("OPCF 25A",)),
             _coverage("opcf_27b", "OPCF 27B - Business Operations (Non-Owned Auto)", "endorsement",
@@ -140,7 +142,7 @@ def get_coverage_catalogue(
             _coverage("opcf_30", "OPCF 30 - Removing Coverage for Attached Machinery", "endorsement",
                       aliases=("OPCF 30",)),
             _coverage("opcf_40", "OPCF 40 - Fire & Theft Deductible", "endorsement",
-                      deductible=1000, deductibles=DEDUCTIBLES, aliases=("OPCF 40",)),
+                      deductible=1000, deductibles=PHYSICAL_DAMAGE_DEDUCTIBLES, aliases=("OPCF 40",)),
         ])
     benefits = [
         _benefit("medical_rehab", "Medical, rehabilitation and attendant care", [
@@ -246,10 +248,13 @@ def get_coverage_catalogue(
                 "default_when_eligible": True,
                 "restore_previous_selection": True,
             },
-            "ownership_required": {"leased": ["opcf_5a"], "financed": ["opcf_23a"]},
+            "ownership_required": {
+                "leased": ["opcf_5a"],
+                "financed": ["opcf_23b"] if commercial else ["opcf_23a"],
+            },
             "duration_required_when_included": ["opcf_43"],
             "derived_from_driver_assignments": ["opcf_28a"],
-            "driver_assignment_roles": ["principal", "occasional", "excluded"],
+            "driver_assignment_roles": ["principal", "secondary", "occasional", "excluded"],
             "multiple_principal_vehicles_per_driver": True,
             "family_protection_default_limit_basis": "liability",
         },

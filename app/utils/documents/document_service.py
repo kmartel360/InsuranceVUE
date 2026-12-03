@@ -29,7 +29,7 @@ from app.db import utc_now
 from app.utils.documents.file_storage import FileStorageService
 from app.utils.documents.pdf_conversion import convert_docx_to_pdf, convert_image_to_pdf
 from app.utils.uploads import UploadedFile, secure_filename
-from models import Document, DocumentCategory
+from models import ClientActivity, Document, DocumentCategory, EmailLog
 
 logger = logging.getLogger(__name__)
 
@@ -441,6 +441,11 @@ class DocumentService(FileStorageService):
     def delete_document(cls, document_id: int, *, session: Session | None = None) -> None:
         """Delete a document record and its file(s) (including preview PDF) from disk.
 
+        Also deletes any closed, note-less system ``document_uploaded`` or
+        ``document_generated`` activity tied solely to this document (leaving
+        ``email_*``, ``certificate_issued``, manual activities, open tasks,
+        follow-ups, noted activities, and email-logged activities untouched).
+
         Preserves persistent client and policy folders.
 
         Raises:
@@ -450,6 +455,23 @@ class DocumentService(FileStorageService):
         document = cls.get_document(document_id, session=active_session)
         file_path_raw = document.file_path
         pdf_version_raw = document.pdf_version_path
+
+        # Remove strictly document-only system activities before deleting the
+        # document triggers ON DELETE SET NULL on related_document_id.
+        has_email_log = sa.exists(
+            sa.select(EmailLog.id).where(EmailLog.activity_id == ClientActivity.id)
+        )
+        active_session.execute(
+            sa.delete(ClientActivity).where(
+                ClientActivity.related_document_id == document.id,
+                ClientActivity.activity_type.in_(("document_uploaded", "document_generated")),
+                ClientActivity.source == "system",
+                ClientActivity.status == "closed",
+                ClientActivity.follow_up_date.is_(None),
+                sa.func.coalesce(sa.func.trim(ClientActivity.notes), "") == "",
+                ~has_email_log,
+            )
+        )
 
         active_session.delete(document)
         active_session.flush()

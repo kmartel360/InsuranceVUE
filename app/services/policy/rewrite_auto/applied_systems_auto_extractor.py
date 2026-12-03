@@ -28,10 +28,15 @@ Requires: pdfplumber  (pip install pdfplumber)
 
 import re
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Dict, List, Optional
 
 import pdfplumber
+
+
+MAX_PDF_PAGES = 100
+MAX_EXTRACTED_CHARS = 2_000_000
+MAX_VEHICLE_CONTINUATION_PAGES = 5
 
 
 # --- Helpers ------------------------------------------------------------------
@@ -46,18 +51,18 @@ def _parse_date(raw: str) -> Optional[str]:
         return None
     raw = raw.strip()
     if re.match(r"^\d{4}-\d{2}-\d{2}$", raw):
-        return raw
+        try:
+            return date.fromisoformat(raw).isoformat()
+        except ValueError:
+            return None
     m = re.match(r"^(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})$", raw)
     if m:
         month, day, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        if 1 <= month <= 12 and 1 <= day <= 31:
-            return f"{year:04d}-{month:02d}-{day:02d}"
+        try:
+            return date(year, month, day).isoformat()
+        except ValueError:
+            return None
     return None
-
-
-def _parse_int(raw: str) -> Optional[int]:
-    cleaned = re.sub(r"[^0-9]", "", raw or "")
-    return int(cleaned) if cleaned else None
 
 
 def _dates_in_line(line: str) -> List[str]:
@@ -69,13 +74,27 @@ def _non_empty(text: str) -> List[str]:
     return [l for l in text.splitlines() if l.strip()]
 
 
-def _extract_pages(pdf_path: str) -> List[str]:
+def _extract_pages(pdf_path: str, *, pdf=None) -> List[str]:
     """Extract per-page text using pdfplumber (text-layer PDFs only)."""
-    with pdfplumber.open(pdf_path) as pdf:
-        return [
-            page.extract_text(x_tolerance=3, y_tolerance=3) or ""
-            for page in pdf.pages
-        ]
+    def _read_pages(handle) -> List[str]:
+        if len(handle.pages) > MAX_PDF_PAGES:
+            raise ValueError(
+                f"Auto quote PDF exceeds the maximum supported page count ({MAX_PDF_PAGES})."
+            )
+        pages: List[str] = []
+        total_chars = 0
+        for page in handle.pages:
+            page_text = page.extract_text(x_tolerance=3, y_tolerance=3) or ""
+            total_chars += len(page_text)
+            if total_chars > MAX_EXTRACTED_CHARS:
+                raise ValueError("Auto quote PDF text exceeds the maximum supported size.")
+            pages.append(page_text)
+        return pages
+
+    if pdf is not None:
+        return _read_pages(pdf)
+    with pdfplumber.open(pdf_path) as opened:
+        return _read_pages(opened)
 
 
 # --- Vehicle page parser ------------------------------------------------------
@@ -85,40 +104,7 @@ def _parse_vehicle_page(text: str) -> Dict:
         "id": _uid(),
         "year": None, "make": "", "model": "", "vin": "",
         "purchase_date": None, "purchase_condition": None, "km_at_purchase": None,
-        "ownership": "owned",
-        "lienholder_id": None, "lienholder_name": None,
-        "lienholder_address1": None, "lienholder_address2": None,
-        "lienholder_city": None, "lienholder_province": None, "lienholder_postal_code": None,
-        "liability_limit": None,
-        "dcpd_deductible": None,
-        "collision_all_perils_type": None, "collision_all_perils_deductible": None,
-        "comp_specified_type": None, "comp_specified_deductible": None,
-        "opcf_5a": False, "opcf_20": False, "opcf_20_limit": None,
-        "opcf_23a": False, "opcf_43": False, "opcf_43_months": None,
-        "opcf_44": False, "accident_waiver": False, "minor_conviction_protection": False,
-        "accident_benefits": {
-            "medical_rehab_optional_tier": None,
-            "catastrophic_impairment_benefit": False,
-            "income_replacement_benefit": False,
-            "income_replacement_weekly_amount": None,
-            "non_earner_benefit": False,
-            "non_earner_benefit_weekly_amount": None,
-            "caregiver_benefit": False,
-            "caregiver_benefit_weekly_amount": None,
-            "dependant_care_benefit": False,
-            "dependant_care_benefit_weekly_amount": None,
-            "death_benefit": False,
-            "death_benefit_amount": None,
-            "funeral_benefit": False,
-            "funeral_benefit_amount": None,
-            "lost_educational_expenses_benefit": False,
-            "lost_educational_expenses_amount": None,
-            "visitor_expenses_benefit": False,
-            "housekeeping_home_maintenance_benefit": False,
-            "housekeeping_home_maintenance_weekly_amount": None,
-            "damage_to_clothing_benefit": False,
-            "indexation_benefit": False,
-        },
+        "ownership": None,
     }
 
     lines = _non_empty(text)
@@ -144,17 +130,14 @@ def _parse_vehicle_page(text: str) -> Dict:
 
     # Leased
     # Label row: "Garaging Location  Single Vehicle  MVD  Leased  Cylinders"
-    # Value row (lines[i-1]): "MISSISSAUGA L5B0M3  No  No  4"
-    # Yes/No token sequence maps to: Single Vehicle, MVD, Leased
+    # Value row (lines[i-1]): "MISSISSAUGA L5B0M3  Yes  No  No  4"
+    # Require all 3 Yes/No tokens (Single Vehicle, MVD, Leased) before inferring
+    # ownership from text order alone; quote_preview refines via x-coordinates.
     for i, line in enumerate(lines):
         if re.search(r"\bLeased\b", line, re.IGNORECASE) and "Garaging" in line and i > 0:
             yes_no = [t for t in lines[i - 1].split() if t.lower() in ("yes", "no")]
-            if len(yes_no) >= 3 and yes_no[2].lower() == "yes":
-                vehicle["ownership"] = "leased"
-            elif len(yes_no) == 2 and yes_no[1].lower() == "yes":
-                vehicle["ownership"] = "leased"
-            elif len(yes_no) == 1 and yes_no[0].lower() == "yes":
-                vehicle["ownership"] = "leased"
+            if len(yes_no) >= 3:
+                vehicle["ownership"] = "leased" if yes_no[2].lower() == "yes" else "owned"
             break
 
     # Purchase row: "Used  08/08/2025  26248  ..."
@@ -163,142 +146,6 @@ def _parse_vehicle_page(text: str) -> Dict:
         vehicle["purchase_condition"] = row_m.group(1).lower()
         vehicle["purchase_date"] = _parse_date(row_m.group(2))
         vehicle["km_at_purchase"] = int(row_m.group(3))
-
-    # Coverages section
-    cov_start = text.lower().find("coverages")
-    cov_text = text[cov_start:] if cov_start != -1 else text
-
-    bi_m = re.search(r"Bodily Injury\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-    if bi_m:
-        vehicle["liability_limit"] = _parse_int(bi_m.group(1))
-
-    dcpd_m = re.search(r"Direct Compensation\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-    if dcpd_m:
-        vehicle["dcpd_deductible"] = _parse_int(dcpd_m.group(1))
-
-    ap_m = re.search(r"All Perils\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-    if ap_m:
-        vehicle["collision_all_perils_type"] = "all_perils"
-        vehicle["collision_all_perils_deductible"] = _parse_int(ap_m.group(1))
-
-    if vehicle["collision_all_perils_type"] is None:
-        coll_m = re.search(r"\bCollision\b\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-        if coll_m:
-            vehicle["collision_all_perils_type"] = "collision"
-            vehicle["collision_all_perils_deductible"] = _parse_int(coll_m.group(1))
-
-    comp_m = re.search(r"\bComprehensive\b\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-    if comp_m:
-        vehicle["comp_specified_type"] = "comprehensive"
-        vehicle["comp_specified_deductible"] = _parse_int(comp_m.group(1))
-
-    if vehicle["comp_specified_type"] is None:
-        sp_m = re.search(r"Specified Perils\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-        if sp_m:
-            vehicle["comp_specified_type"] = "specified_perils"
-            vehicle["comp_specified_deductible"] = _parse_int(sp_m.group(1))
-
-    if re.search(r"#?5[Aa]\b|Permission to Rent or Lease", cov_text, re.IGNORECASE):
-        vehicle["opcf_5a"] = True
-
-    opcf20_m = re.search(r"#?20\s+Loss\s+of\s+Use\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-    if opcf20_m:
-        vehicle["opcf_20"] = True
-        vehicle["opcf_20_limit"] = _parse_int(opcf20_m.group(1))
-
-    if re.search(r"#?23[Aa]\b", cov_text, re.IGNORECASE):
-        vehicle["opcf_23a"] = True
-
-    opcf43_m = re.search(r"#?43\b.*?(24|36|48|60)\s*months?", cov_text, re.IGNORECASE | re.DOTALL)
-    if opcf43_m:
-        vehicle["opcf_43"] = True
-        vehicle["opcf_43_months"] = int(opcf43_m.group(1))
-    elif re.search(r"#?43\b|Limited Waiver of Depreciation", cov_text, re.IGNORECASE):
-        vehicle["opcf_43"] = True
-
-    if re.search(r"#?44\b|Family Protection", cov_text, re.IGNORECASE):
-        vehicle["opcf_44"] = True
-
-    if re.search(r"Accident Waiver|Forgive\s*&?\s*Forget", cov_text, re.IGNORECASE):
-        vehicle["accident_waiver"] = True
-
-    if re.search(r"Minor Conviction Protection|Conviction Free", cov_text, re.IGNORECASE):
-        vehicle["minor_conviction_protection"] = True
-
-    # ── Optional Accident Benefits (SABS, O.Reg 34/10 as amended) ──────────
-    # Applied Systems prints these as "- Label (amount)" or "- Label" lines
-    # under an "Optional Accident Benefits" heading. Standard Medical/Rehab/
-    # Attendant Care ($65,000) is mandatory and not tracked as an option here.
-    ab = vehicle["accident_benefits"]
-
-    mrac_m = re.search(
-        r"Medical,\s*Rehabilitation and Attendant Care\s*\(?([\d,]+)\)?",
-        cov_text, re.IGNORECASE,
-    )
-    if mrac_m:
-        amount = _parse_int(mrac_m.group(1))
-        ab["medical_rehab_optional_tier"] = "1m_2m" if amount and amount >= 500_000 else "130k"
-
-    if re.search(r"Catastrophic Impairment", cov_text, re.IGNORECASE):
-        ab["catastrophic_impairment_benefit"] = True
-
-    ir_m = re.search(r"Income Replacement\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-    if ir_m:
-        ab["income_replacement_benefit"] = True
-        ab["income_replacement_weekly_amount"] = _parse_int(ir_m.group(1))
-
-    ne_m = re.search(r"Non-Earner\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-    if ne_m:
-        ab["non_earner_benefit"] = True
-        ab["non_earner_benefit_weekly_amount"] = _parse_int(ne_m.group(1))
-
-    cg_m = re.search(r"Caregiver.*?\(?([\d,]+)\)?\s*$", cov_text, re.IGNORECASE | re.MULTILINE)
-    if cg_m:
-        ab["caregiver_benefit"] = True
-        ab["caregiver_benefit_weekly_amount"] = _parse_int(cg_m.group(1))
-
-    dc_m = re.search(r"Dependant Care\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-    if dc_m:
-        ab["dependant_care_benefit"] = True
-        ab["dependant_care_benefit_weekly_amount"] = _parse_int(dc_m.group(1))
-
-    death_m = re.search(r"[-\u2022]\s*Death\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-    if death_m:
-        ab["death_benefit"] = True
-        ab["death_benefit_amount"] = _parse_int(death_m.group(1))
-
-    funeral_m = re.search(r"Funeral\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-    if funeral_m:
-        ab["funeral_benefit"] = True
-        ab["funeral_benefit_amount"] = _parse_int(funeral_m.group(1))
-
-    lee_m = re.search(r"Lost Education(?:al)? Expenses\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
-    if lee_m:
-        ab["lost_educational_expenses_benefit"] = True
-        ab["lost_educational_expenses_amount"] = _parse_int(lee_m.group(1))
-
-    if re.search(r"Expenses of Visitors", cov_text, re.IGNORECASE):
-        ab["visitor_expenses_benefit"] = True
-
-    hk_m = re.search(
-        r"Housekeeping\s*&?\s*Home Maintenance\s*Expense.*?\(?([\d,]+)\)?",
-        cov_text, re.IGNORECASE,
-    )
-    if hk_m:
-        ab["housekeeping_home_maintenance_benefit"] = True
-        ab["housekeeping_home_maintenance_weekly_amount"] = _parse_int(hk_m.group(1))
-
-    if re.search(r"Damage to Personal Items|Damage to Clothing", cov_text, re.IGNORECASE):
-        ab["damage_to_clothing_benefit"] = True
-
-    if re.search(r"Indexation", cov_text, re.IGNORECASE):
-        ab["indexation_benefit"] = True
-
-    # Enforce mandatory endorsements
-    if vehicle["ownership"] == "leased":
-        vehicle["opcf_5a"] = True
-    if vehicle["ownership"] == "financed":
-        vehicle["opcf_23a"] = True
 
     return vehicle
 
@@ -627,17 +474,19 @@ class AppliedSystemsExtractor:
     def __init__(self, pdf_path: str):
         self.pdf_path = pdf_path
 
-    def extract_all(self) -> Dict:
-        pages = _extract_pages(self.pdf_path)
+    def extract_all(self, *, pdf=None) -> Dict:
+        pages = _extract_pages(self.pdf_path, pdf=pdf)
         vehicles: List[Dict] = []
         drivers: List[Dict] = []
         pending_vehicle_text: Optional[str] = None
+        continuation_pages = 0
 
         def flush_pending_vehicle():
-            nonlocal pending_vehicle_text
+            nonlocal pending_vehicle_text, continuation_pages
             if pending_vehicle_text is not None:
                 vehicles.append(_parse_vehicle_page(pending_vehicle_text))
                 pending_vehicle_text = None
+                continuation_pages = 0
 
         for page_text in pages:
             if not page_text:
@@ -646,6 +495,7 @@ class AppliedSystemsExtractor:
             if re.search(r"Vehicle\s+\d+\s+of\s+\d+", page_text, re.IGNORECASE):
                 flush_pending_vehicle()
                 pending_vehicle_text = page_text
+                continuation_pages = 0
 
             elif re.search(r"Driver\s+\d+\s+of\s+\d+", page_text, re.IGNORECASE):
                 flush_pending_vehicle()
@@ -662,22 +512,20 @@ class AppliedSystemsExtractor:
                     if re.search(r"Driver\s+\d+\s+of\s+\d+", section, re.IGNORECASE):
                         drivers.append(_parse_driver_page(section))
 
-            elif pending_vehicle_text is not None:
-                # Continuation page: a vehicle's coverage list (e.g. optional
-                # accident benefits) spilled onto the next PDF page with no
-                # "Vehicle N of N" header of its own.
+            elif pending_vehicle_text is not None and continuation_pages < MAX_VEHICLE_CONTINUATION_PAGES:
+                # Continuation page: a vehicle's coverage list spilled onto the
+                # next PDF page with no "Vehicle N of N" header of its own.
                 pending_vehicle_text += "\n" + page_text
+                continuation_pages += 1
 
         flush_pending_vehicle()
 
         prospect_info = _extract_prospect_info(pages)
-        quoted_premiums = _extract_quoted_premiums(pages)
 
         return {
             "vehicles": vehicles,
             "drivers": drivers,
             "prospect_info": prospect_info,
-            "quoted_premiums": quoted_premiums,
             "metadata": {
                 "source": "applied_systems_auto",
                 "extracted_at": datetime.now().isoformat(),
@@ -841,83 +689,3 @@ def _extract_prospect_info(pages: List[str]) -> Dict:
                         info["postal_code"] = f"{pc[:3]} {pc[3:]}" if len(pc) == 6 else pc
 
     return info
-
-
-# ─── Quoted premium extractor ─────────────────────────────────────────────────
-
-# Matches a carrier rate-breakdown page header, e.g.:
-#   Echelon
-#   0854-031 | New Business | Effective Date: 07/29/2026
-# The carrier name doesn't always contain the literal words "Insurance Company"
-# (e.g. "Echelon"), so this pattern is used as a fallback carrier detector.
-_CARRIER_HEADER_RE = re.compile(
-    r"^([A-Za-z][\w '&\-\.]*)\s*\n\s*[\w\-]+\s*\|\s*"
-    r"(?:New Business|Renewal|Renewal Business|Policy Change|Endorsement)\s*\|\s*Effective\s+Date",
-    re.IGNORECASE | re.MULTILINE
-)
-
-
-def _extract_quoted_premiums(pages: List[str]) -> List[Dict]:
-    """Extract carrier name, total premium, and effective date from carrier
-    rate-breakdown pages (the pages that follow the vehicle/driver pages)."""
-    results = []
-
-    for page in pages:
-        has_insurance_co = re.search(r"Insurance\s+Compan", page, re.IGNORECASE)
-        header_match = _CARRIER_HEADER_RE.search(page)
-
-        # Carrier breakdown pages contain "Total Premium" plus either a literal
-        # "Insurance Company" label or a carrier-name/"New Business|Renewal"
-        # header block (real-world layout variant, e.g. "Echelon").
-        if not (re.search(r"Total\s+Premium", page, re.IGNORECASE) and
-                (has_insurance_co or header_match)):
-            continue
-
-        quote: Dict = {
-            "carrier": None,
-            "total_premium": None,
-            "effective_date": None,
-        }
-
-        # Carrier name: line containing "Insurance Company/Co."
-        for line in (l.strip() for l in page.split("\n") if l.strip()):
-            if re.search(r"Insurance\s+Compan", line, re.IGNORECASE):
-                quote["carrier"] = line.strip()
-                break
-
-        if quote["carrier"] is None and header_match:
-            quote["carrier"] = header_match.group(1).strip()
-
-        # Effective date: "Effective Date: MM/DD/YYYY"
-        eff_m = re.search(r"Effective\s+Date\s*:?\s*(\d{2}/\d{2}/\d{4})", page, re.IGNORECASE)
-        if eff_m:
-            try:
-                from datetime import datetime as _dt
-                d = _dt.strptime(eff_m.group(1), "%m/%d/%Y")
-                quote["effective_date"] = d.strftime("%Y-%m-%d")
-            except ValueError:
-                pass
-
-        # Total premium: single-value "Total Premium $3,747.00" summary line
-        # (the multi-column row "Total Premium $3,002.00 $745.00 $3,747.00" has
-        # extra dollar amounts after the first — exclude those by matching EOL)
-        prem_m = re.search(
-            r"Total\s+Premium\s+\$([\d,]+\.\d{2})\s*$",
-            page, re.IGNORECASE | re.MULTILINE
-        )
-        if not prem_m:
-            # fallback: "Annual Premium $3,747.00" single-value line
-            prem_m = re.search(
-                r"Annual\s+Premium\s+\$([\d,]+\.\d{2})\s*$",
-                page, re.IGNORECASE | re.MULTILINE
-            )
-        if prem_m:
-            try:
-                quote["total_premium"] = float(prem_m.group(1).replace(",", ""))
-            except ValueError:
-                pass
-
-        if quote["carrier"] or quote["total_premium"]:
-            results.append(quote)
-
-    return results

@@ -166,6 +166,10 @@ def create(predecessor, account, data, user):
 
 
 def renew_and_issue(predecessor, account, data, user):
+    if predecessor.assets_unrecorded:
+        raise PolicyRewriteQuoteError(
+            "Record the policy assets before issuing this renewal.", 422
+        )
     require_issue_window(predecessor.expiry_date)
     renewal = create(predecessor, account, data, user)
     validate_draft(renewal, account, for_issue=True)

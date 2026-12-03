@@ -27,6 +27,7 @@ import {
   type RewritePolicyInformationDraft,
 } from "@/services/policyRewriteApi";
 import { formatCurrency } from "@/utils/formatters";
+import { todayAppDateIso } from "@/utils/datetime";
 import PolicyInformationPanel from "./RewritePolicyInformationPanel.vue";
 import RewriteAutoAccidentBenefitsEditor from "./RewriteAutoAccidentBenefitsEditor.vue";
 import {
@@ -85,8 +86,7 @@ const emit = defineEmits<{
 }>();
 
 function todayLocal() {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return isoToDate(todayAppDateIso());
 }
 
 function isoToDate(value: string) {
@@ -460,9 +460,15 @@ async function searchLienholders(event: { query: string }) {
   }
 }
 
+function onLienholderNameInput(val: unknown) {
+  if (typeof val === "string") {
+    form.contract.lienholder.name = val || null;
+  }
+}
+
 function selectLienholder(event: { value: AdditionalInterest | string }) {
   if (typeof event.value === "string") {
-    form.contract.lienholder.name = event.value;
+    form.contract.lienholder.name = event.value || null;
     return;
   }
   const contact = event.value;
@@ -496,8 +502,8 @@ function removeRemarkRow(id: string) {
 
 // ─── Clean & Submit Payload ──────────────────────────────────────────────────
 
-function cleanText(value: string | null | undefined): string | null {
-  if (value == null) return null;
+function cleanText(value: unknown): string | null {
+  if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed === "" ? null : trimmed;
 }
@@ -534,10 +540,10 @@ function buildContractPayload(): RewriteGarageAutoContract {
     section_1_liability: {
       included: true,
       inclusive_limit: c.section_1_liability.inclusive_limit,
-      bodily_injury_limit: null,
-      bodily_injury_premium: null,
-      property_damage_limit: null,
-      property_damage_premium: null,
+      bodily_injury_limit: c.section_1_liability.bodily_injury_limit,
+      bodily_injury_premium: c.section_1_liability.bodily_injury_premium,
+      property_damage_limit: c.section_1_liability.property_damage_limit,
+      property_damage_premium: c.section_1_liability.property_damage_premium,
       advance_premium: c.section_1_liability.advance_premium,
     },
     section_2_accident_benefits: {
@@ -672,6 +678,32 @@ async function save(action: "draft" | "issue" = "draft") {
   ) {
     formError.value = "Expiry date must be after the effective date.";
     activeTab.value = "policy-information";
+    return;
+  }
+  if (
+    !props.changeDraft &&
+    form.statementMonth.trim() &&
+    !/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(form.statementMonth.trim())
+  ) {
+    formError.value = "Enter a statement month in YYYY-MM format.";
+    activeTab.value = "policy-information";
+    return;
+  }
+  if (
+    form.contract.section_5_owned_automobiles.rating_basis === "other" &&
+    !cleanText(form.contract.section_5_owned_automobiles.rating_basis_other)
+  ) {
+    formError.value = "Describe the Section 5 rating basis when 'Other' is selected.";
+    activeTab.value = "owned-autos";
+    return;
+  }
+  if (
+    form.contract.endorsements.oef_81_included &&
+    !form.contract.endorsements.oef_81_same_as_section_1 &&
+    (form.contract.endorsements.oef_81_limit == null || form.contract.endorsements.oef_81_limit <= 0)
+  ) {
+    formError.value = "Enter a custom OEF 81 limit or select 'Same as Section 1'.";
+    activeTab.value = "endorsements";
     return;
   }
   let quotePayload: PolicyRewriteQuoteInput<RewriteGarageAutoContract>;
@@ -1177,6 +1209,7 @@ onMounted(() => {
                     <InputNumber
                       v-model="form.contract.business.full_time_employees"
                       :min="0"
+                      :max-fraction-digits="0"
                       :use-grouping="false"
                       fluid
                       input-class="tabular-nums"
@@ -1192,6 +1225,7 @@ onMounted(() => {
                     <InputNumber
                       v-model="form.contract.business.part_time_employees"
                       :min="0"
+                      :max-fraction-digits="0"
                       :use-grouping="false"
                       fluid
                       input-class="tabular-nums"
@@ -1653,6 +1687,7 @@ onMounted(() => {
                             <InputNumber
                               v-model="row.max_customers_automobiles"
                               :min="0"
+                              :max-fraction-digits="0"
                               :use-grouping="false"
                               fluid
                               input-class="tabular-nums"
@@ -1878,7 +1913,7 @@ onMounted(() => {
                         Lienholder / Mortgagee Name
                       </label>
                       <AutoComplete
-                        v-model="form.contract.lienholder.name"
+                        :model-value="form.contract.lienholder.name ?? ''"
                         :suggestions="lienholderSuggestions"
                         option-label="name"
                         placeholder="Search directory or type name..."
@@ -1886,6 +1921,7 @@ onMounted(() => {
                         input-class="w-full"
                         @complete="searchLienholders"
                         @item-select="selectLienholder"
+                        @update:model-value="onLienholderNameInput"
                       />
                     </div>
                     <div class="sm:col-span-2 flex flex-col gap-1">

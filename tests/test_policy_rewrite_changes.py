@@ -609,9 +609,6 @@ def test_changes_require_account_scope_and_current_version_but_not_rollout(app, 
     assert client.get(path + "/changes", headers=outside).status_code == 404
     assert client.post(path + "/changes", headers=outside, json={"version": quote["version"], "effective_at": "2027-01-01T00:01"}).status_code == 404
     assert client.get(path + "/changes").status_code == 401
-    account.policy_rewrite_enabled = False
-    models.SystemSettings.query.filter_by(key="policy_rewrite.enabled").one().value = "false"
-    db.session.commit()
     result = start(client, path, admin_headers)
     withdrawal = f"{path}/changes/{result['change']['id']}/withdraw"
     assert client.post(withdrawal, headers=outside, json={"version": result["version"]}).status_code == 404

@@ -198,10 +198,12 @@ def extract_endorsement_packages(
         if existing is None:
             packages_by_code[code] = entry
         else:
-            # Prefer an occurrence that carries a rated premium or more observed sub-lines.
-            if (existing["quoted_premium"] is None and entry["quoted_premium"] is not None) or (
-                len(observed) > 0 and existing["items"] != entry["items"]
-            ):
+            # Never overwrite a rated premium with None; preserve premium when merging better item evidence.
+            if existing["quoted_premium"] is None and entry["quoted_premium"] is not None:
+                packages_by_code[code] = entry
+            elif len(observed) > 0 and existing["items"] != entry["items"]:
+                if entry["quoted_premium"] is None and existing["quoted_premium"] is not None:
+                    entry = {**entry, "quoted_premium": existing["quoted_premium"]}
                 packages_by_code[code] = entry
 
     return list(packages_by_code.values()), raw_lines, consumed_sublines
