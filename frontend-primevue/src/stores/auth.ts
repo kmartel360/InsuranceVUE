@@ -57,6 +57,14 @@ export const useAuthStore = defineStore("auth", {
         ) {
           return true;
         }
+        const strictFinancialKeys = new Set([
+          "policies.confirm_financials",
+          "policies.edit_transactions",
+          "policies.edit_policy_number",
+        ]);
+        if (strictFinancialKeys.has(permissionKey)) {
+          return (state.user.permissions ?? []).includes(permissionKey);
+        }
         if (writingUserId != null && state.user.id === writingUserId) {
           return true;
         }

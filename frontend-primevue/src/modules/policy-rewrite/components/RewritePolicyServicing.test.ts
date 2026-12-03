@@ -125,9 +125,14 @@ async function submit() {
   await flushPromises();
 }
 function setAmount(inputId: string, value: number) {
+  const shortKey = inputId.replace(/^correction-/, "");
   const input = wrapper.findAllComponents(InputNumber).find((component) => {
-    const props = component.props() as { inputId: string };
-    return props.inputId === inputId;
+    const props = component.props() as { inputId?: string };
+    return (
+      props.inputId === inputId ||
+      props.inputId?.endsWith(`-${inputId}`) ||
+      props.inputId?.endsWith(`-${shortKey}`)
+    );
   });
   if (!input) throw new Error(`Missing amount input ${inputId}`);
   input.vm.$emit("update:modelValue", value);
@@ -135,8 +140,11 @@ function setAmount(inputId: string, value: number) {
 
 function setAgreement(agreementId: number) {
   const select = wrapper.findAllComponents(Select).find((component) => {
-    const props = component.props() as { inputId: string };
-    return props.inputId === "correction-agreement";
+    const props = component.props() as { inputId?: string };
+    return (
+      props.inputId === "correction-agreement" ||
+      props.inputId?.endsWith("-agreement")
+    );
   });
   if (!select) throw new Error("Missing insurer agreement select");
   select.vm.$emit("update:modelValue", agreementId);
@@ -145,15 +153,15 @@ function setAgreement(agreementId: number) {
 it("edits a statement month in place, requiring an explicit reconciliation warning acknowledgement", async () => {
   mountEditor({ ledger: "lifecycle", id: 8 });
   await open("Edit transaction");
-  expect(wrapper.find("#correction-rate").exists()).toBe(false);
-  expect(wrapper.find("#correction-brokerage").exists()).toBe(false);
-  expect(wrapper.find("#correction-agent").exists()).toBe(false);
+  expect(wrapper.find('[id$="-rate"]').exists()).toBe(false);
+  expect(wrapper.find('[id$="-brokerage"]').exists()).toBe(false);
+  expect(wrapper.find('[id$="-agent"]').exists()).toBe(false);
   expect(wrapper.text()).toContain("12.5%");
   expect(wrapper.text()).toContain("10%");
   expect(wrapper.text()).toContain("25%");
   expect(wrapper.text()).toContain("65%");
-  await wrapper.get("#correction-month").setValue("2026-10");
-  await wrapper.get("#correction-reason").setValue("Processed on October statement");
+  await wrapper.get('[id$="-month"]').setValue("2026-10");
+  await wrapper.get('[id$="-reason"]').setValue("Processed on October statement");
   await submit();
   expect(mocks.edit).not.toHaveBeenCalled();
   expect(wrapper.text()).toContain("clears reconciliation on 1 transaction");
@@ -174,7 +182,7 @@ it("edits a statement month in place, requiring an explicit reconciliation warni
 it("locks inverse amounts, navigates to the original and switches insurer agreement instead of freehand rates", async () => {
   mountEditor({ ledger: "lifecycle", id: 9 });
   await open("Edit transaction");
-  expect(wrapper.get("#correction-premium").attributes("disabled")).toBeDefined();
+  expect(wrapper.get('[id$="-premium"]').attributes("disabled")).toBeDefined();
   const original = wrapper.findAll("button").find((button) => button.text() === "Edit original");
   await original!.trigger("click");
   setAmount("correction-premium", -200.01);
@@ -183,7 +191,7 @@ it("locks inverse amounts, navigates to the original and switches insurer agreem
   expect(wrapper.text()).toContain("15%");
   expect(wrapper.text()).toContain("1 linked inverse transaction");
   expect(wrapper.text()).toContain("clears reconciliation on 2 transaction");
-  await wrapper.get("#correction-reason").setValue("Correct insurer premium and agreement");
+  await wrapper.get('[id$="-reason"]').setValue("Correct insurer premium and agreement");
   await wrapper.get('input[type="checkbox"]').setValue(true);
   await submit();
   expect(mocks.edit).toHaveBeenCalledExactlyOnceWith(
@@ -203,8 +211,8 @@ it("locks inverse amounts, navigates to the original and switches insurer agreem
 it("replaces a binder number and includes only explicitly selected draft renewal versions", async () => {
   mountEditor();
   await open("Edit policy number");
-  await wrapper.get("#corrected-policy-number").setValue(" FINAL-123 ");
-  await wrapper.get("#correction-reason").setValue("Final insurer documents received");
+  await wrapper.get('[id$="-policy-number"]').setValue(" FINAL-123 ");
+  await wrapper.get('[id$="-reason"]').setValue("Final insurer documents received");
   await wrapper.findAll('input[type="checkbox"]')[0]!.setValue(true);
   await submit();
   expect(mocks.number).toHaveBeenCalledExactlyOnceWith("123456", 7, {
@@ -222,15 +230,15 @@ it("retains inputs on a conflict and never retries automatically", async () => {
   });
   mountEditor({ ledger: "lifecycle", id: 8 });
   await open("Edit transaction");
-  await wrapper.get("#correction-month").setValue("2026-10");
-  await wrapper.get("#correction-reason").setValue("Keep this reason");
+  await wrapper.get('[id$="-month"]').setValue("2026-10");
+  await wrapper.get('[id$="-reason"]').setValue("Keep this reason");
   await wrapper.get('input[type="checkbox"]').setValue(true);
   await submit();
   expect(wrapper.text()).toContain("Version conflict");
-  expect((wrapper.get("#correction-reason").element as HTMLTextAreaElement).value).toBe(
+  expect((wrapper.get('[id$="-reason"]').element as HTMLTextAreaElement).value).toBe(
     "Keep this reason",
   );
-  expect((wrapper.get("#correction-month").element as HTMLInputElement).value).toBe("2026-10");
+  expect((wrapper.get('[id$="-month"]').element as HTMLInputElement).value).toBe("2026-10");
   await submit();
   expect(mocks.edit).toHaveBeenCalledTimes(1);
   expect(wrapper.emitted("saved")).toBeUndefined();
@@ -248,9 +256,9 @@ it("keeps a corrected pending transaction pending without a statement month", as
   mocks.context.mockResolvedValue(loaded);
   mountEditor({ ledger: "lifecycle", id: 8 });
   await open("Edit transaction");
-  expect(wrapper.find("#correction-month").exists()).toBe(false);
+  expect(wrapper.find('[id$="-month"]').exists()).toBe(false);
   setAmount("correction-premium", -200);
-  await wrapper.get("#correction-reason").setValue("Actual insurer amount");
+  await wrapper.get('[id$="-reason"]').setValue("Actual insurer amount");
   await submit();
   expect(mocks.edit).toHaveBeenCalledWith(
     "123456",
@@ -280,8 +288,8 @@ it("preserves the saved insurer agreement id for a month-only correction", async
   mocks.context.mockResolvedValue(loaded);
   mountEditor({ ledger: "lifecycle", id: 8 });
   await open("Edit transaction");
-  await wrapper.get("#correction-month").setValue("2026-10");
-  await wrapper.get("#correction-reason").setValue("Statement timing only");
+  await wrapper.get('[id$="-month"]').setValue("2026-10");
+  await wrapper.get('[id$="-reason"]').setValue("Statement timing only");
   await wrapper.get('input[type="checkbox"]').setValue(true);
   await submit();
   expect(mocks.edit).toHaveBeenCalledWith(

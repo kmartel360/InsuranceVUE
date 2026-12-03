@@ -1,4 +1,4 @@
-"""Pydantic v2 API contracts for Policy Rewrite Work Queue & Template Lines."""
+"""Pydantic v2 API contracts for Policy Rewrite Work Queue."""
 
 from __future__ import annotations
 

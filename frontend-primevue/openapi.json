@@ -96,6 +96,7 @@
           "source_version": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -108,6 +109,7 @@
           "target_version": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -7722,6 +7724,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -8933,6 +8936,7 @@
         "description": "Optimistic-lock version payload for publishing or checking publish readiness.",
         "properties": {
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -10890,6 +10894,7 @@
           "policy_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -10973,6 +10978,7 @@
           "policy_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -11243,6 +11249,7 @@
           },
           "document_ids": {
             "items": {
+              "maximum": 2147483647.0,
               "minimum": 1.0,
               "type": "integer"
             },
@@ -11257,6 +11264,7 @@
           "policy_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -11409,6 +11417,7 @@
           "policy_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -11778,6 +11787,7 @@
             "title": "Kind"
           },
           "quote_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Quote Id",
             "type": "integer"
@@ -11785,6 +11795,7 @@
           "revision_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -11802,6 +11813,7 @@
           "version": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -11854,6 +11866,7 @@
           },
           "document_ids": {
             "items": {
+              "maximum": 2147483647.0,
               "minimum": 1.0,
               "type": "integer"
             },
@@ -11868,6 +11881,7 @@
           "policy_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -12082,6 +12096,7 @@
           "policy_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -15183,11 +15198,13 @@
         "additionalProperties": false,
         "properties": {
           "duplicate_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Duplicate Id",
             "type": "integer"
           },
           "duplicate_version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Duplicate Version",
             "type": "integer"
@@ -15222,6 +15239,7 @@
             "type": "object"
           },
           "survivor_version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Survivor Version",
             "type": "integer"
@@ -16769,6 +16787,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -16792,6 +16811,7 @@
             "type": "object"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -16809,9 +16829,11 @@
         "properties": {
           "affected_change_ids": {
             "items": {
+              "maximum": 2147483647.0,
               "minimum": 1.0,
               "type": "integer"
             },
+            "maxItems": 500,
             "title": "Affected Change Ids",
             "type": "array"
           },
@@ -16865,16 +16887,17 @@
           "reason": {
             "anyOf": [
               {
-                "maxLength": 4000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
+            "maxLength": 4000,
             "title": "Reason"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -16899,6 +16922,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -16915,6 +16939,7 @@
         "additionalProperties": false,
         "properties": {
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -16949,6 +16974,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -16993,6 +17019,7 @@
             "type": "boolean"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17019,6 +17046,7 @@
             ]
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17040,6 +17068,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17067,6 +17096,7 @@
           },
           "named_insured_ids": {
             "items": {
+              "maximum": 2147483647.0,
               "minimum": 1.0,
               "type": "integer"
             },
@@ -17111,6 +17141,7 @@
             "title": "Premium"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17136,6 +17167,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17152,11 +17184,13 @@
         "additionalProperties": false,
         "properties": {
           "id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Id",
             "type": "integer"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17179,6 +17213,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17231,6 +17266,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17249,6 +17285,7 @@
         "additionalProperties": false,
         "properties": {
           "commission_agreement_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Commission Agreement Id",
             "type": "integer"
@@ -17276,17 +17313,20 @@
             "type": "string"
           },
           "insurance_company_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Insurance Company Id",
             "type": "integer"
           },
           "line_of_business_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Line Of Business Id",
             "type": "integer"
           },
           "named_insured_ids": {
             "items": {
+              "maximum": 2147483647.0,
               "minimum": 1.0,
               "type": "integer"
             },
@@ -17392,6 +17432,7 @@
             ]
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17407,6 +17448,7 @@
         "additionalProperties": false,
         "properties": {
           "commission_agreement_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Commission Agreement Id",
             "type": "integer"
@@ -17434,17 +17476,20 @@
             "type": "string"
           },
           "insurance_company_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Insurance Company Id",
             "type": "integer"
           },
           "line_of_business_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Line Of Business Id",
             "type": "integer"
           },
           "named_insured_ids": {
             "items": {
+              "maximum": 2147483647.0,
               "minimum": 1.0,
               "type": "integer"
             },
@@ -17524,6 +17569,7 @@
             "title": "Statement Month"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17546,6 +17592,7 @@
         "additionalProperties": false,
         "properties": {
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17562,9 +17609,11 @@
         "properties": {
           "affected_change_ids": {
             "items": {
+              "maximum": 2147483647.0,
               "minimum": 1.0,
               "type": "integer"
             },
+            "maxItems": 500,
             "title": "Affected Change Ids",
             "type": "array"
           },
@@ -17593,16 +17642,17 @@
           "reason": {
             "anyOf": [
               {
-                "maxLength": 4000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
+            "maxLength": 4000,
             "title": "Reason"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17622,6 +17672,7 @@
           "commission_agreement_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -17658,9 +17709,11 @@
               }
             ],
             "ge": "0",
+            "le": "9999999999.99",
             "title": "Premium"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17680,6 +17733,7 @@
           "commission_agreement_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -17726,9 +17780,11 @@
               }
             ],
             "ge": "0",
+            "le": "9999999999.99",
             "title": "Premium"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17765,6 +17821,7 @@
             ]
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17788,6 +17845,7 @@
           "commission_agreement_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -17835,6 +17893,7 @@
             "title": "Statement Month"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17854,6 +17913,7 @@
         "additionalProperties": false,
         "properties": {
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -17920,6 +17980,7 @@
           "assigned_user_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -17932,6 +17993,7 @@
           "branch_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -17944,6 +18006,7 @@
           "brokerage_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -18180,6 +18243,7 @@
           "writing_user_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -18232,11 +18296,13 @@
         "additionalProperties": false,
         "properties": {
           "quote_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Quote Id",
             "type": "integer"
           },
           "quote_version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Quote Version",
             "type": "integer"
@@ -18253,6 +18319,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -18735,6 +18802,7 @@
           "assigned_user_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -18747,6 +18815,7 @@
           "branch_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -18759,6 +18828,7 @@
           "brokerage_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -19005,6 +19075,7 @@
             "title": "Status"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -19012,6 +19083,7 @@
           "writing_user_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -19426,6 +19498,7 @@
           "revision_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -19453,6 +19526,7 @@
           "version": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -19889,6 +19963,7 @@
             "title": "Notes"
           },
           "source_certificate_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Source Certificate Id",
             "type": "integer"
@@ -19920,6 +19995,7 @@
           "revision_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -19937,6 +20013,7 @@
           "version": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -20522,6 +20599,7 @@
           "additional_insured_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -20565,6 +20643,7 @@
           "certificate_holder_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -20633,6 +20712,7 @@
           "reissued_from_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -20645,6 +20725,7 @@
           "revision_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -20667,6 +20748,7 @@
           "version": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -20739,6 +20821,7 @@
           "revision_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -20756,6 +20839,7 @@
           "version": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -21070,6 +21154,7 @@
             "title": "Selection Key"
           },
           "template_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Template Id",
             "type": "integer"
@@ -21849,6 +21934,7 @@
           "document_category_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -21888,6 +21974,7 @@
           "form_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -21900,6 +21987,7 @@
           "form_version": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -21938,6 +22026,7 @@
           "line_of_business_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -22636,6 +22725,7 @@
           "revision_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -22653,6 +22743,7 @@
           "version": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -22675,6 +22766,7 @@
           "revision_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -22702,6 +22794,7 @@
           "version": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -23066,6 +23159,7 @@
       "RewritePolicyImportFileItemRequest": {
         "properties": {
           "document_category_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Document Category Id",
             "type": "integer"
@@ -23241,6 +23335,7 @@
           "category_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -23252,6 +23347,7 @@
           },
           "document_ids": {
             "items": {
+              "maximum": 2147483647.0,
               "minimum": 1.0,
               "type": "integer"
             },
@@ -23806,6 +23902,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -23885,6 +23982,7 @@
           "cancellation_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -23949,6 +24047,7 @@
           "form_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -23961,6 +24060,7 @@
           "form_version": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -23993,6 +24093,7 @@
           "line_of_business_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -24024,6 +24125,7 @@
             "title": "Purpose"
           },
           "quote_id": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Quote Id",
             "type": "integer"
@@ -24031,6 +24133,7 @@
           "revision_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -25145,6 +25248,7 @@
           "logo_asset_id": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -27321,6 +27425,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -27366,6 +27471,7 @@
             "type": "boolean"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -29557,6 +29663,7 @@
             "type": "string"
           },
           "version": {
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
@@ -31590,6 +31697,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -31599,6 +31708,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -31639,6 +31750,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -31648,6 +31761,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -31700,6 +31815,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -31709,6 +31826,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -31761,6 +31880,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -31770,6 +31891,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -31779,6 +31902,8 @@
             "name": "transaction_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Transaction Id",
               "type": "integer"
             }
@@ -31831,6 +31956,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -31840,6 +31967,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -31849,6 +31978,8 @@
             "name": "transaction_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Transaction Id",
               "type": "integer"
             }
@@ -31971,6 +32102,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -31980,6 +32113,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -31989,6 +32124,8 @@
             "name": "cancellation_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Cancellation Id",
               "type": "integer"
             }
@@ -32294,6 +32431,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -32303,6 +32442,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -32343,6 +32484,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -32352,6 +32495,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -32404,6 +32549,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -32413,6 +32560,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -32422,6 +32571,8 @@
             "name": "transaction_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Transaction Id",
               "type": "integer"
             }
@@ -32474,6 +32625,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -32483,6 +32636,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -32492,6 +32647,8 @@
             "name": "change_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Change Id",
               "type": "integer"
             }
@@ -32613,6 +32770,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -32622,6 +32781,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -32631,6 +32792,8 @@
             "name": "change_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Change Id",
               "type": "integer"
             }
@@ -32683,6 +32846,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -32692,6 +32857,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -32701,6 +32868,8 @@
             "name": "change_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Change Id",
               "type": "integer"
             }
@@ -32753,6 +32922,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -32762,6 +32933,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -32771,6 +32944,8 @@
             "name": "change_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Change Id",
               "type": "integer"
             }
@@ -32823,6 +32998,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -32832,6 +33009,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -32841,6 +33020,8 @@
             "name": "change_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Change Id",
               "type": "integer"
             }
@@ -33078,6 +33259,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -33087,6 +33270,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -33977,6 +34162,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -33986,6 +34173,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -34038,6 +34227,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -34047,6 +34238,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -34099,6 +34292,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -34108,6 +34303,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -34160,6 +34357,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -34169,6 +34368,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -34209,6 +34410,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -34218,6 +34421,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -34270,6 +34475,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -34279,6 +34486,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -34331,6 +34540,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -34340,6 +34551,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -34582,6 +34795,8 @@
             "name": "customer_code",
             "required": true,
             "schema": {
+              "maxLength": 32,
+              "minLength": 1,
               "title": "Customer Code",
               "type": "string"
             }
@@ -34591,6 +34806,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -34609,6 +34826,8 @@
             "name": "transaction_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Transaction Id",
               "type": "integer"
             }
@@ -45728,6 +45947,8 @@
             "name": "quote_id",
             "required": true,
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Quote Id",
               "type": "integer"
             }
@@ -45782,6 +46003,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maxLength": 120,
                   "type": "string"
                 },
                 {

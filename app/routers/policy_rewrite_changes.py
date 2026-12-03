@@ -1,17 +1,13 @@
-"""FastAPI router for Policy Rewrite Sequential Changes (Track B, Slice B3).
-
-Replaces ``app/api/policy_rewrite_changes.py`` with native FastAPI routes,
-Pydantic v2 validation, IAM permissions, optimistic locking, structlog, and AuditLog.
-"""
+"""FastAPI router for Policy Rewrite Sequential Changes."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Annotated, Any
 
 import sqlalchemy as sa
 import structlog
-from fastapi import Depends, status
+from fastapi import Depends, Path, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -19,7 +15,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 import models
 from app.extensions import db
-from app.fastapi_deps import get_current_user, get_db, require_permission
+from app.fastapi_deps import get_db, require_permission
 from app.routers.base import create_router
 from app.schemas.policy_rewrite import RewriteEnvelope
 from app.schemas.policy_rewrite_lifecycle import (
@@ -31,7 +27,7 @@ from app.schemas.policy_rewrite_lifecycle import (
     PolicyRewriteChangeUpdateRequest,
     RewriteFinalizeChangeEnvelope,
 )
-from app.services.auth.permissions import user_can_manage_owned
+from app.services.auth.permissions import user_can_manage_owned, user_has_permission
 from app.services.policy import rewrite_cancellation_service as cancellation_service
 from app.services.policy import rewrite_change_service as service
 from app.services.policy.rewrite_auto_quote_service import (
@@ -40,6 +36,7 @@ from app.services.policy.rewrite_auto_quote_service import (
 )
 from app.services.policy.rewrite_documents import auto_generation
 from app.services.policy.rewrite_quote_api_service import (
+    error_response as _error_response,
     get_locked_account_quote,
     get_scoped_account,
     serialize_transaction,
@@ -49,23 +46,13 @@ from app.utils.core.optimistic_locking import VersionMismatchError, check_versio
 
 logger = structlog.get_logger(__name__)
 
+CustomerCodePath = Annotated[str, Path(min_length=1, max_length=32)]
+IntIdPath = Annotated[int, Path(ge=1, le=2_147_483_647)]
+
 router = create_router(
     prefix="/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/changes",
     tags=["policy-rewrite-changes"],
 )
-
-
-def _error_response(
-    message: str,
-    status_code: int,
-    *,
-    label: str = "Policy rewrite request failed",
-    details: dict[str, Any] | None = None,
-) -> JSONResponse:
-    content: dict[str, Any] = {"success": False, "error": label, "message": message}
-    if details is not None:
-        content["details"] = details
-    return JSONResponse(status_code=status_code, content=content)
 
 
 def _serialize_change(
@@ -161,21 +148,23 @@ def _execute_change_command(
     account = get_scoped_account(session, user=actor, customer_code=customer_code)
     if account is None:
         return _error_response("Account not found.", 404)
-    quote = get_locked_account_quote(
-        session, user=actor, customer_code=customer_code, quote_id=quote_id
-    )
-    if quote is None:
-        return _error_response("Policy not found.", 404)
-
+    if operation in ("start", "update", "review", "issue") and not account.active:
+        return _error_response("Cannot modify policy changes on a deactivated account.", 409)
     if (
         operation in ("issue", "reverse")
         and data.get("financials") is not None
-        and not user_can_manage_owned(actor, "policies.confirm_financials", quote)
+        and not user_can_manage_owned(actor, "policies.confirm_financials", account)
     ):
         return _error_response(
             "You do not have permission to confirm change financials. Leave financials pending instead.",
             403,
         )
+    quote = get_locked_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id, account=account
+    )
+    if quote is None:
+        session.rollback()
+        return _error_response("Policy not found.", 404)
 
     try:
         check_version(quote, data["version"])
@@ -205,7 +194,7 @@ def _execute_change_command(
         elif operation == "withdraw":
             service.withdraw_change(quote, change)
         else:
-            transaction = service.reverse_change(quote, change, data)
+            transaction = service.reverse_change(quote, change, data, actor)
 
         assert change is not None
         session.flush()
@@ -224,7 +213,7 @@ def _execute_change_command(
                 "status": change.status,
                 "transaction": serialize_transaction(transaction),
             },
-            note=f"Policy-rewrite Auto change {operation}.",
+            note=f"Policy-rewrite change {operation}.",
         )
         session.commit()
         logger.info(
@@ -239,7 +228,11 @@ def _execute_change_command(
             "change": _serialize_change(session, change, quote),
         }
         # The change is committed, so letters are generated afterwards and can never undo it.
-        if operation == "issue" and data.get("generate_change_letter", True):
+        if (
+            operation == "issue"
+            and data.get("generate_change_letter", True)
+            and user_has_permission(actor, "documents.generate")
+        ):
             result_payload["documents"] = auto_generation.generate_change_letters(quote, change)
         return JSONResponse(
             status_code=201 if operation == "start" else 200,
@@ -268,8 +261,8 @@ def _execute_change_command(
 
 @router.get("", response_model=RewriteEnvelope)
 def list_changes_route(
-    customer_code: str,
-    quote_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
     actor: models.User = Depends(require_permission("policies.read")),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -311,9 +304,17 @@ def list_changes_route(
             .scalars()
             .first()
         )
-        latest = service.issued_snapshot(quote, tip)
-        current = service.issued_snapshot(quote, applicable)
-        opening = service.issued_snapshot(quote)
+        snapshot_cache: dict[int | None, dict[str, Any]] = {}
+
+        def _get_snapshot(target_change: Any | None) -> dict[str, Any]:
+            key = target_change.id if target_change else None
+            if key not in snapshot_cache:
+                snapshot_cache[key] = service.issued_snapshot(quote, target_change)
+            return snapshot_cache[key]
+
+        latest = _get_snapshot(tip)
+        current = _get_snapshot(applicable)
+        opening = _get_snapshot(None)
     except PolicyRewriteQuoteError as err:
         return _error_response(str(err), err.status_code)
 
@@ -388,8 +389,8 @@ def list_changes_route(
 
 @router.post("", response_model=RewriteEnvelope, status_code=status.HTTP_201_CREATED)
 def start_change_route(
-    customer_code: str,
-    quote_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
     payload: PolicyRewriteChangeStartRequest,
     actor: models.User = Depends(require_permission("policies.write")),
     session: Session = Depends(get_db),
@@ -406,9 +407,9 @@ def start_change_route(
 
 @router.put("/{change_id}", response_model=RewriteEnvelope)
 def update_change_route(
-    customer_code: str,
-    quote_id: int,
-    change_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
+    change_id: IntIdPath,
     payload: PolicyRewriteChangeUpdateRequest,
     actor: models.User = Depends(require_permission("policies.write")),
     session: Session = Depends(get_db),
@@ -426,9 +427,9 @@ def update_change_route(
 
 @router.post("/{change_id}/review", response_model=RewriteEnvelope)
 def review_change_route(
-    customer_code: str,
-    quote_id: int,
-    change_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
+    change_id: IntIdPath,
     payload: PolicyRewriteChangeCommandRequest,
     actor: models.User = Depends(require_permission("policies.write")),
     session: Session = Depends(get_db),
@@ -446,9 +447,9 @@ def review_change_route(
 
 @router.post("/{change_id}/withdraw", response_model=RewriteEnvelope)
 def withdraw_change_route(
-    customer_code: str,
-    quote_id: int,
-    change_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
+    change_id: IntIdPath,
     payload: PolicyRewriteChangeCommandRequest,
     actor: models.User = Depends(require_permission("policies.write")),
     session: Session = Depends(get_db),
@@ -466,9 +467,9 @@ def withdraw_change_route(
 
 @router.post("/{change_id}/issue", response_model=RewriteEnvelope)
 def issue_change_route(
-    customer_code: str,
-    quote_id: int,
-    change_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
+    change_id: IntIdPath,
     payload: PolicyRewriteChangeIssueRequest,
     actor: models.User = Depends(require_permission("policies.issue")),
     session: Session = Depends(get_db),
@@ -486,9 +487,9 @@ def issue_change_route(
 
 @router.post("/{change_id}/reverse", response_model=RewriteEnvelope)
 def reverse_change_route(
-    customer_code: str,
-    quote_id: int,
-    change_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
+    change_id: IntIdPath,
     payload: PolicyRewriteChangeReverseRequest,
     actor: models.User = Depends(require_permission("policies.issue")),
     session: Session = Depends(get_db),
@@ -506,23 +507,22 @@ def reverse_change_route(
 
 @router.post("/transactions/{transaction_id}/finalize", response_model=RewriteFinalizeChangeEnvelope)
 def finalize_change_financials_route(
-    customer_code: str,
-    quote_id: int,
-    transaction_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
+    transaction_id: IntIdPath,
     payload: PolicyRewriteChangeFinalizeRequest,
-    actor: models.User = Depends(get_current_user),
+    actor: models.User = Depends(require_permission("policies.confirm_financials")),
     session: Session = Depends(get_db),
 ) -> Any:
     account = get_scoped_account(session, user=actor, customer_code=customer_code)
     if account is None:
         return _error_response("Account not found.", 404)
     quote = get_locked_account_quote(
-        session, user=actor, customer_code=customer_code, quote_id=quote_id
+        session, user=actor, customer_code=customer_code, quote_id=quote_id, account=account
     )
     if quote is None:
+        session.rollback()
         return _error_response("Policy not found.", 404)
-    if not user_can_manage_owned(actor, "policies.confirm_financials", quote):
-        return _error_response("You do not have permission to confirm change financials.", 403)
 
     transaction = session.execute(
         sa.select(models.PolicyRewriteTransaction).where(

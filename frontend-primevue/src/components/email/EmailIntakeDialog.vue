@@ -484,7 +484,9 @@ import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
 import { getClientDocumentCategories } from "@/services/documentCategoriesApi";
 import {
+  CLASSIC_OUTLOOK_BROWSER_DROP_HINT,
   emailIntakeApi,
+  looksLikeClassicOutlookDragText,
   type EmailAccountEnrichmentContext,
   type EmailAccountMatchCandidate,
   type ParsedEmailPayload,
@@ -783,6 +785,11 @@ function onDropInDialog(event: DragEvent) {
   const file = event.dataTransfer?.files?.[0];
   if (file) {
     void handleParseFile(file);
+    return;
+  }
+  const text = event.dataTransfer?.getData("text/plain") ?? "";
+  if (looksLikeClassicOutlookDragText(text)) {
+    errorMessage.value = CLASSIC_OUTLOOK_BROWSER_DROP_HINT;
   }
 }
 

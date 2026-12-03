@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
+import sqlalchemy as sa
 from dateutil.relativedelta import relativedelta
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import aliased
@@ -178,10 +179,14 @@ def _retention_90d(writing_user_id: int, today: date):
     }
 
 
-def _renewal_pulse(writing_user_id: int, today: date):
+def _renewal_pulse(writing_user_id: int, today: date, *, terms_by_month: dict[str, list[dict]] | None = None, user=None):
+    from app.services.policy.rewrite_renewal_pipeline_service import OPEN_RENEWAL_STATUSES
+
     month_key = f"{today.year}-{today.month:02d}"
-    pipeline = list_expiring_terms(writing_user_id, month=month_key, today=today)
-    terms = pipeline["terms"]
+    if terms_by_month is not None:
+        terms = terms_by_month.get(month_key, [])
+    else:
+        terms = list_expiring_terms(writing_user_id, month=month_key, today=today, user=user)["terms"]
 
     statuses = []
     for status in RENEWAL_STATUSES:
@@ -194,14 +199,19 @@ def _renewal_pulse(writing_user_id: int, today: date):
 
     next_month_date = today.replace(day=1) + relativedelta(months=1)
     next_month_key = f"{next_month_date.year}-{next_month_date.month:02d}"
-    next_pipeline = list_expiring_terms(writing_user_id, month=next_month_key, today=today)
-    next_terms = next_pipeline["terms"]
+    if terms_by_month is not None:
+        next_terms = terms_by_month.get(next_month_key, [])
+    else:
+        next_terms = list_expiring_terms(writing_user_id, month=next_month_key, today=today, user=user)["terms"]
+
+    open_terms = [t for t in terms if t["renewal_status"] in OPEN_RENEWAL_STATUSES]
+    open_next_terms = [t for t in next_terms if t["renewal_status"] in OPEN_RENEWAL_STATUSES]
 
     return {
         "month": month_key,
         "total_count": len(terms),
         "total_premium": round(sum(float(t["premium"] or 0) for t in terms), 2),
-        "at_risk_commission": round(sum(float(t["at_risk_commission"] or 0) for t in terms), 2),
+        "at_risk_commission": round(sum(float(t["at_risk_commission"] or 0) for t in open_terms), 2),
         "statuses": statuses,
         "next_month": {
             "month": next_month_key,
@@ -209,7 +219,7 @@ def _renewal_pulse(writing_user_id: int, today: date):
             "count": len(next_terms),
             "total_premium": round(sum(float(t["premium"] or 0) for t in next_terms), 2),
             "at_risk_commission": round(
-                sum(float(t["at_risk_commission"] or 0) for t in next_terms), 2
+                sum(float(t["at_risk_commission"] or 0) for t in open_next_terms), 2
             ),
         },
         "retention_90d": _retention_90d(writing_user_id, today),
@@ -760,22 +770,27 @@ def _book_snapshot(book: dict):
     }
 
 
-def _renewal_wave(writing_user_id: int, today: date):
+def _renewal_wave(writing_user_id: int, today: date, *, terms_by_month: dict[str, list[dict]] | None = None, user=None):
     """4-month upcoming renewal forecast (current month + next 3 months)."""
+    from app.services.policy.rewrite_renewal_pipeline_service import OPEN_RENEWAL_STATUSES
+
     first_of_month = today.replace(day=1)
     months = []
     for offset in range(4):
         m_date = first_of_month + relativedelta(months=offset)
         m_key = f"{m_date.year}-{m_date.month:02d}"
-        pipeline = list_expiring_terms(writing_user_id, month=m_key, today=today)
-        terms = pipeline["terms"]
+        if terms_by_month is not None:
+            terms = terms_by_month.get(m_key, [])
+        else:
+            terms = list_expiring_terms(writing_user_id, month=m_key, today=today, user=user)["terms"]
+        open_terms = [t for t in terms if t["renewal_status"] in OPEN_RENEWAL_STATUSES]
         months.append({
             "month": m_key,
             "label": _month_label(m_key),
             "count": len(terms),
             "total_premium": round(sum(float(t["premium"] or 0) for t in terms), 2),
             "at_risk_commission": round(
-                sum(float(t["at_risk_commission"] or 0) for t in terms), 2
+                sum(float(t["at_risk_commission"] or 0) for t in open_terms), 2
             ),
         })
 
@@ -974,40 +989,57 @@ def _prospect_pipeline(user, today: date):
     }
 
 
-def _book_hygiene(active_rows, work_queue: dict, commission_watch: dict, today: date, *, writing_user_id: int | None = None):
+def _book_hygiene(active_rows, work_queue: dict, commission_watch: dict, today: date, *, writing_user_id: int | None = None, user=None):
     """Actionable broker-desk servicing and data-hygiene counts."""
     if writing_user_id is not None:
         cutoff_14d = today - timedelta(days=14)
-        pending_primary_14d = (
-            db.session.query(func.count(models.PolicyRewriteTransaction.id))
+        primary_stmt = (
+            sa.select(func.count(models.PolicyRewriteTransaction.id))
             .join(
                 models.PolicyRewriteQuote,
                 models.PolicyRewriteTransaction.quote_id == models.PolicyRewriteQuote.id,
             )
-            .filter(
-                models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            .join(
+                models.Account,
+                models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+            )
+            .where(
+                models.Account.writing_user_id == writing_user_id,
+                models.PolicyRewriteQuote.status == "issued",
                 models.PolicyRewriteQuote.is_historical_stub.is_(False),
                 models.PolicyRewriteTransaction.status == "pending",
                 models.PolicyRewriteTransaction.effective_date <= cutoff_14d,
+                ~sa.and_(
+                    models.PolicyRewriteQuote.opening_premium_unrecorded.is_(True),
+                    models.PolicyRewriteTransaction.transaction_type.in_(("NBS", "RWL")),
+                ),
             )
-            .scalar()
-            or 0
         )
-        pending_lifecycle_14d = (
-            db.session.query(func.count(models.PolicyRewriteLifecycleTransaction.id))
+        lifecycle_stmt = (
+            sa.select(func.count(models.PolicyRewriteLifecycleTransaction.id))
             .join(
                 models.PolicyRewriteQuote,
                 models.PolicyRewriteLifecycleTransaction.quote_id == models.PolicyRewriteQuote.id,
             )
-            .filter(
-                models.PolicyRewriteQuote.writing_user_id == writing_user_id,
+            .join(
+                models.Account,
+                models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+            )
+            .where(
+                models.Account.writing_user_id == writing_user_id,
+                models.PolicyRewriteQuote.status == "issued",
                 models.PolicyRewriteQuote.is_historical_stub.is_(False),
                 models.PolicyRewriteLifecycleTransaction.status == "pending",
                 models.PolicyRewriteLifecycleTransaction.effective_date <= cutoff_14d,
             )
-            .scalar()
-            or 0
         )
+        if user is not None:
+            from app.services.auth.rbac import apply_account_visibility
+
+            primary_stmt = apply_account_visibility(primary_stmt, user)
+            lifecycle_stmt = apply_account_visibility(lifecycle_stmt, user)
+        pending_primary_14d = db.session.execute(primary_stmt).scalar() or 0
+        pending_lifecycle_14d = db.session.execute(lifecycle_stmt).scalar() or 0
         pending_14d = int(pending_primary_14d) + int(pending_lifecycle_14d)
     else:
         pending_14d = sum(
@@ -1116,7 +1148,20 @@ def dashboard_summary(user, *, today: date | None = None) -> dict:
     book = analytics.book_of_business(user.id, active_only=True)
     earnings_block = _ytd_payload(user.id, today)
     trend = analytics.commission_trend(user.id, 6, today=today)
-    renewal_pulse = _renewal_pulse(user.id, today)
+    first_of_month = today.replace(day=1)
+    four_month_end = first_of_month + relativedelta(months=4)
+    four_month_terms = list_expiring_terms(
+        user.id,
+        today=today,
+        user=user,
+        range_start_override=first_of_month,
+        range_end_override=four_month_end,
+    )["terms"]
+    terms_by_month: dict[str, list[dict]] = defaultdict(list)
+    for term in four_month_terms:
+        terms_by_month[term["expiry_date"][:7]].append(term)
+
+    renewal_pulse = _renewal_pulse(user.id, today, terms_by_month=terms_by_month, user=user)
     work_in_progress = _work_in_progress(user.id, today)
     commission_watch = _commission_watch(user.id, today)
     recent_activity = _recent_activity(user.id, today)
@@ -1124,11 +1169,11 @@ def dashboard_summary(user, *, today: date | None = None) -> dict:
     cross_sell, bundling_health = _cross_sell_and_personal_bundling(active_rows, today)
     top_accounts = _top_accounts(active_rows, today)
     book_snapshot = _book_snapshot(book)
-    renewal_wave = _renewal_wave(user.id, today)
+    renewal_wave = _renewal_wave(user.id, today, terms_by_month=terms_by_month, user=user)
     book_growth = _book_growth(user.id, today)
     prospect_pipeline = _prospect_pipeline(user, today)
     book_hygiene = _book_hygiene(
-        active_rows, work_queue, commission_watch, today, writing_user_id=user.id
+        active_rows, work_queue, commission_watch, today, writing_user_id=user.id, user=user
     )
 
     return {

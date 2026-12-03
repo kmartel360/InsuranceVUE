@@ -94,7 +94,7 @@ describe("useAuthStore permissions & ownership", () => {
     expect(store.hasPermission("commissions.read")).toBe(false);
   });
 
-  it("grants owning broker unrestricted control over their own accounts and policies", () => {
+  it("enforces strict permissions for financial/servicing keys even on owned policies", () => {
     const store = useAuthStore();
     store.user = {
       id: 42,
@@ -107,8 +107,9 @@ describe("useAuthStore permissions & ownership", () => {
       branch_id: 1,
     };
 
-    expect(store.canManageOwned("policies.edit_transactions", 42)).toBe(true);
-    expect(store.canManageOwned("policies.confirm_financials", 42)).toBe(true);
+    expect(store.canManageOwned("policies.edit_transactions", 42)).toBe(false);
+    expect(store.canManageOwned("policies.confirm_financials", 42)).toBe(false);
+    expect(store.canManageOwned("policies.edit_policy_number", 42)).toBe(false);
     expect(store.canManageOwned("clients.write", 42)).toBe(true);
     expect(store.canManageOwned("policies.edit_transactions", 99)).toBe(false);
   });

@@ -29,6 +29,7 @@ vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({
     user: { id: 1 },
     canManageOwned: () => true,
+    hasPermission: () => true,
   }),
 }));
 

@@ -1,16 +1,12 @@
-"""FastAPI router for Policy Rewrite Renewals & Renewal Pipeline (Track B, Slice B3).
-
-Replaces ``app/api/policy_rewrite_renewals.py`` with native FastAPI routes,
-Pydantic v2 validation, IAM permissions, optimistic locking, structlog, and AuditLog.
-"""
+"""FastAPI router for Policy Rewrite Renewals & Renewal Pipeline."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 import sqlalchemy as sa
 import structlog
-from fastapi import Depends, Query, Request, status
+from fastapi import Depends, Path, Query, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -32,10 +28,12 @@ from app.schemas.policy_rewrite_renewal_pipeline import (
     RewriteRenewalPipelineStatusSchema,
 )
 from app.services.auth.permissions import user_can_manage_owned
+from app.services.auth.rbac import account_in_scope
 from app.services.policy import rewrite_renewal_pipeline_service as pipeline
 from app.services.policy import rewrite_renewal_service as service
 from app.services.policy.rewrite_auto_quote_service import PolicyRewriteQuoteError
 from app.services.policy.rewrite_quote_api_service import (
+    error_response as _error_response,
     get_locked_account_quote,
     get_scoped_account,
     serialize_quote,
@@ -47,20 +45,10 @@ from app.validation import DomainValidationError, validate_payload
 
 logger = structlog.get_logger(__name__)
 
+CustomerCodePath = Annotated[str, Path(min_length=1, max_length=32)]
+IntIdPath = Annotated[int, Path(ge=1, le=2_147_483_647)]
+
 router = create_router(prefix="/api", tags=["policy-rewrite-renewals"])
-
-
-def _error_response(
-    message: str,
-    status_code: int,
-    *,
-    label: str = "Policy rewrite request failed",
-    details: dict[str, Any] | None = None,
-) -> JSONResponse:
-    content: dict[str, Any] = {"success": False, "error": label, "message": message}
-    if details is not None:
-        content["details"] = details
-    return JSONResponse(status_code=status_code, content=content)
 
 
 @router.get(
@@ -68,8 +56,8 @@ def _error_response(
     response_model=RewriteEnvelope,
 )
 def get_renewal_options_route(
-    customer_code: str,
-    quote_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
     request: Request,
     insurer_issued_at: str | None = Query(default=None),
     actor: models.User = Depends(require_permission("policies.read")),
@@ -116,8 +104,8 @@ def get_renewal_options_route(
     response_model=RewriteEnvelope,
 )
 def list_renewals_route(
-    customer_code: str,
-    quote_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
     actor: models.User = Depends(require_permission("policies.read")),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -148,13 +136,48 @@ def list_renewals_route(
     source_snapshot = (
         service.source_contract(quote) if any(row.status == "quote" for row in rows) else None
     )
+    # Batch-load LineOfBusiness and active cancellations to avoid N+1 per renewal row.
+    lob_ids = {row.line_of_business_id for row in rows if row.line_of_business_id is not None}
+    lines_by_id = (
+        {
+            line.id: line
+            for line in session.execute(
+                sa.select(models.LineOfBusiness).where(models.LineOfBusiness.id.in_(lob_ids))
+            ).scalars().all()
+        }
+        if lob_ids
+        else {}
+    )
+    row_ids = [row.id for row in rows]
+    active_cancellations = (
+        {
+            c.quote_id: c
+            for c in session.execute(
+                sa.select(models.PolicyRewriteCancellation).where(
+                    models.PolicyRewriteCancellation.quote_id.in_(row_ids),
+                    models.PolicyRewriteCancellation.restored_at.is_(None),
+                )
+            ).scalars().all()
+        }
+        if row_ids
+        else {}
+    )
+    from app.services.policy import rewrite_cancellation_service as cancellations
+
     return {
         "success": True,
         "data": {
             "version": quote.version,
             "renewals": [
                 {
-                    **serialize_quote(session, row),
+                    **serialize_quote(
+                        session,
+                        row,
+                        line=lines_by_id.get(row.line_of_business_id),
+                        coverage_state=cancellations.coverage_state(
+                            row, cancellation=active_cancellations.get(row.id)
+                        ),
+                    ),
                     "source_stale": (
                         row.status == "quote" and row.renewal_source_snapshot != source_snapshot
                     ),
@@ -177,21 +200,21 @@ def _create_renewal_impl(
     account = get_scoped_account(session, user=actor, customer_code=customer_code)
     if account is None:
         return _error_response("Account not found.", 404)
-    quote = get_locked_account_quote(
-        session, user=actor, customer_code=customer_code, quote_id=quote_id
-    )
-    if quote is None:
-        return _error_response("Policy not found.", 404)
-
     if (
         direct_issue
         and data.get("financials") is not None
-        and not user_can_manage_owned(actor, "policies.confirm_financials", quote)
+        and not user_can_manage_owned(actor, "policies.confirm_financials", account)
     ):
         return _error_response(
             "You do not have permission to confirm renewal financials. Leave financials pending instead.",
             403,
         )
+    quote = get_locked_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id, account=account
+    )
+    if quote is None:
+        session.rollback()
+        return _error_response("Policy not found.", 404)
 
     try:
         check_version(quote, data["version"])
@@ -227,23 +250,9 @@ def _create_renewal_impl(
             "version": quote.version,
             "renewal": serialize_quote(session, renewal, transaction),
         }
+        renewal_id = renewal.id
+        renewal_policy_number = renewal.policy_number
         session.commit()
-        from app.utils.documents.document_service import DocumentService
-
-        DocumentService.ensure_policy_directory(
-            customer_code,
-            account.name,
-            policy_number=renewal.policy_number,
-            quote_id=renewal.id,
-        )
-        logger.info(
-            "rewrite.renewal.created",
-            quote_id=quote.id,
-            renewal_id=renewal.id,
-            direct_issue=direct_issue,
-            actor_id=actor.id,
-        )
-        return JSONResponse(status_code=201, content={"success": True, "data": payload})
     except VersionMismatchError:
         session.rollback()
         raise
@@ -262,6 +271,33 @@ def _create_renewal_impl(
         logger.exception("rewrite.renewal.failed", quote_id=quote_id)
         return _error_response("Renewal preparation failed. No business changes were saved.", 500)
 
+    # Renewal is already committed; create storage folder best-effort outside DB transaction.
+    try:
+        from app.utils.documents.document_service import DocumentService
+
+        DocumentService.ensure_policy_directory(
+            customer_code,
+            account.name,
+            policy_number=renewal_policy_number,
+            quote_id=renewal_id,
+        )
+    except Exception:
+        logger.warning(
+            "rewrite.renewal.policy_directory_failed",
+            quote_id=quote_id,
+            renewal_id=renewal_id,
+            exc_info=True,
+        )
+
+    logger.info(
+        "rewrite.renewal.created",
+        quote_id=quote_id,
+        renewal_id=renewal_id,
+        direct_issue=direct_issue,
+        actor_id=actor.id,
+    )
+    return JSONResponse(status_code=201, content={"success": True, "data": payload})
+
 
 @router.post(
     "/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}/renewals",
@@ -269,8 +305,8 @@ def _create_renewal_impl(
     status_code=status.HTTP_201_CREATED,
 )
 def create_renewal_route(
-    customer_code: str,
-    quote_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
     payload: PolicyRewriteRenewalCreateRequest,
     actor: models.User = Depends(require_permission("policies.write")),
     session: Session = Depends(get_db),
@@ -291,8 +327,8 @@ def create_renewal_route(
     status_code=status.HTTP_201_CREATED,
 )
 def issue_renewal_route(
-    customer_code: str,
-    quote_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
     payload: PolicyRewriteRenewalIssueRequest,
     actor: models.User = Depends(require_permission("policies.issue")),
     session: Session = Depends(get_db),
@@ -313,6 +349,7 @@ def list_pipeline_renewals_route(
     month: str | None = Query(default=None),
     window: str | None = Query(default=None),
     actor: models.User = Depends(require_permission("policies.read")),
+    _session: Session = Depends(get_db),
 ) -> Any:
     _ = (month, window)
     try:
@@ -325,6 +362,7 @@ def list_pipeline_renewals_route(
         actor.id,
         month=data.month,
         window=data.window,
+        user=actor,
     )
     return {"success": True, "data": result}
 
@@ -334,21 +372,30 @@ def list_pipeline_renewals_route(
     response_model=RewriteRenewalPipelineStatusEnvelope,
 )
 def update_pipeline_status_route(
-    quote_id: int,
+    quote_id: IntIdPath,
     payload: RewriteRenewalPipelineStatusSchema,
     actor: models.User = Depends(require_permission("policies.write")),
     session: Session = Depends(get_db),
 ) -> Any:
-    quote = session.execute(
-        sa.select(models.PolicyRewriteQuote)
+    row = session.execute(
+        sa.select(models.PolicyRewriteQuote, models.Account)
+        .join(
+            models.Account,
+            models.PolicyRewriteQuote.client_customer_code == models.Account.customer_code,
+        )
         .where(
             models.PolicyRewriteQuote.id == quote_id,
-            models.PolicyRewriteQuote.writing_user_id == actor.id,
             models.PolicyRewriteQuote.status == "issued",
         )
-        .with_for_update()
-    ).scalar_one_or_none()
-    if quote is None:
+        .with_for_update(of=models.PolicyRewriteQuote)
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if row is None:
+        session.rollback()
+        return _error_response("Rewrite policy not found.", 404)
+    quote, account = row
+    if not account_in_scope(actor, account):
+        session.rollback()
         return _error_response("Rewrite policy not found.", 404)
 
     try:
@@ -388,6 +435,11 @@ def update_pipeline_status_route(
         session.rollback()
         raise
     except StaleDataError:
+        session.rollback()
+        raise
+    except PolicyRewriteQuoteError as error:
+        session.rollback()
+        return _error_response(str(error), error.status_code)
         session.rollback()
         raise
     except Exception:

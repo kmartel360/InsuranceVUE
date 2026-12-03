@@ -32,7 +32,10 @@ const mocks = vi.hoisted(() => ({
   changes: vi.fn(),
 }));
 
-const authState = vi.hoisted(() => ({ isAdmin: false }));
+const authState = vi.hoisted(() => ({
+  isAdmin: false,
+  hasPermission: () => true,
+}));
 
 vi.mock("@/services/policyRewriteApi", async (original) => ({
   ...(await original<typeof import("@/services/policyRewriteApi")>()),

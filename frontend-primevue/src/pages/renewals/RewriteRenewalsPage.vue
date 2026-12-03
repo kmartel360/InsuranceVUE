@@ -204,6 +204,7 @@
               v-for="pill in statusPills"
               :key="pill.value"
               type="button"
+              :aria-pressed="statusFilter === pill.value"
               class="inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-xs font-medium transition-colors cursor-pointer"
               :class="
                 statusFilter === pill.value
@@ -315,7 +316,7 @@
             <template #body="{ data }: { data: RewriteRenewalTerm }">
               <div class="min-w-0">
                 <RouterLink
-                  :to="`/accounts/${data.customer_code}`"
+                  :to="`/accounts/${encodeURIComponent(data.customer_code)}`"
                   class="block text-sm font-semibold text-surface-900 hover:text-primary hover:underline truncate"
                 >
                   {{ data.client_name || data.customer_code }}
@@ -475,12 +476,12 @@
             <template #body="{ data }: { data: RewriteRenewalTerm }">
               <Select
                 :model-value="data.renewal_status"
-                :options="statusOptions"
+                :options="statusOptionsForRow(data)"
                 option-label="label"
                 option-value="value"
                 size="small"
                 class="w-36"
-                :disabled="savingStatusIds.has(data.id)"
+                :disabled="!canWriteRenewals || savingStatusIds.has(data.id)"
                 @change="(event: { value: string }) => updateStatus(data, event.value)"
               >
                 <template #value="{ value }">
@@ -509,7 +510,7 @@
             <template #body="{ data }: { data: RewriteRenewalTerm }">
               <div class="flex items-center justify-end gap-1">
                 <Button
-                  v-if="canWriteRenewals"
+                  v-if="canStartRenewal"
                   label="Renew"
                   icon="pi pi-refresh"
                   size="small"
@@ -518,6 +519,7 @@
                   @click="openRenewalDialog(data)"
                 />
                 <Button
+                  v-if="canSendEmail"
                   icon="pi pi-envelope"
                   size="small"
                   severity="secondary"
@@ -528,6 +530,7 @@
                   @click="openRenewalEmail(data)"
                 />
                 <Button
+                  v-if="canWriteRenewals"
                   icon="pi pi-ban"
                   size="small"
                   severity="secondary"
@@ -581,7 +584,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -596,7 +599,11 @@ import EmailComposerDialog from "@/components/email/EmailComposerDialog.vue";
 import RewritePolicyActionDialog from "@/modules/policy-rewrite/components/RewritePolicyActionDialog.vue";
 import { accountsApi } from "@/services/accountsApi";
 import { rewritePolicyRoute } from "@/modules/policy-rewrite/services/navigation";
-import { canRenewPolicy, canWritePolicy } from "@/modules/policy-rewrite/services/renewalEligibility";
+import {
+  canInitiateRenewal,
+  canRenewPolicy,
+  canWritePolicy,
+} from "@/modules/policy-rewrite/services/renewalEligibility";
 import {
   policyRewriteApi,
   type PolicyRewriteLineQuote,
@@ -609,7 +616,7 @@ import {
 } from "@/services/policyRewriteRenewalsApi";
 import { notifyWorkQueueUpdated } from "@/services/workQueueApi";
 import { useAuthStore } from "@/stores/auth";
-import { fmtDateShort } from "@/utils/datetime";
+import { fmtDateShort, todayAppDateIso } from "@/utils/datetime";
 
 type WindowFilter = "month" | "30" | "60" | "90";
 type StatusFilter = "all" | "urgent" | "pending" | "contacted" | "quoted" | "renewed" | "closed";
@@ -619,6 +626,10 @@ const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const canWriteRenewals = computed(() => canWritePolicy(auth));
+const canStartRenewal = computed(() => canInitiateRenewal(auth));
+const canSendEmail = computed(() =>
+  typeof auth.hasPermission === "function" ? auth.hasPermission("clients.write") : false,
+);
 
 const filterOptions: Array<{ label: string; value: WindowFilter }> = [
   { label: "By Month", value: "month" },
@@ -627,18 +638,27 @@ const filterOptions: Array<{ label: string; value: WindowFilter }> = [
   { label: "90 Days", value: "90" },
 ];
 
-const statusOptions: Array<{ label: string; value: RewriteRenewalStatus }> = [
+const editableStatusOptions: Array<{ label: string; value: RewriteRenewalStatus }> = [
   { label: "Pending", value: "pending" },
   { label: "Contacted", value: "contacted" },
   { label: "Quoted", value: "quoted" },
-  { label: "Renewed", value: "renewed" },
   { label: "Lost", value: "lost" },
   { label: "Non-Renewed", value: "non_renewed" },
 ];
 
+function statusOptionsForRow(term: RewriteRenewalTerm) {
+  if (term.renewal_status === "renewed") {
+    return [
+      ...editableStatusOptions.slice(0, 3),
+      { label: "Renewed", value: "renewed" as RewriteRenewalStatus },
+      ...editableStatusOptions.slice(3),
+    ];
+  }
+  return editableStatusOptions;
+}
+
 function getCurrentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  return todayAppDateIso().slice(0, 7);
 }
 
 const activeFilter = ref<WindowFilter>("month");
@@ -675,13 +695,18 @@ const headerSubtitle = computed(() => {
   return `Policies expiring in the next ${activeFilter.value} days`;
 });
 
+function parseIsoDateUtcMs(iso: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!match) return null;
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
 function daysUntilExpiry(expiryIso: string): number | null {
   if (!expiryIso) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(`${expiryIso.slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(target.getTime())) return null;
-  return Math.round((target.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+  const todayMs = parseIsoDateUtcMs(todayAppDateIso());
+  const targetMs = parseIsoDateUtcMs(expiryIso);
+  if (todayMs === null || targetMs === null) return null;
+  return Math.round((targetMs - todayMs) / (24 * 60 * 60 * 1000));
 }
 
 function isUrgentRenewal(term: RewriteRenewalTerm): boolean {
@@ -853,7 +878,8 @@ function stepSelectedMonth(delta: -1 | 1) {
 function lobIcon(term: RewriteRenewalTerm): string {
   const lob = (term.line_of_business || "").toLowerCase();
   const cov = (term.coverage_type || term.contract_type || "").toLowerCase();
-  if (cov === "auto" || lob.includes("auto") || lob.includes("fleet")) return "pi pi-car";
+  if (cov === "auto" || cov === "garage_auto" || lob.includes("auto") || lob.includes("fleet"))
+    return "pi pi-car";
   if (cov === "home" || lob.includes("home") || lob.includes("tenant") || lob.includes("condo"))
     return "pi pi-home";
   if (cov === "commercial" || cov === "form") return "pi pi-building";
@@ -878,7 +904,8 @@ function expiryUrgencyClass(expiryIso: string): string {
 }
 
 function statusLabel(value: string): string {
-  return statusOptions.find((o) => o.value === value)?.label ?? value;
+  if (value === "renewed") return "Renewed";
+  return editableStatusOptions.find((o) => o.value === value)?.label ?? value;
 }
 
 function statusDotClass(value: string): string {
@@ -930,7 +957,7 @@ async function loadRenewals() {
 }
 
 function isRenewalStatus(value: string): value is RewriteRenewalStatus {
-  return statusOptions.some((option) => option.value === value);
+  return editableStatusOptions.some((option) => option.value === value);
 }
 
 async function updateStatus(term: RewriteRenewalTerm, value: string) {
@@ -1031,23 +1058,30 @@ async function openRenewalDialog(term: RewriteRenewalTerm) {
 const showRenewalEmailDialog = ref(false);
 const emailRenewalTerm = ref<RewriteRenewalTerm | null>(null);
 const emailRenewalTo = ref("");
+let emailLookupSeq = 0;
 
 async function openRenewalEmail(term: RewriteRenewalTerm) {
+  const seq = ++emailLookupSeq;
   emailRenewalTerm.value = term;
   emailRenewalTo.value = "";
   try {
     const account = await accountsApi.get(term.customer_code);
+    if (seq !== emailLookupSeq) return;
     emailRenewalTo.value = account.primary_email ?? account.emails?.[0]?.email ?? "";
   } catch {
+    if (seq !== emailLookupSeq) return;
     // Non-fatal — broker can enter recipient manually
   }
   showRenewalEmailDialog.value = true;
 }
 
 async function onRenewalEmailSent() {
-  const term = emailRenewalTerm.value;
-  if (term && term.renewal_status === "pending") {
-    await updateStatus(term, "contacted");
+  if (!canWriteRenewals.value) return;
+  const captured = emailRenewalTerm.value;
+  if (!captured) return;
+  const latest = terms.value.find((row) => row.id === captured.id) ?? captured;
+  if (latest.renewal_status === "pending") {
+    await updateStatus(latest, "contacted");
   }
 }
 
@@ -1085,24 +1119,44 @@ function fmtFullCurrency(value: number): string {
 function fmtShort(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(Number(value))) return "—";
   const amount = Number(value);
-  if (amount >= 1_000_000) return `$${(amount / 1_000_000).toFixed(1)}M`;
-  if (amount >= 1_000) return `$${(amount / 1_000).toFixed(1)}K`;
-  return `$${amount.toFixed(0)}`;
+  const sign = amount < 0 ? "-" : "";
+  const abs = Math.abs(amount);
+  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${sign}$${(abs / 1_000).toFixed(1)}K`;
+  return `${sign}$${abs.toFixed(0)}`;
 }
 
-function loadInitialFilter() {
+function syncFilterFromRouteQuery(): boolean {
   const windowParam = route.query.window;
   const monthParam = route.query.month;
+  let changed = false;
   if (windowParam === "30" || windowParam === "60" || windowParam === "90") {
-    activeFilter.value = windowParam;
+    if (activeFilter.value !== windowParam) {
+      activeFilter.value = windowParam;
+      changed = true;
+    }
   } else if (typeof monthParam === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam)) {
-    activeFilter.value = "month";
-    selectedMonth.value = monthParam;
+    if (activeFilter.value !== "month" || selectedMonth.value !== monthParam) {
+      activeFilter.value = "month";
+      selectedMonth.value = monthParam;
+      changed = true;
+    }
   }
+  return changed;
 }
 
+watch(
+  () => [route.query.month, route.query.window],
+  () => {
+    if (syncFilterFromRouteQuery()) {
+      clearFilters();
+      void loadRenewals();
+    }
+  },
+);
+
 onMounted(() => {
-  loadInitialFilter();
+  syncFilterFromRouteQuery();
   void loadRenewals();
 });
 
@@ -1111,6 +1165,7 @@ onActivated(() => {
   if (firstActivation) {
     firstActivation = false;
   } else {
+    if (syncFilterFromRouteQuery()) clearFilters();
     void loadRenewals();
   }
 });

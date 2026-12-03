@@ -92,11 +92,34 @@ describe("workQueueApi helpers", () => {
       },
     };
 
-    expect(resolveWorkQueueTargetRoute(commercialFin)).toEqual({
-      name: "policy-rewrite-commercial-detail",
-      params: { customerCode: "100234", quoteId: 77 },
-    });
+    expect(resolveWorkQueueTargetRoute(commercialFin)).toBe("/accounts/100234?tab=policies");
     expect(formatWorkQueueTiming(commercialFin)).toBe("Effective today");
+
+    const autoOpeningFin: WorkQueueItem = {
+      ...commercialFin,
+      id: "pending_financial:primary:12",
+      quote_id: 78,
+      coverage_type: "auto",
+      contract_type: "auto",
+    };
+    expect(resolveWorkQueueTargetRoute(autoOpeningFin)).toEqual({
+      name: "policy-rewrite-auto-detail",
+      params: { customerCode: "100234", quoteId: 78 },
+    });
+
+    const lifecycleFin: WorkQueueItem = {
+      ...commercialFin,
+      id: "pending_financial:lifecycle:13",
+      coverage_type: "auto",
+      contract_type: "auto",
+      meta: {
+        ...commercialFin.meta,
+        ledger: "lifecycle",
+        transaction_type: "XLC",
+        cancellation_id: 3,
+      },
+    };
+    expect(resolveWorkQueueTargetRoute(lifecycleFin)).toBe("/accounts/100234?tab=policies");
 
     expect(resolveWorkQueueTargetRoute(renewal)).toEqual({
       name: "policy-rewrite-auto-detail",

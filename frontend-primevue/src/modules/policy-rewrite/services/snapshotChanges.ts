@@ -19,9 +19,10 @@ function structuredNotes(value: unknown): unknown {
 
 export function snapshotChanges(before: unknown, after: unknown): SnapshotDifference | null {
   if (Object.is(before, after)) return null;
+  if ((before ?? null) === null && (after ?? null) === null) return null;
   if (Array.isArray(before) && Array.isArray(after)) {
     const records = [...before, ...after];
-    const identity = ["vehicle_key", "member_id", "coverage_code", "id"].find(
+    const identity = ["vehicle_key", "location_id", "member_id", "coverage_code", "id"].find(
       (key) =>
         records.length > 0 &&
         records.every((record) => isRecord(record) && record[key] != null) &&

@@ -1,8 +1,7 @@
-"""Sequential Auto changes; the caller owns the aggregate lock and transaction."""
+"""Sequential policy changes; the caller owns the aggregate lock and transaction."""
 
 from copy import deepcopy
 from datetime import UTC, datetime, time, timedelta
-from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
@@ -16,6 +15,7 @@ from .rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
     financial_basis_matches,
     has_financial_correction,
+    json_safe,
     saved_financial_amounts,
     snapshot_named_insureds,
 )
@@ -29,12 +29,17 @@ def local_time(value):
 
 
 def toronto_instant(value):
-    aware = value.replace(tzinfo=TORONTO)
-    if aware.astimezone(UTC).astimezone(TORONTO).replace(tzinfo=None) != value:
+    try:
+        aware = value.replace(tzinfo=TORONTO)
+        utc_value = aware.astimezone(UTC)
+        round_trip = utc_value.astimezone(TORONTO).replace(tzinfo=None)
+    except OverflowError as exc:
+        raise PolicyRewriteQuoteError("This timestamp is out of the supported date range.") from exc
+    if round_trip != value:
         raise PolicyRewriteQuoteError("This Toronto time does not exist due to daylight saving time.")
     if aware.utcoffset() != value.replace(tzinfo=TORONTO, fold=1).utcoffset():
         raise PolicyRewriteQuoteError("This Toronto time is ambiguous due to daylight saving time. Select an unambiguous time.")
-    return aware.astimezone(UTC)
+    return utc_value
 
 
 def active_tip(quote):
@@ -118,8 +123,15 @@ def validate_sequence(quote, change, user):
 
 
 def start_change(quote, effective_at, user):
+    from .rewrite_cancellation_service import require_change_allowed
+
+    require_change_allowed(quote)
+    if quote.status != "issued":
+        raise PolicyRewriteQuoteError("Issue this policy before starting a policy change.", 409)
     tip = active_tip(quote)
     snapshot = issued_snapshot(quote, tip)
+    if isinstance(quote.commission_basis, dict) and quote.commission_basis:
+        snapshot["commission_basis"] = deepcopy(quote.commission_basis)
     rewrite_lines.contract_for_snapshot(quote, snapshot)
     change = models.PolicyRewriteChange(
         quote_id=quote.id, source_change_id=tip.id if tip else None,
@@ -134,6 +146,8 @@ def start_change(quote, effective_at, user):
 
 
 def withdraw_change(quote, change):
+    if quote.is_historical_stub:
+        raise PolicyRewriteQuoteError("Historical stub terms are read-only.", 409)
     if change.status != "draft" or change.issued_at is not None:
         raise PolicyRewriteQuoteError("Only a draft policy change can be withdrawn.", 409)
     if db.session.execute(
@@ -186,31 +200,18 @@ def update_change(quote, change, data, account, user):
     increment_version(quote)
 
 
-def json_safe(value):
-    if isinstance(value, Decimal):
-        return str(value)
-    if isinstance(value, datetime):
-        return value.isoformat()
-    if hasattr(value, "isoformat"):
-        return value.isoformat()
-    if isinstance(value, dict):
-        return {key: json_safe(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [json_safe(item) for item in value]
-    return value
-
-
 def review_change(quote, change, account, user):
     if change.status != "draft":
         raise PolicyRewriteQuoteError("Only a draft policy change can be reviewed.", 409)
     tip = validate_sequence(quote, change, user)
     snapshot_named_insureds(account, [row["member_id"] for row in change.contract_snapshot["named_insureds"]])
     line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
+    source = issued_snapshot(quote, tip)
     rewrite_lines.validate_contract(
         account, line, change.contract_snapshot["named_insureds"],
         deepcopy(change.contract_snapshot["contract_data"]), for_review=True, validated=True,
+        source_contract=source.get("contract_data"),
     )
-    source = issued_snapshot(quote, tip)
     frozen_contract = rewrite_lines.freeze_locked_values(
         account, line, deepcopy(change.contract_snapshot["contract_data"])
     )
@@ -263,12 +264,14 @@ def change_amounts(transaction, snapshot):
 def issue_change(quote, change, data, user):
     if change.status != "draft":
         raise PolicyRewriteQuoteError("This policy change is no longer a draft.", 409)
-    validate_sequence(quote, change, user)
+    tip = validate_sequence(quote, change, user)
     snapshot_named_insureds(quote.account, [row["member_id"] for row in change.contract_snapshot["named_insureds"]])
     line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
+    source = issued_snapshot(quote, tip)
     rewrite_lines.validate_contract(
         quote.account, line, change.contract_snapshot["named_insureds"],
         deepcopy(change.contract_snapshot["contract_data"]), for_review=True, validated=True,
+        source_contract=source.get("contract_data"),
     )
     review = db.session.execute(
         sa.select(models.PolicyRewriteRevision).where(
@@ -312,10 +315,20 @@ def issue_change(quote, change, data, user):
     return transaction
 
 
-def reverse_change(quote, change, data):
+def reverse_change(quote, change, data, user=None):
+    from app.services.auth.rbac import user_is_admin
+
     from .rewrite_cancellation_service import require_change_allowed
 
     require_change_allowed(quote, change)
+    if (
+        user is not None
+        and change.effective_at.astimezone(TORONTO).date() < datetime.now(TORONTO).date() - timedelta(days=90)
+        and not user_is_admin(user)
+    ):
+        raise PolicyRewriteQuoteError(
+            "An administrator is required to reverse changes backdated more than 90 days.", 403
+        )
     tip = active_tip(quote)
     if change.status != "issued" or tip is None or tip.id != change.id:
         raise PolicyRewriteQuoteError("Reverse issued changes in reverse sequence, latest first.", 409)
@@ -358,6 +371,8 @@ def reverse_change(quote, change, data):
 def finalize_change_transaction(quote, transaction, data):
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Issue this policy before finalizing change financials.", 409)
+    if quote.is_historical_stub:
+        raise PolicyRewriteQuoteError("Historical stub terms are read-only.", 409)
     if transaction.status != "pending":
         raise PolicyRewriteQuoteError("Financials are already confirmed. Use Edit transactions for an audited correction.", 409)
     issue = db.session.execute(

@@ -136,6 +136,43 @@ export function isEmailFilename(filename: string | null | undefined): boolean {
   return lower.endsWith(".eml") || lower.endsWith(".msg");
 }
 
+const OUTLOOK_HEADER_COLUMNS = new Set([
+  "subject",
+  "from",
+  "received",
+  "size",
+  "categories",
+  "to",
+  "sent",
+  "objet",
+  "de",
+  "reçu",
+  "taille",
+  "catégories",
+  "à",
+  "envoyé",
+]);
+
+/**
+ * Classic Outlook on Windows exposes dragged emails to web browsers only as
+ * tab-separated message-list text (e.g. `Subject\tFrom\tSize\tCategories\tReceived\r\n...`)
+ * because browsers cannot read OLE `TYMED_ISTORAGE` virtual `.msg` files.
+ */
+export function looksLikeClassicOutlookDragText(text: string | null | undefined): boolean {
+  if (!text) return false;
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  if (!firstLine.includes("\t")) return false;
+  const cols = firstLine
+    .split("\t")
+    .map((c) => c.trim().toLowerCase())
+    .filter(Boolean);
+  if (cols.length < 2) return false;
+  return cols.filter((c) => OUTLOOK_HEADER_COLUMNS.has(c)).length >= 2;
+}
+
+export const CLASSIC_OUTLOOK_BROWSER_DROP_HINT =
+  "Web browsers cannot read emails dragged directly from Classic Outlook. Drag into the InsureManager desktop app, or save the email as .msg/.eml first.";
+
 export const emailIntakeApi = {
   async parseFile(
     file: File,

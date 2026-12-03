@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
+import { getActivePinia } from "pinia";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
 import Message from "primevue/message";
@@ -13,6 +14,8 @@ import {
   type RewriteCorrectionContext,
   type RewriteCorrectionTransaction,
 } from "@/services/policyRewriteApi";
+import { notifyWorkQueueUpdated } from "@/services/workQueueApi";
+import { useAuthStore } from "@/stores/auth";
 import { formatDate } from "@/utils/formatters";
 import { policyUiError, transactionLabels } from "../services/policyPresentation";
 
@@ -25,6 +28,20 @@ const props = defineProps<{
   transaction?: { ledger: "policy" | "lifecycle"; id: number };
 }>();
 const emit = defineEmits<{ saved: [] }>();
+const uid = useId();
+const authStore = getActivePinia() ? useAuthStore() : null;
+const canEditPolicyNumber = computed(() => {
+  if (!authStore) return true; // Isolated unit tests without Pinia
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission("policies.edit_policy_number")
+    : false;
+});
+const canEditTransactions = computed(() => {
+  if (!authStore) return true; // Isolated unit tests without Pinia
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission("policies.edit_transactions")
+    : false;
+});
 const mode = ref<"number" | "transaction" | null>(null);
 const context = ref<RewriteCorrectionContext | null>(null);
 const loading = ref(false);
@@ -151,6 +168,8 @@ onBeforeUnmount(() => {
 });
 
 async function open(next: "number" | "transaction") {
+  if (next === "number" && !canEditPolicyNumber.value) return;
+  if (next === "transaction" && !canEditTransactions.value) return;
   mode.value = next;
   context.value = null;
   selectedKey.value = "";
@@ -167,13 +186,20 @@ async function open(next: "number" | "transaction") {
       conflict.value = true;
       throw new Error("The policy changed. Close and reload the policy before editing.");
     }
+    const candidateKey = props.transaction
+      ? keyOf(props.transaction)
+      : loaded.transactions[0]
+        ? keyOf(loaded.transactions[0])
+        : "";
+    if (
+      next === "transaction" &&
+      !loaded.transactions.some((row) => keyOf(row) === candidateKey)
+    ) {
+      throw new Error("The selected transaction is no longer available. Reload the policy.");
+    }
     context.value = loaded;
     number.value = loaded.policy_number ?? "";
-    selectedKey.value = props.transaction
-      ? keyOf(props.transaction)
-      : (transactionOptions.value[0]?.value ?? "");
-    if (next === "transaction" && !selected.value)
-      throw new Error("The selected transaction is no longer available. Reload the policy.");
+    selectedKey.value = candidateKey;
   } catch (cause) {
     if (id === requestId) error.value = policyUiError(cause);
   } finally {
@@ -217,6 +243,7 @@ async function save() {
       );
     }
     mode.value = null;
+    notifyWorkQueueUpdated();
     emit("saved");
   } catch (cause) {
     error.value = policyUiError(cause);
@@ -230,9 +257,9 @@ defineExpose({ open });
 </script>
 
 <template>
-  <div v-if="!hideTriggers" class="inline-flex flex-wrap gap-2">
+  <div v-if="!hideTriggers && (canEditPolicyNumber || canEditTransactions)" class="inline-flex flex-wrap gap-2">
     <Button
-      v-if="!transaction"
+      v-if="!transaction && canEditPolicyNumber"
       :label="compact ? undefined : 'Edit policy number'"
       aria-label="Edit policy number"
       title="Edit policy number"
@@ -243,6 +270,7 @@ defineExpose({ open });
       @click="open('number')"
     />
     <Button
+      v-if="canEditTransactions"
       :label="compact ? undefined : transaction ? 'Edit' : 'Edit transactions'"
       :aria-label="transaction ? 'Edit transaction' : 'Edit transactions'"
       :title="transaction ? 'Edit transaction' : 'Edit transactions'"
@@ -268,7 +296,7 @@ defineExpose({ open });
     <Message v-if="error" severity="error" :closable="false" class="mb-3">{{ error }}</Message>
     <form
       v-if="context && !loading"
-      id="rewrite-correction"
+      :id="`${uid}-correction`"
       class="space-y-4"
       @submit.prevent="save"
     >
@@ -278,9 +306,9 @@ defineExpose({ open });
           snapshots and existing documents stay unchanged. New documents use the corrected number.
         </p>
         <div>
-          <label for="corrected-policy-number" class="field-label">Policy number</label>
+          <label :for="`${uid}-policy-number`" class="field-label">Policy number</label>
           <InputText
-            id="corrected-policy-number"
+            :id="`${uid}-policy-number`"
             v-model="number"
             maxlength="64"
             class="w-full"
@@ -310,9 +338,9 @@ defineExpose({ open });
       </template>
       <template v-else>
         <div>
-          <label for="correction-transaction" class="field-label">Transaction</label>
+          <label :for="`${uid}-transaction`" class="field-label">Transaction</label>
           <Select
-            input-id="correction-transaction"
+            :input-id="`${uid}-transaction`"
             v-model="selectedKey"
             :options="transactionOptions"
             option-label="label"
@@ -339,9 +367,9 @@ defineExpose({ open });
           </Message>
           <div class="grid grid-cols-1 gap-3 rounded border border-surface-200 p-3 sm:grid-cols-2">
             <div>
-              <label for="correction-premium" class="field-label">Signed premium</label>
+              <label :for="`${uid}-premium`" class="field-label">Signed premium</label>
               <InputNumber
-                input-id="correction-premium"
+                :input-id="`${uid}-premium`"
                 v-model="premium"
                 mode="currency"
                 currency="CAD"
@@ -353,9 +381,9 @@ defineExpose({ open });
               />
             </div>
             <div>
-              <label for="correction-agreement" class="field-label">Insurer agreement</label>
+              <label :for="`${uid}-agreement`" class="field-label">Insurer agreement</label>
               <Select
-                input-id="correction-agreement"
+                :input-id="`${uid}-agreement`"
                 v-model="agreementId"
                 :options="agreementOptions"
                 option-label="label"
@@ -409,9 +437,9 @@ defineExpose({ open });
             </div>
           </div>
           <div v-if="selected.status === 'confirmed'">
-            <label for="correction-month" class="field-label">Statement month</label>
+            <label :for="`${uid}-month`" class="field-label">Statement month</label>
             <InputText
-              id="correction-month"
+              :id="`${uid}-month`"
               v-model="month"
               type="month"
               class="w-full"
@@ -437,9 +465,9 @@ defineExpose({ open });
         </template>
       </template>
       <div>
-        <label for="correction-reason" class="field-label">Reason for correction</label>
+        <label :for="`${uid}-reason`" class="field-label">Reason for correction</label>
         <Textarea
-          id="correction-reason"
+          :id="`${uid}-reason`"
           v-model="reason"
           rows="2"
           maxlength="2000"
@@ -458,7 +486,7 @@ defineExpose({ open });
         label="Save correction"
         icon="pi pi-check"
         type="submit"
-        form="rewrite-correction"
+        :form="`${uid}-correction`"
         :loading="saving"
         :disabled="!valid"
       />

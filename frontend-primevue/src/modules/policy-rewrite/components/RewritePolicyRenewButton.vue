@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onActivated, onBeforeUnmount, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -13,7 +13,7 @@ import { useAuthStore } from "@/stores/auth";
 import RewritePolicyActionDialog from "./RewritePolicyActionDialog.vue";
 import { rewritePolicyRoute } from "../services/navigation";
 import { policyUiError } from "../services/policyPresentation";
-import { canRenewPolicy, canWritePolicy } from "../services/renewalEligibility";
+import { canInitiateRenewal, canRenewPolicy } from "../services/renewalEligibility";
 
 const props = withDefaults(
   defineProps<{
@@ -53,15 +53,20 @@ try {
 }
 
 const loading = ref(false);
+const checkingRenewal = ref(false);
 const showDialog = ref(false);
 const dialogPolicy = ref<PolicyRewriteLineQuote | null>(null);
 const issuedRenewal = ref<PolicyRewriteLineQuote | null>(null);
 let checkRequest = 0;
+let openRequest = 0;
+let mounted = true;
+let justRenewed = false;
 
-const canWrite = computed(() => canWritePolicy(auth, props.policy?.writing_user_id));
+const canWrite = computed(() => canInitiateRenewal(auth));
 
 const eligible = computed(() => {
   if (issuedRenewal.value) return false;
+  if (checkingRenewal.value && !props.policy) return false;
   if (props.cancelled) return false;
   if (props.policy) {
     return canRenewPolicy(props.policy, { cancelled: props.cancelled });
@@ -78,20 +83,25 @@ async function checkExistingRenewal() {
     props.quoteId < 1 ||
     typeof policyRewriteApi.listRenewals !== "function"
   ) {
+    checkingRenewal.value = false;
     return;
   }
+  checkingRenewal.value = true;
   try {
     const result = await policyRewriteApi.listRenewals(props.customerCode, props.quoteId);
-    if (id !== checkRequest) return;
+    if (id !== checkRequest || !mounted) return;
     issuedRenewal.value = result.renewals.find((row) => row.status === "issued") ?? null;
   } catch {
     // Non-critical lookup: backend enforces duplicate-renewal checks when opening/submitting.
+  } finally {
+    if (id === checkRequest && mounted) checkingRenewal.value = false;
   }
 }
 
 watch(
   () => [props.customerCode, props.quoteId] as const,
   () => {
+    openRequest++;
     showDialog.value = false;
     dialogPolicy.value = null;
     void checkExistingRenewal();
@@ -99,12 +109,24 @@ watch(
   { immediate: true },
 );
 
+let firstActivation = true;
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+  } else {
+    void checkExistingRenewal();
+  }
+});
+
 onBeforeUnmount(() => {
+  mounted = false;
   checkRequest++;
+  openRequest++;
 });
 
 async function openRenewDialog() {
   if (loading.value || !eligible.value) return;
+  const reqId = ++openRequest;
   loading.value = true;
   try {
     const loaded =
@@ -114,6 +136,7 @@ async function openRenewDialog() {
             props.quoteId,
           )
         : props.policy;
+    if (reqId !== openRequest || !mounted) return;
     if (!loaded) {
       throw new Error("Could not load this policy for renewal.");
     }
@@ -132,6 +155,7 @@ async function openRenewDialog() {
     dialogPolicy.value = loaded;
     showDialog.value = true;
   } catch (cause: unknown) {
+    if (reqId !== openRequest || !mounted) return;
     toast?.add({
       severity: "error",
       summary: "Could not load policy",
@@ -139,7 +163,7 @@ async function openRenewDialog() {
       life: 5000,
     });
   } finally {
-    loading.value = false;
+    if (reqId === openRequest && mounted) loading.value = false;
   }
 }
 
@@ -157,11 +181,16 @@ function openIssuedRenewal() {
 }
 
 function onSaved() {
-  notifyWorkQueueUpdated();
+  if (justRenewed) {
+    justRenewed = false;
+  } else {
+    notifyWorkQueueUpdated();
+  }
   emit("saved");
 }
 
 function onRenewed(renewal: PolicyRewriteLineQuote) {
+  justRenewed = true;
   issuedRenewal.value = renewal;
   notifyWorkQueueUpdated();
   toast?.add({
@@ -183,6 +212,7 @@ function onRenewed(renewal: PolicyRewriteLineQuote) {
 defineExpose({
   openRenew: openRenewDialog,
   openIssuedRenewal,
+  refresh: checkExistingRenewal,
   issuedRenewal,
   eligible,
   canWrite,

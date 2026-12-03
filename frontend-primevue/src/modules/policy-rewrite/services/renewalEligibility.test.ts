@@ -46,24 +46,17 @@ describe("renewalEligibility", () => {
 
   it("enforces strict policies.write permission without owner bypass", () => {
     expect(
-      canWritePolicy(
-        {
-          user: { id: 5 },
-          canManageOwned: () => true,
-          hasPermission: () => false,
-        },
-        5,
-        5,
-      ),
+      canWritePolicy({
+        user: { id: 5 },
+        canManageOwned: () => true,
+        hasPermission: () => false,
+      }),
     ).toBe(false);
     expect(
-      canWritePolicy(
-        {
-          user: { id: 5 },
-          hasPermission: (key) => key === "policies.write",
-        },
-        9,
-      ),
+      canWritePolicy({
+        user: { id: 5 },
+        hasPermission: (key) => key === "policies.write",
+      }),
     ).toBe(true);
     expect(canWritePolicy({ hasPermission: (key) => key === "policies.write" })).toBe(true);
     expect(canWritePolicy({ hasPermission: () => false })).toBe(false);

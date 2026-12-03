@@ -89,7 +89,16 @@ def serialize_quote(
         "line_of_business_name": quote.commission_basis["line_of_business"]["name"],
         "coverage_type": line.coverage_type if line else None,
         "contract_type": rewrite_lines.contract_type(line, quote.contract_data),
-        "contract_warnings": rewrite_lines.contract_warnings(line, quote.contract_data),
+        "contract_warnings": [
+            *rewrite_lines.contract_warnings(line, quote.contract_data),
+            *(
+                rewrite_lines.renewal_term_warnings(
+                    line, quote.contract_data, quote.start_date, quote.expiry_date
+                )
+                if quote.renewal_of_id is not None and line is not None
+                else []
+            ),
+        ],
         "line_of_business_segment": line.business_segment if line else None,
         "commission_agreement_id": quote.commission_agreement_id,
         "brokerage_branch_agreement_id": quote.brokerage_branch_agreement_id,
@@ -135,16 +144,50 @@ def get_scoped_account(session: Session, *, user: models.User, customer_code: st
     return account
 
 
+def error_response(
+    message: str,
+    status_code: int,
+    *,
+    label: str = "Policy rewrite request failed",
+    details: dict[str, Any] | None = None,
+) -> Any:
+    from fastapi.responses import JSONResponse
+
+    content: dict[str, Any] = {"success": False, "error": label, "message": message}
+    if details is not None:
+        content["details"] = details
+    return JSONResponse(status_code=status_code, content=content)
+
+
 def get_locked_account_quote(
     session: Session,
     *,
     user: models.User,
     customer_code: str,
     quote_id: int,
+    account: Any | None = None,
 ) -> Any | None:
     # Authorize account scope BEFORE acquiring a FOR UPDATE row lock.
-    if get_scoped_account(session, user=user, customer_code=customer_code) is None:
+    if account is None and get_scoped_account(session, user=user, customer_code=customer_code) is None:
         return None
+    # Enforce canonical parent-before-child lock order on renewal chains to prevent
+    # AB-BA PostgreSQL deadlocks with edit_policy_number (which locks parent -> drafts).
+    parent_id = session.execute(
+        sa.select(models.PolicyRewriteQuote.renewal_of_id).where(
+            models.PolicyRewriteQuote.id == quote_id,
+            models.PolicyRewriteQuote.client_customer_code == customer_code,
+        )
+    ).scalar_one_or_none()
+    if parent_id is not None:
+        session.execute(
+            sa.select(models.PolicyRewriteQuote)
+            .where(
+                models.PolicyRewriteQuote.id == parent_id,
+                models.PolicyRewriteQuote.client_customer_code == customer_code,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
     quote = session.execute(
         sa.select(models.PolicyRewriteQuote)
         .where(
@@ -152,6 +195,7 @@ def get_locked_account_quote(
             models.PolicyRewriteQuote.client_customer_code == customer_code,
         )
         .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
     return quote
 

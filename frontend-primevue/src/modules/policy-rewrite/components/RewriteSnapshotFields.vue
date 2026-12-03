@@ -136,7 +136,9 @@ function display(key: string, value: unknown): string {
         <RewriteSnapshotFields
           v-if="isRecord(value) && depth < MAX_DEPTH"
           :value="value"
-          :context="key === 'payments' ? 'payments' : context"
+          :context="
+            key === 'accident_benefits' ? 'benefits' : key === 'payments' ? 'payments' : context
+          "
           :compact="compact"
           :missing-value="missingValue"
           :vehicle-names="vehicleNames"

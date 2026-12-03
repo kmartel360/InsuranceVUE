@@ -61,9 +61,10 @@ def _pipeline_fixture(db, test_user, *, expiry=None):
         "effective_date": date.today().isoformat(),
     }
 
-    def create_quote(*, number, quote_expiry, renewal_of=None, renewal_status="pending", writer_id=None):
+    def create_quote(*, number, quote_expiry, renewal_of=None, renewal_status="pending", writer_id=None, acct=None):
+        target_account = acct or account
         quote = models.PolicyRewriteQuote(
-            client_customer_code=account.customer_code,
+            client_customer_code=target_account.customer_code,
             status="issued",
             renewal_status=renewal_status,
             renewal_of_id=renewal_of.id if renewal_of else None,
@@ -108,10 +109,18 @@ def test_rewrite_renewal_pipeline_is_writer_scoped_and_uses_saved_commission_bas
         branch_id=test_user.branch_id,
         brokerage_id=test_user.brokerage_id,
     )
+    other_account = make_account(
+        db,
+        brokerage_id=test_user.brokerage_id,
+        branch_id=test_user.branch_id,
+        writing_user_id=other_user.id,
+        name="Other Agent Account",
+    )
     create_quote(
         number="RW-PIPE-OTHER",
         quote_expiry=date.today() + timedelta(days=11),
         writer_id=other_user.id,
+        acct=other_account,
     )
     renewed = create_quote(
         number="RW-PIPE-RENEWED",

@@ -276,11 +276,27 @@ def user_owns_record(user: Any, record: Any) -> bool:
     return owner_id is not None and user_id is not None and int(owner_id) == int(user_id)
 
 
+_STRICT_PERMISSION_KEYS: frozenset[str] = frozenset({
+    "policies.confirm_financials",
+    "policies.edit_transactions",
+    "policies.edit_policy_number",
+})
+
+
 def user_can_manage_owned(user: Any, permission_key: str, record: Any = None) -> bool:
-    """Allow action if admin, owning writing broker of ``record``, or explicitly granted ``permission_key``."""
+    """Allow action if admin, explicitly granted ``permission_key``, or owning writer for non-strict keys.
+
+    Financial and administrative-correction permissions (``policies.confirm_financials``,
+    ``policies.edit_transactions``, ``policies.edit_policy_number``) require explicit role
+    grants so revoking a financial role cannot be bypassed via historical record ownership.
+    """
     if not user or not getattr(user, "active", False):
         return False
-    if user_is_admin(user) or user_owns_record(user, record):
+    if user_is_admin(user):
+        return True
+    if permission_key in _STRICT_PERMISSION_KEYS:
+        return user_has_permission(user, permission_key)
+    if user_owns_record(user, record):
         return True
     return user_has_permission(user, permission_key)
 

@@ -19,7 +19,7 @@ export interface RenewalEligibilityOptions {
 
 /**
  * Shared renewal eligibility rule across all policy-rewrite lines of business
- * (Auto, Home, Commercial, Form, Template).
+ * (Auto, Home, Garage Auto, Commercial, Form).
  */
 export function canRenewPolicy(
   policy: RenewalPolicyCandidate | null | undefined,
@@ -50,16 +50,18 @@ interface AuthPermissionLike {
 
 /**
  * Checks whether the current user holds the strict `policies.write` permission
- * required by backend renewal/write routes (no owner bypass).
+ * required by backend renewal/write routes (no owner bypass, fail-closed).
  */
-export function canWritePolicy(
-  authStore: AuthPermissionLike | null | undefined,
-  _writingUserId?: number | null,
-  _accountOwnerId?: number | null,
-): boolean {
-  if (!authStore) return true;
-  if (typeof authStore.hasPermission === "function") {
-    return authStore.hasPermission("policies.write");
-  }
-  return true;
+export function canWritePolicy(authStore: AuthPermissionLike | null | undefined): boolean {
+  if (!authStore || typeof authStore.hasPermission !== "function") return false;
+  return authStore.hasPermission("policies.write");
+}
+
+/**
+ * Checks whether the current user can open the Renew dialog (either prepare a draft
+ * via `policies.write` or directly issue a renewal via `policies.issue`).
+ */
+export function canInitiateRenewal(authStore: AuthPermissionLike | null | undefined): boolean {
+  if (!authStore || typeof authStore.hasPermission !== "function") return false;
+  return authStore.hasPermission("policies.write") || authStore.hasPermission("policies.issue");
 }

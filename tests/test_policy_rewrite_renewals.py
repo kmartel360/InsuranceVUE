@@ -412,9 +412,24 @@ def test_cancelled_predecessor_blocks_renewal_but_issued_child_is_independent(
     restore(client, path, admin_headers, result, "reinstate")
     new_path, issued = issue(client, path, admin_headers, draft)
     frozen = deepcopy(issued)
-    cancel(client, path, admin_headers, f"{clock + timedelta(days=20)}T00:01", "0")
+    # Predecessor cannot be cancelled while an active issued renewal term exists.
+    blocked_preview = client.post(
+        path + "/cancellations/preview",
+        headers=admin_headers,
+        json={"version": version(client, path, admin_headers), "effective_at": f"{clock + timedelta(days=20)}T00:01"},
+    )
+    assert blocked_preview.status_code == 409
     assert data(client.get(new_path, headers=admin_headers))["version"] == frozen["version"]
     assert data(client.get(new_path, headers=admin_headers))["recorded_status"] == "issued"
+    # Once the renewal is cancelled, cancelling the predecessor is permitted without altering renewal history.
+    cancel_renewal = client.post(
+        new_path + "/renewal-cancellation",
+        headers=admin_headers,
+        json={"version": frozen["version"], "affected_change_ids": [], "financials": None},
+    )
+    assert cancel_renewal.status_code == 201, cancel_renewal.json
+    cancel(client, path, admin_headers, f"{clock + timedelta(days=20)}T00:01", "0")
+    assert data(client.get(new_path, headers=admin_headers))["recorded_status"] == "cancelled"
 
 
 def test_renewal_change_and_cancellation_use_renewal_basis_not_old_nbs(

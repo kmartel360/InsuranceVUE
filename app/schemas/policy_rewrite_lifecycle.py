@@ -1,4 +1,4 @@
-"""Pydantic v2 API contracts for Policy Rewrite Lifecycle (Track B, Slice B3).
+"""Pydantic v2 API contracts for Policy Rewrite Lifecycle.
 
 Covers sequential policy changes (endorsements), cancellations/restorations/adjustments,
 administrative corrections (transactions & policy numbers), and renewals / renewal pipeline.
@@ -30,13 +30,17 @@ def _parse_local_minute(value: Any) -> datetime:
     if isinstance(value, datetime):
         if value.tzinfo is not None:
             raise ValueError("Use a local timestamp in YYYY-MM-DDTHH:MM format.")
-        return value
-    if not isinstance(value, str) or not _LOCAL_MINUTE_RE.fullmatch(value):
+        parsed = value
+    elif isinstance(value, str) and _LOCAL_MINUTE_RE.fullmatch(value):
+        try:
+            parsed = datetime.strptime(value, "%Y-%m-%dT%H:%M")
+        except ValueError as exc:
+            raise ValueError("Use a valid calendar timestamp in YYYY-MM-DDTHH:MM format.") from exc
+    else:
         raise ValueError("Use a timestamp in YYYY-MM-DDTHH:MM format.")
-    try:
-        return datetime.strptime(value, "%Y-%m-%dT%H:%M")
-    except ValueError as exc:
-        raise ValueError("Use a valid calendar timestamp in YYYY-MM-DDTHH:MM format.") from exc
+    if not (1900 <= parsed.year <= 2100):
+        raise ValueError("Timestamp year must be between 1900 and 2100.")
+    return parsed
 
 
 def _parse_optional_local_minute(value: Any) -> datetime | None:
@@ -49,6 +53,22 @@ def _strip_string(value: Any) -> Any:
     return value.strip() if isinstance(value, str) else value
 
 
+def _strip_optional_string(value: Any) -> Any:
+    if isinstance(value, str):
+        stripped = value.strip()
+        return stripped or None
+    return value
+
+
+def _validate_statement_month(value: str) -> str:
+    if not _STATEMENT_MONTH_RE.fullmatch(value):
+        raise ValueError("statement_month must be in YYYY-MM format.")
+    year = int(value[:4])
+    if not (1950 <= year <= 2100):
+        raise ValueError("statement_month year must be between 1950 and 2100.")
+    return value
+
+
 LocalMinuteDatetime = Annotated[datetime, BeforeValidator(_parse_local_minute)]
 OptionalLocalMinuteDatetime = Annotated[
     datetime | None, BeforeValidator(_parse_optional_local_minute)
@@ -56,7 +76,9 @@ OptionalLocalMinuteDatetime = Annotated[
 SignedMoneyDecimal = Annotated[
     MoneyDecimal, Field(ge=_MIN_SIGNED_MONEY, le=_MAX_SIGNED_MONEY)
 ]
-NonNegativeMoneyDecimal = Annotated[MoneyDecimal, Field(ge=Decimal("0"))]
+NonNegativeMoneyDecimal = Annotated[
+    MoneyDecimal, Field(ge=Decimal("0"), le=_MAX_SIGNED_MONEY)
+]
 
 
 # ---------------------------------------------------------------------------
@@ -103,9 +125,7 @@ class PolicyRewriteChangeFinalizeRequest(StrictModel):
     @field_validator("statement_month")
     @classmethod
     def _validate_month(cls, value: str) -> str:
-        if not _STATEMENT_MONTH_RE.fullmatch(value):
-            raise ValueError("statement_month must be in YYYY-MM format.")
-        return value
+        return _validate_statement_month(value)
 
 
 # ---------------------------------------------------------------------------
@@ -118,17 +138,21 @@ class PolicyRewriteCancellationPreviewRequest(PolicyRewriteChangeStartRequest):
 
 
 class PolicyRewriteCancellationCreateRequest(PolicyRewriteCancellationPreviewRequest):
-    affected_change_ids: list[PositiveStrictInt]
+    affected_change_ids: list[PositiveStrictInt] = Field(max_length=500)
     premium: SignedMoneyDecimal | None
     financials: PolicyRewriteFinancialInput | None
     bound_at: OptionalLocalMinuteDatetime = None
-    reason: str | None = Field(default=None, max_length=4000)
+    reason: Annotated[
+        str | None, BeforeValidator(_strip_optional_string), Field(default=None, max_length=4000)
+    ] = None
 
 
 class PolicyRewriteRenewalCancellationRequest(PolicyRewriteChangeReverseRequest):
-    affected_change_ids: list[PositiveStrictInt]
+    affected_change_ids: list[PositiveStrictInt] = Field(max_length=500)
     bound_at: OptionalLocalMinuteDatetime = None
-    reason: str | None = Field(default=None, max_length=4000)
+    reason: Annotated[
+        str | None, BeforeValidator(_strip_optional_string), Field(default=None, max_length=4000)
+    ] = None
 
 
 class PolicyRewriteRestorationRequest(PolicyRewriteChangeReverseRequest):
@@ -170,9 +194,7 @@ class PolicyRewriteTransactionEditRequest(StrictModel):
     def _validate_month(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        if not _STATEMENT_MONTH_RE.fullmatch(value):
-            raise ValueError("statement_month must be in YYYY-MM format.")
-        return value
+        return _validate_statement_month(value)
 
 
 class PolicyRewritePolicyNumberEditRequest(StrictModel):
@@ -212,10 +234,6 @@ class PolicyRewriteRenewalIssueRequest(PolicyRewriteRenewalCreateRequest):
 # ---------------------------------------------------------------------------
 # Typed Response Models
 # ---------------------------------------------------------------------------
-
-
-class RewriteChangeTransactionResponse(RewriteTransactionResponse):
-    reversal_of_id: int | None = None
 
 
 class RewriteFinalizeChangeData(LenientModel):

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { rewritePolicyRoute } from "../services/navigation";
-import { computed, ref, watch, onBeforeUnmount } from "vue";
+import { computed, ref, useId, watch, onBeforeUnmount } from "vue";
 import { getActivePinia } from "pinia";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
@@ -12,6 +12,7 @@ import InputNumber from "primevue/inputnumber";
 import Textarea from "primevue/textarea";
 import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
+import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculatorDialog.vue";
 import {
   policyRewriteApi,
   type PolicyRewriteLineQuote,
@@ -19,6 +20,7 @@ import {
   type RewriteCancellationPreview,
   type RewriteRenewalOptions,
 } from "@/services/policyRewriteApi";
+import { notifyWorkQueueUpdated } from "@/services/workQueueApi";
 import {
   policyUiError,
   torontoMinute,
@@ -40,31 +42,38 @@ const emit = defineEmits<{
   renewed: [renewal: PolicyRewriteLineQuote];
 }>();
 const router = useRouter();
+const uid = useId();
 const authStore = getActivePinia() ? useAuthStore() : null;
-const canIssueRenewal = computed(() => {
+function hasPerm(key: string): boolean {
   if (!authStore) return true;
-  return typeof authStore.hasPermission === "function"
-    ? authStore.hasPermission("policies.issue")
-    : true;
-});
-const canConfirmFinancials = computed(() => {
-  if (!authStore) return true;
-  if (typeof authStore.canManageOwned === "function") {
-    return authStore.canManageOwned("policies.confirm_financials", props.policy.writing_user_id);
-  }
-  return typeof authStore.hasPermission === "function"
-    ? authStore.hasPermission("policies.confirm_financials")
-    : true;
-});
+  return typeof authStore.hasPermission === "function" ? authStore.hasPermission(key) : false;
+}
+const canIssueRenewal = computed(() => hasPerm("policies.issue"));
+const canWriteRenewalDraft = computed(() => hasPerm("policies.write"));
+const canConfirmFinancials = computed(() => hasPerm("policies.confirm_financials"));
+const canCancelPolicy = computed(() => hasPerm("policies.cancel"));
+const canEditTransactions = computed(() => hasPerm("policies.edit_transactions"));
+const isAdmin = computed(() => (!authStore ? true : Boolean(authStore.isAdmin)));
+
 const busy = ref(false);
 const error = ref("");
-const success = ref("");
+const showShortRateCalculator = ref(false);
 const today = torontoMinute().slice(0, 10);
-const effectiveAt = ref(
-  today >= props.policy.expiry_date
+
+function defaultEffectiveAt(policy: PolicyRewriteLineQuote): string {
+  return today >= policy.expiry_date
     ? ""
-    : `${today < props.policy.start_date ? props.policy.start_date : today}T00:01`,
-);
+    : `${today < policy.start_date ? policy.start_date : today}T00:01`;
+}
+
+function nextDayIso(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return isoDate;
+  const d = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1));
+  return d.toISOString().slice(0, 10);
+}
+
+const effectiveAt = ref(defaultEffectiveAt(props.policy));
 const expiry = ref(
   personalAutoTerm(props.policy) ? "" : termEnd(props.policy.expiry_date, 12),
 );
@@ -75,6 +84,16 @@ const termMonths = ref<6 | 12>(
 const renewalExpiry = computed(() =>
   restrictedTerm.value ? autoTermEnd(props.policy.expiry_date, termMonths.value) : expiry.value,
 );
+const minRenewalExpiry = computed(() => nextDayIso(props.policy.expiry_date));
+const isCancelBackdatedOver90Days = computed(() => {
+  if (props.action !== "cancel" || !effectiveAt.value || isAdmin.value) return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(effectiveAt.value);
+  const todayMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today);
+  if (!match || !todayMatch) return false;
+  const effMs = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const todayMs = Date.UTC(Number(todayMatch[1]), Number(todayMatch[2]) - 1, Number(todayMatch[3]));
+  return (todayMs - effMs) / (24 * 60 * 60 * 1000) > 90;
+});
 const premium = ref<number | null>(null);
 const reason = ref("");
 const finance = ref<"pending" | "confirmed" | null>(null);
@@ -85,6 +104,8 @@ const history = ref<RewriteCancellationHistory | null>(null);
 const options = ref<RewriteRenewalOptions | null>(null);
 const loadingOptions = ref(false);
 let optionsRequest = 0;
+let contextRequest = 0;
+let mounted = true;
 const agreementId = ref<number | null>(null);
 const conflict = ref(false);
 const activeCancellation = computed(() =>
@@ -109,10 +130,17 @@ const title = computed(
 const eligibleAgreements = computed(() =>
   (options.value?.agreements ?? [])
     .filter((row) => row.eligible)
-    .map((row) => ({
-      value: row.id,
-      label: `${row.commission_basis?.company.name || props.policy.insurance_company_name} · ${row.commission_basis?.company.label || "Renewal"} · ${Number(row.commission_basis?.company.rate) * 100}%`,
-    })),
+    .map((row) => {
+      const rawRate = row.commission_basis?.company.rate;
+      const rateDisplay =
+        rawRate != null && rawRate !== "" && Number.isFinite(Number(rawRate))
+          ? `${Number((Number(rawRate) * 100).toFixed(6))}%`
+          : "—";
+      return {
+        value: row.id,
+        label: `${row.commission_basis?.company.name || props.policy.insurance_company_name} · ${row.commission_basis?.company.label || "Renewal"} · ${rateDisplay}`,
+      };
+    }),
 );
 const canConfirmNow = computed(() => {
   if (!canConfirmFinancials.value) return false;
@@ -180,11 +208,13 @@ async function run(work: () => Promise<void>) {
   }
 }
 async function loadContext() {
+  const req = ++contextRequest;
   await run(async () => {
     const loaded = await policyRewriteApi.listAutoCancellations(
       props.customerCode,
       props.policy.id,
     );
+    if (req !== contextRequest || !mounted) return;
     if (loaded.version !== props.policy.version) {
       conflict.value = true;
       throw new Error("The policy has changed. Close this dialog and reload before continuing.");
@@ -192,23 +222,40 @@ async function loadContext() {
     history.value = loaded;
   });
 }
-if (props.action === "restore" || props.action === "finance" || props.action === "adjust")
-  void loadContext();
-if (props.target && props.action === "finance") premium.value = props.target.transaction.premium;
+watch(
+  () => [props.action, props.policy.id, props.policy.version, props.target?.key] as const,
+  ([nextAction]) => {
+    error.value = "";
+    conflict.value = false;
+    impact.value = null;
+    impactConfirmed.value = false;
+    history.value = null;
+    reason.value = "";
+    finance.value = null;
+    month.value = "";
+    effectiveAt.value = defaultEffectiveAt(props.policy);
+    expiry.value = personalAutoTerm(props.policy) ? "" : termEnd(props.policy.expiry_date, 12);
+    termMonths.value =
+      autoTermEnd(props.policy.start_date, 6) === props.policy.expiry_date ? 6 : 12;
+    premium.value =
+      props.target && nextAction === "finance" ? props.target.transaction.premium : null;
+    if (nextAction === "restore" || nextAction === "finance" || nextAction === "adjust") {
+      void loadContext();
+    } else if (nextAction === "renew") {
+      void loadOptions();
+    }
+  },
+  { immediate: true },
+);
 watch(effectiveAt, () => {
   impact.value = null;
   impactConfirmed.value = false;
 });
 onBeforeUnmount(() => {
+  mounted = false;
   optionsRequest++;
+  contextRequest++;
 });
-watch(
-  [() => props.policy.id, () => props.policy.version],
-  () => {
-    if (props.action === "renew") void loadOptions();
-  },
-  { immediate: true },
-);
 watch(canConfirmNow, (can) => {
   if (!can && finance.value === "confirmed") finance.value = null;
 });
@@ -235,8 +282,10 @@ async function loadOptions() {
   try {
     const loaded = await policyRewriteApi.renewalOptions(props.customerCode, props.policy.id);
     if (request !== optionsRequest) return;
-    if (loaded.version != null && loaded.version !== props.policy.version)
+    if (loaded.version != null && loaded.version !== props.policy.version) {
+      conflict.value = true;
       throw new Error("The policy changed. Close and reload before renewing.");
+    }
     options.value = loaded;
     const eligible = loaded.agreements.filter((row) => row.eligible);
     agreementId.value =
@@ -250,7 +299,13 @@ async function loadOptions() {
   }
 }
 async function prepareDraft() {
-  if (!agreementId.value || premium.value == null || !renewalExpiry.value || loadingOptions.value)
+  if (
+    !canWriteRenewalDraft.value ||
+    !agreementId.value ||
+    premium.value == null ||
+    !renewalExpiry.value ||
+    loadingOptions.value
+  )
     return;
   await run(async () => {
     const result = await policyRewriteApi.createRenewal<Record<string, unknown>>(
@@ -300,7 +355,7 @@ async function submit() {
       );
       emit("renewed", result.renewal);
     } else if (props.action === "restore") {
-      if (!activeCancellation.value || !validFinance.value) return;
+      if (!canCancelPolicy.value || !activeCancellation.value || !validFinance.value) return;
       await policyRewriteApi.restoreAutoCancellation(
         props.customerCode,
         props.policy.id,
@@ -312,7 +367,12 @@ async function submit() {
         },
       );
     } else if (props.action === "finance") {
-      if (!props.target || premium.value === null || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month.value))
+      if (
+        !canConfirmFinancials.value ||
+        !props.target ||
+        premium.value === null ||
+        !/^\d{4}-(0[1-9]|1[0-2])$/.test(month.value)
+      )
         return;
       const payload = {
         version: history.value!.version,
@@ -340,6 +400,7 @@ async function submit() {
         );
     } else if (props.action === "adjust") {
       if (
+        !canEditTransactions.value ||
         !props.target ||
         props.target.ledger !== "lifecycle" ||
         premium.value === null ||
@@ -359,7 +420,8 @@ async function submit() {
         },
       );
     } else {
-      if (!impact.value || !impactConfirmed.value || !validFinance.value) return;
+      if (!canCancelPolicy.value || !impact.value || !impactConfirmed.value || !validFinance.value)
+        return;
       const payload = {
         version: impact.value.version,
         affected_change_ids: impact.value.affected_change_ids,
@@ -375,6 +437,7 @@ async function submit() {
         props.action === "renewal-cancel",
       );
     }
+    notifyWorkQueueUpdated();
     emit("saved");
     emit("close");
   });
@@ -420,7 +483,6 @@ async function submit() {
         {{ formatDate(policy.expiry_date) }}
       </p>
       <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
-      <Message v-if="success" severity="success" :closable="false">{{ success }}</Message>
       <template v-if="action === 'renew'">
         <p class="text-sm text-surface-700">
           Same insurer and policy number. New term starts {{ formatDate(policy.expiry_date) }} at
@@ -445,7 +507,7 @@ async function submit() {
           }}
         </p>
         <Button
-          v-if="error && !options"
+          v-if="error && !options && !conflict"
           label="Retry agreements"
           icon="pi pi-refresh"
           severity="secondary"
@@ -453,6 +515,9 @@ async function submit() {
           :disabled="busy || loadingOptions"
           @click="loadOptions"
         />
+        <Message v-if="!canIssueRenewal && canWriteRenewalDraft" severity="info" :closable="false">
+          You can prepare a renewal draft below, but issuing requires policy issue permission.
+        </Message>
         <Message v-if="options?.can_issue === false" severity="info" :closable="false"
           >Renewal can be issued from {{ formatDate(options.issuance_available_from) }}. A draft can
           be prepared earlier.</Message
@@ -471,17 +536,20 @@ async function submit() {
             </p>
           </details>
         </template>
-        <details class="rounded-md border border-surface-200 p-3">
+        <details
+          :open="!canIssueRenewal && canWriteRenewalDraft"
+          class="rounded-md border border-surface-200 p-3"
+        >
           <summary class="cursor-pointer text-sm font-semibold text-surface-700">
             Advanced Renewal Options
           </summary>
           <label
-            for="renew-agreement"
+            :for="`${uid}-renew-agreement`"
             class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Change renewal agreement</label
           >
           <Select
-            input-id="renew-agreement"
+            :input-id="`${uid}-renew-agreement`"
             aria-label="Insurer agreement"
             v-model="agreementId"
             :options="eligibleAgreements"
@@ -492,13 +560,13 @@ async function submit() {
           />
           <label
             v-if="restrictedTerm"
-            for="renew-term"
+            :for="`${uid}-renew-term`"
             class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Auto term</label
           >
           <Select
             v-if="restrictedTerm"
-            input-id="renew-term"
+            :input-id="`${uid}-renew-term`"
             v-model="termMonths"
             :options="[
               { label: '6 months', value: 6 },
@@ -510,6 +578,7 @@ async function submit() {
             :disabled="busy"
           />
           <Button
+            v-if="canWriteRenewalDraft"
             label="Prepare Renewal Draft"
             icon="pi pi-file-edit"
             severity="secondary"
@@ -527,26 +596,26 @@ async function submit() {
         </details>
         <label
           v-if="!restrictedTerm"
-          for="renew-expiry"
+          :for="`${uid}-renew-expiry`"
           class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
           >Term end date</label
         >
         <InputText
           v-if="!restrictedTerm"
-          id="renew-expiry"
+          :id="`${uid}-renew-expiry`"
           v-model="expiry"
           type="date"
           class="w-full"
           :disabled="busy"
-          :min="policy.expiry_date"
+          :min="minRenewalExpiry"
         />
         <label
-          for="renew-premium"
+          :for="`${uid}-renew-premium`"
           class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
           >Renewal premium (including $0)</label
         >
         <InputNumber
-          input-id="renew-premium"
+          :input-id="`${uid}-renew-premium`"
           v-model="premium"
           mode="currency"
           currency="CAD"
@@ -558,25 +627,40 @@ async function submit() {
       </template>
       <template v-else-if="action === 'cancel' || action === 'renewal-cancel'">
         <template v-if="action === 'cancel'">
-          <label
-            for="cancel-effective"
-            class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
-            >Cancellation effective (Toronto)</label
-          >
+          <div class="flex items-center justify-between gap-2">
+            <label
+              :for="`${uid}-cancel-effective`"
+              class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
+              >Cancellation effective (Toronto)</label
+            >
+            <Button
+              label="Short Rate / Pro-Rata Calculator"
+              icon="pi pi-calculator"
+              size="small"
+              severity="secondary"
+              text
+              type="button"
+              :disabled="busy"
+              @click="showShortRateCalculator = true"
+            />
+          </div>
           <InputText
-            id="cancel-effective"
+            :id="`${uid}-cancel-effective`"
             v-model="effectiveAt"
             type="datetime-local"
             class="w-full"
             :disabled="busy"
           />
+          <Message v-if="isCancelBackdatedOver90Days" severity="warn" :closable="false">
+            This cancellation is backdated more than 90 days and requires an administrator.
+          </Message>
           <label
-            for="cancel-premium"
+            :for="`${uid}-cancel-premium`"
             class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
             >Signed cancellation amount</label
           >
           <InputNumber
-            input-id="cancel-premium"
+            :input-id="`${uid}-cancel-premium`"
             v-model="premium"
             mode="currency"
             currency="CAD"
@@ -584,6 +668,10 @@ async function submit() {
             class="w-full"
             :disabled="busy"
           />
+          <Message v-if="premium !== null && premium > 0" severity="warn" :closable="false">
+            Positive cancellation amounts increase written premium (e.g., minimum retained/audit
+            balance). Enter refunds as negative values.
+          </Message>
           <p class="text-sm text-surface-500">
             Refunds are negative. Leave blank if unknown; $0 is an explicit known amount.
           </p>
@@ -593,12 +681,12 @@ async function submit() {
           commissions are exactly reversed; dates and refund cannot be overridden.
         </p>
         <label
-          for="cancel-reason"
+          :for="`${uid}-cancel-reason`"
           class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
           >Reason (optional)</label
         >
         <Textarea
-          id="cancel-reason"
+          :id="`${uid}-cancel-reason`"
           v-model="reason"
           rows="2"
           class="w-full"
@@ -687,7 +775,7 @@ async function submit() {
               v-model="impactConfirmed"
               binary
               :disabled="busy"
-              input-id="cancel-impact"
+              :input-id="`${uid}-cancel-impact`"
             />I confirm this effective date and ordered change impact.</label
           >
         </div>
@@ -715,12 +803,12 @@ async function submit() {
           #{{ target.transaction.id }}. The recorded transaction will remain unchanged.
         </p>
         <label
-          for="adjustment-premium"
+          :for="`${uid}-adjustment-premium`"
           class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
           >Signed incremental amount</label
         >
         <InputNumber
-          input-id="adjustment-premium"
+          :input-id="`${uid}-adjustment-premium`"
           v-model="premium"
           mode="currency"
           currency="CAD"
@@ -733,12 +821,12 @@ async function submit() {
           reduce the net premium, positive values increase it, and $0 is allowed.
         </p>
         <label
-          for="adjustment-reason"
+          :for="`${uid}-adjustment-reason`"
           class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
           >Reason (required)</label
         >
         <Textarea
-          id="adjustment-reason"
+          :id="`${uid}-adjustment-reason`"
           v-model="reason"
           rows="3"
           class="w-full"
@@ -754,12 +842,12 @@ async function submit() {
           · {{ formatDate(target.transaction.effective_date) }}
         </p>
         <label
-          for="finance-premium"
+          :for="`${uid}-finance-premium`"
           class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
           >Signed premium</label
         >
         <InputNumber
-          input-id="finance-premium"
+          :input-id="`${uid}-finance-premium`"
           v-model="premium"
           mode="currency"
           currency="CAD"
@@ -780,12 +868,12 @@ async function submit() {
       </template>
       <template v-if="action !== 'finance'">
         <label
-          for="action-finance"
+          :for="`${uid}-action-finance`"
           class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
           >Financial readiness (required)</label
         >
         <Select
-          input-id="action-finance"
+          :input-id="`${uid}-action-finance`"
           aria-label="Financial readiness"
           v-model="finance"
           :options="[
@@ -813,11 +901,17 @@ async function submit() {
       </template>
       <template v-if="action === 'finance' || finance === 'confirmed'">
         <label
-          for="action-month"
+          :for="`${uid}-action-month`"
           class="block text-xs font-semibold text-surface-500 uppercase tracking-wider"
           >Statement month</label
         >
-        <InputText id="action-month" v-model="month" type="month" class="w-full" :disabled="busy" />
+        <InputText
+          :id="`${uid}-action-month`"
+          v-model="month"
+          type="month"
+          class="w-full"
+          :disabled="busy"
+        />
       </template>
     </div>
     <template #footer>
@@ -840,10 +934,19 @@ async function submit() {
           busy ||
           conflict ||
           (action === 'finance'
-            ? !history || !sourceReady || premium === null || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+            ? !canConfirmFinancials ||
+              !history ||
+              !sourceReady ||
+              premium === null ||
+              !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
             : action === 'adjust'
-              ? !history || !target || target.ledger !== 'lifecycle' || premium === null ||
-                !reason.trim() || !validFinance
+              ? !canEditTransactions ||
+                !history ||
+                !target ||
+                target.ledger !== 'lifecycle' ||
+                premium === null ||
+                !reason.trim() ||
+                !validFinance
               : !validFinance ||
                 (action === 'renew'
                 ? !canIssueRenewal ||
@@ -854,11 +957,16 @@ async function submit() {
                   !renewalExpiry ||
                   premium === null
                   : action === 'restore'
-                    ? !activeCancellation
-                    : !impact || !impactConfirmed))
+                    ? !canCancelPolicy || !activeCancellation
+                    : !canCancelPolicy || !impact || !impactConfirmed))
         "
         @click="submit"
       />
     </template>
   </Dialog>
+  <ShortRateCalculatorDialog
+    v-if="action === 'cancel'"
+    v-model:visible="showShortRateCalculator"
+    :initial-policy="policy"
+  />
 </template>

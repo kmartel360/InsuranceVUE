@@ -142,7 +142,7 @@ const router = createRouter({
           path: "rewrite-renewals",
           name: "rewrite-renewals",
           component: () => import("@/pages/renewals/RewriteRenewalsPage.vue"),
-          meta: { title: "Renewals", icon: "pi-calendar" },
+          meta: { title: "Renewals", icon: "pi-calendar", permission: "policies.read" },
         },
         {
           path: "social-content",

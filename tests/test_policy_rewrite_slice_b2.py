@@ -23,8 +23,8 @@ def _user_with_permissions(db, make_user, *, email: str, permissions: list[str],
         brokerage_id=account.brokerage_id,
         branch_id=account.branch_id,
         can_view_all_clients=True,
+        roles=[role],
     )
-    user.roles.append(role)
     db.session.commit()
     return user, established_session_headers(user)
 

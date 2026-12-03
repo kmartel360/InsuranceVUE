@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onActivated, ref, toRaw, watch } from "vue";
+import { computed, onMounted, onActivated, ref, toRaw, useId, watch } from "vue";
 import { getActivePinia } from "pinia";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
@@ -12,6 +12,7 @@ import Textarea from "primevue/textarea";
 import RadioButton from "primevue/radiobutton";
 import Checkbox from "primevue/checkbox";
 import Dialog from "primevue/dialog";
+import Select from "primevue/select";
 import Tag from "primevue/tag";
 import Tab from "primevue/tab";
 import TabPanel from "primevue/tabpanel";
@@ -70,6 +71,7 @@ import {
 } from "../services/garageAutoContract";
 import { useTabStore } from "@/stores/tabs";
 import { formatCurrency } from "@/utils/formatters";
+import { notifyWorkQueueUpdated } from "@/services/workQueueApi";
 import { historyEffectiveDate } from "../services/transactionHistory";
 import { changeLetterOutcome } from "../services/documentGeneration";
 import { snapshotChanges } from "../services/snapshotChanges";
@@ -83,11 +85,16 @@ const props = defineProps<{
 const router = useRouter();
 const tabs = useTabStore();
 const authStore = getActivePinia() ? useAuthStore() : null;
+const uid = useId();
+const pendingRadioId = `${uid}-change-pending`;
+const finalizeRadioId = `${uid}-change-finalize`;
+const financialRadioName = `${uid}-financial-choice`;
+const generateLetterId = `${uid}-change-generate-letter`;
 function canStrict(permission: string): boolean {
   if (!authStore) return true;
   return typeof authStore.hasPermission === "function"
     ? authStore.hasPermission(permission)
-    : true;
+    : false;
 }
 const canConfirmFinancials = computed(() => {
   if (!authStore) return true;
@@ -96,8 +103,14 @@ const canConfirmFinancials = computed(() => {
   }
   return typeof authStore.hasPermission === "function"
     ? authStore.hasPermission("policies.confirm_financials")
-    : true;
+    : false;
 });
+const canServicePolicy = computed(
+  () =>
+    (canStrict("policies.edit_policy_number") || canStrict("policies.edit_transactions")) &&
+    !!quote.value &&
+    !quote.value.is_historical_stub,
+);
 const account = ref<Account | null>(null);
 const members = ref<AccountMember[]>([]);
 type RewriteLineContract =
@@ -119,11 +132,13 @@ const loading = ref(true);
 const busy = ref(false);
 const editorBusy = ref(false);
 const error = ref("");
+const dialogError = ref("");
 const notice = ref("");
 const letterAttention = ref<string[]>([]);
 const editing = ref(false);
 const detailTab = ref("policy-information");
-const effectiveAt = ref("");
+const startEffectiveAt = ref("");
+const draftEffectiveAt = ref("");
 const changePremium = ref<number | null>(null);
 const notes = ref("");
 const editorKey = ref(0);
@@ -138,8 +153,34 @@ const financialTarget = ref<PolicyRewriteChangeTransaction | null>(null);
 const finalPremium = ref<number | null>(null);
 const finalMonth = ref("");
 const disabled = computed(() => busy.value || editorBusy.value);
+const policyCancelled = computed(
+  () => detail.value?.recorded_status === "cancelled" || quote.value?.recorded_status === "cancelled",
+);
+const accountInactive = computed(() => account.value?.active === false);
+const historicalStub = computed(() => Boolean(quote.value?.is_historical_stub));
+const changesBlockedReason = computed(() => {
+  if (historicalStub.value) {
+    return "Historical policy stubs are read-only and cannot be changed.";
+  }
+  if (policyCancelled.value) {
+    return "This policy is cancelled. Restore the cancellation before creating, editing, issuing, or reversing changes.";
+  }
+  if (accountInactive.value) {
+    return "This account is deactivated. Reactivate the account before making policy changes.";
+  }
+  return "";
+});
+const canMutateChanges = computed(() => !changesBlockedReason.value);
+const changeSelectOptions = computed(() =>
+  (detail.value?.changes ?? []).map((row) => ({
+    id: row.id,
+    label: `Change #${row.id} · ${row.status} · ${historyEffectiveDate(row.effective_at)}`,
+  })),
+);
 const currentSource = computed(
-  () => selected.value?.source_change_id === detail.value?.latest_change_id,
+  () =>
+    selected.value?.source_change_id === detail.value?.latest_change_id &&
+    !selected.value?.invalidated_by_cancellation,
 );
 const baseSnapshot = computed(() => {
   const source = selected.value?.source_change_id;
@@ -344,7 +385,11 @@ const selectedHasRemovedDriver = computed(() => {
 });
 function onChangeLetterGenerated(doc: RewriteGeneratedDocument) {
   lastGeneratedLetter.value = doc;
-  setNotice(`Policy change letter "${doc.filename}" saved to this policy's Documents folder.`);
+  setNotice(
+    `Policy change letter "${doc.filename}" saved to this policy's Documents folder.`,
+    [],
+    true,
+  );
 }
 async function viewGeneratedLetter() {
   if (!lastGeneratedLetter.value) return;
@@ -373,9 +418,10 @@ function message(cause: unknown) {
     (cause instanceof Error ? cause.message : "The policy change could not be saved.")
   );
 }
-function setNotice(text: string, letterNotices: string[] = []) {
+function setNotice(text: string, letterNotices: string[] = [], preserveLetter = false) {
   notice.value = text;
   letterAttention.value = letterNotices;
+  if (!preserveLetter) lastGeneratedLetter.value = null;
 }
 function apply(result: PolicyRewriteChangeResult<RewriteLineContract>) {
   if (!detail.value) return;
@@ -390,8 +436,8 @@ function apply(result: PolicyRewriteChangeResult<RewriteLineContract>) {
   selectedId.value = result.change.id;
 }
 function edit() {
-  if (!selected.value) return;
-  effectiveAt.value = selected.value.effective_at;
+  if (!selected.value || !canMutateChanges.value) return;
+  draftEffectiveAt.value = selected.value.effective_at;
   changePremium.value = selected.value.premium;
   notes.value = selected.value.notes ?? "";
   editorKey.value++;
@@ -424,10 +470,35 @@ function isFormContract(value: unknown): value is PolicyRewriteFormContract {
   );
 }
 let loadSeq = 0;
+let loadedPolicyKey = "";
+let appliedNewChangeKey = "";
 async function load() {
   const seq = ++loadSeq;
+  const routePath = router.currentRoute.value.fullPath;
+  const policyKey = `${props.customerCode}:${props.quoteId}`;
+  const switchedPolicy = loadedPolicyKey !== policyKey;
+  if (switchedPolicy) {
+    loadedPolicyKey = policyKey;
+    appliedNewChangeKey = "";
+    account.value = null;
+    members.value = [];
+    quote.value = null;
+    detail.value = null;
+    formBundle.value = null;
+    formContract.value = null;
+    commercialContract.value = null;
+    formPolicyInformation.value = null;
+    selectedId.value = null;
+    editing.value = false;
+    confirmation.value = null;
+    financialTarget.value = null;
+    lastGeneratedLetter.value = null;
+    notice.value = "";
+    letterAttention.value = [];
+  }
   loading.value = true;
   error.value = "";
+  dialogError.value = "";
   try {
     if (!Number.isSafeInteger(quoteId.value) || quoteId.value < 1)
       throw new Error("This policy link is invalid.");
@@ -478,13 +549,21 @@ async function load() {
     quote.value = loadedQuote;
     detail.value = changes;
     formBundle.value = loadedForm;
-    if (props.newChange && props.changeId === undefined) selectedId.value = null;
+    if (props.newChange && props.changeId === undefined) {
+      if (appliedNewChangeKey !== policyKey) {
+        selectedId.value = null;
+        appliedNewChangeKey = policyKey;
+      }
+    } else {
+      appliedNewChangeKey = "";
+    }
     if (!changes.changes.some((row) => row.id === selectedId.value)) selectedId.value = null;
-    if (selectedId.value == null && !props.newChange && props.changeId === undefined)
+    if (selectedId.value == null && !props.newChange && props.changeId === undefined) {
       selectedId.value = changes.changes[0]?.id ?? null;
+    }
     editing.value = false;
     tabs.setTitle(
-      router.currentRoute.value.fullPath,
+      routePath,
       `${loadedQuote.policy_number || (["form", "commercial"].includes(loadedQuote.contract_type ?? "") ? "Commercial" : loadedQuote.contract_type === "garage_auto" || loadedQuote.coverage_type === "garage_auto" ? "Garage Auto" : loadedQuote.coverage_type === "home" ? "Home" : "Auto")} · Changes`,
     );
     const today = new Intl.DateTimeFormat("en-CA", {
@@ -493,19 +572,36 @@ async function load() {
       month: "2-digit",
       day: "2-digit",
     }).format(new Date());
-    effectiveAt.value = `${today < loadedQuote.start_date ? loadedQuote.start_date : today}T00:01`;
-    const latest = changes.changes.find((row) => row.id === changes.latest_change_id);
-    if (latest && effectiveAt.value < latest.effective_at) effectiveAt.value = latest.effective_at;
+    if (today > loadedQuote.expiry_date) {
+      startEffectiveAt.value = "";
+    } else {
+      startEffectiveAt.value = `${today < loadedQuote.start_date ? loadedQuote.start_date : today}T00:01`;
+      const latest = changes.changes.find((row) => row.id === changes.latest_change_id);
+      if (latest && startEffectiveAt.value < latest.effective_at) {
+        startEffectiveAt.value = latest.effective_at;
+      }
+    }
     if (props.changeId !== undefined) {
       const id =
         typeof props.changeId === "string" && /^[1-9]\d*$/.test(props.changeId)
           ? Number(props.changeId)
           : NaN;
-      const draft = changes.changes.find((row) => row.id === id && row.status === "draft");
-      if (!Number.isSafeInteger(id) || !draft)
+      const target = changes.changes.find((row) => row.id === id);
+      if (!Number.isSafeInteger(id) || !target || target.status === "withdrawn") {
         throw new Error("This change draft is invalid or no longer available.");
-      selectedId.value = draft.id;
-      if (draft.source_change_id === changes.latest_change_id && canStrict("policies.write")) edit();
+      }
+      selectedId.value = target.id;
+      if (
+        target.status === "draft" &&
+        target.source_change_id === changes.latest_change_id &&
+        !target.invalidated_by_cancellation &&
+        changes.recorded_status !== "cancelled" &&
+        !loadedQuote.is_historical_stub &&
+        loadedAccount.active !== false &&
+        canStrict("policies.write")
+      ) {
+        edit();
+      }
     }
   } catch (cause: unknown) {
     if (seq !== loadSeq) return;
@@ -515,7 +611,7 @@ async function load() {
   }
 }
 async function start() {
-  if (!detail.value || disabled.value || !effectiveAt.value) return;
+  if (!detail.value || disabled.value || !startEffectiveAt.value || !canMutateChanges.value) return;
   busy.value = true;
   error.value = "";
   try {
@@ -524,10 +620,40 @@ async function start() {
         props.customerCode,
         quoteId.value,
         detail.value.version,
-        effectiveAt.value,
+        startEffectiveAt.value,
       ),
     );
     edit();
+  } catch (cause: unknown) {
+    error.value = message(cause);
+  } finally {
+    busy.value = false;
+  }
+}
+async function withdrawDraft() {
+  if (
+    !detail.value ||
+    !selected.value ||
+    selected.value.status !== "draft" ||
+    disabled.value ||
+    !canMutateChanges.value
+  ) {
+    return;
+  }
+  busy.value = true;
+  error.value = "";
+  try {
+    await policyRewriteApi.commandChange<RewriteLineContract>(
+      props.customerCode,
+      quoteId.value,
+      selected.value.id,
+      "withdraw",
+      { version: detail.value.version },
+    );
+    selectedId.value = null;
+    await load();
+    setNotice("Draft change withdrawn.");
+    notifyWorkQueueUpdated();
   } catch (cause: unknown) {
     error.value = message(cause);
   } finally {
@@ -548,7 +674,7 @@ async function saveDraft(
       selected.value.id,
       {
         version: detail.value.version,
-        effective_at: effectiveAt.value,
+        effective_at: draftEffectiveAt.value,
         premium: changePremium.value,
         notes: notes.value.trim() || null,
         named_insured_ids: payload.named_insured_ids,
@@ -656,8 +782,8 @@ function confirm(action: "issue" | "reverse") {
   financialChoice.value = "";
   month.value = "";
   boundAt.value = "";
-  generateLetter.value = true;
-  error.value = "";
+  generateLetter.value = canStrict("documents.generate");
+  dialogError.value = "";
   confirmation.value = action;
 }
 async function submitConfirmation() {
@@ -670,7 +796,7 @@ async function submitConfirmation() {
   )
     return;
   busy.value = true;
-  error.value = "";
+  dialogError.value = "";
   try {
     const result = await policyRewriteApi.commandChange<RewriteLineContract>(
       props.customerCode,
@@ -681,13 +807,17 @@ async function submitConfirmation() {
         version: detail.value.version,
         financials: financialChoice.value === "finalize" ? { statement_month: month.value } : null,
         ...(confirmation.value === "issue"
-          ? { bound_at: boundAt.value || null, generate_change_letter: generateLetter.value }
+          ? {
+              bound_at: boundAt.value || null,
+              generate_change_letter: canStrict("documents.generate") && generateLetter.value,
+            }
           : {}),
       },
     );
     apply(result);
     confirmation.value = null;
     await load();
+    notifyWorkQueueUpdated();
     const letters = changeLetterOutcome(result.documents);
     setNotice(
       result.change.status === "reversed"
@@ -701,7 +831,7 @@ async function submitConfirmation() {
       letters.attention,
     );
   } catch (cause: unknown) {
-    error.value = message(cause);
+    dialogError.value = message(cause);
   } finally {
     busy.value = false;
   }
@@ -709,7 +839,7 @@ async function submitConfirmation() {
 function openFinancials(transaction: PolicyRewriteChangeTransaction) {
   financialTarget.value = transaction;
   finalMonth.value = "";
-  error.value = "";
+  dialogError.value = "";
   const original = selected.value?.transactions.find(
     (row) => row.id === transaction.reversal_of_id,
   );
@@ -724,7 +854,7 @@ async function finalize() {
   if (!detail.value || !financialTarget.value || finalPremium.value == null || disabled.value)
     return;
   busy.value = true;
-  error.value = "";
+  dialogError.value = "";
   try {
     await policyRewriteApi.finalizeChangeTransaction(
       props.customerCode,
@@ -738,9 +868,10 @@ async function finalize() {
     );
     financialTarget.value = null;
     await load();
+    notifyWorkQueueUpdated();
     setNotice("Financials finalized using the term's saved commission basis.");
   } catch (cause: unknown) {
-    error.value = message(cause);
+    dialogError.value = message(cause);
   } finally {
     busy.value = false;
   }
@@ -750,7 +881,7 @@ function back() {
 }
 onMounted(() => void load());
 watch(
-  () => [props.customerCode, props.quoteId, props.changeId],
+  () => [props.customerCode, props.quoteId, props.changeId, props.newChange],
   () => void load(),
 );
 let firstActivation = true;
@@ -781,7 +912,7 @@ onActivated(() => {
           <h2 class="text-xl font-semibold tracking-tight text-surface-900 m-0">
             {{
               quote?.policy_number ||
-              `${isForm || isCommercial ? "Commercial" : isHome ? "Home" : "Auto"} policy`
+              `${isForm || isCommercial ? "Commercial" : isGarageAuto ? "Garage Auto" : isHome ? "Home" : "Auto"} policy`
             }}
             ·
             {{ newChange ? "Policy Change" : "Policy changes" }}
@@ -793,7 +924,7 @@ onActivated(() => {
       </div>
       <div class="flex flex-wrap gap-2">
         <RewritePolicyServicing
-          v-if="canStrict('policies.write') && quote && detail && !editing && !busy"
+          v-if="canServicePolicy && quote && detail && !editing && !busy"
           :customer-code="customerCode"
           :quote-id="quote.id"
           :version="detail.version"
@@ -843,10 +974,13 @@ onActivated(() => {
         Create any missing letters from the policy's Documents tab with Generate document.
       </p>
     </Message>
-    <div v-if="loading" role="status" aria-label="Loading policy changes">
+    <div v-if="loading && !detail" role="status" aria-label="Loading policy changes">
       <Skeleton height="20rem" border-radius="2px" />
     </div>
     <template v-else-if="detail && quote">
+      <Message v-if="changesBlockedReason" severity="warn" :closable="false">
+        {{ changesBlockedReason }}
+      </Message>
       <div
         class="flex flex-wrap items-center justify-between gap-4 border-b border-surface-200 pb-4"
       >
@@ -859,21 +993,43 @@ onActivated(() => {
           }}</strong
           >. Future changes do not replace coverage applicable today.
         </p>
-        <div v-if="!editing && canStrict('policies.write')" class="flex flex-wrap items-end gap-2">
+        <div
+          v-if="!editing && canStrict('policies.write') && canMutateChanges"
+          class="flex flex-wrap items-end gap-2"
+        >
           <label class="flex flex-col gap-1 text-sm text-surface-700"
             >Change effective time (Toronto)<InputText
-              v-model="effectiveAt"
+              v-model="startEffectiveAt"
               type="datetime-local"
               :disabled="disabled"
           /></label>
           <Button
             label="Start policy change"
             icon="pi pi-plus"
-            :disabled="disabled || !effectiveAt"
+            :disabled="disabled || !startEffectiveAt"
             :loading="busy"
             @click="start"
           />
         </div>
+      </div>
+      <div
+        v-if="!newChange && !editing && changeSelectOptions.length > 1"
+        class="flex flex-wrap items-center gap-2"
+      >
+        <label class="text-sm font-medium text-surface-700" :for="`${uid}-change-select`">
+          Viewing change
+        </label>
+        <Select
+          :input-id="`${uid}-change-select`"
+          v-model="selectedId"
+          :options="changeSelectOptions"
+          option-label="label"
+          option-value="id"
+          size="small"
+          class="min-w-72"
+          aria-label="Select policy change"
+          :disabled="disabled"
+        />
       </div>
       <Message v-if="!newChange" severity="info" :closable="false"
         >Changes are sequential. To enter an earlier change, explicitly reverse later issued changes
@@ -954,15 +1110,24 @@ onActivated(() => {
               label="Edit draft"
               icon="pi pi-pencil"
               severity="secondary"
-              :disabled="disabled || !currentSource"
+              :disabled="disabled || !currentSource || !canMutateChanges"
               @click="edit"
             />
             <Button
               v-if="selected.status === 'draft' && canStrict('policies.issue')"
               label="Issue Change"
               icon="pi pi-check"
-              :disabled="disabled || !currentSource"
+              :disabled="disabled || !currentSource || !canMutateChanges"
               @click="issueSavedChange"
+            />
+            <Button
+              v-if="selected.status === 'draft' && canStrict('policies.write')"
+              label="Withdraw draft"
+              icon="pi pi-times"
+              severity="secondary"
+              outlined
+              :disabled="disabled || !canMutateChanges"
+              @click="withdrawDraft"
             />
             <Button
               v-if="canGenerateChangeLetter"
@@ -977,7 +1142,8 @@ onActivated(() => {
               v-if="
                 selected.status === 'issued' &&
                 selected.id === detail.latest_change_id &&
-                canStrict('policies.write')
+                canStrict('policies.issue') &&
+                canMutateChanges
               "
               label="Reverse change"
               icon="pi pi-undo"
@@ -989,7 +1155,13 @@ onActivated(() => {
           </div>
         </div>
         <Message
-          v-if="selected.status === 'draft' && !currentSource"
+          v-if="selected.status === 'draft' && selected.invalidated_by_cancellation"
+          severity="warn"
+          :closable="false"
+          >This draft was invalidated by a policy cancellation and is retained for reference only.</Message
+        >
+        <Message
+          v-else-if="selected.status === 'draft' && !currentSource"
           severity="warn"
           :closable="false"
           >This draft is based on superseded coverage and is retained for reference. Start a new
@@ -999,7 +1171,7 @@ onActivated(() => {
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <label class="flex flex-col gap-1 text-sm text-surface-700"
               >Effective time (Toronto)<InputText
-                v-model="effectiveAt"
+                v-model="draftEffectiveAt"
                 type="datetime-local"
                 :disabled="editorBusy"
             /></label>
@@ -1032,7 +1204,7 @@ onActivated(() => {
             :members="members"
             :quote="autoEditorQuote"
             :change-draft="{
-              effectiveDate: effectiveAt.slice(0, 10),
+              effectiveDate: draftEffectiveAt.slice(0, 10),
               save: saveDraft,
               issue: prepareIssue,
             }"
@@ -1182,6 +1354,7 @@ onActivated(() => {
                 @click="saveFormDraft()"
               />
               <Button
+                v-if="canStrict('policies.issue')"
                 label="Review and issue"
                 icon="pi pi-check"
                 :loading="editorBusy"
@@ -1494,7 +1667,7 @@ onActivated(() => {
       @update:visible="!busy && (confirmation = null)"
     >
       <div class="space-y-4">
-        <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
+        <Message v-if="dialogError" severity="error" :closable="false">{{ dialogError }}</Message>
         <p class="text-sm text-surface-700">
           {{
             confirmation === "reverse"
@@ -1502,15 +1675,19 @@ onActivated(() => {
               : "Issue only the saved reviewed contract shown in the before/after comparison. Draft edits are not issued."
           }}
         </p>
-        <label class="flex items-center gap-2 text-sm text-surface-700"
-          ><RadioButton v-model="financialChoice" input-id="change-pending" value="pending" /><span
-            >Leave financials pending</span
-          ></label
-        >
-        <label class="flex items-center gap-2 text-sm text-surface-700"
+        <label class="flex items-center gap-2 text-sm text-surface-700" :for="pendingRadioId"
           ><RadioButton
             v-model="financialChoice"
-            input-id="change-finalize"
+            :input-id="pendingRadioId"
+            :name="financialRadioName"
+            value="pending"
+          /><span>Leave financials pending</span></label
+        >
+        <label class="flex items-center gap-2 text-sm text-surface-700" :for="finalizeRadioId"
+          ><RadioButton
+            v-model="financialChoice"
+            :input-id="finalizeRadioId"
+            :name="financialRadioName"
             value="finalize"
             :disabled="!canFinalizeAtConfirmation"
           /><span>Finalize financials now</span></label
@@ -1537,9 +1714,12 @@ onActivated(() => {
             >Leave blank to record binding now. Entry time is recorded separately.</span
           ></label
         >
-        <div v-if="confirmation === 'issue' && canStrict('documents.generate')" class="flex flex-col gap-1">
-          <label class="flex items-center gap-2 text-sm text-surface-700"
-            ><Checkbox v-model="generateLetter" binary input-id="change-generate-letter" /><span
+        <div
+          v-if="confirmation === 'issue' && canStrict('documents.generate')"
+          class="flex flex-col gap-1"
+        >
+          <label class="flex items-center gap-2 text-sm text-surface-700" :for="generateLetterId"
+            ><Checkbox v-model="generateLetter" binary :input-id="generateLetterId" /><span
               >Generate change letter</span
             ></label
           >
@@ -1575,7 +1755,7 @@ onActivated(() => {
       @update:visible="!busy && (financialTarget = null)"
     >
       <div class="space-y-4">
-        <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
+        <Message v-if="dialogError" severity="error" :closable="false">{{ dialogError }}</Message>
         <Message
           v-if="
             financialTarget?.transaction_type === 'PCH_REV' &&

@@ -12,8 +12,10 @@ from app.utils.core.optimistic_locking import check_version, increment_version
 
 from .rewrite_auto_quote_service import (
     PolicyRewriteQuoteError,
+    _transaction_type_matches,
     commission_amounts,
     json_safe,
+    opening_transaction_type,
     validate_financial_basis,
 )
 from .rewrite_change_service import MONEY_FIELDS
@@ -72,7 +74,7 @@ def draft_renewals(quote, *, lock=False):
         .order_by(models.PolicyRewriteQuote.id)
     )
     if lock:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     return db.session.execute(stmt).scalars().all()
 
 
@@ -104,6 +106,10 @@ def insurer_agreements(quote):
 def require_issued(quote):
     if quote.status != "issued":
         raise PolicyRewriteQuoteError("Administrative corrections require an issued policy.", 409)
+    if quote.is_historical_stub:
+        raise PolicyRewriteQuoteError(
+            "Historical stub terms are read-only and cannot be corrected.", 409
+        )
 
 
 def edit_transaction(quote, ledger, transaction_id, data):
@@ -137,9 +143,24 @@ def edit_transaction(quote, ledger, transaction_id, data):
                 models.CommissionCompanyAgreement.line_of_business_id == quote.line_of_business_id,
             )
         ).scalar_one_or_none()
-        if agreement is None:
+        expected_tx_type = (
+            target.transaction_type
+            if target.transaction_type in ("NBS", "RWL")
+            else opening_transaction_type(quote)
+        )
+        effective_ref_date = quote.start_date
+        if (
+            agreement is None
+            or not _transaction_type_matches(agreement.transaction_types, expected_tx_type)
+            or (agreement.effective_date and agreement.effective_date > effective_ref_date)
+            or (agreement.end_date and agreement.end_date < effective_ref_date)
+        ):
             raise PolicyRewriteQuoteError(
-                "Select a valid insurer commission agreement for this policy's insurer and line of business.",
+                "Select an eligible insurer commission agreement for this policy's insurer, line of business, and effective date.",
+            )
+        if agreement.criteria:
+            raise PolicyRewriteQuoteError(
+                "The selected insurer agreement has underwriting criteria that cannot be evaluated automatically.",
             )
         basis["company"] = {
             "id": agreement.id,
@@ -148,7 +169,8 @@ def edit_transaction(quote, ledger, transaction_id, data):
             "effective_date": agreement.effective_date.isoformat() if agreement.effective_date else None,
             "label": agreement.label,
         }
-    amounts_changed = target.premium != data["premium"] or agreement_changed
+    premium_changed = target.premium != data["premium"]
+    amounts_changed = premium_changed or agreement_changed
     if amounts_changed:
         validate_financial_basis(basis)
     if source_key(target) and amounts_changed:
@@ -175,8 +197,14 @@ def edit_transaction(quote, ledger, transaction_id, data):
     if amounts_changed:
         target.premium = data["premium"]
         target.agreement_snapshot = basis
-        if target.transaction_type in ("NBS", "RWL") and quote.opening_premium_unrecorded:
-            quote.opening_premium_unrecorded = False
+        if target.transaction_type in ("NBS", "RWL"):
+            if premium_changed and quote.opening_premium_unrecorded:
+                quote.opening_premium_unrecorded = False
+            if agreement_changed:
+                # Propagate corrected opening insurer agreement to quote basis so future
+                # endorsements, cancellations, and renewals inherit the corrected rate.
+                quote.commission_agreement_id = agreement.id
+                quote.commission_basis = deepcopy(basis)
         if target.status == "confirmed":
             for field, amount in zip(MONEY_FIELDS, commission_amounts(target.premium, basis)):
                 setattr(target, field, amount)
@@ -220,18 +248,21 @@ def _chain_root(quote):
     return quote.id
 
 
-def edit_policy_number(quote, data):
+def edit_policy_number_with_previous(quote, data):
     require_issued(quote)
     previous = quote.policy_number
     number = data["policy_number"]
     if previous == number:
         raise PolicyRewriteQuoteError("The policy number has not changed.")
     conflicts = db.session.execute(
-        sa.select(models.PolicyRewriteQuote).where(
+        sa.select(models.PolicyRewriteQuote)
+        .where(
             models.PolicyRewriteQuote.status == "issued",
+            models.PolicyRewriteQuote.insurance_company_id == quote.insurance_company_id,
             models.PolicyRewriteQuote.policy_number == number,
             models.PolicyRewriteQuote.id != quote.id,
         )
+        .with_for_update()
     ).scalars().all()
     if any(_chain_root(other) != _chain_root(quote) for other in conflicts):
         raise PolicyRewriteQuoteError("This policy number belongs to another policy chain.", 409)
@@ -263,4 +294,9 @@ def edit_policy_number(quote, data):
             note="Policy-rewrite policy number corrected.",
         )
     db.session.flush()
+    return changed, previous_numbers
+
+
+def edit_policy_number(quote, data):
+    changed, _ = edit_policy_number_with_previous(quote, data)
     return changed

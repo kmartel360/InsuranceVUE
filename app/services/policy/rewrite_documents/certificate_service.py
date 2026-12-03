@@ -319,7 +319,16 @@ def mark_quote_certificates_cancelled(session: Session, quote_id: int) -> int:
 
 
 def restore_quote_certificates(session: Session, quote_id: int) -> int:
-    """Restore ``cancelled`` COIs back to ``active`` when a cancellation is rescinded/reinstated."""
+    """Restore ``cancelled`` COIs back to ``active`` when a cancellation is rescinded/reinstated,
+    unless the underlying policy term has already expired."""
+    quote = session.get(models.PolicyRewriteQuote, quote_id)
+    if quote is not None and quote.expiry_date is not None:
+        from datetime import time
+        from app.services.policy.rewrite_change_service import TORONTO
+
+        expiry_instant = datetime.combine(quote.expiry_date, time(0, 1), TORONTO)
+        if datetime.now(TORONTO) >= expiry_instant:
+            return 0
     rows = list(
         session.execute(
             sa.select(models.PolicyRewriteCertificate).where(

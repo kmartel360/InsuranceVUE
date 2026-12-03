@@ -114,14 +114,11 @@ mod win_impl {
         CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_NONE,
     };
     use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
-    use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::Shell::{
         DragQueryFileW, FD_ATTRIBUTES, FILEDESCRIPTORA, FILEDESCRIPTORW, FILEGROUPDESCRIPTORA,
         FILEGROUPDESCRIPTORW, HDROP,
     };
-    use windows::Win32::UI::WindowsAndMessaging::{
-        EnumChildWindows, GetWindowThreadProcessId, IsWindow,
-    };
+    use windows::Win32::UI::WindowsAndMessaging::{EnumChildWindows, IsWindow};
     use windows_core::BOOL;
 
     use super::{StagedDropStore, MAX_DROPPED_FILE_BYTES, MAX_FILES_PER_DROP};
@@ -827,19 +824,8 @@ mod win_impl {
         }
     }
 
-    fn is_in_current_process(hwnd: HWND, current_pid: u32) -> bool {
-        let mut pid = 0u32;
-        let tid = unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-        tid != 0 && pid == current_pid
-    }
-
-    fn try_register_on_hwnd(
-        hwnd: HWND,
-        current_pid: u32,
-        app: &AppHandle,
-        registry: &HookedHwndRegistry,
-    ) {
-        if !is_in_current_process(hwnd, current_pid) || registry.contains(hwnd) {
+    fn try_register_on_hwnd(hwnd: HWND, app: &AppHandle, registry: &HookedHwndRegistry) {
+        if registry.contains(hwnd) {
             return;
         }
 
@@ -854,18 +840,18 @@ mod win_impl {
         }
     }
 
-    /// Disable WebView2's external OS drop handler (keeping in-page HTML5
-    /// drag-and-drop enabled) and register our native `IDropTarget` on the
-    /// in-process container child HWNDs — identical to `wry`'s own safe
-    /// registration pattern, but handling both `CF_HDROP` and Classic Outlook
-    /// `CFSTR_FILEDESCRIPTORW` / `CFSTR_FILECONTENTS`.
+    /// Disable WebView2's external OS drop handler and register our native
+    /// `IDropTarget` on all WebView2 child HWNDs (including WebView2's
+    /// out-of-process `Chrome_RenderWidgetHostHWND`, matching `wry`'s own
+    /// `DragDropController::inject_in_hwnd`), handling both `CF_HDROP` and
+    /// Classic Outlook `CFSTR_FILEDESCRIPTORW` / `CFSTR_FILECONTENTS`.
     pub fn attach_to_window(window: &WebviewWindow) {
         let win = window.clone();
         let app = window.app_handle().clone();
 
         let _ = window.with_webview(move |platform_webview| {
             // Disable external drops in WebView2 so OLE routes them to our
-            // in-process IDropTarget; in-page HTML5 drag-and-drop stays enabled.
+            // registered IDropTarget on the child WebView2 HWNDs.
             unsafe {
                 if let Ok(c4) = platform_webview.controller().cast::<ICoreWebView2Controller4>() {
                     let _ = c4.SetAllowExternalDrop(false);
@@ -876,7 +862,6 @@ mod win_impl {
                 return;
             };
             let root_hwnd = HWND(raw_hwnd.0);
-            let current_pid = unsafe { GetCurrentProcessId() };
             let registry = app.state::<HookedHwndRegistry>();
             registry.prune_dead();
 
@@ -895,7 +880,7 @@ mod win_impl {
             };
 
             for child in children {
-                try_register_on_hwnd(child, current_pid, &app, &registry);
+                try_register_on_hwnd(child, &app, &registry);
             }
         });
     }

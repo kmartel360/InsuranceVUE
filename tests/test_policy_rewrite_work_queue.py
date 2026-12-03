@@ -271,9 +271,31 @@ def test_work_queue_scoping_xdates_activities_and_limit_preserves_counts(
         brokerage_id=test_user.brokerage_id,
     )
 
+    other_account = make_account(
+        db,
+        brokerage_id=fx["brokerage"].id,
+        branch_id=fx["branch"].id,
+        writing_user_id=other_user.id,
+        name="Other WQ Account",
+    )
+    other_prospect = make_account(
+        db,
+        brokerage_id=fx["brokerage"].id,
+        branch_id=fx["branch"].id,
+        writing_user_id=other_user.id,
+        is_prospect=True,
+        lifecycle_status="new",
+        name="Other WQ Prospect",
+    )
+
     # Own renewal (10d) + other user's renewal (10d)
     own_ren = fx["make_quote"](number="WQ-OWN-REN", expiry=today + timedelta(days=10))
-    fx["make_quote"](number="WQ-OTHER-REN", expiry=today + timedelta(days=10), writer_id=other_user.id)
+    fx["make_quote"](
+        acct=other_account,
+        number="WQ-OTHER-REN",
+        expiry=today + timedelta(days=10),
+        writer_id=other_user.id,
+    )
 
     # Own X-Date (overdue 2d) + other user's X-Date + won prospect X-Date
     own_xdate = fx["make_quote"](
@@ -283,7 +305,7 @@ def test_work_queue_scoping_xdates_activities_and_limit_preserves_counts(
         expiry=today + timedelta(days=363),
     )
     fx["make_quote"](
-        acct=fx["prospect"],
+        acct=other_prospect,
         status="quote",
         start=today + timedelta(days=5),
         expiry=today + timedelta(days=370),
@@ -638,7 +660,19 @@ def test_dashboard_summary_endpoint_consolidates_user_scoped_rewrite_data(
         created_by_user_id=test_user.id,
     )
     # Other user's policy should not leak into counts or breakdown
-    fx["make_quote"](number="DESK-OTHER-1", expiry=today + timedelta(days=10), writer_id=other_user.id)
+    other_desk_account = make_account(
+        db,
+        brokerage_id=fx["brokerage"].id,
+        branch_id=fx["branch"].id,
+        writing_user_id=other_user.id,
+        name="Other Desk Account",
+    )
+    fx["make_quote"](
+        acct=other_desk_account,
+        number="DESK-OTHER-1",
+        expiry=today + timedelta(days=10),
+        writer_id=other_user.id,
+    )
     # Standalone task due today
     task = models.ClientActivity(
         client_customer_code=None,

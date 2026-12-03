@@ -153,6 +153,7 @@ function toRewriteRouteTarget(
 }
 
 export function resolveWorkQueueTargetRoute(item: WorkQueueItem): RouteLocationRaw {
+  const encodedCode = item.customer_code ? encodeURIComponent(item.customer_code) : null;
   if (item.kind === "pending_financial") {
     if (item.quote_id != null && item.customer_code) {
       const routePolicy = toRewriteRouteTarget(item);
@@ -163,12 +164,21 @@ export function resolveWorkQueueTargetRoute(item: WorkQueueItem): RouteLocationR
           query: { change: String(item.meta.change_id) },
         };
       }
-      return {
-        name: rewritePolicyRoute(routePolicy, "detail"),
-        params: { customerCode: item.customer_code, quoteId: item.quote_id },
-      };
+      // Only Auto detail pages embed opening NBS/RWL confirmation; route non-Auto opening
+      // and all lifecycle/cancellation pending financials to the account Policies tab.
+      const isAutoOpening =
+        item.meta.ledger === "primary" &&
+        (routePolicy.contract_type === "auto" ||
+          (!routePolicy.contract_type && routePolicy.coverage_type === "auto"));
+      if (isAutoOpening) {
+        return {
+          name: rewritePolicyRoute(routePolicy, "detail"),
+          params: { customerCode: item.customer_code, quoteId: item.quote_id },
+        };
+      }
+      return `/accounts/${encodedCode}?tab=policies`;
     }
-    return item.customer_code ? `/accounts/${item.customer_code}?tab=policies` : "/dashboard";
+    return encodedCode ? `/accounts/${encodedCode}?tab=policies` : "/dashboard";
   }
 
   if (item.kind === "renewal") {
@@ -182,12 +192,10 @@ export function resolveWorkQueueTargetRoute(item: WorkQueueItem): RouteLocationR
   }
 
   if (item.kind === "x_date") {
-    return item.customer_code ? `/accounts/${item.customer_code}?tab=quotes` : "/prospects?tab=x-dates";
+    return encodedCode ? `/accounts/${encodedCode}?tab=quotes` : "/prospects?tab=x-dates";
   }
 
-  return item.customer_code
-    ? `/accounts/${item.customer_code}?tab=activities`
-    : "/activities?view=list";
+  return encodedCode ? `/accounts/${encodedCode}?tab=activities` : "/activities?view=list";
 }
 
 export function formatWorkQueueTiming(item: WorkQueueItem): string {
@@ -199,7 +207,8 @@ export function formatWorkQueueTiming(item: WorkQueueItem): string {
   }
 
   if (item.kind === "renewal") {
-    const days = item.days_delta ?? 0;
+    if (item.days_delta == null) return fmtDate(item.due_date);
+    const days = item.days_delta;
     if (days === 0) return "Expires today";
     if (days === 1) return "Expires tomorrow";
     if (days > 1) return `Expires in ${days}d`;

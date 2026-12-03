@@ -57,6 +57,12 @@ class PolicyRewriteQuote(VersionedMixin, db.Model):
             "import_source IS NULL OR import_source = 'legacy_import'",
             name="ck_policy_rewrite_quotes_import_source",
         ),
+        db.Index(
+            "ix_policy_rewrite_quotes_writer_status_expiry",
+            "writing_user_id",
+            "status",
+            "expiry_date",
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -205,6 +211,12 @@ class PolicyRewriteLifecycleTransaction(ReconciliationMixin, db.Model):
         db.UniqueConstraint(
             "legacy_transaction_id",
             name="uq_policy_rewrite_lifecycle_transactions_legacy_transaction",
+        ),
+        db.Index(
+            "ix_policy_rewrite_lifecycle_tx_pending",
+            "quote_id",
+            "effective_date",
+            postgresql_where=db.text("status = 'pending'"),
         ),
     )
     id = db.Column(db.Integer, primary_key=True)
@@ -420,6 +432,12 @@ class PolicyRewriteTransaction(ReconciliationMixin, db.Model):
         db.UniqueConstraint(
             "legacy_transaction_id",
             name="uq_policy_rewrite_transactions_legacy_transaction",
+        ),
+        db.Index(
+            "ix_policy_rewrite_transactions_pending",
+            "quote_id",
+            "effective_date",
+            postgresql_where=db.text("status = 'pending'"),
         ),
     )
     id = db.Column(db.Integer, primary_key=True)

@@ -7,10 +7,12 @@ from sqlalchemy import and_, or_
 
 import models
 from app.extensions import db
+from app.services.auth.permissions import user_has_permission
 from app.services.auth.rbac import apply_account_visibility, apply_activity_visibility
 from app.services.policy import rewrite_lines
 from app.services.policy.rewrite_prospect_service import effective_x_date, effective_x_date_expr
 from app.services.policy.rewrite_renewal_pipeline_service import list_expiring_terms
+from app.utils.core.settings_service import app_now
 
 WORK_QUEUE_KINDS = ("pending_financial", "activity", "renewal", "x_date")
 
@@ -53,7 +55,7 @@ def _contract_type(line, quote):
 def _pending_financial_items(user, today, pending_overdue_days):
     items = []
 
-    primary_rows = db.session.execute(
+    primary_stmt = (
         sa.select(
             models.PolicyRewriteTransaction,
             models.PolicyRewriteQuote,
@@ -80,14 +82,15 @@ def _pending_financial_items(user, today, pending_overdue_days):
         .where(
             models.PolicyRewriteTransaction.status == "pending",
             models.PolicyRewriteQuote.status == "issued",
-            models.PolicyRewriteQuote.writing_user_id == user.id,
+            models.Account.writing_user_id == user.id,
             models.PolicyRewriteQuote.is_historical_stub.is_(False),
             ~and_(
                 models.PolicyRewriteQuote.opening_premium_unrecorded.is_(True),
                 models.PolicyRewriteTransaction.transaction_type.in_(("NBS", "RWL")),
             ),
         )
-    ).all()
+    )
+    primary_rows = db.session.execute(apply_account_visibility(primary_stmt, user)).all()
 
     for tx, quote, account, line, company in primary_rows:
         days_pending = (today - tx.effective_date).days
@@ -128,7 +131,7 @@ def _pending_financial_items(user, today, pending_overdue_days):
             },
         })
 
-    lifecycle_rows = db.session.execute(
+    lifecycle_stmt = (
         sa.select(
             models.PolicyRewriteLifecycleTransaction,
             models.PolicyRewriteQuote,
@@ -155,10 +158,11 @@ def _pending_financial_items(user, today, pending_overdue_days):
         .where(
             models.PolicyRewriteLifecycleTransaction.status == "pending",
             models.PolicyRewriteQuote.status == "issued",
-            models.PolicyRewriteQuote.writing_user_id == user.id,
+            models.Account.writing_user_id == user.id,
             models.PolicyRewriteQuote.is_historical_stub.is_(False),
         )
-    ).all()
+    )
+    lifecycle_rows = db.session.execute(apply_account_visibility(lifecycle_stmt, user)).all()
 
     for tx, quote, account, line, company in lifecycle_rows:
         days_pending = (today - tx.effective_date).days
@@ -269,10 +273,16 @@ def _activity_items(user, today):
     return items
 
 
-def _renewal_items(user, today, renewal_days):
-    # Inclusive window: today <= expiry_date <= today + renewal_days
-    # list_expiring_terms uses half-open [today, today + window), so pass renewal_days + 1.
-    pipeline_data = list_expiring_terms(user.id, window=renewal_days + 1, today=today)
+def _renewal_items(user, today, renewal_days, *, overdue_lookback_days=30):
+    # Inclusive window: [today - overdue_lookback_days, today + renewal_days]
+    # Surface unrenewed past-expiry policies as overdue for 30 days (E&O safety net).
+    pipeline_data = list_expiring_terms(
+        user.id,
+        window=renewal_days + 1,
+        today=today,
+        user=user,
+        lookback_days=overdue_lookback_days,
+    )
     open_terms = [
         row for row in pipeline_data["terms"]
         if row.get("renewal_status") in _OPEN_RENEWAL_STATUSES
@@ -280,24 +290,11 @@ def _renewal_items(user, today, renewal_days):
     if not open_terms:
         return []
 
-    quote_ids = [row["id"] for row in open_terms]
-    contract_lookup = {}
-    quote_rows = db.session.execute(
-        sa.select(models.PolicyRewriteQuote, models.LineOfBusiness)
-        .outerjoin(
-            models.LineOfBusiness,
-            models.PolicyRewriteQuote.line_of_business_id == models.LineOfBusiness.id,
-        )
-        .where(models.PolicyRewriteQuote.id.in_(quote_ids))
-    ).all()
-    for quote, line in quote_rows:
-        contract_lookup[quote.id] = _contract_type(line, quote)
-
     items = []
     for row in open_terms:
         expiry = date.fromisoformat(row["expiry_date"])
         days_delta = (expiry - today).days
-        if days_delta <= 7 and row["renewal_status"] == "pending":
+        if days_delta < 0 or (days_delta <= 7 and row["renewal_status"] == "pending"):
             urgency = "overdue"
         else:
             urgency = "due_soon"
@@ -319,7 +316,7 @@ def _renewal_items(user, today, renewal_days):
             "policy_number": row.get("policy_number"),
             "quote_id": row["id"],
             "coverage_type": row.get("coverage_type"),
-            "contract_type": contract_lookup.get(row["id"]) or row.get("coverage_type"),
+            "contract_type": row.get("contract_type") or row.get("coverage_type"),
             "meta": {
                 "quote_id": row["id"],
                 "version": row["version"],
@@ -353,7 +350,8 @@ def _x_date_items(user, today, x_date_days):
         )
         .where(
             models.PolicyRewriteQuote.status == "quote",
-            models.PolicyRewriteQuote.writing_user_id == user.id,
+            models.Account.active.is_(True),
+            models.Account.writing_user_id == user.id,
             models.PolicyRewriteQuote.x_date_dismissed_at.is_(None),
             models.Account.is_prospect.is_(True),
             x_date_col >= today - timedelta(days=14),
@@ -438,12 +436,13 @@ def get_work_queue(
     `counts` always reflects all four streams before `kinds` or `limit` filtering
     so UI filter badges stay accurate regardless of active filter.
     """
-    today = today or date.today()
+    today = today or app_now().date()
+    can_read_clients = user_has_permission(user, "clients.read")
     all_items = [
         *_pending_financial_items(user, today, pending_overdue_days),
-        *_activity_items(user, today),
+        *(_activity_items(user, today) if can_read_clients else []),
         *_renewal_items(user, today, renewal_days),
-        *_x_date_items(user, today, x_date_days),
+        *(_x_date_items(user, today, x_date_days) if can_read_clients else []),
     ]
     all_items.sort(key=_sort_key)
 

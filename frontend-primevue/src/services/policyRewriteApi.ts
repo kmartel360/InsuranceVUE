@@ -1706,7 +1706,7 @@ export interface PolicyRewriteTransaction {
   id: number;
   transaction_type: "NBS" | "RWL";
   effective_date: string;
-  premium: number;
+  premium: number | null;
   statement_month: string | null;
   status: "pending" | "confirmed";
   gross_commission: number | null;
@@ -1935,11 +1935,18 @@ export interface PolicyRewriteChange<TContract = RewriteAutoContract> {
   bound_at: string | null;
   reversed_at: string | null;
   reviewed: boolean;
+  invalidated_by_cancellation?: boolean;
+  superseded_by_cancellation_id?: number | null;
   transactions: PolicyRewriteChangeTransaction[];
 }
 export interface PolicyRewriteChanges<TContract = RewriteAutoContract> {
   quote_id: number;
   version: number;
+  recorded_status?: "issued" | "cancelled";
+  cancellation_id?: number | null;
+  cancellation_effective_at?: string | null;
+  in_force?: boolean;
+  term_state?: NonNullable<PolicyRewriteQuote["term_state"]>;
   latest_change_id: number | null;
   latest_contract: RewriteContractSnapshot<TContract>;
   opening_contract: RewriteContractSnapshot<TContract>;
@@ -1947,6 +1954,7 @@ export interface PolicyRewriteChanges<TContract = RewriteAutoContract> {
   as_of: string;
   net_term_premium: number | null;
   premium_complete: boolean;
+  pending_transactions?: number;
   changes: PolicyRewriteChange<TContract>[];
 }
 export interface PolicyRewriteChangeInput<TContract = RewriteAutoContract> {
@@ -1989,10 +1997,14 @@ export interface RewriteCancellation {
   effective_at: string;
   bound_at: string;
   reason: string | null;
+  created_at?: string;
+  created_by_user_id?: number | null;
   restored_at: string | null;
+  restored_by_user_id?: number | null;
   restoration_type: "rescind" | "reinstate" | null;
   affected_change_ids: number[];
   invalidated_draft_ids: number[];
+  contract_snapshot?: RewriteContractSnapshot<Record<string, unknown>> | null;
 }
 export interface RewriteCancellationActiveCertificate {
   id: number;
@@ -2020,11 +2032,12 @@ export interface RewriteCancellationHistory {
 export interface RewriteCancellationPreview {
   version: number;
   effective_at: string;
-  premium?: number;
+  premium?: number | null;
   opening_transaction?: PolicyRewriteTransaction;
   affected_change_ids: number[];
   financial_impacts: Array<{ change_id: number; transaction: PolicyRewriteChangeTransaction }>;
   active_certificates?: RewriteCancellationActiveCertificate[];
+  contract_snapshot?: RewriteContractSnapshot<Record<string, unknown>> | null;
 }
 export interface RewriteCancellationInput {
   version: number;

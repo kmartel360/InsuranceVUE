@@ -1,7 +1,4 @@
-"""FastAPI router for Policy Rewrite Work Queue (/api/policy-rewrite/work-queue).
-
-Replaces the legacy Flask ``app/api/policy_rewrite_work_queue.py`` blueprint.
-"""
+"""FastAPI router for Policy Rewrite Work Queue (/api/policy-rewrite/work-queue)."""
 
 from __future__ import annotations
 
@@ -21,9 +18,11 @@ router = create_router(prefix="/api/policy-rewrite/work-queue", tags=["Policy Re
 
 
 def _parse_kinds(raw_kind: str | None) -> list[str] | None:
-    if not raw_kind:
+    if raw_kind is None:
         return None
     parts = [part.strip() for part in raw_kind.split(",") if part.strip()]
+    if not parts:
+        raise DomainValidationError({"kind": ["Provide at least one valid work-queue kind."]})
     invalid = [part for part in parts if part not in service.WORK_QUEUE_KINDS]
     if invalid:
         raise DomainValidationError({"kind": [f"Invalid kind value(s): {', '.join(invalid)}."]})
@@ -32,7 +31,7 @@ def _parse_kinds(raw_kind: str | None) -> list[str] | None:
 
 @router.get("", response_model=WorkQueueEnvelopeResponse)
 def get_work_queue_route(
-    kind: str | None = Query(default=None),
+    kind: str | None = Query(default=None, max_length=120),
     limit: int | None = Query(default=None, ge=1, le=200),
     user: models.User = Depends(require_permission("policies.read")),
     _session: Session = Depends(get_db),

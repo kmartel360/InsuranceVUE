@@ -8,6 +8,7 @@
             v-for="pill in filterPills"
             :key="pill.value"
             type="button"
+            :aria-pressed="activeFilter === pill.value"
             :class="[
               'inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
               activeFilter === pill.value
@@ -85,8 +86,8 @@
         }}
       </p>
       <p class="text-xs text-surface-500 m-0">
-        Pending financials, open activities, renewals within 20 days, and X-dates will appear here
-        automatically.
+        Pending financials, open activities, renewals within {{ rules.renewal_window_days }} days,
+        and X-dates will appear here automatically.
       </p>
     </section>
 
@@ -154,7 +155,7 @@
                   <span class="text-xs text-surface-400">&middot;</span>
                   <RouterLink
                     v-if="item.customer_code"
-                    :to="`/accounts/${item.customer_code}`"
+                    :to="`/accounts/${encodeURIComponent(item.customer_code)}`"
                     class="text-xs font-semibold text-primary hover:underline truncate no-underline"
                   >
                     {{ item.client_name || item.customer_code }}
@@ -190,6 +191,7 @@
               <!-- Activity inline actions -->
               <template v-if="item.kind === 'activity'">
                 <Button
+                  v-if="canWriteClients"
                   icon="pi pi-check"
                   label="Close"
                   size="small"
@@ -198,6 +200,7 @@
                   @click="openCloseDialog(item)"
                 />
                 <Button
+                  v-if="canWriteClients"
                   icon="pi pi-pencil"
                   size="small"
                   severity="secondary"
@@ -217,7 +220,7 @@
                   option-value="value"
                   size="small"
                   class="w-36"
-                  :disabled="savingRenewalIds.has(item.meta.quote_id)"
+                  :disabled="!canWriteRenewals || savingRenewalIds.has(item.meta.quote_id)"
                   @change="
                     (event: { value: RewriteRenewalStatus }) =>
                       updateRenewalStatus(item, event.value)
@@ -259,6 +262,7 @@
               <!-- X-Date inline actions + deep-link -->
               <template v-else-if="item.kind === 'x_date'">
                 <Button
+                  v-if="canWriteClients"
                   label="Next Year"
                   icon="pi pi-calendar-plus"
                   size="small"
@@ -269,6 +273,7 @@
                   @click="handleXDateAction(item, 'next_year')"
                 />
                 <Button
+                  v-if="canWriteClients"
                   label="Ignore"
                   icon="pi pi-eye-slash"
                   size="small"
@@ -313,7 +318,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
@@ -327,7 +332,11 @@ import Skeleton from "primevue/skeleton";
 import CloseActivityDialog, { type CloseActivityTarget } from "@/components/CloseActivityDialog.vue";
 import RewritePolicyActionDialog from "@/modules/policy-rewrite/components/RewritePolicyActionDialog.vue";
 import { policyUiError } from "@/modules/policy-rewrite/services/policyPresentation";
-import { canRenewPolicy, canWritePolicy } from "@/modules/policy-rewrite/services/renewalEligibility";
+import {
+  canInitiateRenewal,
+  canRenewPolicy,
+  canWritePolicy,
+} from "@/modules/policy-rewrite/services/renewalEligibility";
 import {
   policyRewriteApi,
   type PolicyRewriteLineQuote,
@@ -371,6 +380,11 @@ const emit = defineEmits<{
 const router = useRouter();
 const toast = useToast();
 const auth = useAuthStore();
+const canWriteRenewals = computed(() => canWritePolicy(auth));
+const canStartRenewal = computed(() => canInitiateRenewal(auth));
+const canWriteClients = computed(() =>
+  typeof auth.hasPermission === "function" ? auth.hasPermission("clients.write") : false,
+);
 
 const kindMeta = WORK_QUEUE_KIND_META;
 const activeFilter = ref<WorkQueueFilter>(props.initialFilter);
@@ -379,6 +393,11 @@ const loading = ref(false);
 const loaded = ref(false);
 const error = ref<string | null>(null);
 const items = ref<WorkQueueItem[]>([]);
+const rules = ref({
+  renewal_window_days: 20,
+  pending_financial_overdue_days: 30,
+  x_date_window_days: 45,
+});
 const counts = ref<WorkQueueCounts>({
   total: 0,
   overdue: 0,
@@ -400,12 +419,16 @@ const selectedRenewalPolicy = ref<PolicyRewriteLineQuote | null>(null);
 const selectedRenewalCustomerCode = ref("");
 const showCloseDialog = ref(false);
 const closingTarget = ref<CloseActivityTarget | null>(null);
+let loadSeq = 0;
+let mounted = true;
+onBeforeUnmount(() => {
+  mounted = false;
+});
 
 const renewalStatusOptions: Array<{ label: string; value: RewriteRenewalStatus }> = [
   { label: "Pending", value: "pending" },
   { label: "Contacted", value: "contacted" },
   { label: "Quoted", value: "quoted" },
-  { label: "Renewed", value: "renewed" },
   { label: "Lost", value: "lost" },
   { label: "Non-Renewed", value: "non_renewed" },
 ];
@@ -441,7 +464,7 @@ const filterPills = computed<
   },
   {
     value: "renewal",
-    label: "Renewals (20d)",
+    label: `Renewals (${rules.value.renewal_window_days}d)`,
     icon: kindMeta.renewal.icon,
     count: counts.value.by_kind.renewal,
   },
@@ -482,7 +505,7 @@ const sections = computed(() => {
     out.push({
       key: "overdue",
       title: "Needs Attention",
-      hint: "Overdue activities, financials pending 30+ days, urgent renewals, overdue X-dates",
+      hint: `Overdue activities, financials pending ${rules.value.pending_financial_overdue_days}+ days, urgent renewals, overdue X-dates`,
       items: urgent,
     });
   }
@@ -528,7 +551,7 @@ async function onActivityClosed() {
 }
 
 function canRenewQueueItem(item: Extract<WorkQueueItem, { kind: "renewal" }>): boolean {
-  return Boolean(item.customer_code && canWritePolicy(auth));
+  return Boolean(item.customer_code && canStartRenewal.value);
 }
 
 async function openRenewalDialog(item: Extract<WorkQueueItem, { kind: "renewal" }>) {
@@ -540,6 +563,7 @@ async function openRenewalDialog(item: Extract<WorkQueueItem, { kind: "renewal" 
       item.customer_code,
       quoteId,
     );
+    if (!mounted) return;
     if (!canRenewPolicy(loaded)) {
       toast.add({
         severity: "warn",
@@ -554,6 +578,7 @@ async function openRenewalDialog(item: Extract<WorkQueueItem, { kind: "renewal" 
     selectedRenewalCustomerCode.value = item.customer_code;
     showRenewalDialog.value = true;
   } catch (cause: unknown) {
+    if (!mounted) return;
     toast.add({
       severity: "error",
       summary: "Could not load policy",
@@ -561,7 +586,7 @@ async function openRenewalDialog(item: Extract<WorkQueueItem, { kind: "renewal" 
       life: 4500,
     });
   } finally {
-    loadingRenewalId.value = null;
+    if (mounted) loadingRenewalId.value = null;
   }
 }
 
@@ -599,12 +624,12 @@ async function updateRenewalStatus(
     });
     toast.add({ severity: "success", summary: "Renewal status updated", life: 2200 });
     await refresh();
-  } catch {
+  } catch (cause: unknown) {
     toast.add({
       severity: "error",
       summary: "Update failed",
-      detail: "Could not update renewal status. Reloading queue.",
-      life: 3000,
+      detail: policyUiError(cause),
+      life: 3500,
     });
     await refresh();
   } finally {
@@ -635,12 +660,12 @@ async function handleXDateAction(
       life: 3000,
     });
     await refresh();
-  } catch {
+  } catch (cause: unknown) {
     toast.add({
       severity: "error",
       summary: "Update failed",
-      detail: "Could not update X-Date. Reloading queue.",
-      life: 3000,
+      detail: policyUiError(cause),
+      life: 3500,
     });
     await refresh();
   } finally {
@@ -651,19 +676,23 @@ async function handleXDateAction(
 }
 
 async function refresh() {
+  const seq = ++loadSeq;
   loading.value = true;
   error.value = null;
   try {
     const data = await workQueueApi.get();
+    if (seq !== loadSeq || !mounted) return;
     items.value = data.items;
     counts.value = data.counts;
+    if (data.rules) rules.value = data.rules;
     loaded.value = true;
     emit("updated", data.counts);
     notifyWorkQueueUpdated(data.counts);
   } catch {
+    if (seq !== loadSeq || !mounted) return;
     error.value = "Unable to load work queue.";
   } finally {
-    loading.value = false;
+    if (seq === loadSeq && mounted) loading.value = false;
   }
 }
 

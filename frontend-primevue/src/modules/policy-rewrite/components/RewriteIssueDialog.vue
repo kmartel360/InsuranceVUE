@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import Dialog from "primevue/dialog";
 import Button from "primevue/button";
 import Message from "primevue/message";
@@ -20,23 +20,27 @@ const props = defineProps<{
   modelValue: boolean;
   customerCode: string;
   quote: PolicyRewriteLineQuote;
-  accountOwnerId?: number | null | undefined;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   issued: [quote: PolicyRewriteLineQuote];
   reload: [];
 }>();
+const uid = useId();
 const authStore = getActivePinia() ? useAuthStore() : null;
 const canConfirmFinancials = computed(() => {
   if (!authStore) return true;
-  if (typeof authStore.canManageOwned === "function") {
-    return authStore.canManageOwned("policies.confirm_financials", props.quote.writing_user_id);
-  }
   return typeof authStore.hasPermission === "function"
     ? authStore.hasPermission("policies.confirm_financials")
-    : true;
+    : false;
 });
+const canReviewQuote = computed(() => {
+  if (!authStore) return true;
+  return typeof authStore.hasPermission === "function"
+    ? authStore.hasPermission("policies.write")
+    : false;
+});
+const openingTxType = computed(() => (props.quote.renewal_of_id ? "RWL" : "NBS"));
 const snapshot = ref<RewriteContractSnapshot<PolicyRewriteLineQuote["contract_data"]> | null>(null);
 const choice = ref<"pending" | "finalize" | null>(null);
 const statementMonth = ref("");
@@ -79,6 +83,12 @@ watch(
         (row) => row.revision_type === "review" && row.quote_version === version,
       );
       if (!review) {
+        if (!canReviewQuote.value) {
+          blocked.value = true;
+          error.value =
+            "This quote must be reviewed by a user with policy write permission before it can be issued.";
+          return;
+        }
         await policyRewriteApi.reviewQuote(customerCode, quoteId, version);
         if (!active) return;
         detail = await policyRewriteApi.getRevisions(customerCode, quoteId);
@@ -167,7 +177,7 @@ async function submit() {
       <Skeleton height="8rem" />
       <Skeleton height="4rem" />
     </div>
-    <form v-else id="rewrite-issue-form" class="space-y-5" @submit.prevent="submit">
+    <form v-else :id="`${uid}-issue-form`" class="space-y-5" @submit.prevent="submit">
       <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
       <template v-if="snapshot">
         <p class="m-0 text-sm text-surface-700">Choose how to handle this policy's financials.</p>
@@ -207,11 +217,11 @@ async function submit() {
           <div class="flex items-start gap-3">
             <RadioButton
               v-model="choice"
-              input-id="rewrite-finance-pending"
-              name="rewrite-financial-choice"
+              :input-id="`${uid}-finance-pending`"
+              :name="`${uid}-financial-choice`"
               value="pending"
             />
-            <label for="rewrite-finance-pending" class="text-sm text-surface-700">
+            <label :for="`${uid}-finance-pending`" class="text-sm text-surface-700">
               <span class="block font-semibold">Leave financials pending</span>
               Issue the policy now. Add the statement month and finalize commissions later.
             </label>
@@ -219,11 +229,11 @@ async function submit() {
           <div v-if="canConfirmFinancials" class="flex items-start gap-3">
             <RadioButton
               v-model="choice"
-              input-id="rewrite-finance-finalize"
-              name="rewrite-financial-choice"
+              :input-id="`${uid}-finance-finalize`"
+              :name="`${uid}-financial-choice`"
               value="finalize"
             />
-            <label for="rewrite-finance-finalize" class="text-sm text-surface-700">
+            <label :for="`${uid}-finance-finalize`" class="text-sm text-surface-700">
               <span class="block font-semibold">Finalize financials now</span>
               Confirm the statement month and use the saved premium and agreements.
             </label>
@@ -234,17 +244,17 @@ async function submit() {
           >
             <div>
               <label
-                for="rewrite-issue-statement-month"
+                :for="`${uid}-statement-month`"
                 class="mb-1 block text-xs font-semibold uppercase tracking-wider text-surface-500"
                 >Statement month</label
               >
               <InputText
-                id="rewrite-issue-statement-month"
+                :id="`${uid}-statement-month`"
                 v-model="statementMonth"
                 type="month"
                 class="w-full"
                 :disabled="submitting || blocked"
-                aria-describedby="rewrite-issue-finance-help"
+                :aria-describedby="`${uid}-finance-help`"
               />
             </div>
             <RewriteSnapshotFields
@@ -255,14 +265,14 @@ async function submit() {
                 agent: { percentage: snapshot.commission_basis.agent.percentage },
               }"
             />
-            <p id="rewrite-issue-finance-help" class="m-0 text-sm text-surface-700">
+            <p :id="`${uid}-finance-help`" class="m-0 text-sm text-surface-700">
               Commissions are calculated from these saved terms. Issuance and finalization save
               together: if validation fails, neither is saved. Finalized financials are read-only.
             </p>
           </div>
           <Message v-else-if="choice === 'pending'" severity="info" :closable="false">
-            The NBS transaction will have no statement month or commission amounts until financials
-            are finalized.
+            The {{ openingTxType }} transaction will have no statement month or commission amounts
+            until financials are finalized.
           </Message>
         </fieldset>
       </template>
@@ -280,7 +290,7 @@ async function submit() {
         :label="submitLabel"
         icon="pi pi-check"
         type="submit"
-        form="rewrite-issue-form"
+        :form="`${uid}-issue-form`"
         :loading="submitting"
         :disabled="!ready || !choice"
       />

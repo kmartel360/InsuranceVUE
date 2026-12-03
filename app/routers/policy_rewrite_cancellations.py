@@ -1,16 +1,12 @@
-"""FastAPI router for Policy Rewrite Cancellations, Restorations & Adjustments (Track B, Slice B3).
-
-Replaces ``app/api/policy_rewrite_cancellations.py`` with native FastAPI routes,
-Pydantic v2 validation, IAM permissions, optimistic locking, structlog, and AuditLog.
-"""
+"""FastAPI router for Policy Rewrite Cancellations, Restorations & Adjustments."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 import sqlalchemy as sa
 import structlog
-from fastapi import Depends, status
+from fastapi import Depends, Path, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -18,7 +14,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 import models
 from app.extensions import db
-from app.fastapi_deps import get_current_user, get_db, require_permission
+from app.fastapi_deps import get_db, require_permission
 from app.routers.base import create_router
 from app.schemas.policy_rewrite import RewriteEnvelope
 from app.schemas.policy_rewrite_lifecycle import (
@@ -42,6 +38,7 @@ from app.services.policy.rewrite_auto_quote_service import (
     financial_summary,
 )
 from app.services.policy.rewrite_quote_api_service import (
+    error_response as _error_response,
     get_locked_account_quote,
     get_scoped_account,
     serialize_transaction,
@@ -51,23 +48,13 @@ from app.utils.core.optimistic_locking import VersionMismatchError, check_versio
 
 logger = structlog.get_logger(__name__)
 
+CustomerCodePath = Annotated[str, Path(min_length=1, max_length=32)]
+IntIdPath = Annotated[int, Path(ge=1, le=2_147_483_647)]
+
 router = create_router(
     prefix="/api/accounts/{customer_code}/policy-rewrite/quotes/{quote_id}",
     tags=["policy-rewrite-cancellations"],
 )
-
-
-def _error_response(
-    message: str,
-    status_code: int,
-    *,
-    label: str = "Policy rewrite request failed",
-    details: dict[str, Any] | None = None,
-) -> JSONResponse:
-    content: dict[str, Any] = {"success": False, "error": label, "message": message}
-    if details is not None:
-        content["details"] = details
-    return JSONResponse(status_code=status_code, content=content)
 
 
 def _serialize_lifecycle_transaction(row: Any) -> dict[str, Any]:
@@ -162,21 +149,30 @@ def _run_preview(
         else:
             effective, affected, snapshot = service.preview(quote, data, actor)
             opening = None
-        impacts = [
-            {
-                "change_id": row.id,
-                "transaction": serialize_transaction(
-                    session.execute(
-                        sa.select(models.PolicyRewriteTransaction).where(
-                            models.PolicyRewriteTransaction.quote_id == quote.id,
-                            models.PolicyRewriteTransaction.change_id == row.id,
-                            models.PolicyRewriteTransaction.transaction_type == "PCH",
-                        )
-                    ).scalar_one()
-                ),
-            }
-            for row in affected
-        ]
+        affected_ids = [row.id for row in affected]
+        pch_by_change: dict[int, Any] = {}
+        if affected_ids:
+            pch_rows = session.execute(
+                sa.select(models.PolicyRewriteTransaction).where(
+                    models.PolicyRewriteTransaction.quote_id == quote.id,
+                    models.PolicyRewriteTransaction.change_id.in_(affected_ids),
+                    models.PolicyRewriteTransaction.transaction_type == "PCH",
+                )
+            ).scalars().all()
+            pch_by_change = {row.change_id: row for row in pch_rows}
+        impacts = []
+        for row in affected:
+            pch_tx = pch_by_change.get(row.id)
+            if pch_tx is None:
+                raise PolicyRewriteQuoteError(
+                    "A superseded change is missing its original financial transaction.", 409
+                )
+            impacts.append(
+                {
+                    "change_id": row.id,
+                    "transaction": serialize_transaction(pch_tx),
+                }
+            )
         response_data: dict[str, Any] = {
             "version": quote.version,
             "effective_at": service.changes.local_time(effective),
@@ -212,36 +208,43 @@ def _run_mutation(
     account = get_scoped_account(session, user=actor, customer_code=customer_code)
     if account is None:
         return _error_response("Account not found.", 404)
-    quote = get_locked_account_quote(
-        session, user=actor, customer_code=customer_code, quote_id=quote_id
-    )
-    if quote is None:
-        return _error_response("Policy not found.", 404)
-
+    if operation == "restore" and not account.active:
+        return _error_response("Cannot restore a cancellation on a deactivated account.", 409)
     if operation == "finalize" and not user_can_manage_owned(
-        actor, "policies.confirm_financials", quote
+        actor, "policies.confirm_financials", account
     ):
         return _error_response("You do not have permission to confirm cancellation financials.", 403)
     if (
         operation in ("cancel", "restore")
         and data.get("financials") is not None
-        and not user_can_manage_owned(actor, "policies.confirm_financials", quote)
+        and not user_can_manage_owned(actor, "policies.confirm_financials", account)
     ):
         return _error_response(
             "You do not have permission to confirm cancellation financials. Leave financials pending instead.",
             403,
         )
     if operation == "adjust" and not user_can_manage_owned(
-        actor, "policies.edit_transactions", quote
+        actor, "policies.edit_transactions", account
     ):
         return _error_response("You do not have permission to adjust cancellation transactions.", 403)
 
+    quote = get_locked_account_quote(
+        session, user=actor, customer_code=customer_code, quote_id=quote_id, account=account
+    )
+    if quote is None:
+        session.rollback()
+        return _error_response("Policy not found.", 404)
+
     try:
         check_version(quote, data["version"])
-        before = _cancellation_history_payload(session, quote)
+        before_state = service.coverage_state(quote)
+        mutated_cancellation_id: int | None = cancellation_id
+        mutated_transaction_id: int | None = transaction_id
+        affected_certificates = 0
         if operation == "cancel":
-            service.cancel(quote, data, actor, renewal=renewal)
-            mark_quote_certificates_cancelled(session, quote.id)
+            created_cancellation = service.cancel(quote, data, actor, renewal=renewal)
+            mutated_cancellation_id = created_cancellation.id
+            affected_certificates = mark_quote_certificates_cancelled(session, quote.id)
         elif operation == "restore":
             cancellation = session.execute(
                 sa.select(models.PolicyRewriteCancellation).where(
@@ -252,7 +255,7 @@ def _run_mutation(
             if cancellation is None:
                 raise PolicyRewriteQuoteError("Cancellation not found.", 404)
             service.restore(quote, cancellation, data, actor)
-            restore_quote_certificates(session, quote.id)
+            affected_certificates = restore_quote_certificates(session, quote.id)
         else:
             row = session.execute(
                 sa.select(models.PolicyRewriteLifecycleTransaction).where(
@@ -262,10 +265,12 @@ def _run_mutation(
             ).scalar_one_or_none()
             if row is None:
                 raise PolicyRewriteQuoteError("Lifecycle financial transaction not found.", 404)
+            mutated_cancellation_id = row.cancellation_id
             if operation == "finalize":
                 service.finalize(quote, row, data)
             else:
-                service.adjust(quote, row, data)
+                created_adj = service.adjust(quote, row, data)
+                mutated_transaction_id = created_adj.id
 
         after = _cancellation_history_payload(session, quote)
         create_audit_log(
@@ -278,8 +283,13 @@ def _run_mutation(
                 "previous_version": data["version"],
                 "version": quote.version,
                 "cancellation_type": "renewal" if renewal else "ordinary",
-                "before": before,
-                "after": after,
+                "cancellation_id": mutated_cancellation_id,
+                "transaction_id": mutated_transaction_id,
+                "affected_certificates": affected_certificates,
+                "before_status": before_state.get("recorded_status"),
+                "after_status": after.get("recorded_status"),
+                "pending_transactions": after.get("pending_transactions"),
+                "net_term_premium": after.get("net_term_premium"),
             },
             note=f"Policy-rewrite cancellation {operation}.",
         )
@@ -318,8 +328,8 @@ def _run_mutation(
 
 @router.get("/cancellations", response_model=RewriteEnvelope)
 def list_cancellations_route(
-    customer_code: str,
-    quote_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
     actor: models.User = Depends(require_permission("policies.read")),
     session: Session = Depends(get_db),
 ) -> Any:
@@ -339,8 +349,8 @@ def list_cancellations_route(
 
 @router.post("/cancellations/preview", response_model=RewriteEnvelope)
 def preview_cancellation_route(
-    customer_code: str,
-    quote_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
     payload: PolicyRewriteCancellationPreviewRequest,
     actor: models.User = Depends(require_permission("policies.cancel")),
     session: Session = Depends(get_db),
@@ -357,8 +367,8 @@ def preview_cancellation_route(
 
 @router.post("/cancellations", response_model=RewriteEnvelope, status_code=status.HTTP_201_CREATED)
 def create_cancellation_route(
-    customer_code: str,
-    quote_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
     payload: PolicyRewriteCancellationCreateRequest,
     actor: models.User = Depends(require_permission("policies.cancel")),
     session: Session = Depends(get_db),
@@ -376,8 +386,8 @@ def create_cancellation_route(
 
 @router.post("/renewal-cancellation/preview", response_model=RewriteEnvelope)
 def preview_renewal_cancellation_route(
-    customer_code: str,
-    quote_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
     payload: PolicyRewriteChangeCommandRequest,
     actor: models.User = Depends(require_permission("policies.cancel")),
     session: Session = Depends(get_db),
@@ -396,8 +406,8 @@ def preview_renewal_cancellation_route(
     "/renewal-cancellation", response_model=RewriteEnvelope, status_code=status.HTTP_201_CREATED
 )
 def create_renewal_cancellation_route(
-    customer_code: str,
-    quote_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
     payload: PolicyRewriteRenewalCancellationRequest,
     actor: models.User = Depends(require_permission("policies.cancel")),
     session: Session = Depends(get_db),
@@ -415,9 +425,9 @@ def create_renewal_cancellation_route(
 
 @router.post("/cancellations/{cancellation_id}/restore", response_model=RewriteEnvelope)
 def restore_cancellation_route(
-    customer_code: str,
-    quote_id: int,
-    cancellation_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
+    cancellation_id: IntIdPath,
     payload: PolicyRewriteRestorationRequest,
     actor: models.User = Depends(require_permission("policies.cancel")),
     session: Session = Depends(get_db),
@@ -438,11 +448,11 @@ def restore_cancellation_route(
     response_model=RewriteEnvelope,
 )
 def finalize_cancellation_transaction_route(
-    customer_code: str,
-    quote_id: int,
-    transaction_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
+    transaction_id: IntIdPath,
     payload: PolicyRewriteChangeFinalizeRequest,
-    actor: models.User = Depends(get_current_user),
+    actor: models.User = Depends(require_permission("policies.confirm_financials")),
     session: Session = Depends(get_db),
 ) -> Any:
     return _run_mutation(
@@ -462,11 +472,11 @@ def finalize_cancellation_transaction_route(
     status_code=status.HTTP_201_CREATED,
 )
 def adjust_cancellation_transaction_route(
-    customer_code: str,
-    quote_id: int,
-    transaction_id: int,
+    customer_code: CustomerCodePath,
+    quote_id: IntIdPath,
+    transaction_id: IntIdPath,
     payload: PolicyRewriteAdjustmentRequest,
-    actor: models.User = Depends(get_current_user),
+    actor: models.User = Depends(require_permission("policies.edit_transactions")),
     session: Session = Depends(get_db),
 ) -> Any:
     return _run_mutation(

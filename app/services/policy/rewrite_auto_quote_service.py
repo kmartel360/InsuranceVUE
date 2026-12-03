@@ -168,6 +168,10 @@ def issue_reviewed_quote(quote, snapshot, user, statement_month, issued_at):
     quote.status = "issued"
     quote.issued_at = issued_at
     quote.issued_by_user_id = user.id
+    if quote.renewal_of_id is not None:
+        predecessor = db.session.get(models.PolicyRewriteQuote, quote.renewal_of_id)
+        if predecessor is not None and predecessor.renewal_status != "renewed":
+            predecessor.renewal_status = "renewed"
     db.session.add_all([transaction, revision])
     db.session.flush()
     return transaction
@@ -196,10 +200,22 @@ def resolve_commission_basis(account, company_id, line_of_business_id, agreement
             "The account must have a brokerage, branch, and writing agent before a policy-rewrite quote can be created."
         )
 
-    branch = db.session.get(models.Branch, account.branch_id)
-    if not branch or branch.brokerage_id != account.brokerage_id:
+    brokerage = db.session.get(models.Brokerage, account.brokerage_id)
+    if not brokerage or not brokerage.is_active:
         raise PolicyRewriteQuoteError(
-            "The account branch must belong to its assigned brokerage before a policy-rewrite quote can be created."
+            "The account brokerage must be active before a policy-rewrite quote or renewal can be created."
+        )
+
+    branch = db.session.get(models.Branch, account.branch_id)
+    if not branch or branch.brokerage_id != account.brokerage_id or not branch.is_active:
+        raise PolicyRewriteQuoteError(
+            "The account branch must be active and belong to its assigned brokerage before a policy-rewrite quote can be created."
+        )
+
+    writing_user = db.session.get(models.User, account.writing_user_id)
+    if not writing_user or not writing_user.active:
+        raise PolicyRewriteQuoteError(
+            "The account writing agent must be active before a policy-rewrite quote or renewal can be created."
         )
 
     line_of_business = db.session.execute(
@@ -495,9 +511,22 @@ def financial_basis_identity(basis):
     return identity
 
 
+def _same_decimal_value(raw_value, target_value):
+    if raw_value is None and target_value is None:
+        return True
+    if raw_value is None or target_value is None:
+        return False
+    try:
+        return Decimal(str(raw_value)) == Decimal(str(target_value))
+    except (InvalidOperation, ValueError, TypeError):
+        return False
+
+
 def has_financial_correction(transaction, *, basis_only=False):
     import json
 
+    if transaction is None or transaction.id is None:
+        return False
     ledger = "policy" if isinstance(transaction, models.PolicyRewriteTransaction) else "lifecycle"
     audit = db.session.execute(
         sa.select(models.AuditLog)
@@ -517,7 +546,7 @@ def has_financial_correction(transaction, *, basis_only=False):
     return (
         correction.get("quote_id") == transaction.quote_id
         and after.get("agreement_snapshot") == transaction.agreement_snapshot
-        and (basis_only or after.get("premium") == (str(transaction.premium) if transaction.premium is not None else None))
+        and (basis_only or _same_decimal_value(after.get("premium"), transaction.premium))
     )
 
 

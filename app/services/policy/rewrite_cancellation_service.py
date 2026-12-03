@@ -78,8 +78,9 @@ def coverage_state(quote, now=None, *, cancellation=_UNSET):
         ),
         "term_state": (
             "withdrawn" if quote.status == "withdrawn"
-            else "quote" if quote.status == "quote" else "expired" if now >= expiry
+            else "quote" if quote.status == "quote"
             else "cancelled" if cancellation and now >= cancellation.effective_at
+            else "expired" if now >= expiry
             else "future" if now < start else "in_force"
         ),
     }
@@ -94,6 +95,17 @@ def preview(quote, data, user):
         raise PolicyRewriteQuoteError("Historical stub terms cannot be cancelled.", 409)
     if active_cancellation(quote):
         raise PolicyRewriteQuoteError("This term already has a recorded cancellation.", 409)
+    # Block cancelling a predecessor term while an active issued renewal exists (Decision A4).
+    issued_renewal = db.session.execute(
+        sa.select(models.PolicyRewriteQuote).where(
+            models.PolicyRewriteQuote.renewal_of_id == quote.id,
+            models.PolicyRewriteQuote.status == "issued",
+        )
+    ).scalar_one_or_none()
+    if issued_renewal is not None and active_cancellation(issued_renewal) is None:
+        raise PolicyRewriteQuoteError(
+            "Cancel the issued renewal term before cancelling this predecessor term.", 409
+        )
     effective = changes.toronto_instant(data["effective_at"])
     start = datetime.combine(quote.start_date, time(0, 1), changes.TORONTO)
     end = datetime.combine(quote.expiry_date, time(0, 1), changes.TORONTO)
@@ -121,6 +133,8 @@ def preview(quote, data, user):
         .order_by(models.PolicyRewriteChange.effective_at.desc(), models.PolicyRewriteChange.id.desc())
     ).scalars().first()
     snapshot = changes.issued_snapshot(quote, earlier)
+    if isinstance(quote.commission_basis, dict) and quote.commission_basis:
+        snapshot["commission_basis"] = deepcopy(quote.commission_basis)
     rewrite_lines.contract_for_snapshot(quote, snapshot)
     return effective, affected, snapshot
 
@@ -129,6 +143,8 @@ def make_transaction(quote, cancellation, kind, premium, effective_date, **links
     source = None
     if links.get("inverse_of_id"):
         source = db.session.get(models.PolicyRewriteLifecycleTransaction, links["inverse_of_id"])
+    elif links.get("adjustment_of_id"):
+        source = db.session.get(models.PolicyRewriteLifecycleTransaction, links["adjustment_of_id"])
     elif links.get("original_change_transaction_id") or links.get("renewal_transaction_id"):
         source = db.session.get(
             models.PolicyRewriteTransaction,
@@ -171,7 +187,12 @@ def confirm(row, premium, month):
     if row.status != "pending":
         raise PolicyRewriteQuoteError("Financials are already confirmed. Use Edit transactions for an audited correction.", 409)
     source = inverse_source(row)
-    if source is None and not financial_basis_matches(row, cancellation.contract_snapshot["commission_basis"]):
+    expected_basis = cancellation.contract_snapshot["commission_basis"]
+    if row.adjustment_of_id:
+        adj_target = db.session.get(models.PolicyRewriteLifecycleTransaction, row.adjustment_of_id)
+        if adj_target is not None:
+            expected_basis = adj_target.agreement_snapshot
+    if source is None and not financial_basis_matches(row, expected_basis):
         raise PolicyRewriteQuoteError("Financial basis does not match cancellation evidence.", 409)
     if source:
         if source.status != "confirmed":
@@ -282,8 +303,9 @@ def cancel(quote, data, user, *, renewal=False):
         ).scalar_one_or_none()
         if original is None:
             raise PolicyRewriteQuoteError("A superseded change is missing its original financial transaction.", 409)
+        change_snapshot = changes.issued_snapshot(quote, change)
         if (
-            not financial_basis_matches(original, snapshot["commission_basis"])
+            not financial_basis_matches(original, change_snapshot["commission_basis"])
             or original.effective_date != change.effective_at.astimezone(changes.TORONTO).date()
         ):
             raise PolicyRewriteQuoteError("The superseded change transaction does not match the saved contract.", 409)
@@ -308,6 +330,8 @@ def cancel(quote, data, user, *, renewal=False):
 
 
 def restore(quote, cancellation, data, user):
+    if quote.is_historical_stub:
+        raise PolicyRewriteQuoteError("Historical stub terms are read-only.", 409)
     if cancellation.restored_at:
         raise PolicyRewriteQuoteError("This cancellation is already restored.", 409)
     rewrite_lines.contract_for_snapshot(quote, cancellation.contract_snapshot)
@@ -343,15 +367,19 @@ def restore(quote, cancellation, data, user):
 
 
 def finalize(quote, row, data):
+    if quote.is_historical_stub:
+        raise PolicyRewriteQuoteError("Historical stub terms are read-only.", 409)
     confirm(row, data["premium"], data["statement_month"])
     increment_version(quote)
 
 
 def adjust(quote, target, data):
+    if quote.is_historical_stub:
+        raise PolicyRewriteQuoteError("Historical stub terms are read-only.", 409)
     if target.status != "confirmed":
         raise PolicyRewriteQuoteError("Confirm the original transaction before recording a linked adjustment.", 409)
     if target.transaction_type not in ("XLC", "XLC_REV"):
-        raise PolicyRewriteQuoteError("This slice supports adjustments to cancellation/restoration transactions only.", 409)
+        raise PolicyRewriteQuoteError("Adjustments are supported for cancellation and restoration transactions only.", 409)
     cancellation = db.session.get(models.PolicyRewriteCancellation, target.cancellation_id)
     row = make_transaction(quote, cancellation, "ADJ", data["premium"], target.effective_date,
                            adjustment_of_id=target.id, reason=data["reason"])

@@ -127,10 +127,35 @@ def prepare_contract(account, line, named_insureds, contract_data, *, for_review
     return adapter.snapshot_contract(account, contract)
 
 
-def validate_contract(account, line, named_insureds, contract_data, *, for_review=False, validated=False):
+def validate_contract(
+    account,
+    line,
+    named_insureds,
+    contract_data,
+    *,
+    for_review=False,
+    validated=False,
+    source_contract=None,
+):
     adapter = adapter_for(line, require_active=False, contract=contract_data if validated else None)
     contract = contract_data if validated else adapter.load_contract(contract_data)
-    adapter.validate_contract(account, named_insureds, contract, for_review)
+    if source_contract is not None and adapter.key == "auto":
+        from app.services.policy.rewrite_auto_quote_service import validate_auto_contract
+
+        allowed_existing = {
+            row["member_id"]
+            for row in (source_contract.get("drivers") or [])
+            if isinstance(row, dict) and row.get("member_id") is not None
+        }
+        validate_auto_contract(
+            account,
+            named_insureds,
+            contract,
+            for_review=for_review,
+            allowed_existing_driver_ids=allowed_existing,
+        )
+    else:
+        adapter.validate_contract(account, named_insureds, contract, for_review)
     return contract
 
 
@@ -227,16 +252,45 @@ def _describe(months):
     return " or ".join("1 year" if value == 12 else f"{value} months" for value in months)
 
 
-def validate_term(line, contract, start_date, expiry_date):
+def _valid_month_expiries(start_date, months):
+    expiries = set()
+    is_month_end = start_date.day == monthrange(start_date.year, start_date.month)[1]
+    for count in months:
+        target = add_months(start_date, count)
+        if target is None:
+            continue
+        expiries.add(target)
+        if is_month_end:
+            # Allow month-end & leap-year realignment (e.g., Feb 28 -> Aug 31 or Feb 29).
+            expiries.add(target.replace(day=monthrange(target.year, target.month)[1]))
+    return expiries
+
+
+def validate_term(line, contract, start_date, expiry_date, *, is_renewal=False):
     if expiry_date <= start_date:
         raise PolicyRewriteQuoteError("Expiry must be after the effective date.")
     # Issued terms keep their rules even if the line is deactivated later.
     policy = adapter_for(line, require_active=False, contract=contract).term_policy(line, contract or {})
-    if policy.allow_custom_dates:
+    if policy.allow_custom_dates or is_renewal:
         return policy
-    if expiry_date not in [add_months(start_date, months) for months in policy.months]:
+    if expiry_date not in _valid_month_expiries(start_date, policy.months):
         raise PolicyRewriteQuoteError(f"{policy.label} terms must be exactly {_describe(policy.months)}.")
     return policy
+
+
+def renewal_term_warnings(line, contract, start_date, expiry_date):
+    """Return non-blocking advisories for non-standard insurer-issued renewal term lengths."""
+    if expiry_date <= start_date:
+        return []
+    policy = adapter_for(line, require_active=False, contract=contract).term_policy(line, contract or {})
+    if policy.allow_custom_dates:
+        return []
+    if expiry_date not in _valid_month_expiries(start_date, policy.months):
+        return [
+            f"{policy.label} renewal term ({start_date.isoformat()} to {expiry_date.isoformat()}) "
+            f"differs from standard {_describe(policy.months)} (e.g., common-expiry alignment)."
+        ]
+    return []
 
 
 def contract_of(snapshot):

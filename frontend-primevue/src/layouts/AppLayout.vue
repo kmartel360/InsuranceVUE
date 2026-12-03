@@ -127,7 +127,11 @@ import AppTabBar from "@/components/layout/AppTabBar.vue";
 import AppUpdateBanner from "@/components/layout/AppUpdateBanner.vue";
 import BrokerAssistantDrawer from "@/components/assistant/BrokerAssistantDrawer.vue";
 import EmailIntakeDialog from "@/components/email/EmailIntakeDialog.vue";
-import { isEmailFilename } from "@/services/emailIntakeApi";
+import {
+  CLASSIC_OUTLOOK_BROWSER_DROP_HINT,
+  isEmailFilename,
+  looksLikeClassicOutlookDragText,
+} from "@/services/emailIntakeApi";
 import { useTabStore } from "@/stores/tabs";
 import { usePullToRefresh } from "@/composables/usePullToRefresh";
 import { useToast } from "primevue/usetoast";
@@ -183,9 +187,21 @@ function isInsideLocalDropzone(target: EventTarget | null): boolean {
   );
 }
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA";
+}
+
 function dragHasFiles(event: DragEvent): boolean {
   const types = event.dataTransfer?.types;
   return !!types && Array.from(types).includes("Files");
+}
+
+function dragHasPlainText(event: DragEvent): boolean {
+  const types = event.dataTransfer?.types;
+  return !!types && Array.from(types).includes("text/plain");
 }
 
 function dragLooksLikeEmail(event: DragEvent): boolean {
@@ -194,8 +210,15 @@ function dragLooksLikeEmail(event: DragEvent): boolean {
   for (const item of Array.from(items)) {
     if (item.kind !== "file") continue;
     const t = (item.type || "").toLowerCase();
-    // Browsers frequently report "" for .msg/.eml during dragover, or message/rfc822 / vnd.ms-outlook
-    if (t === "" || t === "message/rfc822" || t.includes("ms-outlook") || t.includes("rfc822")) {
+    // Browsers frequently report "" or application/octet-stream for .msg/.eml during dragover,
+    // or message/rfc822 / vnd.ms-outlook
+    if (
+      t === "" ||
+      t === "application/octet-stream" ||
+      t === "message/rfc822" ||
+      t.includes("ms-outlook") ||
+      t.includes("rfc822")
+    ) {
       return true;
     }
   }
@@ -212,16 +235,22 @@ function onGlobalDragEnter(event: DragEvent) {
 }
 
 function onGlobalDragOver(event: DragEvent) {
-  if (!dragHasFiles(event) || isInsideLocalDropzone(event.target) || !dragLooksLikeEmail(event)) {
-    if (isInsideLocalDropzone(event.target)) {
-      globalEmailDragActive.value = false;
-      globalDragDepth.value = 0;
-    }
+  if (isInsideLocalDropzone(event.target)) {
+    globalEmailDragActive.value = false;
+    globalDragDepth.value = 0;
     return;
   }
-  event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-  globalEmailDragActive.value = true;
+  if (dragHasFiles(event) && dragLooksLikeEmail(event)) {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    globalEmailDragActive.value = true;
+    return;
+  }
+  // Prevent the browser from navigating / opening a new tab when a Classic Outlook
+  // email (exposed only as `text/plain` TSV) is dropped outside an editable input.
+  if (!event.defaultPrevented && !isEditableTarget(event.target) && dragHasPlainText(event)) {
+    event.preventDefault();
+  }
 }
 
 function onGlobalDragLeave() {
@@ -238,10 +267,24 @@ function onGlobalDrop(event: DragEvent) {
   if (event.defaultPrevented) return;
   const files = Array.from(event.dataTransfer?.files ?? []);
   const emailFile = files.find((f) => isEmailFilename(f.name));
-  if (!emailFile) return;
-  event.preventDefault();
-  droppedEmailFile.value = emailFile;
-  emailIntakeOpen.value = true;
+  if (emailFile) {
+    event.preventDefault();
+    droppedEmailFile.value = emailFile;
+    emailIntakeOpen.value = true;
+    return;
+  }
+  if (files.length === 0 && !isEditableTarget(event.target) && dragHasPlainText(event)) {
+    const text = event.dataTransfer?.getData("text/plain") ?? "";
+    event.preventDefault();
+    if (looksLikeClassicOutlookDragText(text)) {
+      toast.add({
+        severity: "warn",
+        summary: "Classic Outlook drag not supported in browser",
+        detail: CLASSIC_OUTLOOK_BROWSER_DROP_HINT,
+        life: 8000,
+      });
+    }
+  }
 }
 
 function onOpenEmailIntakeEvent(event: Event) {
