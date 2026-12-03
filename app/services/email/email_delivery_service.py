@@ -97,24 +97,14 @@ def resolve_brand_profile(session: Session, actor: models.User | None) -> dict[s
 
 
 def _path_is_under(child: Path, parent: Path) -> bool:
-    try:
-        child.relative_to(parent)
-        return True
-    except ValueError:
-        return False
+    return DocumentService.path_is_under(child, parent)
 
 
 def _allowed_storage_bases(document: Any) -> list[Path]:
-    upload_base = DocumentService._get_upload_dir().resolve()
-    bases: list[Path] = [upload_base]
-    docs_dir = (_PROJECT_ROOT / "docs").resolve()
-    if docs_dir not in bases:
-        bases.append(docs_dir)
-    if not getattr(document, "policy_rewrite_quote_id", None):
-        instance_dir = (_PROJECT_ROOT / "instance").resolve()
-        if instance_dir not in bases:
-            bases.append(instance_dir)
-    return bases
+    return DocumentService.allowed_storage_bases(
+        include_instance=not getattr(document, "policy_rewrite_quote_id", None),
+        project_root=_PROJECT_ROOT,
+    )
 
 
 def _document_in_scope(session: Session, actor: models.User, document: Any) -> bool:
@@ -156,8 +146,7 @@ def load_authorized_documents(
         if not raw_path:
             raise EmailDeliveryError(f"Document #{doc_id} has no stored file.", 404)
 
-        candidate = Path(raw_path)
-        resolved = candidate.resolve() if candidate.is_absolute() else (_PROJECT_ROOT / candidate).resolve()
+        resolved = DocumentService.resolve_stored_path(raw_path, project_root=_PROJECT_ROOT)
         if not any(_path_is_under(resolved, base) for base in _allowed_storage_bases(document)):
             logger.warning("email.attachment_path_blocked", doc_id=doc_id, actor_id=actor.id)
             raise EmailDeliveryError(f"Document #{doc_id} file path is not accessible.", 403)

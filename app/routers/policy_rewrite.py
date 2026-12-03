@@ -162,6 +162,15 @@ def import_policy_rewrite_prospect_quote_route(
             "The import could not be saved. No records were created.", 500
         )
 
+    from app.utils.documents.document_service import DocumentService
+
+    DocumentService.ensure_account_directories(account.customer_code, account.name)
+    DocumentService.ensure_policy_directory(
+        account.customer_code,
+        account.name,
+        policy_number=quote.policy_number,
+        quote_id=quote.id,
+    )
     logger.info(
         "rewrite.prospect_intake.imported",
         customer_code=account.customer_code,
@@ -510,6 +519,14 @@ def create_account_quote_route(
             "The quote could not be saved because of a data conflict.", 409
         )
 
+    from app.utils.documents.document_service import DocumentService
+
+    DocumentService.ensure_policy_directory(
+        customer_code,
+        account.name,
+        policy_number=quote.policy_number,
+        quote_id=quote.id,
+    )
     logger.info(
         "rewrite.quote.created",
         customer_code=customer_code,
@@ -575,6 +592,7 @@ def update_account_quote_route(
 
     data = _dump_quote_payload(payload)
     expected_version = data.pop("version")
+    previous_policy_number = quote.policy_number
 
     try:
         check_version(quote, expected_version)
@@ -636,6 +654,19 @@ def update_account_quote_route(
         return _error_response(
             "The quote could not be saved because of a data conflict.", 409
         )
+
+    if quote.policy_number != previous_policy_number:
+        from app.utils.documents.document_service import DocumentService
+
+        DocumentService.rename_policy_folder(
+            customer_code,
+            account.name or customer_code,
+            previous_policy_number,
+            quote.policy_number,
+            quote_id=quote.id,
+            session=session,
+        )
+        session.commit()
 
     logger.info("rewrite.quote.updated", quote_id=quote.id, actor_id=actor.id)
     return {"success": True, "data": serialize_quote(session, quote)}
@@ -1337,6 +1368,14 @@ def issue_quote_route(
             "The policy could not be issued because of a data conflict.", 409
         )
 
+    from app.utils.documents.document_service import DocumentService
+
+    DocumentService.ensure_policy_directory(
+        customer_code,
+        account.name,
+        policy_number=quote.policy_number,
+        quote_id=quote.id,
+    )
     logger.info(
         "rewrite.quote.issued",
         quote_id=quote.id,

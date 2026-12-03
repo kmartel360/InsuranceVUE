@@ -7,9 +7,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
-import tempfile
-import uuid
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
@@ -91,8 +88,14 @@ from app.services.policy.rewrite_documents.policy_change_letter import (
     generate_policy_change_letter,
 )
 from app.utils.core.audit import create_audit_log
+from app.utils.documents.document_ops import (
+    collect_tracked_client_paths,
+    import_untracked_files,
+    is_mergeable_document,
+    merge_items_to_pdf,
+    scan_untracked_files,
+)
 from app.utils.documents.document_service import DocumentService
-from app.utils.documents.pdf_conversion import convert_docx_to_pdf, convert_image_to_pdf
 from app.utils.uploads import UploadedFile, secure_filename
 from app.validation.errors import pydantic_errors_to_dict
 
@@ -745,117 +748,14 @@ def list_quote_documents_route(
     }
 
 
-_POLICY_SCAN_IGNORED_FILENAMES: frozenset[str] = frozenset({"thumbs.db", "desktop.ini"})
-_POLICY_ALLOWED_EXTENSIONS: frozenset[str] = frozenset(
-    {
-        ".pdf",
-        ".docx",
-        ".doc",
-        ".xlsx",
-        ".xls",
-        ".jpg",
-        ".jpeg",
-        ".png",
-        ".gif",
-        ".bmp",
-        ".webp",
-        ".tiff",
-        ".tif",
-        ".txt",
-        ".csv",
-    }
-)
-
-
-def _policy_path_is_under(child: Path, parent: Path) -> bool:
-    try:
-        child.relative_to(parent)
-        return True
-    except ValueError:
-        return False
-
-
-def _policy_resolve_path(stored_path: str) -> Path:
-    raw = Path(stored_path)
-    return raw.resolve() if raw.is_absolute() else (DocumentService.PROJECT_ROOT / raw).resolve()
-
-
-def _policy_stored_relative_path(full_path: Path) -> str:
-    resolved = full_path.resolve()
-    try:
-        return str(resolved.relative_to(DocumentService.PROJECT_ROOT.resolve())).replace("\\", "/")
-    except ValueError:
-        return str(resolved)
-
-
 def _policy_document_directories(account: Any, quote: Any) -> tuple[Path, list[Path]]:
     """Return (canonical_policy_dir, all_candidate_policy_dirs) strictly scoped to one policy."""
-    customer_code = str(quote.client_customer_code)
-    client_name = account.name or customer_code
-    primary_policy_folder = quote.policy_number or f"rewrite-{quote.id}"
-    canonical_dir = DocumentService.build_client_directory_path(
-        client_customer_code=customer_code,
-        client_name=client_name,
-        policy_number=primary_policy_folder,
-    ).resolve()
-
-    safe_code = secure_filename(customer_code) or customer_code
-    name_part = DocumentService.sanitize_client_name(client_name)
-    client_dir_names: list[str] = []
-    for name in (f"{name_part}_{safe_code}", f"{safe_code}_{name_part}", safe_code):
-        if name and name not in client_dir_names:
-            client_dir_names.append(name)
-
-    policy_folders: list[str] = []
-    for raw_folder in (quote.policy_number, f"rewrite-{quote.id}", str(quote.id)):
-        if not raw_folder:
-            continue
-        safe_folder = secure_filename(str(raw_folder))
-        if safe_folder and safe_folder not in policy_folders:
-            policy_folders.append(safe_folder)
-
-    upload_bases: list[Path] = []
-    for candidate_base in (
-        DocumentService._get_upload_dir().resolve(),
-        (DocumentService.PROJECT_ROOT / "docs" / "clientdocuments").resolve(),
-    ):
-        if candidate_base not in upload_bases:
-            upload_bases.append(candidate_base)
-
-    candidates: list[Path] = []
-    for base in upload_bases:
-        for client_dir_name in client_dir_names:
-            for policy_folder in policy_folders:
-                candidate = (base / client_dir_name / policy_folder).resolve()
-                if _policy_path_is_under(candidate, base) and candidate not in candidates:
-                    candidates.append(candidate)
-
-    if canonical_dir not in candidates:
-        candidates.insert(0, canonical_dir)
-    return canonical_dir, candidates
-
-
-def _policy_display_directory(canonical_dir: Path) -> str:
-    upload_base = DocumentService._get_upload_dir().resolve()
-    try:
-        return str(canonical_dir.relative_to(upload_base)).replace("\\", "/")
-    except ValueError:
-        return _policy_stored_relative_path(canonical_dir)
-
-
-def _policy_validate_filename(filename: str | None) -> tuple[str, str]:
-    if not filename:
-        raise ValueError("No file selected")
-    safe_name = secure_filename(filename)
-    if not safe_name:
-        raise ValueError("Invalid filename")
-    _root, ext = os.path.splitext(safe_name)
-    if ext.lower() not in _POLICY_ALLOWED_EXTENSIONS:
-        raise ValueError(
-            f'File type "{ext}" is not allowed. '
-            f'Allowed types: {", ".join(sorted(_POLICY_ALLOWED_EXTENSIONS))}'
-        )
-    return safe_name, ext.lower()
+    return DocumentService.policy_document_directories(
+        customer_code=str(quote.client_customer_code),
+        client_name=account.name or str(quote.client_customer_code),
+        quote_id=quote.id,
+        policy_number=quote.policy_number,
+    )
 
 
 @router.get(_QUOTE_BASE + "/documents/scan", response_model=RewritePolicyDocumentScanEnvelope)
@@ -873,55 +773,13 @@ def scan_policy_documents_route(
         return _error_response("Account or policy not found.", 404)
 
     canonical_dir, candidate_dirs = _policy_document_directories(account, quote)
-
-    tracked_docs = (
-        session.execute(
-            sa.select(models.Document).where(
-                models.Document.client_customer_code == customer_code,
-                models.Document.document_type == "client",
-            )
-        )
-        .scalars()
-        .all()
-    )
-    tracked_resolved: set[Path] = set()
-    for doc in tracked_docs:
-        if doc.file_path:
-            tracked_resolved.add(_policy_resolve_path(str(doc.file_path)))
-        if doc.pdf_version_path:
-            tracked_resolved.add(_policy_resolve_path(str(doc.pdf_version_path)))
-
-    untracked_files: list[dict[str, Any]] = []
-    seen_resolved: set[Path] = set()
-    for policy_dir in candidate_dirs:
-        if not policy_dir.exists():
-            continue
-        for root, dirs, files in os.walk(policy_dir):
-            dirs[:] = [d for d in dirs if not d.startswith(".")]
-            root_path = Path(root)
-            for filename in sorted(files):
-                if filename.startswith(".") or filename.lower() in _POLICY_SCAN_IGNORED_FILENAMES:
-                    continue
-                file_path = (root_path / filename).resolve()
-                if file_path in tracked_resolved or file_path in seen_resolved:
-                    continue
-                seen_resolved.add(file_path)
-
-                untracked_files.append(
-                    {
-                        "filename": filename,
-                        "file_path": _policy_stored_relative_path(file_path),
-                        "file_size": os.path.getsize(file_path),
-                        "mime_type": DocumentService.resolve_safe_mime_type(
-                            file_path.suffix, file_path
-                        ),
-                    }
-                )
+    tracked_resolved = collect_tracked_client_paths(session, customer_code)
+    untracked_files = scan_untracked_files(candidate_dirs, tracked_resolved)
 
     return {
         "success": True,
         "data": {
-            "directory": _policy_display_directory(canonical_dir),
+            "directory": DocumentService.display_directory(canonical_dir),
             "count": len(untracked_files),
             "files": untracked_files,
         },
@@ -944,64 +802,15 @@ def import_policy_documents_route(
         return _error_response("Account or policy not found.", 404)
 
     _canonical_dir, allowed_policy_dirs = _policy_document_directories(account, quote)
-
-    imported_docs: list[Any] = []
-    errors: list[str] = []
-    actor_label = actor.email or actor.username or "system"
-
-    for item in payload.files:
-        try:
-            full_path = _policy_resolve_path(item.file_path)
-            if not any(_policy_path_is_under(full_path, d) for d in allowed_policy_dirs):
-                errors.append(f"Path outside policy directory: {item.filename}")
-                continue
-
-            _policy_validate_filename(item.filename)
-
-            if not full_path.is_file():
-                errors.append(f"File not found: {item.filename}")
-                continue
-
-            normalized_rel = _policy_stored_relative_path(full_path)
-            existing = session.execute(
-                sa.select(models.Document).where(
-                    sa.or_(
-                        models.Document.file_path == item.file_path,
-                        models.Document.file_path == normalized_rel,
-                    )
-                )
-            ).scalars().first()
-            if existing is not None:
-                errors.append(f"Already imported: {item.filename}")
-                continue
-
-            category = session.get(models.DocumentCategory, item.document_category_id)
-            if category is None:
-                errors.append(
-                    f"Category {item.document_category_id} not found for {item.filename}"
-                )
-                continue
-
-            doc: Any = models.Document(
-                document_type="client",
-                client_customer_code=customer_code,
-                policy_rewrite_quote_id=quote.id,
-                document_category_id=item.document_category_id,
-                filename=item.filename,
-                stored_filename=item.filename,
-                file_path=normalized_rel,
-                file_size=os.path.getsize(full_path),
-                mime_type=DocumentService.resolve_safe_mime_type(full_path.suffix, full_path),
-                uploaded_by=actor_label,
-                uploaded_at=date.today(),
-                notes=item.notes,
-            )
-            session.add(doc)
-            imported_docs.append(doc)
-        except ValueError as exc:
-            errors.append(f"Invalid file {item.filename}: {exc}")
-        except Exception as exc:
-            errors.append(f"Error importing {item.filename}: {exc}")
+    imported_docs, errors = import_untracked_files(
+        session,
+        customer_code=customer_code,
+        allowed_dirs=allowed_policy_dirs,
+        files=payload.files,
+        actor_label=actor.email or actor.username or "system",
+        policy_quote_id=quote.id,
+        outside_dir_label="policy directory",
+    )
 
     if not imported_docs:
         session.rollback()
@@ -1076,13 +885,7 @@ def merge_policy_documents_route(
     if not output_filename.lower().endswith(".pdf"):
         output_filename += ".pdf"
 
-    allowed_bases: list[Path] = []
-    for base in (
-        DocumentService._get_upload_dir().resolve(),
-        (DocumentService.PROJECT_ROOT / "docs").resolve(),
-    ):
-        if base not in allowed_bases:
-            allowed_bases.append(base)
+    allowed_bases = DocumentService.allowed_storage_bases(include_instance=False)
 
     documents: list[dict[str, Any]] = []
     for doc_id in payload.document_ids:
@@ -1094,22 +897,15 @@ def merge_policy_documents_route(
         ):
             return _error_response(f"Document {doc_id} not found on this policy.", 404)
 
-        file_path = _policy_resolve_path(str(doc.file_path))
-        if not any(_policy_path_is_under(file_path, base) for base in allowed_bases):
+        file_path = DocumentService.resolve_stored_path(str(doc.file_path))
+        if not any(DocumentService.path_is_under(file_path, base) for base in allowed_bases):
             return _error_response("Access denied.", 403, label="Forbidden")
         if not file_path.is_file():
             return _error_response(f"File not found for document {doc_id}.", 404)
 
         mime_lower = (doc.mime_type or "").lower()
         file_ext = doc.filename.lower().rsplit(".", 1)[-1] if "." in doc.filename else ""
-        is_supported = (
-            "pdf" in mime_lower
-            or file_ext == "pdf"
-            or ("image" in mime_lower and file_ext in ("jpg", "jpeg", "png"))
-            or file_ext in ("jpg", "jpeg", "png")
-            or ("wordprocessingml" in mime_lower or file_ext in ("docx", "doc"))
-        )
-        if not is_supported:
+        if not is_mergeable_document(doc.mime_type, doc.filename):
             return _error_response(
                 f"Document {doc.filename} type is not supported for merging. Supported: PDF, JPG, PNG, DOC, DOCX.",
                 400,
@@ -1119,62 +915,23 @@ def merge_policy_documents_route(
             {"doc": doc, "path": file_path, "mime_type": mime_lower, "extension": file_ext}
         )
 
-    temp_files: list[str] = []
     output_path: Path | None = None
     try:
-        from pypdf import PdfWriter
-
-        merger = PdfWriter()
+        output_dir, _candidates = _policy_document_directories(account, quote)
         try:
-            for item in documents:
-                try:
-                    if "pdf" in item["mime_type"] or item["extension"] == "pdf":
-                        pdf_to_add = str(item["path"])
-                    elif "image" in item["mime_type"] or item["extension"] in ("jpg", "jpeg", "png"):
-                        with tempfile.NamedTemporaryFile(
-                            mode="wb", suffix=".pdf", delete=False
-                        ) as tmp:
-                            tmp_name = tmp.name
-                        temp_files.append(tmp_name)
-                        if not convert_image_to_pdf(item["path"], tmp_name):
-                            raise RuntimeError(
-                                f"Failed to convert image {item['doc'].filename} to PDF"
-                            )
-                        pdf_to_add = tmp_name
-                    else:
-                        with tempfile.NamedTemporaryFile(
-                            mode="wb", suffix=".pdf", delete=False
-                        ) as tmp:
-                            tmp_name = tmp.name
-                        temp_files.append(tmp_name)
-                        if not convert_docx_to_pdf(item["path"], tmp_name):
-                            raise RuntimeError(
-                                f"Failed to convert Word document {item['doc'].filename} to PDF"
-                            )
-                        pdf_to_add = tmp_name
-
-                    merger.append(pdf_to_add)
-                except Exception:
-                    logger.exception(
-                        "rewrite.documents.merge.item_failed",
-                        quote_id=quote.id,
-                        document_id=item["doc"].id,
-                        filename=item["doc"].filename,
-                    )
-                    return _error_response(f"Failed to process {item['doc'].filename}.", 400)
-
-            output_dir, _candidates = _policy_document_directories(account, quote)
-            DocumentService.ensure_directory(output_dir)
-
-            name_without_ext = output_filename.rsplit(".", 1)[0]
-            stored_filename = f"{name_without_ext}_{uuid.uuid4().hex[:12]}.pdf"
-            output_path = output_dir / stored_filename
-
-            with open(output_path, "wb") as output_file:
-                merger.write(output_file)
-            DocumentService.set_file_permissions(output_path)
-        finally:
-            merger.close()
+            output_path, stored_filename = merge_items_to_pdf(
+                documents,
+                output_dir=output_dir,
+                output_filename=output_filename,
+                uuid_hex_len=12,
+            )
+        except RuntimeError as exc:
+            logger.exception(
+                "rewrite.documents.merge.item_failed",
+                quote_id=quote.id,
+                error=str(exc),
+            )
+            return _error_response(str(exc), 400)
 
         category_id = payload.category_id
         if category_id is not None:
@@ -1223,7 +980,7 @@ def merge_policy_documents_route(
             document_category_id=category_id,
             filename=output_filename,
             stored_filename=stored_filename,
-            file_path=_policy_stored_relative_path(output_path),
+            file_path=DocumentService.to_stored_path(output_path),
             file_size=output_path.stat().st_size,
             mime_type="application/pdf",
             uploaded_by=actor.email or actor.username or "system",
@@ -1268,11 +1025,6 @@ def merge_policy_documents_route(
                 output_path.unlink(missing_ok=True)
         logger.exception("rewrite.documents.merge_failed", quote_id=quote.id, actor_id=actor.id)
         return _error_response("The documents could not be merged.", 500)
-    finally:
-        for temp_file in temp_files:
-            with contextlib.suppress(OSError):
-                if os.path.exists(temp_file):
-                    os.remove(temp_file)
 
 
 @router.get(_QUOTE_BASE + "/document-fields", response_model=RewriteQuoteDocumentFieldsEnvelope)

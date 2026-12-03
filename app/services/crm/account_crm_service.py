@@ -509,6 +509,7 @@ def create_account(
             ) from exc
         raise
 
+    DocumentService.ensure_account_directories(client.customer_code, client.name)
     logger.info("crm.account.created", customer_code=client.customer_code, actor_id=actor.id)
     return dump_account(client)
 
@@ -602,35 +603,19 @@ def update_account(
         session.rollback()
         raise
 
-    # Rename client document directory on disk if name changed
+    # Rename/merge client document directory on disk if name changed and sync DB paths
     new_name = existing_client.name
     if "name" in changes and old_name != new_name:
-        client_docs_base = DocumentService._get_upload_dir()
-        if client_docs_base.exists():
-            old_sanitized = DocumentService.sanitize_client_name(old_name)
-            new_sanitized = DocumentService.sanitize_client_name(new_name)
-            old_dir_name = f"{old_sanitized}_{customer_code}"
-            new_dir_name = f"{new_sanitized}_{customer_code}"
-            old_dir = client_docs_base / old_dir_name
-            new_dir = client_docs_base / new_dir_name
-            if old_dir.exists() and not new_dir.exists():
-                old_dir.rename(new_dir)
-                docs = (
-                    session.execute(
-                        sa.select(models.Document).where(
-                            models.Document.client_customer_code == customer_code
-                        )
-                    )
-                    .scalars()
-                    .all()
-                )
-                for doc in docs:
-                    normalized = doc.file_path.replace("\\", "/")
-                    if f"/{old_dir_name}/" in normalized:
-                        doc.file_path = normalized.replace(
-                            f"/{old_dir_name}/", f"/{new_dir_name}/", 1
-                        )
-                session.commit()
+        updated_docs = DocumentService.rename_client_directory(
+            customer_code,
+            customer_code,
+            old_client_name=old_name,
+            new_client_name=new_name,
+            session=session,
+        )
+        DocumentService.ensure_account_directories(customer_code, new_name)
+        if updated_docs:
+            session.commit()
 
     if changes:
         create_audit_log(
@@ -911,7 +896,7 @@ def change_account_customer_code(
     )
 
     dirs_renamed = DocumentService.rename_client_directory(
-        old_customer_code, new_customer_code, client_name=client_name
+        old_customer_code, new_customer_code, client_name=client_name, session=session
     )
     affected_records["directories_renamed"] = int(dirs_renamed or 0)
 
@@ -928,6 +913,7 @@ def change_account_customer_code(
         note=f"Changed customer code from {old_customer_code} to {new_customer_code}",
     )
     session.commit()
+    DocumentService.ensure_account_directories(new_customer_code, client_name)
 
     logger.info(
         "crm.account.customer_code_changed",

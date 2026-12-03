@@ -228,6 +228,14 @@ def _create_renewal_impl(
             "renewal": serialize_quote(session, renewal, transaction),
         }
         session.commit()
+        from app.utils.documents.document_service import DocumentService
+
+        DocumentService.ensure_policy_directory(
+            customer_code,
+            account.name,
+            policy_number=renewal.policy_number,
+            quote_id=renewal.id,
+        )
         logger.info(
             "rewrite.renewal.created",
             quote_id=quote.id,

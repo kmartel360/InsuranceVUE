@@ -99,6 +99,18 @@ const MergeDialogStub = defineComponent({
   setup: () => () => h("div", { class: "merge-dialog-stub" }),
 });
 
+const UploadDialogStub = defineComponent({
+  name: "UploadDocumentDialog",
+  props: {
+    modelValue: { type: Boolean, default: false },
+    clientCode: { type: String, default: "" },
+    fixedPolicyId: { type: Number, default: null },
+    initialFiles: { type: Array, default: () => [] },
+  },
+  emits: ["update:modelValue", "uploaded"],
+  setup: () => () => h("div", { class: "upload-dialog-stub" }),
+});
+
 let wrapper: VueWrapper;
 beforeEach(() => {
   vi.resetAllMocks();
@@ -128,6 +140,7 @@ async function open(props: Partial<{ quoteId: number }> = {}, allowGeneration = 
         RewriteGenerateDocumentDialog: DialogStub,
         ImportDocumentsDialog: ImportDialogStub,
         MergeDocumentsDialog: MergeDialogStub,
+        UploadDocumentDialog: UploadDialogStub,
       },
     },
   });
@@ -136,6 +149,7 @@ async function open(props: Partial<{ quoteId: number }> = {}, allowGeneration = 
 const dialog = () => wrapper.findComponent(DialogStub);
 const importDialog = () => wrapper.findComponent(ImportDialogStub);
 const mergeDialog = () => wrapper.findComponent(MergeDialogStub);
+const uploadDialog = () => wrapper.findComponent(UploadDialogStub);
 const buttonLabelled = (label: string) =>
   wrapper.findAllComponents(Button).find((button) => button.props("label") === label)!;
 const rowButton = (action: "View" | "Download" | "Delete", name: string) =>
@@ -448,6 +462,31 @@ describe("policy documents panel", () => {
         }),
       );
       expect(rows()).toHaveLength(1);
+    });
+
+    it("shows drop overlay on file drag and opens policy-locked Upload dialog with dropped files", async () => {
+      await open();
+      const dropzone = wrapper.find('[data-testid="policy-documents-dropzone"]');
+
+      await dropzone.trigger("dragenter", { dataTransfer: { types: ["Files"] } });
+      expect(wrapper.find('[data-testid="policy-documents-drop-overlay"]').exists()).toBe(true);
+
+      const dropped = new File(["pdf"], "signed_app.pdf", { type: "application/pdf" });
+      await dropzone.trigger("drop", { dataTransfer: { types: ["Files"], files: [dropped] } });
+
+      expect(wrapper.find('[data-testid="policy-documents-drop-overlay"]').exists()).toBe(false);
+      expect(uploadDialog().props()).toMatchObject({
+        modelValue: true,
+        clientCode: "123456",
+        fixedPolicyId: 9,
+        initialFiles: [dropped],
+      });
+
+      mocks.list.mockResolvedValue([pinkCard, declarations, changeLetter]);
+      uploadDialog().vm.$emit("uploaded");
+      await flushPromises();
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+      expect(rows()).toHaveLength(3);
     });
 
     it("shows an error toast when deleting fails", async () => {

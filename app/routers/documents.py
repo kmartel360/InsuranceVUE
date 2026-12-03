@@ -13,9 +13,7 @@ from __future__ import annotations
 import contextlib
 import math
 import os
-import shutil
 import tempfile
-import uuid
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -58,8 +56,16 @@ from app.schemas.documents import (
 from app.services.auth.permissions import user_has_permission
 from app.services.auth.rbac import account_in_scope, apply_account_visibility
 from app.utils.core.audit import create_audit_log
+from app.utils.documents.document_ops import (
+    collect_tracked_client_paths,
+    import_untracked_files,
+    is_mergeable_document,
+    merge_items_to_pdf,
+    scan_untracked_files,
+    validate_import_filename,
+)
 from app.utils.documents.document_service import DocumentService
-from app.utils.documents.pdf_conversion import convert_docx_to_pdf, convert_image_to_pdf
+from app.utils.documents.pdf_conversion import convert_docx_to_pdf
 from app.utils.uploads import UploadedFile, secure_filename
 
 logger = structlog.get_logger(__name__)
@@ -67,23 +73,6 @@ logger = structlog.get_logger(__name__)
 router = create_router(prefix="/api", tags=["documents"])
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
-_ALLOWED_EXTENSIONS: frozenset[str] = frozenset(
-    {
-        ".pdf",
-        ".docx",
-        ".doc",
-        ".xlsx",
-        ".xls",
-        ".jpg",
-        ".jpeg",
-        ".png",
-        ".gif",
-        ".tiff",
-        ".tif",
-        ".txt",
-        ".csv",
-    }
-)
 _FILE_SECURITY_HEADERS: dict[str, str] = {
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "private, no-store",
@@ -98,26 +87,11 @@ _ClientActivityModel: Any = models.ClientActivity
 
 
 def _path_is_under(child: Path, parent: Path) -> bool:
-    try:
-        child.relative_to(parent)
-        return True
-    except ValueError:
-        return False
+    return DocumentService.path_is_under(child, parent)
 
 
 def _validate_upload_filename(filename: str | None) -> tuple[str, str]:
-    if not filename:
-        raise ValueError("No file selected")
-    safe_name = secure_filename(filename)
-    if not safe_name:
-        raise ValueError("Invalid filename")
-    _root, ext = os.path.splitext(safe_name)
-    if ext.lower() not in _ALLOWED_EXTENSIONS:
-        raise ValueError(
-            f'File type "{ext}" is not allowed. '
-            f'Allowed types: {", ".join(sorted(_ALLOWED_EXTENSIONS))}'
-        )
-    return safe_name, ext.lower()
+    return validate_import_filename(filename)
 
 
 def _as_file_storage(upload: UploadFile) -> UploadedFile:
@@ -203,59 +177,22 @@ def _authorize_document_access(
 
 
 def _allowed_storage_bases(document: Any) -> list[Path]:
-    upload_base = DocumentService._get_upload_dir().resolve()
-    bases: list[Path] = [upload_base]
-    for candidate in ((_PROJECT_ROOT / "docs").resolve(),):
-        if candidate not in bases:
-            bases.append(candidate)
-    if not document.policy_rewrite_quote_id:
-        instance_dir = (_PROJECT_ROOT / "instance").resolve()
-        if instance_dir not in bases:
-            bases.append(instance_dir)
-    return bases
-
-
-def _client_storage_base_dirs() -> list[Path]:
-    bases: list[Path] = []
-    for candidate in (
-        DocumentService._get_upload_dir().resolve(),
-        (_PROJECT_ROOT / "docs" / "clientdocuments").resolve(),
-    ):
-        if candidate not in bases:
-            bases.append(candidate)
-    return bases
+    return DocumentService.allowed_storage_bases(
+        include_instance=not document.policy_rewrite_quote_id,
+        project_root=_PROJECT_ROOT,
+    )
 
 
 def _candidate_client_dirs(customer_code: str, client_name: str | None) -> list[Path]:
-    safe_code = secure_filename(customer_code) or customer_code
-    name_part = DocumentService.sanitize_client_name(client_name or customer_code)
-    dir_names: list[str] = []
-    for name in (f"{name_part}_{safe_code}", f"{safe_code}_{name_part}", safe_code):
-        if name and name not in dir_names:
-            dir_names.append(name)
-    dirs: list[Path] = []
-    for base in _client_storage_base_dirs():
-        for dir_name in dir_names:
-            candidate = (base / dir_name).resolve()
-            if _path_is_under(candidate, base) and candidate not in dirs:
-                dirs.append(candidate)
-    return dirs
+    return DocumentService.candidate_client_dirs(customer_code, client_name)
 
 
 def _resolve_stored_path(stored_path: str) -> Path:
-    raw = Path(stored_path)
-    return raw.resolve() if raw.is_absolute() else (_PROJECT_ROOT / raw).resolve()
+    return DocumentService.resolve_stored_path(stored_path, project_root=_PROJECT_ROOT)
 
 
 def _stored_relative_path(full_path: Path) -> str:
-    resolved = full_path.resolve()
-    try:
-        return str(resolved.relative_to(_PROJECT_ROOT.resolve())).replace("\\", "/")
-    except ValueError:
-        return str(resolved)
-
-
-_IGNORED_SCAN_FILENAMES: frozenset[str] = frozenset({"thumbs.db", "desktop.ini"})
+    return DocumentService.to_stored_path(full_path, project_root=_PROJECT_ROOT)
 
 
 def _serialize_categories(session: Session, categories: list[Any]) -> list[dict[str, Any]]:
@@ -283,13 +220,6 @@ def _serialize_categories(session: Session, categories: list[Any]) -> list[dict[
         }
         for cat in categories
     ]
-
-
-def _cleanup_temp_files(paths: list[str]) -> None:
-    for temp_file in paths:
-        with contextlib.suppress(OSError):
-            if os.path.exists(temp_file):
-                os.remove(temp_file)
 
 
 def _unlink_file_quiet(path: str) -> None:
@@ -647,6 +577,7 @@ def get_client_documents(
         client_customer_code=customer_code,
         category_id=category_id,
         policy_id=policy_id,
+        session=session,
     )
     documents = [doc for doc in documents if not doc.policy_rewrite_quote_id]
     return {
@@ -747,6 +678,7 @@ def upload_client_document(
             policy_id=parsed_policy_id,
             notes=notes,
             uploaded_by=_actor_label(actor),
+            session=session,
         )
     except ValueError as exc:
         return JSONResponse(
@@ -835,70 +767,20 @@ def scan_client_documents(
         policy_folder_names.add(f"rewrite-{pq.id}")
         policy_folder_names.add(str(pq.id))
 
-    tracked_docs = (
-        session.execute(
-            sa.select(models.Document).where(
-                models.Document.client_customer_code == customer_code,
-                models.Document.document_type == "client",
-            )
-        )
-        .scalars()
-        .all()
+    tracked_resolved = collect_tracked_client_paths(session, customer_code)
+    raw_untracked = scan_untracked_files(
+        candidate_dirs,
+        tracked_resolved,
+        excluded_top_subdirs=policy_folder_names,
     )
-    tracked_resolved: set[Path] = set()
-    for doc in tracked_docs:
-        if doc.file_path:
-            tracked_resolved.add(_resolve_stored_path(str(doc.file_path)))
-        if doc.pdf_version_path:
-            tracked_resolved.add(_resolve_stored_path(str(doc.pdf_version_path)))
-
-    mime_map = {
-        "pdf": "application/pdf",
-        "doc": "application/msword",
-        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "xls": "application/vnd.ms-excel",
-        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "jpg": "image/jpeg",
-        "jpeg": "image/jpeg",
-        "png": "image/png",
-        "gif": "image/gif",
-        "txt": "text/plain",
-        "csv": "text/csv",
-    }
-
-    untracked_files: list[dict[str, Any]] = []
-    seen_resolved: set[Path] = set()
-    for client_dir in candidate_dirs:
-        if not client_dir.exists():
-            continue
-
-        for root, dirs, files in os.walk(client_dir):
-            root_path = Path(root)
-            rel_parts = root_path.relative_to(client_dir).parts
-            if not rel_parts:
-                # Skip policy-specific subdirectories (those are scanned inside each policy)
-                dirs[:] = [d for d in dirs if d not in policy_folder_names and not d.startswith(".")]
-
-            for filename in sorted(files):
-                if filename.startswith(".") or filename.lower() in _IGNORED_SCAN_FILENAMES:
-                    continue
-                file_path = (root_path / filename).resolve()
-                if file_path in tracked_resolved or file_path in seen_resolved:
-                    continue
-                seen_resolved.add(file_path)
-
-                relative_path_str = _stored_relative_path(file_path)
-                ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
-                untracked_files.append(
-                    {
-                        "filename": filename,
-                        "file_path": relative_path_str,
-                        "file_size": os.path.getsize(file_path),
-                        "mime_type": mime_map.get(ext, "application/octet-stream"),
-                        "policy_id": None,
-                        "suggested_category": None,
-                    }
-                )
+    untracked_files = [
+        {
+            **entry,
+            "policy_id": None,
+            "suggested_category": None,
+        }
+        for entry in raw_untracked
+    ]
 
     return {"success": True, "count": len(untracked_files), "files": untracked_files}
 
@@ -920,59 +802,15 @@ def import_client_documents(
     client_name = client.name or client.customer_code
     allowed_client_dirs = _candidate_client_dirs(customer_code, client_name)
 
-    imported_count = 0
-    errors: list[str] = []
-
-    for item in payload.files:
-        try:
-            full_path = _resolve_stored_path(item.file_path)
-            if not any(_path_is_under(full_path, d) for d in allowed_client_dirs):
-                errors.append(f"Path outside client directory: {item.filename}")
-                continue
-
-            _validate_upload_filename(item.filename)
-
-            if not full_path.is_file():
-                errors.append(f"File not found: {item.filename}")
-                continue
-
-            normalized_rel = _stored_relative_path(full_path)
-            existing = session.execute(
-                sa.select(models.Document).where(
-                    sa.or_(
-                        models.Document.file_path == item.file_path,
-                        models.Document.file_path == normalized_rel,
-                    )
-                )
-            ).scalars().first()
-            if existing is not None:
-                errors.append(f"Already imported: {item.filename}")
-                continue
-
-            category = session.get(models.DocumentCategory, item.document_category_id)
-            if category is None:
-                errors.append(f"Category {item.document_category_id} not found for {item.filename}")
-                continue
-
-            doc: Any = _DocumentModel()
-            doc.document_type = "client"
-            doc.client_customer_code = customer_code
-            doc.policy_rewrite_quote_id = item.policy_id
-            doc.document_category_id = item.document_category_id
-            doc.filename = item.filename
-            doc.stored_filename = item.filename
-            doc.file_path = normalized_rel
-            doc.file_size = os.path.getsize(full_path)
-            doc.mime_type = DocumentService.resolve_safe_mime_type(full_path.suffix, full_path)
-            doc.uploaded_by = _actor_label(actor)
-            doc.uploaded_at = date.today()
-            doc.notes = item.notes
-            session.add(doc)
-            imported_count += 1
-        except ValueError as exc:
-            errors.append(f"Invalid file {item.filename}: {exc}")
-        except Exception as exc:
-            errors.append(f"Error importing {item.filename}: {exc}")
+    imported_docs, errors = import_untracked_files(
+        session,
+        customer_code=customer_code,
+        allowed_dirs=allowed_client_dirs,
+        files=payload.files,
+        actor_label=_actor_label(actor),
+        outside_dir_label="client directory",
+    )
+    imported_count = len(imported_docs)
 
     create_audit_log(
         db=db,
@@ -1031,18 +869,17 @@ def merge_documents(
     documents: list[dict[str, Any]] = []
     for doc_id in payload.document_ids:
         doc = session.get(models.Document, doc_id)
-        if doc is None or not _document_in_scope(session, actor, doc):
+        if (
+            doc is None
+            or doc.client_customer_code != payload.client_customer_code
+            or not _document_in_scope(session, actor, doc)
+        ):
             return JSONResponse(
                 status_code=status.HTTP_404_NOT_FOUND,
                 content={"error": f"Document {doc_id} not found"},
             )
-        if doc.policy_rewrite_quote_id:
-            return JSONResponse(
-                status_code=status.HTTP_409_CONFLICT,
-                content={"error": "Generated rewrite documents cannot be merged into legacy documents"},
-            )
 
-        file_path = (_PROJECT_ROOT / doc.file_path).resolve()
+        file_path = _resolve_stored_path(doc.file_path)
         if not any(_path_is_under(file_path, base) for base in _allowed_storage_bases(doc)):
             return JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN, content={"error": "Access denied"}
@@ -1060,12 +897,7 @@ def merge_documents(
 
         mime_lower = doc.mime_type.lower()
         file_ext = doc.filename.lower().rsplit(".", 1)[-1] if "." in doc.filename else ""
-        is_supported = (
-            "pdf" in mime_lower
-            or ("image" in mime_lower and file_ext in ("jpg", "jpeg", "png"))
-            or ("wordprocessingml" in mime_lower or file_ext in ("docx", "doc"))
-        )
-        if not is_supported:
+        if not is_mergeable_document(doc.mime_type, doc.filename):
             return JSONResponse(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 content={
@@ -1080,77 +912,41 @@ def merge_documents(
             {"doc": doc, "path": file_path, "mime_type": mime_lower, "extension": file_ext}
         )
 
-    temp_files: list[str] = []
-    try:
-        from pypdf import PdfWriter
-
-        merger = PdfWriter()
-        try:
-            for item in documents:
-                try:
-                    if "pdf" in item["mime_type"]:
-                        pdf_to_add = str(item["path"])
-                    elif "image" in item["mime_type"] or item["extension"] in ("jpg", "jpeg", "png"):
-                        with tempfile.NamedTemporaryFile(mode="wb", suffix=".pdf", delete=False) as tmp:
-                            tmp_name = tmp.name
-                        temp_files.append(tmp_name)
-                        if not convert_image_to_pdf(item["path"], tmp_name):
-                            raise RuntimeError(f"Failed to convert image {item['doc'].filename} to PDF")
-                        pdf_to_add = tmp_name
-                    elif "wordprocessingml" in item["mime_type"] or item["extension"] in ("docx", "doc"):
-                        with tempfile.NamedTemporaryFile(mode="wb", suffix=".pdf", delete=False) as tmp:
-                            tmp_name = tmp.name
-                        temp_files.append(tmp_name)
-                        if not convert_docx_to_pdf(item["path"], tmp_name):
-                            raise RuntimeError(
-                                f"Failed to convert Word document {item['doc'].filename} to PDF."
-                            )
-                        pdf_to_add = tmp_name
-                    else:
-                        raise RuntimeError(f"Unsupported file type: {item['mime_type']}")
-
-                    merger.append(pdf_to_add)
-                except Exception:
-                    logger.exception(
-                        "documents.merge.item_failed",
-                        document_id=item["doc"].id,
-                        filename=item["doc"].filename,
-                    )
-                    return JSONResponse(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        content={"error": f"Failed to process {item['doc'].filename}"},
-                    )
-
-            policy_number: str | None = None
-            if payload.policy_id:
-                policy = session.get(models.PolicyRewriteQuote, payload.policy_id)
-                if policy is None or policy.client_customer_code != payload.client_customer_code:
-                    return JSONResponse(
-                        status_code=status.HTTP_404_NOT_FOUND,
-                        content={"error": f"Policy {payload.policy_id} not found for client"},
-                    )
-                policy_number = policy.policy_number
-
-            client_name = client.name or client.customer_code
-            output_dir = DocumentService.build_client_directory_path(
-                client_customer_code=payload.client_customer_code,
-                client_name=client_name,
-                policy_number=policy_number,
+    policy_number: str | None = None
+    if payload.policy_id:
+        policy = session.get(models.PolicyRewriteQuote, payload.policy_id)
+        if policy is None or policy.client_customer_code != payload.client_customer_code:
+            return JSONResponse(
+                status_code=status.HTTP_404_NOT_FOUND,
+                content={"error": f"Policy {payload.policy_id} not found for client"},
             )
-            DocumentService.ensure_directory(output_dir)
+        policy_number = policy.policy_number
 
-            name_without_ext = output_filename.rsplit(".", 1)[0]
-            stored_filename = f"{name_without_ext}_{str(uuid.uuid4())[:8]}.pdf"
-            output_path = output_dir / stored_filename
+    client_name = client.name or client.customer_code
+    output_dir = DocumentService.build_client_directory_path(
+        client_customer_code=payload.client_customer_code,
+        client_name=client_name,
+        policy_number=policy_number,
+        quote_id=payload.policy_id,
+    )
 
-            with open(output_path, "wb") as output_file:
-                merger.write(output_file)
-            DocumentService.set_file_permissions(output_path)
-        finally:
-            merger.close()
+    try:
+        try:
+            output_path, stored_filename = merge_items_to_pdf(
+                documents,
+                output_dir=output_dir,
+                output_filename=output_filename,
+                uuid_hex_len=8,
+            )
+        except RuntimeError as exc:
+            logger.exception("documents.merge.item_failed", error=str(exc))
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content={"error": str(exc)},
+            )
 
         file_size = output_path.stat().st_size
-        relative_path = str(output_path.relative_to(_PROJECT_ROOT))
+        relative_path = _stored_relative_path(output_path)
 
         category_id = payload.category_id
         if not category_id:
@@ -1240,8 +1036,6 @@ def merge_documents(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={"error": "An unexpected error occurred"},
         )
-    finally:
-        _cleanup_temp_files(temp_files)
 
 
 # =============================================================================
@@ -1280,7 +1074,7 @@ def view_document(
     allowed_bases = _allowed_storage_bases(document)
 
     if document.pdf_version_path:
-        pdf_path = (_PROJECT_ROOT / document.pdf_version_path).resolve()
+        pdf_path = _resolve_stored_path(document.pdf_version_path)
         if not any(_path_is_under(pdf_path, base) for base in allowed_bases):
             return JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN, content={"error": "Access denied"}
@@ -1294,7 +1088,7 @@ def view_document(
                 headers=_FILE_SECURITY_HEADERS,
             )
 
-    file_path = (_PROJECT_ROOT / document.file_path).resolve()
+    file_path = _resolve_stored_path(document.file_path)
     if not any(_path_is_under(file_path, base) for base in allowed_bases):
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN, content={"error": "Access denied"}
@@ -1356,7 +1150,7 @@ def download_document(
         return err
 
     allowed_bases = _allowed_storage_bases(document)
-    file_path = (_PROJECT_ROOT / document.file_path).resolve()
+    file_path = _resolve_stored_path(document.file_path)
     if not any(_path_is_under(file_path, base) for base in allowed_bases):
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN, content={"error": "Access denied"}
@@ -1389,10 +1183,10 @@ def update_document(
     if err is not None:
         return err
 
-    if document.policy_rewrite_quote_id and payload.policy_id is not None:
+    if DocumentService.is_generated_policy_document(document) and payload.policy_id is not None:
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
-            content={"error": "Generated rewrite documents retain their policy revision link"},
+            content={"error": "Generated policy documents retain their policy revision link"},
         )
 
     if payload.policy_id is not None and document.client_customer_code:
@@ -1409,6 +1203,8 @@ def update_document(
             document_category_id=payload.document_category_id,
             notes=payload.notes,
             policy_id=payload.policy_id,
+            commit=False,
+            session=session,
         )
     except ValueError as exc:
         return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"error": str(exc)})
@@ -1445,27 +1241,11 @@ def delete_document(
 
     filename = document.filename
     client_code = document.client_customer_code
-    pdf_version_path = document.pdf_version_path
-    allowed_bases = _allowed_storage_bases(document)
 
     try:
-        DocumentService.delete_document(document_id)
+        DocumentService.delete_document(document_id, session=session)
     except ValueError as exc:
         return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"error": str(exc)})
-
-    # Clean up pre-generated PDF preview if not referenced by another row
-    if pdf_version_path:
-        still_used = session.execute(
-            sa.select(sa.func.count(models.Document.id)).where(
-                models.Document.pdf_version_path == pdf_version_path
-            )
-        ).scalar()
-        if not still_used:
-            resolved_pdf = (_PROJECT_ROOT / pdf_version_path).resolve()
-            if any(_path_is_under(resolved_pdf, base) for base in allowed_bases):
-                with contextlib.suppress(OSError):
-                    if resolved_pdf.exists():
-                        resolved_pdf.unlink()
 
     create_audit_log(
         db=db,
@@ -1494,10 +1274,10 @@ def reassign_document_to_policy(
     if err is not None:
         return err
 
-    if document.policy_rewrite_quote_id:
+    if DocumentService.is_generated_policy_document(document):
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
-            content={"error": "Generated rewrite documents retain their policy revision link"},
+            content={"error": "Generated policy documents retain their policy revision link"},
         )
 
     target_policy_id = None if payload.policy_id in (None, 0) else payload.policy_id
@@ -1512,34 +1292,21 @@ def reassign_document_to_policy(
             updated = DocumentService.update_document_metadata(
                 document_id=document_id,
                 policy_id=target_policy_id,
+                commit=False,
+                session=session,
             )
         except ValueError as exc:
             return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"error": str(exc)})
     else:
-        # Move back to the client's general folder and clear policy_id
-        if document.document_type == "client" and document.client_customer_code:
-            client = session.get(models.Account, document.client_customer_code)
-            client_name_part = (
-                (client.name or document.client_customer_code)
-                if client
-                else document.client_customer_code
+        try:
+            updated = DocumentService.update_document_metadata(
+                document_id=document_id,
+                move_to_general=True,
+                commit=False,
+                session=session,
             )
-            new_dir = DocumentService.build_client_directory_path(
-                client_customer_code=document.client_customer_code,
-                client_name=client_name_part,
-                policy_number=None,
-            )
-            DocumentService.ensure_directory(new_dir)
-            old_path = (_PROJECT_ROOT / document.file_path).resolve()
-            new_path = new_dir / document.stored_filename
-            if old_path.exists() and old_path != new_path.resolve():
-                shutil.move(str(old_path), str(new_path))
-                DocumentService.set_file_permissions(new_path)
-                with contextlib.suppress(OSError):
-                    old_path.parent.rmdir()
-            document.file_path = str(new_path.relative_to(_PROJECT_ROOT))
-        document.policy_rewrite_quote_id = None
-        updated = document
+        except ValueError as exc:
+            return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"error": str(exc)})
 
     create_audit_log(
         db=db,
@@ -1669,6 +1436,7 @@ def upload_business_document(
             expense_amount=parsed_amount,
             notes=notes,
             uploaded_by=uploaded_by or _actor_label(actor),
+            session=session,
         )
     except ValueError as exc:
         return JSONResponse(

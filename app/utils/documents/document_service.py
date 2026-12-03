@@ -15,17 +15,17 @@ because those methods are inherited.
 
 from __future__ import annotations
 
-import contextlib
 import logging
 import os
+import shutil
 import uuid
 from datetime import date
 from pathlib import Path
 
 import sqlalchemy as sa
+from sqlalchemy.orm import Session
 
 from app.db import utc_now
-from app.extensions import db
 from app.utils.documents.file_storage import FileStorageService
 from app.utils.documents.pdf_conversion import convert_docx_to_pdf, convert_image_to_pdf
 from app.utils.uploads import UploadedFile, secure_filename
@@ -204,6 +204,15 @@ class DocumentService(FileStorageService):
 
         return original_filename, extension
 
+    @staticmethod
+    def is_generated_policy_document(document: Document) -> bool:
+        """Return True iff *document* is linked to a generated policy revision/template/cancellation."""
+        return bool(
+            document.policy_rewrite_revision_id
+            or document.policy_rewrite_cancellation_id
+            or document.policy_rewrite_document_template_id
+        )
+
     # ------------------------------------------------------------------
     # Client document upload
     # ------------------------------------------------------------------
@@ -217,10 +226,13 @@ class DocumentService(FileStorageService):
         policy_id: int | None = None,
         notes: str | None = None,
         uploaded_by: str | None = None,
+        *,
+        session: Session | None = None,
     ) -> Document:
         """Validate and persist a client insurance document."""
         from models import Client, PolicyRewriteQuote
 
+        active_session = cls._resolve_session(session)
         original_filename, extension = cls.validate_file(file)
 
         name_without_ext = original_filename.rsplit('.', 1)[0]
@@ -230,25 +242,26 @@ class DocumentService(FileStorageService):
         client_name_part: str | None = None
         policy_number: str | None = None
 
-        client = db.session.execute(
+        client = active_session.execute(
             sa.select(Client).where(Client.customer_code == client_customer_code)
         ).scalar_one_or_none()
         if client:
             client_name_part = client.name or client.customer_code
 
         if policy_id:
-            quote = db.session.get(PolicyRewriteQuote, policy_id)
-            policy_number = quote.policy_number if quote else str(policy_id)
+            quote = active_session.get(PolicyRewriteQuote, policy_id)
+            policy_number = quote.policy_number if quote else None
 
         file_dir = cls.build_client_directory_path(
             client_customer_code=client_customer_code,
             client_name=client_name_part,
             policy_number=policy_number,
+            quote_id=policy_id,
         )
         cls.ensure_directory(file_dir)
 
         full_path = file_dir / stored_filename
-        relative_path = full_path.relative_to(cls.PROJECT_ROOT)
+        stored_path = cls.to_stored_path(full_path)
 
         file.save(str(full_path))
         cls.set_file_permissions(full_path)
@@ -262,7 +275,7 @@ class DocumentService(FileStorageService):
             document_category_id=document_category_id,
             filename=original_filename,
             stored_filename=stored_filename,
-            file_path=str(relative_path),
+            file_path=stored_path,
             file_size=file_size,
             mime_type=cls.resolve_safe_mime_type(extension, full_path),
             uploaded_by=uploaded_by or 'system',
@@ -270,10 +283,10 @@ class DocumentService(FileStorageService):
             notes=notes,
         )
 
-        db.session.add(document)
-        db.session.flush()
+        active_session.add(document)
+        active_session.flush()
         cls._generate_pdf_version(document, full_path)
-        db.session.commit()
+        active_session.commit()
         return document
 
     # ------------------------------------------------------------------
@@ -291,21 +304,24 @@ class DocumentService(FileStorageService):
         expense_amount: float,
         notes: str = '',
         uploaded_by: str = 'System',
+        *,
+        session: Session | None = None,
     ) -> Document:
         """Validate and persist a business/tax receipt."""
         from datetime import datetime
 
         from models import TaxCategory
 
+        active_session = cls._resolve_session(session)
         original_filename, extension = cls.validate_file(file)
 
-        category = db.session.get(DocumentCategory, document_category_id)
+        category = active_session.get(DocumentCategory, document_category_id)
         if not category:
             raise ValueError(f"Document category {document_category_id} not found")
         if not category.is_active:
             raise ValueError(f"Category '{category.name}' is inactive")
 
-        tax_cat = db.session.get(TaxCategory, tax_category_id)
+        tax_cat = active_session.get(TaxCategory, tax_category_id)
         if not tax_cat:
             raise ValueError(f"Tax category {tax_category_id} not found")
 
@@ -347,15 +363,15 @@ class DocumentService(FileStorageService):
             document_type='business',
             filename=original_filename,
             stored_filename=stored_filename,
-            file_path=str(file_path.relative_to(cls.PROJECT_ROOT)),
+            file_path=cls.to_stored_path(file_path),
             file_size=file_path.stat().st_size,
             mime_type=cls.resolve_safe_mime_type(extension, file_path),
             uploaded_by=uploaded_by,
             notes=notes,
         )
 
-        db.session.add(document)
-        db.session.commit()
+        active_session.add(document)
+        active_session.commit()
         return document
 
     # ------------------------------------------------------------------
@@ -363,13 +379,14 @@ class DocumentService(FileStorageService):
     # ------------------------------------------------------------------
 
     @classmethod
-    def get_document(cls, document_id: int) -> Document:
+    def get_document(cls, document_id: int, *, session: Session | None = None) -> Document:
         """Fetch a document by primary key.
 
         Raises:
             ValueError: If not found.
         """
-        document = db.session.get(Document, document_id)
+        active_session = cls._resolve_session(session)
+        document = active_session.get(Document, document_id)
         if not document:
             raise ValueError(f"Document {document_id} not found")
         return document
@@ -380,8 +397,11 @@ class DocumentService(FileStorageService):
         client_customer_code: str,
         category_id: int | None = None,
         policy_id: int | None = None,
+        *,
+        session: Session | None = None,
     ) -> list[Document]:
         """Return all documents for a client, optionally filtered."""
+        active_session = cls._resolve_session(session)
         stmt = sa.select(Document).where(
             Document.document_type == 'client',
             Document.client_customer_code == client_customer_code,
@@ -391,7 +411,7 @@ class DocumentService(FileStorageService):
         if policy_id:
             stmt = stmt.where(Document.policy_rewrite_quote_id == policy_id)
         return list(
-            db.session.execute(stmt.order_by(Document.uploaded_at.desc())).scalars().all()
+            active_session.execute(stmt.order_by(Document.uploaded_at.desc())).scalars().all()
         )
 
     @classmethod
@@ -399,15 +419,18 @@ class DocumentService(FileStorageService):
         cls,
         active_only: bool = True,
         category_type: str | None = None,
+        *,
+        session: Session | None = None,
     ) -> list[DocumentCategory]:
         """Return document categories, optionally filtered by type."""
+        active_session = cls._resolve_session(session)
         stmt = sa.select(DocumentCategory)
         if active_only:
             stmt = stmt.where(DocumentCategory.is_active.is_(True))
         if category_type:
             stmt = stmt.where(DocumentCategory.category_type == category_type)
         return list(
-            db.session.execute(stmt.order_by(DocumentCategory.sort_order)).scalars().all()
+            active_session.execute(stmt.order_by(DocumentCategory.sort_order)).scalars().all()
         )
 
     # ------------------------------------------------------------------
@@ -415,25 +438,60 @@ class DocumentService(FileStorageService):
     # ------------------------------------------------------------------
 
     @classmethod
-    def delete_document(cls, document_id: int) -> None:
-        """Delete a document record and its file from disk.
+    def delete_document(cls, document_id: int, *, session: Session | None = None) -> None:
+        """Delete a document record and its file(s) (including preview PDF) from disk.
+
+        Preserves persistent client and policy folders.
 
         Raises:
             ValueError: If not found.
         """
-        document = cls.get_document(document_id)
+        active_session = cls._resolve_session(session)
+        document = cls.get_document(document_id, session=active_session)
+        file_path_raw = document.file_path
+        pdf_version_raw = document.pdf_version_path
 
-        file_path = cls.PROJECT_ROOT / document.file_path
-        if file_path.exists():
-            file_path.unlink()
-            try:
-                file_path.parent.rmdir()
-                file_path.parent.parent.rmdir()
-            except OSError:
-                pass
+        active_session.delete(document)
+        active_session.flush()
 
-        db.session.delete(document)
-        db.session.commit()
+        if file_path_raw:
+            resolved = cls.resolve_stored_path(file_path_raw)
+            if resolved.is_file():
+                resolved.unlink()
+
+        if pdf_version_raw:
+            still_used = active_session.execute(
+                sa.select(sa.func.count(Document.id)).where(
+                    Document.pdf_version_path == pdf_version_raw
+                )
+            ).scalar()
+            if not still_used:
+                resolved_pdf = cls.resolve_stored_path(pdf_version_raw)
+                if resolved_pdf.is_file():
+                    resolved_pdf.unlink()
+
+        active_session.commit()
+
+    @classmethod
+    def _move_document_files(cls, document: Document, target_dir: Path) -> None:
+        """Move *document*'s primary file and optional preview PDF into *target_dir*."""
+        cls.ensure_directory(target_dir)
+
+        old_path = cls.resolve_stored_path(document.file_path)
+        new_path = target_dir / document.stored_filename
+        if old_path.is_file() and old_path != new_path.resolve():
+            shutil.move(str(old_path), str(new_path))
+            cls.set_file_permissions(new_path)
+        document.file_path = cls.to_stored_path(new_path)
+
+        if document.pdf_version_path:
+            old_pdf = cls.resolve_stored_path(document.pdf_version_path)
+            pdf_name = document.pdf_version_filename or old_pdf.name
+            new_pdf = target_dir / pdf_name
+            if old_pdf.is_file() and old_pdf != new_pdf.resolve():
+                shutil.move(str(old_pdf), str(new_pdf))
+                cls.set_file_permissions(new_pdf)
+            document.pdf_version_path = cls.to_stored_path(new_pdf)
 
     @classmethod
     def update_document_metadata(
@@ -442,27 +500,31 @@ class DocumentService(FileStorageService):
         document_category_id: int | None = None,
         notes: str | None = None,
         policy_id: int | None = None,
+        *,
+        move_to_general: bool = False,
+        commit: bool = True,
+        session: Session | None = None,
     ) -> Document:
-        """Update document metadata, optionally reassigning to a different policy.
+        """Update document metadata, optionally moving between policy folders and ``general/``.
 
-        When *policy_id* is provided, the physical file is moved to the new
-        policy directory.
+        Moves both the primary file and any auto-generated preview PDF, updating
+        both ``file_path`` and ``pdf_version_path``.
         """
-        import shutil
-
         from models import Client, PolicyRewriteQuote
 
-        document = cls.get_document(document_id)
+        active_session = cls._resolve_session(session)
+        document = cls.get_document(document_id, session=active_session)
 
         if document_category_id is not None:
             document.document_category_id = document_category_id
         if notes is not None:
             document.notes = notes
 
-        if policy_id is not None and document.document_type == 'client':
-            old_path = cls.PROJECT_ROOT / document.file_path
-
-            client = db.session.execute(
+        should_move = document.document_type == 'client' and (
+            policy_id is not None or move_to_general
+        )
+        if should_move and document.client_customer_code:
+            client = active_session.execute(
                 sa.select(Client).where(Client.customer_code == document.client_customer_code)
             ).scalar_one_or_none()
             client_name_part = (
@@ -470,29 +532,28 @@ class DocumentService(FileStorageService):
                 if client else document.client_customer_code
             )
 
-            quote = db.session.get(PolicyRewriteQuote, policy_id)
-            policy_number = quote.policy_number if quote else str(policy_id)
+            if move_to_general:
+                new_dir = cls.build_client_directory_path(
+                    client_customer_code=document.client_customer_code,
+                    client_name=client_name_part,
+                    policy_number=None,
+                )
+                cls._move_document_files(document, new_dir)
+                document.policy_rewrite_quote_id = None
+            else:
+                quote = active_session.get(PolicyRewriteQuote, policy_id)
+                policy_number = quote.policy_number if quote else None
+                new_dir = cls.build_client_directory_path(
+                    client_customer_code=document.client_customer_code,
+                    client_name=client_name_part,
+                    policy_number=policy_number,
+                    quote_id=policy_id,
+                )
+                cls._move_document_files(document, new_dir)
+                document.policy_rewrite_quote_id = policy_id
 
-            new_dir = cls.build_client_directory_path(
-                client_customer_code=document.client_customer_code,
-                client_name=client_name_part,
-                policy_number=policy_number,
-            )
-            cls.ensure_directory(new_dir)
-
-            new_path = new_dir / document.stored_filename
-            new_relative_path = new_path.relative_to(cls.PROJECT_ROOT)
-
-            if old_path.exists() and old_path != new_path:
-                shutil.move(str(old_path), str(new_path))
-                cls.set_file_permissions(new_path)
-                with contextlib.suppress(OSError):
-                    old_path.parent.rmdir()
-
-            document.policy_rewrite_quote_id = policy_id
-            document.file_path = str(new_relative_path)
-
-        db.session.commit()
+        if commit:
+            active_session.commit()
         return document
 
     # ------------------------------------------------------------------
@@ -508,7 +569,6 @@ class DocumentService(FileStorageService):
         Returns:
             ``True`` if a PDF was generated successfully.
         """
-
         mime_type = (document.mime_type or '').lower()
         filename = document.filename.lower()
 
@@ -531,7 +591,6 @@ class DocumentService(FileStorageService):
         name_without_ext = document.stored_filename.rsplit('.', 1)[0]
         pdf_filename = f"{name_without_ext}.pdf"
         pdf_path = original_file_path.parent / pdf_filename
-        pdf_relative = pdf_path.relative_to(cls.PROJECT_ROOT)
 
         success = False
         if is_image:
@@ -540,7 +599,8 @@ class DocumentService(FileStorageService):
             success = convert_docx_to_pdf(original_file_path, pdf_path)
 
         if success and pdf_path.exists():
-            document.pdf_version_path = str(pdf_relative)
+            cls.set_file_permissions(pdf_path)
+            document.pdf_version_path = cls.to_stored_path(pdf_path)
             document.pdf_version_filename = pdf_filename
             document.pdf_generated_at = utc_now()
             return True

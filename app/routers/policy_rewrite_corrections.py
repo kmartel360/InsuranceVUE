@@ -197,9 +197,26 @@ def edit_policy_number_route(
         return _error_response("You do not have permission to perform this policy correction.", 403)
 
     data = payload.model_dump()
+    previous_numbers: dict[int, str | None] = {quote.id: quote.policy_number}
+    for selected in data.get("draft_renewals") or []:
+        draft_row = session.get(models.PolicyRewriteQuote, selected["id"])
+        if draft_row is not None:
+            previous_numbers[draft_row.id] = draft_row.policy_number
     try:
         check_version(quote, data["version"])
         rows = service.edit_policy_number(quote, data)
+        session.commit()
+        from app.utils.documents.document_service import DocumentService
+
+        for row in rows:
+            DocumentService.rename_policy_folder(
+                customer_code,
+                account.name or customer_code,
+                previous_numbers.get(row.id),
+                row.policy_number,
+                quote_id=row.id,
+                session=session,
+            )
         session.commit()
         logger.info(
             "rewrite.correction.policy_number_edited",

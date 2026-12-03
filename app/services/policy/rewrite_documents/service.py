@@ -905,7 +905,8 @@ def store_document(quote, context, *, name, category, render, template_id=None, 
     directory = DocumentService.build_client_directory_path(
         client_customer_code=quote.client_customer_code,
         client_name=account.name or quote.client_customer_code,
-        policy_number=policy_number,
+        policy_number=context["data"]["policy"].get("policy_number"),
+        quote_id=quote.id,
     )
     DocumentService.ensure_directory(directory)
     base_name = (
@@ -927,8 +928,7 @@ def store_document(quote, context, *, name, category, render, template_id=None, 
             document_type="client",
             filename=stored_filename,
             stored_filename=stored_filename,
-            file_path=str(output_path.relative_to(DocumentService.PROJECT_ROOT))
-            if output_path.is_relative_to(DocumentService.PROJECT_ROOT) else str(output_path),
+            file_path=DocumentService.to_stored_path(output_path),
             file_size=output_path.stat().st_size,
             mime_type="application/pdf",
             uploaded_by=get_operator(),

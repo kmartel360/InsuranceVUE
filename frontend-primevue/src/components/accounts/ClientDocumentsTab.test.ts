@@ -3,6 +3,7 @@ import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import ClientDocumentsTab from "./ClientDocumentsTab.vue";
 import ImportDocumentsDialog from "@/components/documents/ImportDocumentsDialog.vue";
+import UploadDocumentDialog from "@/components/documents/UploadDocumentDialog.vue";
 import DocumentCategoriesPage from "@/pages/admin/DocumentCategoriesPage.vue";
 
 const mocks = vi.hoisted(() => ({
@@ -54,6 +55,31 @@ it("retains account document actions without passing legacy policies into their 
       .findAllComponents({ name: "Column" })
       .some((column) => (column.props() as { header?: string }).header === "Policy"),
   ).toBe(false);
+});
+
+it("shows drop overlay on file drag and opens UploadDocumentDialog with dropped files", async () => {
+  mocks.list.mockResolvedValue([]);
+  wrapper = shallowMount(ClientDocumentsTab, {
+    props: { customerCode: "123456" },
+    global: {
+      directives: { tooltip: () => {} },
+      stubs: { DataTable: defineComponent({ template: "<div><slot /></div>" }) },
+    },
+  });
+  await flushPromises();
+
+  const dropzone = wrapper.find('[data-testid="account-documents-dropzone"]');
+  await dropzone.trigger("dragenter", { dataTransfer: { types: ["Files"] } });
+  expect(wrapper.find('[data-testid="account-documents-drop-overlay"]').exists()).toBe(true);
+
+  const f1 = new File(["pdf"], "mvr.pdf", { type: "application/pdf" });
+  const f2 = new File(["pdf"], "dash.pdf", { type: "application/pdf" });
+  await dropzone.trigger("drop", { dataTransfer: { types: ["Files"], files: [f1, f2] } });
+
+  expect(wrapper.find('[data-testid="account-documents-drop-overlay"]').exists()).toBe(false);
+  const uploadDialog = wrapper.findComponent(UploadDocumentDialog);
+  expect(uploadDialog.props("modelValue")).toBe(true);
+  expect(uploadDialog.props("initialFiles")).toEqual([f1, f2]);
 });
 
 it("does not silently assign filesystem imports to suggested legacy policies", async () => {

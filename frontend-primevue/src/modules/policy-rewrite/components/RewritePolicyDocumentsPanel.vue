@@ -21,6 +21,7 @@ import { accountsApi } from "@/services/accountsApi";
 import EmailComposerDialog from "@/components/email/EmailComposerDialog.vue";
 import ImportDocumentsDialog from "@/components/documents/ImportDocumentsDialog.vue";
 import MergeDocumentsDialog from "@/components/documents/MergeDocumentsDialog.vue";
+import UploadDocumentDialog from "@/components/documents/UploadDocumentDialog.vue";
 import { documentErrorMessage, documentFileIcon } from "../services/documentGeneration";
 import RewriteGenerateDocumentDialog from "./RewriteGenerateDocumentDialog.vue";
 import RewritePolicyChangeLetterDialog from "./RewritePolicyChangeLetterDialog.vue";
@@ -78,12 +79,56 @@ const loading = ref(false);
 const loadError = ref("");
 const showDialog = ref(false);
 const showChangeLetterDialog = ref(false);
+const showUploadDialog = ref(false);
 const showImportDialog = ref(false);
 const showMergeDialog = ref(false);
 const showDocEmailDialog = ref(false);
 const emailDocTarget = ref<{ id: number; filename: string } | null>(null);
 const emailDocRecipient = ref("");
 const emailDocClientName = ref("");
+const droppedFiles = ref<File[]>([]);
+const isDraggingFiles = ref(false);
+const dragDepth = ref(0);
+
+watch(showUploadDialog, (open) => {
+  if (!open) droppedFiles.value = [];
+});
+
+function hasFiles(event: DragEvent): boolean {
+  const types = event.dataTransfer?.types;
+  return !!types && Array.from(types).includes("Files");
+}
+
+function onDragEnter(event: DragEvent) {
+  if (!canUploadDocuments.value || !hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth.value += 1;
+  isDraggingFiles.value = true;
+}
+
+function onDragOver(event: DragEvent) {
+  if (!canUploadDocuments.value || !hasFiles(event)) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  isDraggingFiles.value = true;
+}
+
+function onDragLeave(event: DragEvent) {
+  if (!isDraggingFiles.value) return;
+  event.preventDefault();
+  dragDepth.value = Math.max(0, dragDepth.value - 1);
+  if (dragDepth.value === 0) isDraggingFiles.value = false;
+}
+
+function onDropFiles(event: DragEvent) {
+  dragDepth.value = 0;
+  isDraggingFiles.value = false;
+  if (!canUploadDocuments.value) return;
+  const files = Array.from(event.dataTransfer?.files ?? []);
+  if (files.length === 0) return;
+  droppedFiles.value = files;
+  showUploadDialog.value = true;
+}
 
 async function openEmailDocument(document: RewriteGeneratedDocument) {
   emailDocTarget.value = { id: document.id, filename: displayName(document) };
@@ -205,12 +250,45 @@ function generated(document: RewriteGeneratedDocument) {
 </script>
 
 <template>
-  <section aria-labelledby="rewrite-documents-heading" class="im-panel overflow-hidden">
+  <section
+    aria-labelledby="rewrite-documents-heading"
+    class="im-panel relative overflow-hidden"
+    data-testid="policy-documents-dropzone"
+    @dragenter="onDragEnter"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop.prevent="onDropFiles"
+  >
+    <div
+      v-if="isDraggingFiles"
+      data-testid="policy-documents-drop-overlay"
+      class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed border-primary bg-primary/[0.06] backdrop-blur-[1px]"
+    >
+      <div class="rounded bg-surface-0/95 px-6 py-4 text-center shadow-sm border border-primary/20">
+        <i class="pi pi-cloud-upload text-3xl text-primary block mb-2" aria-hidden="true" />
+        <p class="m-0 text-sm font-semibold text-surface-900">
+          Drop files to upload to this policy
+        </p>
+        <p class="m-0 mt-0.5 text-xs text-surface-500">
+          Files will be saved directly to this policy's folder
+        </p>
+      </div>
+    </div>
+
     <div class="im-panel-header flex-wrap gap-2">
       <h3 id="rewrite-documents-heading" class="m-0 text-sm font-semibold text-surface-900">
         Documents
       </h3>
       <div class="flex flex-wrap items-center gap-2">
+        <Button
+          v-if="canUploadDocuments"
+          label="Upload"
+          icon="pi pi-upload"
+          size="small"
+          severity="secondary"
+          outlined
+          @click="showUploadDialog = true"
+        />
         <Button
           v-if="canUploadDocuments"
           label="Import"
@@ -293,7 +371,7 @@ function generated(document: RewriteGeneratedDocument) {
           <i class="pi pi-file mb-3 block text-4xl opacity-30" aria-hidden="true" />
           <p class="m-0 font-semibold">No documents have been generated for this policy yet.</p>
           <p class="m-0 mt-1 text-xs text-surface-400">
-            Use Import to add files from this policy's folder, or Generate document to create one
+            Drag and drop files here, use Upload or Import, or click Generate document to create one
             from a template.
           </p>
         </div>
@@ -400,6 +478,13 @@ function generated(document: RewriteGeneratedDocument) {
       :customer-code="customerCode"
       :quote-id="quoteId"
       @generated="generated"
+    />
+    <UploadDocumentDialog
+      v-model="showUploadDialog"
+      :client-code="customerCode"
+      :fixed-policy-id="quoteId"
+      :initial-files="droppedFiles"
+      @uploaded="load"
     />
     <ImportDocumentsDialog
       v-model="showImportDialog"

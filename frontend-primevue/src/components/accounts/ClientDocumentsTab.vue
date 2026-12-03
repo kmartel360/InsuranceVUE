@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onMounted, watch } from "vue";
 import { getActivePinia } from "pinia";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -36,6 +36,49 @@ const loading = ref(false);
 const showUploadDialog = ref(false);
 const showImportDialog = ref(false);
 const showMergeDialog = ref(false);
+const droppedFiles = ref<File[]>([]);
+const isDraggingFiles = ref(false);
+const dragDepth = ref(0);
+
+watch(showUploadDialog, (open) => {
+  if (!open) droppedFiles.value = [];
+});
+
+function hasFiles(event: DragEvent): boolean {
+  const types = event.dataTransfer?.types;
+  return !!types && Array.from(types).includes("Files");
+}
+
+function onDragEnter(event: DragEvent) {
+  if (!canUploadDocuments.value || !hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth.value += 1;
+  isDraggingFiles.value = true;
+}
+
+function onDragOver(event: DragEvent) {
+  if (!canUploadDocuments.value || !hasFiles(event)) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  isDraggingFiles.value = true;
+}
+
+function onDragLeave(event: DragEvent) {
+  if (!isDraggingFiles.value) return;
+  event.preventDefault();
+  dragDepth.value = Math.max(0, dragDepth.value - 1);
+  if (dragDepth.value === 0) isDraggingFiles.value = false;
+}
+
+function onDropFiles(event: DragEvent) {
+  dragDepth.value = 0;
+  isDraggingFiles.value = false;
+  if (!canUploadDocuments.value) return;
+  const files = Array.from(event.dataTransfer?.files ?? []);
+  if (files.length === 0) return;
+  droppedFiles.value = files;
+  showUploadDialog.value = true;
+}
 
 async function load() {
   if (!props.customerCode) return;
@@ -122,7 +165,30 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div>
+  <div
+    class="relative"
+    data-testid="account-documents-dropzone"
+    @dragenter="onDragEnter"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop.prevent="onDropFiles"
+  >
+    <div
+      v-if="isDraggingFiles"
+      data-testid="account-documents-drop-overlay"
+      class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-[2px] border-2 border-dashed border-primary bg-primary/[0.06] backdrop-blur-[1px]"
+    >
+      <div class="rounded bg-surface-0/95 px-6 py-4 text-center shadow-sm border border-primary/20">
+        <i class="pi pi-cloud-upload text-3xl text-primary block mb-2" aria-hidden="true" />
+        <p class="m-0 text-sm font-semibold text-surface-900">
+          Drop files to upload to this account
+        </p>
+        <p class="m-0 mt-0.5 text-xs text-surface-500">
+          PDF, Word, Excel, CSV, text, or images
+        </p>
+      </div>
+    </div>
+
     <div class="flex items-center justify-between mb-4">
       <p class="m-0 text-sm text-surface-500">
         {{ documents.length }} document{{ documents.length !== 1 ? "s" : "" }} on file
@@ -167,7 +233,7 @@ const emit = defineEmits<{
           <i class="pi pi-folder-open text-4xl mb-3 block opacity-30" />
           <p class="m-0 font-medium">No documents on file</p>
           <p class="m-0 text-xs text-surface-400 mt-1">
-            Upload or import a client document.
+            Drag and drop files here, or upload / import a client document.
           </p>
         </div>
       </template>
@@ -275,7 +341,12 @@ const emit = defineEmits<{
       </Column>
     </DataTable>
 
-    <UploadDocumentDialog v-model="showUploadDialog" :client-code="customerCode" @uploaded="load" />
+    <UploadDocumentDialog
+      v-model="showUploadDialog"
+      :client-code="customerCode"
+      :initial-files="droppedFiles"
+      @uploaded="load"
+    />
     <ImportDocumentsDialog
       v-model="showImportDialog"
       :client-code="customerCode"

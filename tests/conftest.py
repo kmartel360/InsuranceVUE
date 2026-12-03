@@ -45,6 +45,10 @@ def app(tmp_path_factory):
         LOG_LEVEL = "ERROR"
 
     engine = sa.create_engine(url, connect_args={"connect_timeout": 5})
+    from app.utils.documents.file_storage import FileStorageService
+
+    original_test_upload_dir = FileStorageService._TEST_UPLOAD_DIR
+    FileStorageService._TEST_UPLOAD_DIR = directory / "clientdocuments"
     try:
         create_schema(engine, schema)
         try:
@@ -64,6 +68,7 @@ def app(tmp_path_factory):
         finally:
             drop_schema(engine, schema)
     finally:
+        FileStorageService._TEST_UPLOAD_DIR = original_test_upload_dir
         engine.dispose()
 
 
