@@ -165,7 +165,7 @@ Use [scripts/backup_production.sh](scripts/backup_production.sh) via Unraid **Us
 #!/usr/bin/env bash
 set -euo pipefail
 
-export BACKUP_ROOT="/mnt/user/backups/insurance"
+export BACKUP_ROOT="/mnt/user/data/backups/insurance"
 export RETENTION_DAYS="30"
 export DB_CONTAINER="insurance_db18"
 export PGUSER="insurance_user"
@@ -187,7 +187,7 @@ In Unraid's **Appdata Backup** plugin, exclude `insurance_db18` (or set it to sk
 docker exec -i insurance_db18 pg_restore \
   -U insurance_user -d insurance_db \
   --clean --if-exists --no-owner \
-  < /mnt/user/backups/insurance/<timestamp>/postgres.dump
+  < /mnt/user/data/backups/insurance/<timestamp>/postgres.dump
 ```
 
 ## Troubleshooting

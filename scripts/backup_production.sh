@@ -20,6 +20,7 @@
 #   COMPOSE_DIR     Optional host path to Compose stack dir (docker-compose.yml + .env)
 #   RCLONE_REMOTE   Optional rclone destination (e.g., "b2:insurance-backups")
 #   RSYNC_TARGET    Optional rsync destination (e.g., "user@nas:/backups/insurance/")
+#   KUMA_PUSH_URL   Optional Uptime Kuma Push monitor URL (pings up on success, down on failure)
 #
 # Usage:
 #   ./scripts/backup_production.sh [--dry-run]
@@ -47,6 +48,7 @@ INSTANCE_DIR="${INSTANCE_DIR:-./instance}"
 COMPOSE_DIR="${COMPOSE_DIR:-}"
 RCLONE_REMOTE="${RCLONE_REMOTE:-}"
 RSYNC_TARGET="${RSYNC_TARGET:-}"
+KUMA_PUSH_URL="${KUMA_PUSH_URL:-}"
 
 TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DEST_DIR="${BACKUP_ROOT}/${TIMESTAMP}"
@@ -57,6 +59,25 @@ CHECKSUM_FILE="${DEST_DIR}/SHA256SUMS"
 log() {
     printf '[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
 }
+
+notify_kuma() {
+    [ -n "${KUMA_PUSH_URL}" ] || return 0
+    local status="$1"
+    local msg="$2"
+    local base_url="${KUMA_PUSH_URL%%\?*}"
+    curl -fsS --max-time 10 --get \
+        --data-urlencode "status=${status}" \
+        --data-urlencode "msg=${msg}" \
+        "${base_url}" >/dev/null 2>&1 || log "WARNING: Failed to notify Uptime Kuma." >&2
+}
+
+on_exit() {
+    local code=$?
+    if [ "$DRY_RUN" = false ] && [ "$code" -ne 0 ]; then
+        notify_kuma "down" "Insurance backup failed (exit ${code})"
+    fi
+}
+trap on_exit EXIT
 
 if [ "$DRY_RUN" = true ]; then
     log "DRY RUN — would write backup snapshot to: ${DEST_DIR}"
@@ -138,3 +159,4 @@ if [[ "${RETENTION_DAYS}" =~ ^[0-9]+$ ]] && [ "${RETENTION_DAYS}" -gt 0 ]; then
 fi
 
 log "Backup completed successfully: ${DEST_DIR}"
+notify_kuma "up" "OK (${TIMESTAMP})"

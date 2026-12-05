@@ -117,6 +117,7 @@ test scripts/
 # Local handoff / migration docs — may contain credentials or machine-specific info
 WSL_MIGRATION_STATUS.md
 temp_plan.txt
+unraid-stacks/
 
 # Backup files
 *.backup
