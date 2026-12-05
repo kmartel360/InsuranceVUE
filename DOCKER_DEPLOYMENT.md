@@ -22,6 +22,8 @@ The production stack runs four services:
 - `SKIP_MIGRATIONS` — Set to `true` to skip database migrations on container startup (default: `false`)
 - `CORS_ORIGINS` — Comma-separated list of allowed CORS origins
 - `FRONTEND_URL` — Public frontend base URL (e.g. `https://insure.kmartel.com`)
+- `BACKEND_UPSTREAM` — Internal backend URL proxied by the frontend nginx container for `/api/` and `/auth/google/callback` (default: `http://backend:5000`; set e.g. `http://insurance_backend:5000` or `http://192.168.0.19:5000` on standalone Unraid setups)
+- `COOKIE_SAMESITE` — Auth cookie `SameSite` policy (default: `lax` for same-origin; set `none` only for cross-subdomain API setups)
 - `TRUST_CLOUDFLARE_HEADER` — Set to `true` when behind Cloudflare Tunnel/Proxy so rate limiting uses `CF-Connecting-IP`
 - `GMAIL_USER` / `GMAIL_APP_PASSWORD` — Gmail SMTP credentials for password reset emails
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI` — Google Sign-In, Calendar & Contacts OAuth
@@ -79,11 +81,10 @@ On Windows/PowerShell, `build-and-push.ps1` builds and pushes both images. To bu
    docker build -t your-username/insurance_backend:latest .
    ```
 
-2. Build frontend (`frontend-primevue/`):
+2. Build frontend (`frontend-primevue/` — uses same-origin relative `/api` by default):
 
    ```bash
    docker build -t your-username/insurance_frontend:latest \
-     --build-arg VITE_API_BASE_URL=https://api.yourdomain.com \
      --build-arg VITE_GOOGLE_MAPS_KEY="$VITE_GOOGLE_MAPS_KEY" \
      ./frontend-primevue
    ```

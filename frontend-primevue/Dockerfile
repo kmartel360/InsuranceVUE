@@ -3,8 +3,10 @@ FROM node:26-alpine AS builder
 
 WORKDIR /app
 
-# Build arguments injected at build time into the Vite bundle
-ARG VITE_API_BASE_URL=https://api.kmartel.com
+# Build arguments injected at build time into the Vite bundle.
+# Leave VITE_API_BASE_URL empty so the frontend uses same-origin relative /api
+# proxied by nginx to BACKEND_UPSTREAM.
+ARG VITE_API_BASE_URL=
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
 ARG VITE_GOOGLE_MAPS_KEY
@@ -27,8 +29,9 @@ FROM nginx:alpine
 # Copy built assets from builder
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Copy nginx configuration
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Copy nginx template (rendered at container startup with BACKEND_UPSTREAM & DNS resolver)
+RUN rm -f /etc/nginx/conf.d/default.conf
+COPY nginx.conf /etc/nginx/conf.d/default.conf.template
 
 # Entrypoint writes runtime env vars into /config.js before nginx starts
 COPY docker-entrypoint.sh /docker-entrypoint.sh

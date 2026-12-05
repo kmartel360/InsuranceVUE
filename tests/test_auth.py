@@ -542,3 +542,25 @@ def test_redis_blacklist_write_failure_bypasses_warm_cache(db, test_user, monkey
     # Must bypass flaky Redis warm cache and detect both revocations in Postgres
     assert cache_mod.is_jti_revoked(db.session, jti) is True
     assert cache_mod.is_session_revoked(db.session, sid) is True
+
+
+def test_cookie_samesite_defaults_to_lax_and_honors_override(monkeypatch):
+    from app.routers.auth import _cookie_samesite
+    from app.services.google.oauth_service import _oauth_cookie_samesite
+
+    monkeypatch.delenv("COOKIE_SAMESITE", raising=False)
+    assert _cookie_samesite(secure=True) == "lax"
+    assert _cookie_samesite(secure=False) == "lax"
+    assert _oauth_cookie_samesite(secure=True) == "lax"
+
+    # Cross-origin override requires secure=True
+    monkeypatch.setenv("COOKIE_SAMESITE", "none")
+    assert _cookie_samesite(secure=True) == "none"
+    assert _cookie_samesite(secure=False) == "lax"
+    assert _oauth_cookie_samesite(secure=True) == "none"
+    assert _oauth_cookie_samesite(secure=False) == "lax"
+
+    # Strict applies to auth cookies while OAuth state stays Lax for top-level redirects
+    monkeypatch.setenv("COOKIE_SAMESITE", "strict")
+    assert _cookie_samesite(secure=True) == "strict"
+    assert _oauth_cookie_samesite(secure=True) == "lax"

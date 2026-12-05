@@ -13,22 +13,18 @@ export const api: AxiosInstance = axios.create({
 /**
  * Read the CSRF token for the double-submit pattern.
  *
- * When the frontend and API are on different subdomains (e.g. app.kmartel.com
- * vs api.kmartel.com), document.cookie cannot see cookies set by the API
- * origin.  The login/refresh endpoints therefore also return the token in the
- * JSON body so we can store it in localStorage.  We prefer localStorage and
- * fall back to document.cookie for backwards compatibility with same-origin
- * deployments.
+ * Under the default same-origin nginx proxy setup, `document.cookie` always
+ * holds the latest `csrf_token` cookie rotated by login/refresh/OAuth.
+ * We fall back to `localStorage` for legacy cross-origin deployments where
+ * `document.cookie` cannot read cookies set by a separate API subdomain.
  */
 function _getCsrfToken(): string {
-  const fromStorage = localStorage.getItem("csrf_token");
-  if (fromStorage) return fromStorage;
-  return (
-    document.cookie
-      .split("; ")
-      .find((row) => row.startsWith("csrf_token="))
-      ?.split("=")[1] ?? ""
-  );
+  const fromCookie = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith("csrf_token="))
+    ?.split("=")[1];
+  if (fromCookie) return fromCookie;
+  return localStorage.getItem("csrf_token") ?? "";
 }
 
 // Attach X-CSRF-Token on every mutating request.

@@ -143,6 +143,15 @@ def verify_oauth_cookie_value(
     return True, (str(cv) if isinstance(cv, str) and cv else None)
 
 
+def _oauth_cookie_samesite(secure: bool) -> Literal["none", "lax"]:
+    # Google OAuth returns via a top-level GET redirect, so Lax works under
+    # same-origin deployments (Strict would drop the cookie on callback).
+    raw = str(get_config("COOKIE_SAMESITE", "lax") or "lax").strip().lower()
+    if raw == "none" and secure:
+        return "none"
+    return "lax"
+
+
 def set_oauth_state_cookie(
     response: Any,
     nonce: str,
@@ -151,7 +160,7 @@ def set_oauth_state_cookie(
 ) -> None:
     """Bind the initiating browser to this OAuth flow via an HttpOnly cookie."""
     secure = not is_development_env()
-    samesite: Literal["none", "lax"] = "none" if secure else "lax"
+    samesite = _oauth_cookie_samesite(secure)
     response.set_cookie(
         key=OAUTH_STATE_COOKIE,
         value=make_oauth_cookie_value(nonce, code_verifier=code_verifier),
@@ -166,7 +175,7 @@ def set_oauth_state_cookie(
 def clear_oauth_state_cookie(response: Any) -> None:
     """Expire the short-lived OAuth state cookie after callback completion."""
     secure = not is_development_env()
-    samesite: Literal["none", "lax"] = "none" if secure else "lax"
+    samesite = _oauth_cookie_samesite(secure)
     response.delete_cookie(
         key=OAUTH_STATE_COOKIE,
         httponly=True,

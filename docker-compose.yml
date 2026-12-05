@@ -76,7 +76,8 @@ services:
       UMASK: ${UMASK:-007}
       GMAIL_USER: ${GMAIL_USER}
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD}
-      FRONTEND_URL: ${FRONTEND_URL:-https://insurance.kmartel.com}
+      FRONTEND_URL: ${FRONTEND_URL:-https://insure.kmartel.com}
+      COOKIE_SAMESITE: ${COOKIE_SAMESITE:-lax}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
@@ -120,6 +121,7 @@ services:
     image: ${DOCKERHUB_USERNAME}/insurance_frontend_primevue:latest
     container_name: insurance_frontend
     environment:
+      BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-http://backend:5000}
       VITE_GOOGLE_MAPS_KEY: ${VITE_GOOGLE_MAPS_KEY:-}
     ports:
       - "80:80"

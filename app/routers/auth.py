@@ -63,8 +63,15 @@ def _cookie_secure() -> bool:
     return not (is_development_env() or is_testing_env())
 
 
-def _cookie_samesite(secure: bool) -> Literal["none", "lax"]:
-    return "none" if secure else "lax"
+def _cookie_samesite(secure: bool) -> Literal["none", "lax", "strict"]:
+    from app.config import get_config
+
+    raw = str(get_config("COOKIE_SAMESITE", "lax") or "lax").strip().lower()
+    if raw == "none" and secure:
+        return "none"
+    if raw == "strict":
+        return "strict"
+    return "lax"
 
 
 def _set_auth_cookies(
