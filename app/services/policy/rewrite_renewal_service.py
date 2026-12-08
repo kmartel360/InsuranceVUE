@@ -264,9 +264,14 @@ def validate_draft(quote, account, data=None, *, for_issue=False):
     )
     if for_issue:
         snapshot_named_insureds(account, [row["member_id"] for row in (quote.named_insureds or [])])
+        source_data = (
+            quote.renewal_source_snapshot.get("contract_data")
+            if isinstance(quote.renewal_source_snapshot, dict)
+            else None
+        )
         rewrite_lines.validate_contract(
             account, line, quote.named_insureds, quote.contract_data,
-            for_review=True, validated=True,
+            for_review=False, validated=True, source_contract=source_data,
         )
         require_issue_window(quote.start_date)
     return predecessor
@@ -336,17 +341,18 @@ def create(predecessor, account, data, user, *, direct_issue=False):
 
 
 def renew_and_issue(predecessor, account, data, user):
-    if predecessor.assets_unrecorded:
-        raise PolicyRewriteQuoteError(
-            "Record the policy assets before issuing this renewal.", 422
-        )
     require_issue_window(predecessor.expiry_date)
     renewal = create(predecessor, account, data, user, direct_issue=True)
     line = db.session.get(models.LineOfBusiness, renewal.line_of_business_id)
     snapshot_named_insureds(account, [row["member_id"] for row in (renewal.named_insureds or [])])
+    source_data = (
+        renewal.renewal_source_snapshot.get("contract_data")
+        if isinstance(renewal.renewal_source_snapshot, dict)
+        else None
+    )
     rewrite_lines.validate_contract(
         account, line, renewal.named_insureds, renewal.contract_data,
-        for_review=True, validated=True,
+        for_review=False, validated=True, source_contract=source_data,
     )
     frozen_contract = json_safe(
         rewrite_lines.freeze_locked_values(account, line, renewal.contract_data)

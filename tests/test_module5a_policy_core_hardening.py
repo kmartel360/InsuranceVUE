@@ -379,7 +379,7 @@ def test_auto_snapshot_drivers_tolerates_ended_link_and_renew_blocks_unrecorded_
     )
     assert issued.status_code == 200, issued.json
 
-    # Mark assets_unrecorded=True and opening_premium_unrecorded=True -> renew_and_issue blocked, finalize clears premium flag
+    # Mark assets_unrecorded=True and opening_premium_unrecorded=True -> asset correction + finalize work
     quote = db.session.get(models.PolicyRewriteQuote, quote_data["id"])
     quote.assets_unrecorded = True
     quote.opening_premium_unrecorded = True
@@ -389,19 +389,6 @@ def test_auto_snapshot_drivers_tolerates_ended_link_and_renew_blocks_unrecorded_
     ).one()
     link.end_date = date(2026, 6, 1)
     db.session.commit()
-
-    renew_blocked = compat_asgi_client.post(
-        f"{path}/renewals/issue",
-        json={
-            "version": quote.version,
-            "expiry_date": "2028-12-01",
-            "premium": 1200,
-            "financials": None,
-        },
-        headers=admin_headers,
-    )
-    assert renew_blocked.status_code == 422
-    assert "assets" in renew_blocked.json["message"].lower()
 
     # Admin asset correction succeeds even though the driver's link has end_date set
     clean_contract = {

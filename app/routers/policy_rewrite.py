@@ -1216,23 +1216,29 @@ def review_quote_route(
         if quote.status != "quote":
             session.rollback()
             return _error_response("Only a quote can be reviewed.", 409)
-        if quote.assets_unrecorded:
+        if quote.assets_unrecorded and not quote.renewal_of_id:
             session.rollback()
             return _error_response(
-                "Record and save the policy assets before reviewing this renewal.", 422
+                "Record and save the policy assets before reviewing this policy.", 422
             )
         if quote.renewal_of_id:
             from app.services.policy.rewrite_renewal_service import validate_draft
 
             validate_draft(quote, account)
         line = session.get(models.LineOfBusiness, quote.line_of_business_id)
+        source_data = (
+            quote.renewal_source_snapshot.get("contract_data")
+            if quote.renewal_of_id and isinstance(quote.renewal_source_snapshot, dict)
+            else None
+        )
         reviewed_contract = rewrite_lines.prepare_contract(
             account,
             line,
             quote.named_insureds,
             quote.contract_data,
-            for_review=True,
+            for_review=not bool(quote.renewal_of_id),
             validated=True,
+            source_contract=source_data,
         )
         reviewed_contract = rewrite_lines.freeze_locked_values(
             account, line, reviewed_contract
@@ -1314,7 +1320,7 @@ def issue_quote_route(
         if quote.status != "quote":
             session.rollback()
             return _error_response("This quote has already been issued.", 409)
-        if quote.assets_unrecorded:
+        if quote.assets_unrecorded and not quote.renewal_of_id:
             session.rollback()
             return _error_response(
                 "Record and save the policy assets before issuing this policy.", 422

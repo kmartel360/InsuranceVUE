@@ -571,3 +571,63 @@ def test_renewal_migration_downgrade_refuses_retained_drafts(
     with pytest.raises(RuntimeError, match="renewal history"):
         migration.downgrade()
     assert models.PolicyRewriteQuote.query.count() == 2
+
+
+def test_direct_renewal_succeeds_without_recorded_assets_or_vehicles(
+    issued_policy, renewal_agreements, admin_headers,
+):
+    client, path, opening, _, _ = issued_policy
+    early, _ = renewal_agreements
+    predecessor = db.session.get(models.PolicyRewriteQuote, opening["id"])
+    predecessor.assets_unrecorded = True
+    predecessor.contract_data = {"vehicles": [], "drivers": []}
+    for rev in models.PolicyRewriteRevision.query.filter_by(quote_id=predecessor.id).all():
+        snap = deepcopy(rev.contract_snapshot)
+        snap["contract_data"] = {"vehicles": [], "drivers": []}
+        rev.contract_snapshot = snap
+    db.session.commit()
+
+    expiry = datetime.fromisoformat(opening["expiry_date"]).date()
+    result = data(
+        client.post(
+            path + "/renewals/issue",
+            headers=admin_headers,
+            json={
+                "version": version(client, path, admin_headers),
+                "commission_agreement_id": early.id,
+                "premium": "1450",
+                "expiry_date": expiry.replace(year=expiry.year + 1).isoformat(),
+                "financials": None,
+            },
+        ),
+        201,
+    )
+    renewal = result["renewal"]
+    assert renewal["status"] == "issued"
+    assert renewal["assets_unrecorded"] is True
+    assert renewal["contract_data"]["vehicles"] == []
+    tx = models.PolicyRewriteTransaction.query.filter_by(quote_id=renewal["id"]).one()
+    assert tx.transaction_type == "RWL"
+
+
+def test_renewal_draft_review_and_issue_succeeds_without_recorded_assets(
+    issued_policy, renewal_agreements, admin_headers, clock,
+):
+    client, path, opening, _, _ = issued_policy
+    early, _ = renewal_agreements
+    predecessor = db.session.get(models.PolicyRewriteQuote, opening["id"])
+    predecessor.assets_unrecorded = True
+    predecessor.contract_data = {"vehicles": [], "drivers": []}
+    for rev in models.PolicyRewriteRevision.query.filter_by(quote_id=predecessor.id).all():
+        snap = deepcopy(rev.contract_snapshot)
+        snap["contract_data"] = {"vehicles": [], "drivers": []}
+        rev.contract_snapshot = snap
+    db.session.commit()
+
+    draft = prepare(client, path, admin_headers, opening, early, f"{clock + timedelta(days=12)}T12:00")
+    assert draft["assets_unrecorded"] is True
+    _, issued = issue(client, path, admin_headers, draft)
+    assert issued["status"] == "issued"
+    assert issued["assets_unrecorded"] is True
+    tx = models.PolicyRewriteTransaction.query.filter_by(quote_id=issued["id"]).one()
+    assert tx.transaction_type == "RWL"

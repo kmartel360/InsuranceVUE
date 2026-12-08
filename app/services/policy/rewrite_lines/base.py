@@ -112,7 +112,7 @@ def adapter_for(line, *, require_active=True, contract=None) -> LineAdapter:
 
 
 def prepare_contract(account, line, named_insureds, contract_data, *, for_review=False, validated=False,
-                     adapter_key=None):
+                     adapter_key=None, source_contract=None):
     """Validate and snapshot one line's contract; the lifecycle fields stay shared."""
     adapter = (
         adapter_by_key(adapter_key) if adapter_key
@@ -123,7 +123,23 @@ def prepare_contract(account, line, named_insureds, contract_data, *, for_review
     contract = contract_data if validated else adapter.load_contract(contract_data)
     if not validated and adapter.bind_line is not None:
         contract = adapter.bind_line(line, contract)
-    adapter.validate_contract(account, named_insureds, contract, for_review)
+    if source_contract is not None and adapter.key == "auto":
+        from app.services.policy.rewrite_auto_quote_service import validate_auto_contract
+
+        allowed_existing = {
+            row["member_id"]
+            for row in (source_contract.get("drivers") or [])
+            if isinstance(row, dict) and row.get("member_id") is not None
+        }
+        validate_auto_contract(
+            account,
+            named_insureds,
+            contract,
+            for_review=for_review,
+            allowed_existing_driver_ids=allowed_existing,
+        )
+    else:
+        adapter.validate_contract(account, named_insureds, contract, for_review)
     return adapter.snapshot_contract(account, contract)
 
 
