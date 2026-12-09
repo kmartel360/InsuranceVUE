@@ -1,0 +1,99 @@
+name: Build Docker Images (Forgejo Verify)
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend_primevue: ${{ steps.filter.outputs.frontend_primevue }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.3.1
+        with:
+          fetch-depth: 0
+
+      - name: Filter changed paths
+        id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            backend:
+              - 'app/**'
+              - 'models.py'
+              - 'run.py'
+              - 'gunicorn.conf.py'
+              - 'docker-entrypoint.sh'
+              - 'scripts/run_migrations.py'
+              - 'requirements.txt'
+              - 'Dockerfile'
+              - 'migrations/**'
+            frontend_primevue:
+              - 'frontend-primevue/**'
+
+  quality-gate:
+    needs: changes
+    if: >-
+      needs.changes.outputs.backend == 'true' ||
+      needs.changes.outputs.frontend_primevue == 'true' ||
+      github.event_name == 'release' ||
+      github.event_name == 'workflow_dispatch'
+    uses: ./.forgejo/workflows/ci.yml
+    with:
+      mode: fast
+      run_backend: ${{ needs.changes.outputs.backend == 'true' || github.event_name == 'release' || github.event_name == 'workflow_dispatch' }}
+      run_frontend: ${{ needs.changes.outputs.frontend_primevue == 'true' || github.event_name == 'release' || github.event_name == 'workflow_dispatch' }}
+
+  build-backend:
+    needs: [changes, quality-gate]
+    runs-on: ubuntu-latest
+    if: >-
+      needs.changes.outputs.backend == 'true' ||
+      github.event_name == 'release' ||
+      github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.3.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image (local verify)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: insurance_backend:ci
+
+  build-frontend-primevue:
+    needs: [changes, quality-gate]
+    runs-on: ubuntu-latest
+    if: >-
+      needs.changes.outputs.frontend_primevue == 'true' ||
+      github.event_name == 'release' ||
+      github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.3.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build frontend-primevue image (local verify)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend-primevue
+          file: ./frontend-primevue/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: insurance_frontend_primevue:ci
+          build-args: |
+            VITE_API_BASE_URL=
