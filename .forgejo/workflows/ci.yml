@@ -47,8 +47,8 @@ jobs:
       APP_ENV: testing
       TESTING: "true"
       SECRET_KEY: ci-testing-secret-key-at-least-32-characters-long
-      DATABASE_URL: postgresql+psycopg://insurance_test:ci_test_password@postgres:5432/insurance_test
-      TEST_DATABASE_URL: postgresql+psycopg://insurance_test:ci_test_password@postgres:5432/insurance_test
+      DATABASE_URL: postgresql+psycopg://insurance_test:ci_test_password@127.0.0.1:6432/insurance_test
+      TEST_DATABASE_URL: postgresql+psycopg://insurance_test:ci_test_password@127.0.0.1:6432/insurance_test
       CI_MODE: ${{ inputs.mode || 'full' }}
     steps:
       - name: Checkout repository
@@ -77,6 +77,31 @@ jobs:
         run: |
           ruff check --select E9,F63,F7,F82 app/ tests/ scripts/run_migrations.py
           bash -n docker-entrypoint.sh scripts/backup_production.sh
+
+      - name: Forward 127.0.0.1:6432 to postgres:5432 service
+        run: |
+          nohup python -c '
+          import socket, threading
+          def pipe(a, b):
+              try:
+                  while d := a.recv(65536):
+                      b.sendall(d)
+              except OSError:
+                  pass
+              finally:
+                  a.close()
+                  b.close()
+          s = socket.create_server(("127.0.0.1", 6432))
+          while True:
+              c, _ = s.accept()
+              r = socket.create_connection(("postgres", 5432))
+              threading.Thread(target=pipe, args=(c, r), daemon=True).start()
+              threading.Thread(target=pipe, args=(r, c), daemon=True).start()
+          ' >/tmp/pg-forward.log 2>&1 &
+          for i in $(seq 1 10); do
+            python -c 'import socket; socket.create_connection(("127.0.0.1", 6432), 1).close()' && break
+            sleep 0.5
+          done
 
       - name: Verify Alembic migration graph & ORM parity
         run: python -m tests.check_migrations
