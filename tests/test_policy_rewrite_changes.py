@@ -557,7 +557,7 @@ def test_change_requires_review_and_rolls_back_issue_when_audit_fails(app, db, m
 
 
 @pytest.mark.parametrize("assignment_role", [None, "principal", "occasional", "unassigned"])
-def test_review_rejects_financial_only_changes_but_accepts_actual_assignment_edits(app, db, make_user, admin_headers, assignment_role):
+def test_review_accepts_financial_only_changes_and_actual_assignment_edits(app, db, make_user, admin_headers, assignment_role):
     client, path, _, _, _ = setup_policy(app, db, make_user, admin_headers)
     original = deepcopy(models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one().contract_snapshot)
     result = edit(client, path, admin_headers, start(client, path, admin_headers), "100", "Honda")
@@ -579,15 +579,26 @@ def test_review_rejects_financial_only_changes_but_accepts_actual_assignment_edi
         if assignment_role == "principal":
             assert result["change"]["contract_snapshot"]["contract_data"] == original["contract_data"]
     response = client.post(f"{path}/changes/{result['change']['id']}/review", headers=admin_headers, json={"version": result["version"]})
+    assert response.status_code == 200, response.json
+    issued = issue(client, path, admin_headers, result)
     if assignment_role in (None, "principal"):
-        assert response.status_code == 422, response.json
-        assert "no contract changes" in response.json["message"]
+        assert issued["change"]["contract_snapshot"]["contract_data"] == original["contract_data"]
     else:
-        assert response.status_code == 200, response.json
-        issued = issue(client, path, admin_headers, result)
         assignments = issued["change"]["contract_snapshot"]["contract_data"]["drivers"][0]["vehicle_assignments"]
         assert assignments == ([] if assignment_role == "unassigned" else [{"vehicle_key": "vehicle-1", "role": assignment_role}])
     assert models.PolicyRewriteRevision.query.filter_by(revision_type="issue").one().contract_snapshot == original
+
+
+def test_review_rejects_empty_change_without_contract_diff_premium_or_notes(app, db, make_user, admin_headers):
+    client, path, _, _, _ = setup_policy(app, db, make_user, admin_headers)
+    draft = start(client, path, admin_headers)
+    response = client.post(
+        f"{path}/changes/{draft['change']['id']}/review",
+        headers=admin_headers,
+        json={"version": draft["version"]},
+    )
+    assert response.status_code == 422, response.json
+    assert "Enter a contract change, change premium, or notes" in response.json["message"]
 
 
 @pytest.mark.parametrize("extra", [

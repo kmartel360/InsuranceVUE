@@ -217,14 +217,18 @@ def review_change(quote, change, account, user):
     frozen_contract = rewrite_lines.freeze_locked_values(
         account, line, deepcopy(change.contract_snapshot["contract_data"])
     )
-    if (
+    has_contract_diff = not (
         rewrite_lines.contracts_equal(line, source["contract_data"], frozen_contract)
         and all(
             source.get(key) == change.contract_snapshot.get(key)
             for key in ("named_insureds", "policy_information", "resolved_addresses")
         )
-    ):
-        raise PolicyRewriteQuoteError("There are no contract changes to issue. Typo corrections and financial-only adjustments are not policy changes.")
+    )
+    has_financial_or_note = change.premium is not None or bool((change.notes or "").strip())
+    if not has_contract_diff and not has_financial_or_note:
+        raise PolicyRewriteQuoteError(
+            "Enter a contract change, change premium, or notes before issuing a policy change."
+        )
     revision = db.session.execute(
         sa.select(models.PolicyRewriteRevision).where(
             models.PolicyRewriteRevision.quote_id == quote.id,

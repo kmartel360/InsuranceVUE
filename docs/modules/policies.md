@@ -512,7 +512,9 @@ opening premium are locked; these are not midterm change fields.
   text. Identifiers provide context without restoring unchanged item details.
   Review creates an immutable
   `change_review` revision for this draft and aggregate policy version.
-  A financial-only edit/no contract difference cannot be issued as a PCH.
+  Financial-only or noted changes (with a change premium or notes) may be
+  reviewed and issued even when no contract or asset fields changed; a draft
+  with no contract difference, no change premium, and no notes is rejected.
   The editor offers **Issue Change** beside **Save change draft**. Issue
   Change validates the current edits, saves the draft, reviews that saved version
   and opens the existing issue confirmation without reopening the editor. Save
