@@ -247,6 +247,29 @@ const policyType = computed<RewriteHomePolicyType | null>({
 const allLocationsHaveTypes = computed(() =>
   form.locations.every((location) => location.policy_type !== null),
 );
+const initialLocationIdsWithType = computed(() => {
+  const contract = props.quote ? normalizeRewriteHomeContract(props.quote.contract_data) : null;
+  return new Set(
+    (contract?.locations ?? [])
+      .filter((location) => location.policy_type !== null)
+      .map((location) => location.location_id),
+  );
+});
+const hasOnlyUnrecordedEmptyLocation = computed(
+  () =>
+    Boolean(props.changeDraft) &&
+    form.locations.length === 1 &&
+    form.locations[0]!.policy_type === null &&
+    locationIsEmpty(form.locations[0]!),
+);
+const locationTypeReady = computed(
+  () =>
+    hasOnlyUnrecordedEmptyLocation.value ||
+    (allLocationsHaveTypes.value &&
+      Boolean(policyType.value) &&
+      Boolean(catalogue.value) &&
+      catalogue.value?.selected_policy_type === policyType.value),
+);
 const locationOptions = computed(() =>
   form.locations.map((location, index) => {
     const address = location.property.risk_address?.trim();
@@ -923,16 +946,19 @@ async function applyImport() {
 }
 
 function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
-  if (!allLocationsHaveTypes.value) {
-    activeTab.value = "property";
-    throw new Error("Choose a Home policy type for every insured location before saving.");
-  }
-  if (!policyType.value) {
-    activeTab.value = "property";
-    throw new Error("Choose Homeowner, Condo, or Tenant before saving.");
-  }
-  if (!catalogue.value || catalogue.value.selected_policy_type !== policyType.value) {
-    throw new Error("Load the Home coverage definitions before saving.");
+  const omitEmptyUnrecordedLocation = hasOnlyUnrecordedEmptyLocation.value;
+  if (!omitEmptyUnrecordedLocation) {
+    if (!allLocationsHaveTypes.value) {
+      activeTab.value = "property";
+      throw new Error("Choose a Home policy type for every insured location before saving.");
+    }
+    if (!policyType.value) {
+      activeTab.value = "property";
+      throw new Error("Choose Homeowner, Condo, or Tenant before saving.");
+    }
+    if (!catalogue.value || catalogue.value.selected_policy_type !== policyType.value) {
+      throw new Error("Load the Home coverage definitions before saving.");
+    }
   }
   if (!props.changeDraft && !selectedAgreement.value?.eligible) {
     throw new Error("Select an eligible Home insurer agreement.");
@@ -957,7 +983,9 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
     named_insured_ids: [...form.namedInsuredIds],
     contract_data: {
       schema_version: 2,
-      locations: form.locations.map((location) => {
+      locations: omitEmptyUnrecordedLocation
+        ? []
+        : form.locations.map((location) => {
         const covByCode = new Map(location.coverages.map((coverage) => [coverage.code, coverage]));
         const syncedLimit = (code: string) => {
           const row = covByCode.get(code);
@@ -1141,10 +1169,7 @@ async function save(action: "draft" | "issue" = "draft") {
           :disabled="
             busy ||
             conflict ||
-            !allLocationsHaveTypes ||
-            !policyType ||
-            !catalogue ||
-            catalogue.selected_policy_type !== policyType ||
+            !locationTypeReady ||
             (!changeDraft && !selectedAgreement?.eligible)
           "
           @click="save()"
@@ -1157,14 +1182,7 @@ async function save(action: "draft" | "issue" = "draft") {
           severity="secondary"
           outlined
           :loading="saving && saveAction === 'issue'"
-          :disabled="
-            busy ||
-            conflict ||
-            !allLocationsHaveTypes ||
-            !policyType ||
-            !catalogue ||
-            catalogue.selected_policy_type !== policyType
-          "
+          :disabled="busy || conflict || !locationTypeReady"
           @click="save('issue')"
         />
       </div>
@@ -1416,7 +1434,11 @@ async function save(action: "draft" | "issue" = "draft") {
                     option-value="value"
                     placeholder="Choose a policy type"
                     class="w-full"
-                    :disabled="!!changeDraft && !assetCorrection"
+                    :disabled="
+                      !!changeDraft &&
+                      !assetCorrection &&
+                      initialLocationIdsWithType.has(activeLocation.location_id)
+                    "
                   />
                 </div>
               </div>

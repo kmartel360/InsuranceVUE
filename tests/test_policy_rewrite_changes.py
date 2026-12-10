@@ -749,3 +749,147 @@ def test_other_account_change_ids_and_financial_ids_are_not_accepted(app, db, ma
     assert invalid.status_code == 404
     invalid = client.post(f"{path}/changes/transactions/999999/finalize", headers=admin_headers, json={"version": result["version"], "premium": 10, "statement_month": "2027-01"})
     assert invalid.status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("coverage_type", "empty_contract"),
+    [
+        ("auto", {"vehicles": [], "drivers": []}),
+        ("home", {"schema_version": 2, "locations": []}),
+        ("garage_auto", {"schema_version": 1, "locations": []}),
+    ],
+)
+def test_policy_changes_succeed_without_recorded_assets(
+    client, db, make_user, admin_headers, coverage_type, empty_contract,
+):
+    from datetime import date
+    from tests.factories import make_account, make_branch, make_member, make_rewrite_quote
+
+    branch = make_branch(db)
+    user = make_user(
+        username=f"writer_{coverage_type}",
+        is_admin=True,
+        brokerage_id=branch.brokerage_id,
+        branch_id=branch.id,
+    )
+    account = make_account(db, brokerage_id=user.brokerage_id, branch_id=user.branch_id, writing_user_id=user.id)
+    insured = make_member(db, account, first_name="Alex", last_name="Holder", is_primary=True)
+    quote = make_rewrite_quote(
+        db,
+        account,
+        user,
+        status="issued",
+        policy_number=f"POL-{coverage_type.upper()}-001",
+        start_date=date(2026, 11, 5),
+        expiry_date=date(2027, 11, 5),
+        assets_unrecorded=True,
+        named_insureds=[
+            {
+                "member_id": insured.id,
+                "company_name": None,
+                "first_name": "Alex",
+                "last_name": "Holder",
+                "date_of_birth": None,
+            }
+        ],
+        contract_data=deepcopy(empty_contract),
+        policy_information={
+            "mailing_same_as_account": True,
+            "mailing_address1": None,
+            "mailing_address2": None,
+            "mailing_city": None,
+            "mailing_province": None,
+            "mailing_postal_code": None,
+            "risk_same_as_mailing": True,
+            "risk_address1": None,
+            "risk_address2": None,
+            "risk_city": None,
+            "risk_province": None,
+            "risk_postal_code": None,
+        },
+    )
+    lob = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
+    lob.coverage_type = coverage_type
+    if coverage_type == "garage_auto":
+        lob.business_segment = "commercial"
+    db.session.add(
+        models.PolicyRewriteRevision(
+            quote_id=quote.id,
+            quote_version=quote.version,
+            revision_type="issue",
+            contract_snapshot={
+                "quote_id": quote.id,
+                "policy_number": quote.policy_number,
+                "insurance_company_id": quote.insurance_company_id,
+                "line_of_business_id": quote.line_of_business_id,
+                "start_date": quote.start_date.isoformat(),
+                "expiry_date": quote.expiry_date.isoformat(),
+                "premium": "1200.00",
+                "named_insureds": deepcopy(quote.named_insureds),
+                "contract_data": deepcopy(empty_contract),
+                "policy_information": deepcopy(quote.policy_information),
+                "resolved_addresses": {"mailing": {}, "risk": {}},
+                "commission_basis": deepcopy(quote.commission_basis),
+            },
+            created_by_user_id=user.id,
+        )
+    )
+    db.session.commit()
+
+    path = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes/{quote.id}"
+    started = client.post(
+        path + "/changes",
+        headers=admin_headers,
+        json={"version": quote.version, "effective_at": "2027-01-01T00:01"},
+    )
+    assert started.status_code == 201, started.json
+    change_id = started.json["data"]["change"]["id"]
+    version = started.json["data"]["version"]
+
+    updated = client.put(
+        f"{path}/changes/{change_id}",
+        headers=admin_headers,
+        json={
+            "version": version,
+            "effective_at": "2027-01-01T00:01",
+            "premium": "25.00",
+            "notes": "Mailing address update without assets yet",
+            "named_insured_ids": [insured.id],
+            "contract_data": deepcopy(empty_contract),
+            "policy_information": {
+                "mailing_same_as_account": False,
+                "mailing_address1": "500 Main St",
+                "mailing_address2": None,
+                "mailing_city": "Ottawa",
+                "mailing_province": "ON",
+                "mailing_postal_code": "K1A 0B1",
+                "risk_same_as_mailing": True,
+                "risk_address1": None,
+                "risk_address2": None,
+                "risk_city": None,
+                "risk_province": None,
+                "risk_postal_code": None,
+            },
+        },
+    )
+    assert updated.status_code == 200, updated.json
+    version = updated.json["data"]["version"]
+
+    reviewed = client.post(
+        f"{path}/changes/{change_id}/review",
+        headers=admin_headers,
+        json={"version": version},
+    )
+    assert reviewed.status_code == 200, reviewed.json
+
+    issued = client.post(
+        f"{path}/changes/{change_id}/issue",
+        headers=admin_headers,
+        json={"version": reviewed.json["data"]["version"], "financials": None},
+    )
+    assert issued.status_code == 200, issued.json
+    assert issued.json["data"]["change"]["status"] == "issued"
+    assert (
+        issued.json["data"]["change"]["contract_snapshot"]["resolved_addresses"]["mailing"]["address1"]
+        == "500 Main St"
+    )

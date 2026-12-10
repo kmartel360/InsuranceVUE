@@ -204,12 +204,14 @@ def review_change(quote, change, account, user):
     if change.status != "draft":
         raise PolicyRewriteQuoteError("Only a draft policy change can be reviewed.", 409)
     tip = validate_sequence(quote, change, user)
+    if not change.contract_snapshot.get("named_insureds"):
+        raise PolicyRewriteQuoteError("At least one named insured is required to review a policy change.")
     snapshot_named_insureds(account, [row["member_id"] for row in change.contract_snapshot["named_insureds"]])
     line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
     source = issued_snapshot(quote, tip)
     rewrite_lines.validate_contract(
         account, line, change.contract_snapshot["named_insureds"],
-        deepcopy(change.contract_snapshot["contract_data"]), for_review=True, validated=True,
+        deepcopy(change.contract_snapshot["contract_data"]), for_review=False, validated=True,
         source_contract=source.get("contract_data"),
     )
     frozen_contract = rewrite_lines.freeze_locked_values(
@@ -265,12 +267,14 @@ def issue_change(quote, change, data, user):
     if change.status != "draft":
         raise PolicyRewriteQuoteError("This policy change is no longer a draft.", 409)
     tip = validate_sequence(quote, change, user)
+    if not change.contract_snapshot.get("named_insureds"):
+        raise PolicyRewriteQuoteError("At least one named insured is required to issue a policy change.")
     snapshot_named_insureds(quote.account, [row["member_id"] for row in change.contract_snapshot["named_insureds"]])
     line = db.session.get(models.LineOfBusiness, quote.line_of_business_id)
     source = issued_snapshot(quote, tip)
     rewrite_lines.validate_contract(
         quote.account, line, change.contract_snapshot["named_insureds"],
-        deepcopy(change.contract_snapshot["contract_data"]), for_review=True, validated=True,
+        deepcopy(change.contract_snapshot["contract_data"]), for_review=False, validated=True,
         source_contract=source.get("contract_data"),
     )
     review = db.session.execute(

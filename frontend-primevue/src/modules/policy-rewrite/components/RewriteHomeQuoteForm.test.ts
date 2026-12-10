@@ -543,6 +543,47 @@ it("starts unrecorded Home assets with an unselected type and saves through the 
   expect(mocks.update).not.toHaveBeenCalled();
 });
 
+it("allows saving and issuing a Home policy change when no locations are recorded yet", async () => {
+  const quote = {
+    ...homeQuote(),
+    status: "issued" as const,
+    contract_data: { schema_version: 2 as const, locations: [] },
+  };
+  const save = vi.fn().mockResolvedValue(undefined);
+  const issue = vi.fn().mockResolvedValue(undefined);
+  await open(quote);
+  await wrapper.setProps({ changeDraft: { save, issue } });
+
+  const selector = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === "home-policy-type")!;
+  expect(selector.props("modelValue")).toBeNull();
+  expect(selector.props("disabled")).toBe(false);
+
+  const saveButton = wrapper
+    .findAllComponents(Button)
+    .find((item) => item.props("label") === "Save change draft")!;
+  const issueButton = wrapper
+    .findAllComponents(Button)
+    .find((item) => item.props("label") === "Issue Change")!;
+  expect(saveButton.attributes("disabled")).toBeUndefined();
+  expect(issueButton.attributes("disabled")).toBeUndefined();
+
+  await click("Save change draft");
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({
+      contract_data: { schema_version: 2, locations: [] },
+    }),
+  );
+
+  await click("Issue Change");
+  expect(issue).toHaveBeenCalledWith(
+    expect.objectContaining({
+      contract_data: { schema_version: 2, locations: [] },
+    }),
+  );
+});
+
 it.each([false, true])(
   "imports a PDF into the selected Home asset without adding a location or changing financials (empty: %s)",
   async (empty) => {

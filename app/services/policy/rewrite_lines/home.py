@@ -72,6 +72,13 @@ def _load_asset_correction(contract):
         raise PolicyRewriteQuoteError(f"Invalid Home contract data: {error.details}", 422) from error
 
 
+def _prepare_change(account, named_insureds, baseline_contract, source_contract, submitted, line=None):
+    baseline_has_no_locations = not home_locations(baseline_contract)
+    contract = _load_asset_correction(submitted) if baseline_has_no_locations else _load(submitted)
+    _validate(account, named_insureds, contract, False)
+    return contract
+
+
 def _validate(account, named_insureds, contract, for_review):
     if for_review and not named_insureds:
         raise PolicyRewriteQuoteError("At least one named insured is required to review a Home quote.")
@@ -263,6 +270,7 @@ HOME = register(LineAdapter(
     label="Home",
     load_contract=_load,
     load_asset_correction=_load_asset_correction,
+    prepare_change=_prepare_change,
     term_policy=lambda line, contract: ANNUAL_OR_CUSTOM,
     validate_contract=_validate,
     contract_warnings=_contract_warnings,
