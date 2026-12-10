@@ -12,7 +12,7 @@ import models
 from app.routers import documents as documents_router_mod
 from app.utils.documents.document_service import DocumentService
 from app.utils.documents.file_storage import FileStorageService
-from tests.factories import make_account, make_rewrite_quote
+from tests.factories import make_account, make_member, make_rewrite_quote
 
 
 def _make_pdf_bytes(pages: int = 1) -> bytes:
@@ -122,6 +122,109 @@ def test_eager_account_folder_and_name_code_rename_sync_with_pdf_preview(
     assert "Northern_Star_Contracting_770002/general/photo_abc12345.pdf" in reloaded.pdf_version_path
     assert DocumentService.resolve_stored_path(reloaded.file_path).is_file()
     assert DocumentService.resolve_stored_path(reloaded.pdf_version_path).is_file()
+
+
+def test_insured_link_changes_move_account_folder_and_document_paths(
+    asgi_client, admin_headers, db, tmp_path, monkeypatch,
+):
+    root = _isolate_storage(monkeypatch, tmp_path)
+    category = _make_category(db)
+    account = make_account(db, customer_code="770003", name="Alex Example")
+    make_member(db, account, first_name="Alex", last_name="Example", is_primary=True)
+    old_dir = root / "Alex_Example_770003" / "general"
+    old_dir.mkdir(parents=True)
+    (old_dir / "photo.jpg").write_bytes(b"photo")
+    (old_dir / "photo.pdf").write_bytes(b"preview")
+    document = models.Document(
+        client_customer_code=account.customer_code,
+        document_category_id=category.id,
+        filename="photo.jpg",
+        stored_filename="photo.jpg",
+        file_path=DocumentService.to_stored_path(old_dir / "photo.jpg"),
+        pdf_version_path=DocumentService.to_stored_path(old_dir / "photo.pdf"),
+    )
+    db.session.add(document)
+    db.session.commit()
+    document_id = document.id
+
+    contact = asgi_client.post(
+        "/api/accounts/770003/members",
+        headers=admin_headers,
+        json={
+            "first_name": "Taylor", "last_name": "Driver", "member_type": "contact",
+            "is_primary": False, "account_version": account.version,
+        },
+    )
+    assert contact.status_code == 201, contact.json()
+    db.session.expire_all()
+    account = db.session.get(models.Account, "770003")
+    assert account.name == "Alex Example"
+    assert (old_dir / "photo.jpg").is_file()
+
+    new_dir = root / "Alex_Example_&_Sam_Example_770003" / "general"
+    new_dir.mkdir(parents=True)
+    (new_dir / "photo.jpg").write_bytes(b"existing")
+    response = asgi_client.post(
+        "/api/accounts/770003/members",
+        headers=admin_headers,
+        json={
+            "first_name": "Sam", "last_name": "Example", "member_type": "insured",
+            "is_primary": False, "account_version": account.version,
+        },
+    )
+    assert response.status_code == 201, response.json()
+    member_id = response.json()["data"]["id"]
+    db.session.expire_all()
+    document = db.session.get(models.Document, document_id)
+    moved_photo = DocumentService.resolve_stored_path(document.file_path)
+    assert moved_photo.parent == new_dir
+    assert moved_photo.name != "photo.jpg"
+    assert DocumentService.resolve_stored_path(document.pdf_version_path) == new_dir / "photo.pdf"
+    assert moved_photo.read_bytes() == b"photo"
+    assert (new_dir / "photo.jpg").read_bytes() == b"existing"
+    assert (new_dir / "photo.pdf").read_bytes() == b"preview"
+    assert not old_dir.exists()
+
+    account = db.session.get(models.Account, "770003")
+    response = asgi_client.request(
+        "DELETE", f"/api/accounts/770003/members/{member_id}", headers=admin_headers,
+        json={"account_version": account.version},
+    )
+    assert response.status_code == 204, response.text
+    db.session.expire_all()
+    document = db.session.get(models.Document, document_id)
+    moved_photo = DocumentService.resolve_stored_path(document.file_path)
+    assert moved_photo.parent == old_dir
+    assert moved_photo.read_bytes() == b"photo"
+    assert (old_dir / "photo.jpg").read_bytes() == b"existing"
+    assert not new_dir.exists()
+
+
+def test_folder_sync_failure_reports_saved_account_change(
+    asgi_client, admin_headers, db, tmp_path, monkeypatch,
+):
+    root = _isolate_storage(monkeypatch, tmp_path)
+    account = make_account(db, customer_code="770004", name="Alex Example")
+    make_member(db, account, first_name="Alex", last_name="Example", is_primary=True)
+    old_dir = root / "Alex_Example_770004" / "general"
+    old_dir.mkdir(parents=True)
+
+    def fail_rename(*args, **kwargs):
+        raise OSError("storage unavailable")
+
+    monkeypatch.setattr(DocumentService, "rename_client_directory", fail_rename)
+    response = asgi_client.post(
+        "/api/accounts/770004/members", headers=admin_headers,
+        json={
+            "first_name": "Sam", "last_name": "Example", "member_type": "insured",
+            "is_primary": False, "account_version": account.version,
+        },
+    )
+    assert response.status_code == 500
+    assert "account change was saved" in response.json()["message"]
+    db.session.expire_all()
+    assert db.session.get(models.Account, "770004").name == "Alex Example & Sam Example"
+    assert old_dir.is_dir()
 
 
 def test_draft_quote_upload_policy_rename_reassign_merge_and_delete(

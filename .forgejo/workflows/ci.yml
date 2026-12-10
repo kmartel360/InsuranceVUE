@@ -56,8 +56,10 @@ jobs:
 
       - name: Install system libraries for document/PDF tests
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libmagic1 tesseract-ocr pdftk-java
+          if ! command -v tesseract >/dev/null 2>&1 || ! command -v pdftk >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libmagic1 tesseract-ocr pdftk-java
+          fi
 
       - name: Set up Python 3.14
         uses: actions/setup-python@v5

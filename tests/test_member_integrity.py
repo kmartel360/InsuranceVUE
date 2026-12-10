@@ -34,9 +34,18 @@ def member_context(db, commissioned):
 
 
 @pytest.mark.parametrize("entry", ["global", "scoped", "google"])
-def test_profile_updates_every_linked_account(asgi_client, db, member_context, commissioned, entry):
+def test_profile_updates_every_linked_account(
+    asgi_client, db, member_context, commissioned, entry, tmp_path, monkeypatch,
+):
+    from app.utils.documents.file_storage import FileStorageService
+
+    monkeypatch.setattr(FileStorageService, "BASE_UPLOAD_DIR", tmp_path)
     accounts, member, headers = member_context
     account_codes = [account.customer_code for account in accounts]
+    for code in account_codes:
+        folder = tmp_path / f"Old_Name_{code}" / "general"
+        folder.mkdir(parents=True)
+        (folder / "test.txt").write_text(code)
     payload = {"first_name": "New", "addresses": []}
     if entry == "google":
         operator = commissioned[2]
@@ -61,6 +70,9 @@ def test_profile_updates_every_linked_account(asgi_client, db, member_context, c
     db.session.expire_all()
     reloaded = [db.session.get(models.Account, code) for code in account_codes]
     assert [account.name for account in reloaded] == ["New Name", "New Name"]
+    for code in account_codes:
+        assert (tmp_path / f"New_Name_{code}" / "general" / "test.txt").read_text() == code
+        assert not (tmp_path / f"Old_Name_{code}").exists()
     assert all(account.address1 is None and account.city is None for account in reloaded)
     assert [account.version for account in reloaded] == [version + 1 for version in before_versions]
 

@@ -179,7 +179,7 @@ def account_merge_plan(target, source, lock=False):
     return preview, originals, references, links, google_links, moved
 
 
-def merge_accounts(target, source, plan, preview_token=None):
+def merge_accounts(target, source, plan, preview_token=None, *, folder_changes=None):
     preview, originals, references, links, google_links, moved = plan
     _check_token(preview_token, preview["preview_token"])
     for row in links:
@@ -209,7 +209,7 @@ def merge_accounts(target, source, plan, preview_token=None):
     db.session.expire(source)
     db.session.delete(source)
     from app.services.member_service import sync_account
-    if not sync_account(target):
+    if not sync_account(target, folder_changes=folder_changes):
         target._version = (target._version or 1) + 1
     log_merge(
         db, target.customer_code, originals["source"]["customer_code"],
@@ -397,7 +397,9 @@ def _repoint_quote_member_id(quote, duplicate_id: int, survivor_id: int) -> bool
     return changed
 
 
-def merge_members(survivor, duplicate, plan, overrides, primary_choices, preview_token=None):
+def merge_members(
+    survivor, duplicate, plan, overrides, primary_choices, preview_token=None, *, folder_changes=None,
+):
     preview, originals, references = plan
     _check_token(preview_token, preview["preview_token"])
     for row in references["google_contacts"]:
@@ -477,7 +479,7 @@ def merge_members(survivor, duplicate, plan, overrides, primary_choices, preview
         .with_for_update()
         .execution_options(populate_existing=True)
     ).scalars().all():
-        sync_account(account)
+        sync_account(account, folder_changes=folder_changes)
     db.session.delete(duplicate)
     create_audit_log(
         db, "merge", "member", survivor.id,

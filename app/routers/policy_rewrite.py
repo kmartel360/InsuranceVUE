@@ -125,8 +125,10 @@ def import_policy_rewrite_prospect_quote_route(
     session: Session = Depends(get_db),
 ) -> Any:
     from app.schemas.crm_internal import validate_rewrite_prospect_quote_intake
+    from app.services import member_service
     from app.services.policy.rewrite_prospect_intake import import_prospect_quote
 
+    folder_changes: dict = {}
     try:
         data = validate_rewrite_prospect_quote_intake(payload or {})
         account, quote = import_prospect_quote(
@@ -134,6 +136,7 @@ def import_policy_rewrite_prospect_quote_route(
             actor,
             account_in_scope=account_in_scope,
             member_in_scope=member_in_scope,
+            folder_changes=folder_changes,
         )
         session.commit()
     except DomainValidationError as exc:
@@ -164,6 +167,10 @@ def import_policy_rewrite_prospect_quote_route(
 
     from app.utils.documents.document_service import DocumentService
 
+    try:
+        member_service.sync_account_directories(session, folder_changes)
+    except member_service.AccountDirectorySyncError as exc:
+        return _error_response(str(exc), 500, label="Folder synchronization failed")
     DocumentService.ensure_account_directories(account.customer_code, account.name)
     DocumentService.ensure_policy_directory(
         account.customer_code,

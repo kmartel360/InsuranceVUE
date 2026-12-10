@@ -172,7 +172,15 @@ function existingQuote(): PolicyRewriteQuote {
   };
 }
 let wrapper: VueWrapper;
+let restoreClock: () => void;
 beforeEach(() => {
+  const wallClock = Date.now.bind(Date);
+  let latest = 0;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => {
+    latest = Math.max(latest, wallClock());
+    return latest;
+  });
+  restoreClock = () => clock.mockRestore();
   mocks.catalogue.mockResolvedValue(structuredClone(catalogueFixture));
   mocks.options.mockResolvedValue({ agreements: [agreement], auto_lines_of_business: [] });
   mocks.create.mockResolvedValue({});
@@ -197,6 +205,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   wrapper?.unmount();
+  restoreClock();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
 });
@@ -864,7 +873,7 @@ describe("Rewrite Auto quote workspace", () => {
     await click("Link member and continue");
     expect(mocks.linkMember).toHaveBeenCalledWith("100001", {
       member_id: 8,
-      member_type: "insured",
+      member_type: "contact",
       is_primary: false,
       account_version: 3,
     });
@@ -1037,7 +1046,7 @@ describe("Rewrite Auto quote workspace", () => {
       first_name: "Sam",
       last_name: "Rivera",
       dob: "1995-04-12",
-      member_type: "insured",
+      member_type: "contact",
       is_primary: false,
       account_version: 3,
     });
@@ -1811,7 +1820,7 @@ describe("Rewrite Auto quote workspace", () => {
       first_name: "Alex",
       last_name: "Doe",
       dob: "1992-03-04",
-      member_type: "insured",
+      member_type: "contact",
       is_primary: false,
       account_version: 3,
     });
@@ -1823,6 +1832,49 @@ describe("Rewrite Auto quote workspace", () => {
         date_of_birth: "1992-03-04",
       }),
     ]);
+  });
+
+  it("allows an imported driver to be explicitly created as an account holder", async () => {
+    await open();
+    const result = pdfResult();
+    result.drivers[0].first_name = "Alex";
+    await uploadPdf(result);
+    await click("Apply PDF import");
+    await tab("drivers");
+    const role = wrapper
+      .findAllComponents(Select)
+      .find((select) => select.props("inputId")?.startsWith("import-driver-role-"));
+    expect(role?.props("modelValue")).toBe("contact");
+    role!.vm.$emit("update:modelValue", "insured");
+    await flushPromises();
+    mocks.linkMember.mockResolvedValue({
+      ...member,
+      id: 8,
+      first_name: "Alex",
+      member_type: "insured",
+      account_version: 4,
+    });
+    await click("Create and link member");
+    expect(mocks.linkMember).toHaveBeenCalledWith(
+      "100001",
+      expect.objectContaining({ first_name: "Alex", member_type: "insured" }),
+    );
+  });
+
+  it("defaults appended unmatched drivers to contacts", async () => {
+    await open(existingQuote());
+    const result = pdfResult();
+    result.schema_version = 2;
+    result.drivers[0].first_name = "Alex";
+    await uploadPdf(result);
+    expect(wrapper.findComponent(AutoQuoteImportPreview).exists(), wrapper.text()).toBe(true);
+    wrapper.findComponent(AutoQuoteImportPreview).vm.$emit("apply", "append");
+    await flushPromises();
+    await tab("drivers");
+    const role = wrapper
+      .findAllComponents(Select)
+      .find((select) => select.props("inputId")?.startsWith("import-driver-role-"));
+    expect(role?.props("modelValue")).toBe("contact");
   });
 
   it("can explicitly link an unmatched imported driver to an existing account member without creating one", async () => {

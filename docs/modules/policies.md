@@ -227,6 +227,10 @@ for history but no longer gates availability or creation.
   until the operator explicitly links an account member or creates and links a
   new one. Member creation uses the existing version-checked member API and
   saves immediately, independently of the unsaved quote; it is never automatic.
+  Driver-only members are linked as contacts by default; creating a driver,
+  including from an unmatched PDF driver, offers an explicit insured account
+  role when they are also an account holder.
+  Only insured account members and entities are eligible as named insureds.
   Account-version conflicts preserve the draft and offer an explicit member-list
   reload before the operator reviews and retries; creation is never auto-retried.
   Imported coverage/driver data stays on the draft and is not written to legacy

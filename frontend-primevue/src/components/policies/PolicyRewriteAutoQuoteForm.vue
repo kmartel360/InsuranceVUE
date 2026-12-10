@@ -130,7 +130,9 @@ const importPreview = ref<RewriteAutoPdfImport | null>(null);
 const sourcePreview = ref<AppliedQuoteResult | null>(null);
 const importError = ref("");
 const importWarnings = ref<string[]>([]);
-const pendingDrivers = ref<RewriteAutoPdfImport["unmatchedDrivers"]>([]);
+const pendingDrivers = ref<
+  Array<RewriteAutoPdfImport["unmatchedDrivers"][number] & { accountRole: "contact" | "insured" }>
+>([]);
 const loadingOptions = ref(false);
 const optionError = ref("");
 const agreements = ref<PolicyRewriteAgreementOption[]>([]);
@@ -150,7 +152,7 @@ const createDriverMemberForm = reactive({
   firstName: "",
   lastName: "",
   dob: null as Date | null,
-  memberType: "insured" as "insured" | "contact",
+  memberType: "contact" as "insured" | "contact",
 });
 const driverMemberTypeOptions = computed(() =>
   props.account?.customer_type === "commercial"
@@ -159,7 +161,7 @@ const driverMemberTypeOptions = computed(() =>
         { label: "Insured (Named on policies)", value: "insured" as const },
       ]
     : [
-        { label: "Insured (Named on account & policies)", value: "insured" as const },
+        { label: "Insured (Account holder)", value: "insured" as const },
         {
           label: "Dependent / Contact (e.g. child, occasional driver)",
           value: "contact" as const,
@@ -808,7 +810,9 @@ async function applyPdfImport(mode: AutoQuoteImportMode = "replace") {
         "Drivers already on the draft were not duplicated. Review their existing assignments.",
       );
     form.drivers.push(...imported.drivers.filter((driver) => !ids.has(driver.member_id)));
-    pendingDrivers.value.push(...imported.unmatchedDrivers);
+    pendingDrivers.value.push(
+      ...imported.unmatchedDrivers.map((driver) => ({ ...driver, accountRole: "contact" as const })),
+    );
     importWarnings.value.push(...imported.warnings);
     importPreview.value = null;
     sourcePreview.value = null;
@@ -836,7 +840,10 @@ async function applyPdfImport(mode: AutoQuoteImportMode = "replace") {
     if (imported.vehicles.length)
       form.vehicles = imported.vehicles.map((vehicle) => vehicleForm(vehicle, isLegacySchema));
     form.drivers = imported.drivers;
-    pendingDrivers.value = imported.unmatchedDrivers;
+    pendingDrivers.value = imported.unmatchedDrivers.map((driver) => ({
+      ...driver,
+      accountRole: "contact",
+    }));
     if (!props.assetCorrection) {
       form.namedInsuredIds = imported.namedInsuredIds;
       form.premium = imported.premium;
@@ -921,7 +928,7 @@ async function createImportedMember(key: string) {
       first_name: pending.firstName.trim(),
       last_name: pending.lastName.trim(),
       dob: pending.details.date_of_birth || null,
-      member_type: props.account?.customer_type === "commercial" ? "contact" : "insured",
+      member_type: pending.accountRole,
       is_primary: false,
       account_version: accountVersion.value,
     });
@@ -1355,8 +1362,7 @@ function openCreateDriverMember(
   createDriverMemberForm.firstName = seed.first_name ?? "";
   createDriverMemberForm.lastName = seed.last_name ?? "";
   createDriverMemberForm.dob = seed.dob ? isoToDate(seed.dob) : null;
-  createDriverMemberForm.memberType =
-    props.account?.customer_type === "commercial" ? "contact" : "insured";
+  createDriverMemberForm.memberType = "contact";
   createDriverMemberError.value = "";
   showCreateDriverMember.value = true;
 }
@@ -1465,7 +1471,7 @@ async function confirmMemberLink() {
   try {
     const linked = await membersApi.linkToAccount(props.customerCode, {
       member_id: member.id,
-      member_type: props.account?.customer_type === "commercial" ? "contact" : "insured",
+      member_type: "contact",
       is_primary: false,
       account_version: accountVersion.value,
     });
@@ -2360,6 +2366,19 @@ watch(
                     v-model="pending.details.date_of_birth"
                     aria-label="Imported driver date of birth"
                     type="date"
+                  />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label :for="`import-driver-role-${pending.key}`" class="text-sm text-surface-700">
+                    Account role for a new member
+                  </label>
+                  <Select
+                    :input-id="`import-driver-role-${pending.key}`"
+                    v-model="pending.accountRole"
+                    :options="driverMemberTypeOptions"
+                    option-label="label"
+                    option-value="value"
+                    class="w-full sm:w-64"
                   />
                 </div>
                 <div class="flex flex-wrap gap-2 items-center">

@@ -151,9 +151,12 @@ flags in bounded batch queries rather than materializing all candidate Members.
   projection and operator audit commit together, with explicit rollback on
   failure. Changed projections increment Account versions once; an unchanged
   projection does not increment them.
-- Member-derived name changes do not rename document directories. No existing
-  projection/history data is backfilled. Durable primary/contact constraints
-  remain DR-14 work.
+- Member-derived account name changes rename/merge the current account document
+  folder after the account transaction commits, updating document and archived
+  email paths. An error explicitly reports that the account change was saved
+  but folder synchronization failed. Existing misclassified members and older
+  split folders are not automatically repaired. Durable primary/contact
+  constraints remain DR-14 work.
 
 ### Concurrency contract (DR-09, implemented locally)
 

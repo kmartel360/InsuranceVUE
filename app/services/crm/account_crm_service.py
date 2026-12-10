@@ -644,17 +644,10 @@ def update_account(
 
     # Rename/merge client document directory on disk if name changed and sync DB paths
     new_name = existing_client.name
-    if "name" in changes and old_name != new_name:
-        updated_docs = DocumentService.rename_client_directory(
-            customer_code,
-            customer_code,
-            old_client_name=old_name,
-            new_client_name=new_name,
-            session=session,
-        )
-        DocumentService.ensure_account_directories(customer_code, new_name)
-        if updated_docs:
-            session.commit()
+    if old_name != new_name:
+        from app.services.crm.member_crm_service import _sync_account_directories
+
+        _sync_account_directories(session, {customer_code: (old_name, new_name)})
 
     logger.info("crm.account.updated", customer_code=customer_code, actor_id=actor.id)
     return dump_account(existing_client)
@@ -755,8 +748,11 @@ def merge_or_preview_accounts(
     check_version(target, target_version)
     check_version(source, source_version)
 
+    folder_changes: dict = {}
     try:
-        preview = merge_accounts(target, source, plan, preview_token)
+        preview = merge_accounts(
+            target, source, plan, preview_token, folder_changes=folder_changes,
+        )
     except MergePreviewChanged as exc:
         session.rollback()
         raise CrmServiceError(
@@ -767,6 +763,9 @@ def merge_or_preview_accounts(
         raise
 
     session.commit()
+    from app.services.crm.member_crm_service import _sync_account_directories
+
+    _sync_account_directories(session, folder_changes)
     logger.info(
         "crm.account.merged",
         target_code=customer_code,

@@ -46,6 +46,13 @@ _LinkModel: Any = models.AccountMemberLink
 _RelationshipTypeModel: Any = models.MemberRelationshipType
 
 
+def _sync_account_directories(session: Session, changes: dict) -> None:
+    try:
+        member_service.sync_account_directories(session, changes)
+    except member_service.AccountDirectorySyncError as exc:
+        raise CrmServiceError(str(exc), status_code=500, error="Folder synchronization failed") from exc
+
+
 def _dump_member(member: Any) -> dict[str, Any]:
     from app.schemas.crm_internal import dump_member
 
@@ -765,12 +772,14 @@ def update_member_global(
         raise CrmServiceError("Member not found.", status_code=404)
 
     profile_payload = {k: body[k] for k in _PROFILE_FIELDS if k in body}
+    folder_changes: dict = {}
     try:
         expected_version = required_version(body)
         member = member_service.update_profile(
             member_id,
             profile_payload,
             member_version=expected_version,
+            folder_changes=folder_changes,
         )
         session.commit()
     except DomainValidationError:
@@ -780,6 +789,7 @@ def update_member_global(
         session.rollback()
         raise CrmServiceError("Member not found.", status_code=404) from exc
 
+    _sync_account_directories(session, folder_changes)
     logger.info("crm.member.updated_global", member_id=member_id, actor_id=actor.id)
     return _dump_member(member)
 
@@ -896,6 +906,7 @@ def execute_member_merge(
     check_version(survivor, survivor_version)
     check_version(duplicate, duplicate_version)
 
+    folder_changes: dict = {}
     try:
         plan = member_merge_plan(survivor, duplicate, lock=True)
         if any(link.customer_code not in locked_codes for link in plan[2]["account_links"]):
@@ -909,6 +920,7 @@ def execute_member_merge(
             overrides,
             primary_choices,
             preview_token,
+            folder_changes=folder_changes,
         )
         session.commit()
     except MergePreviewChanged as exc:
@@ -927,6 +939,7 @@ def execute_member_merge(
             details=exc.details,
         ) from exc
 
+    _sync_account_directories(session, folder_changes)
     logger.info(
         "crm.member.merged",
         survivor_id=survivor_id,
@@ -1022,9 +1035,12 @@ def create_or_link_account_member(
         if existing_member is None or not _member_accessible(actor, existing_member, session=session):
             raise CrmServiceError("Member not found.", status_code=404)
 
+    folder_changes: dict = {}
     try:
         account_version = required_version(body, "account_version")
-        member, link = member_service.create_link(customer_code, body, account_version)
+        member, link = member_service.create_link(
+            customer_code, body, account_version, folder_changes=folder_changes,
+        )
         if link is None:
             session.rollback()
             raise CrmServiceError(
@@ -1040,6 +1056,7 @@ def create_or_link_account_member(
         session.rollback()
         raise CrmServiceError("Not found.", status_code=404) from exc
 
+    _sync_account_directories(session, folder_changes)
     logger.info(
         "crm.member.linked_to_account",
         customer_code=customer_code,
@@ -1080,6 +1097,7 @@ def update_account_member(
             error="Forbidden",
         )
 
+    folder_changes: dict = {}
     try:
         member_version = required_version(body, "member_version") if profile_payload else None
         account_version = required_version(body, "account_version") if link_payload else None
@@ -1094,6 +1112,7 @@ def update_account_member(
             link_payload,
             member_version=member_version,
             account_version=account_version,
+            folder_changes=folder_changes,
         )
         session.commit()
     except DomainValidationError:
@@ -1103,6 +1122,7 @@ def update_account_member(
         session.rollback()
         raise CrmServiceError("Member link not found.", status_code=404) from exc
 
+    _sync_account_directories(session, folder_changes)
     refreshed_link = session.execute(
         sa.select(models.AccountMemberLink).where(
             models.AccountMemberLink.customer_code == customer_code,
@@ -1139,9 +1159,12 @@ def unlink_account_member(
     if link is None:
         raise CrmServiceError("Member link not found.", status_code=404)
 
+    folder_changes: dict = {}
     try:
         account_version = required_version(body, "account_version")
-        member_service.end_link(customer_code, member_id, account_version)
+        member_service.end_link(
+            customer_code, member_id, account_version, folder_changes=folder_changes,
+        )
         session.commit()
     except DomainValidationError:
         session.rollback()
@@ -1150,6 +1173,7 @@ def unlink_account_member(
         session.rollback()
         raise CrmServiceError("Member link not found.", status_code=404) from exc
 
+    _sync_account_directories(session, folder_changes)
     logger.info(
         "crm.member.unlinked_from_account",
         customer_code=customer_code,

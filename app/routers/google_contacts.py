@@ -1643,6 +1643,7 @@ def sync_update(
     if payload.update_app and app_data:
         from app.schemas.crm_internal import validate_account_update
 
+        folder_changes: dict = {}
         try:
             if member is not None:
                 member_version = required_version(app_data, "member_version")
@@ -1682,6 +1683,7 @@ def sync_update(
                     member.id,
                     profile,
                     member_version=member_version,
+                    folder_changes=folder_changes,
                 )
             else:
                 member_service.lock_context(account_codes=[client.customer_code])
@@ -1709,6 +1711,10 @@ def sync_update(
                 for field, value in data.items():
                     setattr(client, field, value)
                 if changes:
+                    if "name" in changes:
+                        folder_changes[client.customer_code] = (
+                            changes["name"]["old"], changes["name"]["new"],
+                        )
                     client._version = (client._version or 1) + 1
                     member_service.audit_changes(
                         "update", "account", client.customer_code, changes
@@ -1739,6 +1745,18 @@ def sync_update(
                     "success": False,
                     "error": "App update failed",
                     "message": "No app changes were saved.",
+                },
+            )
+
+        try:
+            member_service.sync_account_directories(session, folder_changes)
+        except member_service.AccountDirectorySyncError as exc:
+            return JSONResponse(
+                status_code=500,
+                content={
+                    "success": False,
+                    "error": "Folder synchronization failed",
+                    "message": str(exc),
                 },
             )
 

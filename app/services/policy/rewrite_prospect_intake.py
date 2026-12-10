@@ -18,7 +18,7 @@ from app.utils.core.optimistic_locking import check_version
 from app.validation import DomainValidationError as ValidationError
 
 
-def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
+def import_prospect_quote(data, user, *, account_in_scope, member_in_scope, folder_changes=None):
     existing_ids = [command["member_id"] for command in data["members"] if command["member_id"]]
     codes = [data["existing_customer_code"]] if data["existing_customer_code"] else []
     _, locked_members = member_service.lock_context(existing_ids, codes)
@@ -98,7 +98,9 @@ def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
                 key: command[key] for key in ("first_name", "last_name", "dob", "phones", "emails", "addresses")
                 if command.get(key) is not None
             })
-        member, link = member_service.create_link(account.customer_code, link_command, account.version)
+        member, link = member_service.create_link(
+            account.customer_code, link_command, account.version, folder_changes=folder_changes,
+        )
         if link is None and named and not protect_existing_primary:
             active = db.session.execute(
                 sa.select(models.AccountMemberLink).where(
@@ -112,6 +114,7 @@ def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
                     member.id, {}, customer_code=account.customer_code,
                     link_payload={"member_type": "insured", "is_primary": True},
                     member_version=member.version, account_version=account.version,
+                    folder_changes=folder_changes,
                 )
         if command["member_id"] and command["merge_contacts"]:
             additions = {key: command[key] for key in ("phones", "emails", "addresses") if key in command}
@@ -120,6 +123,7 @@ def import_prospect_quote(data, user, *, account_in_scope, member_in_scope):
             if changes:
                 member_service.update_profile(
                     member.id, changes, member_version=command["member_version"],
+                    folder_changes=folder_changes,
                 )
         db.session.flush()
         resolved[command["key"]] = member
