@@ -187,16 +187,37 @@ function emptyLocation(): HomeLocationDraft {
   };
 }
 
+function toNumberOrNull(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
 function locationFromContract(location: RewriteHomeLocation): HomeLocationDraft {
   const property: HomePropertyDraft = {
     ...emptyProperty(),
     ...location.property,
+    dwelling_limit: toNumberOrNull(location.property.dwelling_limit),
+    detached_structures: toNumberOrNull(location.property.detached_structures),
+    improvements_limit: toNumberOrNull(location.property.improvements_limit),
+    loss_assessment: toNumberOrNull(location.property.loss_assessment),
+    contents_limit: toNumberOrNull(location.property.contents_limit),
+    contents_deductible: toNumberOrNull(location.property.contents_deductible),
+    additional_living: toNumberOrNull(location.property.additional_living),
+    liability_limit: toNumberOrNull(location.property.liability_limit),
     base_deductible:
-      location.property.base_deductible ??
-      location.property.all_peril_deductible ??
-      location.property.contents_deductible ??
-      location.coverages.find((coverage) => coverage.code === "all_peril_deductible")?.deductible ??
+      toNumberOrNull(location.property.base_deductible) ??
+      toNumberOrNull(location.property.all_peril_deductible) ??
+      toNumberOrNull(location.property.contents_deductible) ??
+      toNumberOrNull(
+        location.coverages.find((coverage) => coverage.code === "all_peril_deductible")?.deductible,
+      ) ??
       null,
+    water_damage_deductible: toNumberOrNull(location.property.water_damage_deductible),
+    all_peril_deductible: toNumberOrNull(location.property.all_peril_deductible),
   };
   return {
     location_id: location.location_id,
@@ -208,6 +229,9 @@ function locationFromContract(location: RewriteHomeLocation): HomeLocationDraft 
       .map((coverage) => ({
         ...coverage,
         code: coverage.code === "all_risk_contents" ? "other:all_risk_contents" : coverage.code,
+        limit_amount: toNumberOrNull(coverage.limit_amount),
+        deductible: toNumberOrNull(coverage.deductible),
+        premium: toNumberOrNull(coverage.premium),
         source_pages: [...coverage.source_pages],
       })),
   };
@@ -408,6 +432,9 @@ const policyFields = computed(
   () => catalogue.value?.policy_fields.filter((field) => field.key) ?? [],
 );
 const coverageItems = computed(() => catalogue.value?.coverages ?? []);
+const isRentalProperty = computed(
+  () => activeLocation.value.property.occupancy_type === "rental_property",
+);
 const endorsementItems = computed(() => catalogue.value?.endorsements ?? []);
 const endorsementCodes = computed(
   () => new Set(endorsementItems.value.map(coverageCode).filter((code): code is string => !!code)),
@@ -422,6 +449,12 @@ const saveAction = ref<"draft" | "issue">("draft");
 
 function coverageCode(item: RewriteHomeCatalogueItem) {
   return item.source_code ?? item.code ?? item.key ?? null;
+}
+
+function coverageDisplayLabel(item: RewriteHomeCatalogueItem) {
+  return coverageCode(item) === "additional_living" && isRentalProperty.value
+    ? "Rental Income"
+    : item.label;
 }
 
 function coverageFor(item: RewriteHomeCatalogueItem) {
@@ -472,7 +505,11 @@ function addCatalogueRows(result: NonNullable<typeof catalogue.value>) {
     }
     const row: HomeCoverageDraft = {
       code,
-      label: item.label,
+      label:
+        code === "additional_living" &&
+        activeLocation.value.property.occupancy_type === "rental_property"
+          ? "Rental Income"
+          : item.label,
       status: required ? "included" : endorsementCodes.has(code) ? "unavailable" : "unknown",
       limit_amount: propertyLimit,
       deductible: null,
@@ -590,8 +627,7 @@ function fieldValue(key: string) {
 }
 
 function numberFieldValue(key: string) {
-  const value = activeLocation.value.property[key];
-  return typeof value === "number" ? value : null;
+  return toNumberOrNull(activeLocation.value.property[key]);
 }
 
 function setFieldValue(key: string, value: string | number | boolean | null) {
@@ -709,8 +745,7 @@ function mortgagePayload(location: HomeLocationDraft) {
 }
 
 function coverageValue(row: HomeCoverageDraft, key: "limit_amount" | "deductible") {
-  const value = row[key];
-  return value == null ? null : Number(value);
+  return toNumberOrNull(row[key]);
 }
 
 function updateCoverageValue(
@@ -750,6 +785,7 @@ function policyFieldOptions(field: RewriteHomeCatalogueItem) {
 
 function deductibleOptions(row: HomeCoverageDraft) {
   const base = numberFieldValue("base_deductible");
+  const current = toNumberOrNull(row.deductible);
   const options: Array<{ label: string; value: number | null }> = [
     {
       label:
@@ -760,24 +796,25 @@ function deductibleOptions(row: HomeCoverageDraft) {
     },
     ...deductibleValues.map((value) => ({ label: formatCurrency(value), value })),
   ];
-  if (row.deductible != null && !options.some((option) => option.value === row.deductible)) {
+  if (current != null && !options.some((option) => option.value === current)) {
     options.push({
-      label: `${formatCurrency(row.deductible)} (from source)`,
-      value: row.deductible,
+      label: `${formatCurrency(current)} (from source)`,
+      value: current,
     });
   }
   return options;
 }
 
 function limitOptions(item: RewriteHomeCatalogueItem, row: HomeCoverageDraft) {
+  const current = toNumberOrNull(row.limit_amount);
   const options: Array<{ label: string; value: number | null }> = [
     { label: "Not recorded", value: null },
     ...(item.limit_presets ?? []).map((value) => ({ label: formatCurrency(value), value })),
   ];
-  if (row.limit_amount != null && !options.some((option) => option.value === row.limit_amount)) {
+  if (current != null && !options.some((option) => option.value === current)) {
     options.push({
-      label: `${formatCurrency(row.limit_amount)} (from source)`,
-      value: row.limit_amount,
+      label: `${formatCurrency(current)} (from source)`,
+      value: current,
     });
   }
   return options;
@@ -994,6 +1031,7 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
         const uopRow = covByCode.get("unit_owners_protection");
         const isHomeowner = location.policy_type === "homeowner";
         const isCondo = location.policy_type === "condo";
+        const isRental = location.property.occupancy_type === "rental_property";
         const occupiedSince =
           typeof location.property.dwelling_occupied_since === "string" &&
           !location.property.dwelling_occupied_since.trim()
@@ -1033,6 +1071,12 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
             )
             .map((coverage) => ({
               ...coverage,
+              label:
+                coverage.code === "additional_living"
+                  ? isRental
+                    ? "Rental Income"
+                    : "Additional Living Expenses"
+                  : coverage.label,
               limit_amount: coverage.status === "unavailable" ? null : coverage.limit_amount,
               deductible: coverage.status === "unavailable" ? null : coverage.deductible,
               premium: coverage.status === "unavailable" ? null : coverage.premium,
@@ -1624,7 +1668,9 @@ async function save(action: "draft" | "issue" = "draft") {
                           :key="coverageCode(item) ?? item.label"
                           class="home-property-field-row home-coverage-row"
                         >
-                          <span class="home-property-field-label">{{ item.label }}</span>
+                          <span class="home-property-field-label">{{
+                            coverageDisplayLabel(item)
+                          }}</span>
                           <div class="home-coverage-controls">
                             <span
                               v-if="item.required"
@@ -1638,7 +1684,7 @@ async function save(action: "draft" | "issue" = "draft") {
                               :options="coverageStatuses"
                               option-label="label"
                               option-value="value"
-                              :aria-label="`${item.label} selection`"
+                              :aria-label="`${coverageDisplayLabel(item)} selection`"
                               fluid
                               @update:model-value="
                                 updateCoverageStatus(coverageFor(item)!.code, $event)
@@ -1650,7 +1696,7 @@ async function save(action: "draft" | "issue" = "draft") {
                               :options="limitOptions(item, coverageFor(item)!)"
                               option-label="label"
                               option-value="value"
-                              :aria-label="`${item.label} limit`"
+                              :aria-label="`${coverageDisplayLabel(item)} limit`"
                               fluid
                               @update:model-value="
                                 updateCoverageValue(
@@ -1667,7 +1713,7 @@ async function save(action: "draft" | "issue" = "draft") {
                               currency="CAD"
                               locale="en-CA"
                               :min="0"
-                              :aria-label="`${item.label} limit`"
+                              :aria-label="`${coverageDisplayLabel(item)} limit`"
                               fluid
                               @update:model-value="
                                 updateCoverageValue(coverageFor(item)!.code, 'limit_amount', $event)

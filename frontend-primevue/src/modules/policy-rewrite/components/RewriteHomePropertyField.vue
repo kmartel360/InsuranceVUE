@@ -28,9 +28,16 @@ const enumOptions = computed(() =>
     value: option,
   })) ?? [],
 );
-const numberValue = computed(() =>
-  typeof props.modelValue === "number" ? props.modelValue : null,
-);
+const numberValue = computed(() => {
+  if (typeof props.modelValue === "number") {
+    return Number.isFinite(props.modelValue) ? props.modelValue : null;
+  }
+  if (typeof props.modelValue === "string" && props.modelValue.trim() !== "") {
+    const parsed = Number(props.modelValue);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+});
 const booleanValue = computed(() =>
   typeof props.modelValue === "boolean" ? props.modelValue : null,
 );

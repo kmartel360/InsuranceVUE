@@ -28,7 +28,7 @@ PROPERTY_FIELDS = (
     {"key": "num_half_baths", "label": "Half Bathrooms", "kind": "integer", "required": False},
     {
         "key": "occupancy_type", "label": "Occupancy", "kind": "enum", "required": False,
-        "options": ["owner_occupied", "tenant_occupied", "seasonal"],
+        "options": ["owner_occupied", "tenant_occupied", "seasonal", "rental_property"],
     },
     {"key": "structure_type", "label": "Structure Type", "kind": "text", "required": False},
     {"key": "dwelling_occupied_since", "label": "Dwelling Occupied Since", "kind": "date", "required": False},

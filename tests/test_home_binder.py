@@ -256,3 +256,21 @@ def test_home_binder_request_schema_validation():
         RewriteHomeBinderGenerateRequest(
             location_keys=["loc-1", "loc-1"], saved_quote=True, version=1
         )
+
+
+def test_rental_property_binder_shows_rental_occupancy_and_rental_income():
+    loc = _homeowner_location()
+    loc["property"]["occupancy_type"] = "rental_property"
+    payload = build_home_binder_payload(_sample_context(), [loc])
+
+    assert payload["locations"][0]["occupancy"] == "Rental Property"
+    cov_names = [c["name"] for c in payload["locations"][0]["coverages"]]
+    assert "Rental Income" in cov_names
+    assert "Additional Living Expenses" not in cov_names
+
+    stream = render_home_binder(payload)
+    reader = PdfReader(stream)
+    text = " ".join((reader.pages[0].extract_text() or "").split())
+    assert "Rental Property" in text
+    assert "Rental Income" in text
+    assert "Additional Living Expenses" not in text

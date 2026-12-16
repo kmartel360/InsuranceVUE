@@ -145,7 +145,22 @@ OCCUPANCY_LABELS = {
     "owner_occupied": "Owner Occupied",
     "tenant_occupied": "Tenant Occupied / Rented",
     "seasonal": "Seasonal",
+    "rental_property": "Rental Property",
 }
+
+
+def _is_rental_property(prop: dict[str, Any] | None) -> bool:
+    return str((prop or {}).get("occupancy_type") or "").strip().lower() == "rental_property"
+
+
+def friendly_coverage_label(
+    code: str,
+    prop: dict[str, Any] | None = None,
+    fallback: str | None = None,
+) -> str:
+    if code == "additional_living" and _is_rental_property(prop):
+        return "Rental Income"
+    return FRIENDLY_COVERAGE_LABELS.get(code, fallback or code.replace("_", " ").title())
 
 
 # ─── Formatting & Pricing Helpers ───────────────────────────────────────────
@@ -920,7 +935,7 @@ def _build_single_location_coverage_table(loc: dict[str, Any], styles: dict[str,
                 row = {"code": code, "status": "included", "limit_amount": None, "deductible": None, "premium": None}
             else:
                 continue
-        label = FRIENDLY_COVERAGE_LABELS.get(code, (row or {}).get("label") or code.replace("_", " ").title())
+        label = friendly_coverage_label(code, prop, (row or {}).get("label"))
         status_txt, status_tone = _cov_status_label(row) if row else ("Included", "green")
         raw_lim = (row or {}).get("limit_amount")
         if raw_lim is None and code in prop_fallback_map:
@@ -1084,7 +1099,16 @@ def _build_multi_location_coverage_table(locations: list[dict[str, Any]], styles
         return f"Included{prem_suffix}", "green"
 
     def add_cov_row(code: str, *, include_opt_premium: bool = False):
-        label = FRIENDLY_COVERAGE_LABELS.get(code, code.replace("_", " ").title())
+        if code == "additional_living":
+            rental_flags = [_is_rental_property(loc.get("property")) for loc in locations]
+            if rental_flags and all(rental_flags):
+                label = "Rental Income"
+            elif any(rental_flags):
+                label = "Additional Living Expenses / Rental Income"
+            else:
+                label = FRIENDLY_COVERAGE_LABELS[code]
+        else:
+            label = FRIENDLY_COVERAGE_LABELS.get(code, code.replace("_", " ").title())
         r_idx = len(rows)
         vals = [cell_for(loc, code, include_opt_premium=include_opt_premium) for loc in locations]
         cells = [Paragraph(_esc(label), styles["tbl_label"])]
@@ -1610,7 +1634,7 @@ def build_home_review_items(data: dict[str, Any]) -> list[str]:
     # 6. Occupancy / Basement / Seasonal check
     for idx, loc in enumerate(locations, 1):
         prop = loc.get("property") or {}
-        if prop.get("occupancy_type") in ("tenant_occupied", "seasonal") or prop.get("in_law_suite") is True:
+        if prop.get("occupancy_type") in ("tenant_occupied", "seasonal", "rental_property") or prop.get("in_law_suite") is True:
             occ_lbl = _esc(OCCUPANCY_LABELS.get(prop.get("occupancy_type") or "", "special occupancy"))
             bullets.append(
                 f"<b>{loc_prefix(idx)}Occupancy &amp; Usage Confirmation:</b> Quoted as {occ_lbl}"
@@ -1812,10 +1836,23 @@ def _build_final_guide_page(data: dict[str, Any], styles: dict[str, ParagraphSty
         "Personal Property (Contents)",
         "Covers your personal belongings — furniture, clothing, electronics, appliances, and everyday items — against insured losses at home and temporarily away from home (subject to policy sub-limits for items like jewellery or bicycles).",
     ))
-    guide_cards.append((
-        "Additional Living Expenses (ALE)",
-        "Pays the necessary increase in living costs — such as hotel stays, short-term rental housing, and extra meal costs — if your home or unit becomes uninhabitable due to an insured loss.",
-    ))
+    all_rental = bool(locations) and all(_is_rental_property(loc.get("property")) for loc in locations)
+    any_rental = any(_is_rental_property(loc.get("property")) for loc in locations)
+    if all_rental:
+        guide_cards.append((
+            "Rental Income",
+            "Covers lost fair rental income if your rented property becomes uninhabitable due to an insured loss, helping protect your cash flow while repairs are completed.",
+        ))
+    elif any_rental:
+        guide_cards.append((
+            "Additional Living Expenses / Rental Income",
+            "Pays necessary additional living costs if an owner-occupied home becomes uninhabitable due to an insured loss, or covers lost fair rental income for insured rental properties.",
+        ))
+    else:
+        guide_cards.append((
+            "Additional Living Expenses (ALE)",
+            "Pays the necessary increase in living costs — such as hotel stays, short-term rental housing, and extra meal costs — if your home or unit becomes uninhabitable due to an insured loss.",
+        ))
     guide_cards.append((
         "Personal Liability" + (" &amp; Contingent Liability" if "contingent_liability" in all_included_codes else ""),
         "Protects you if you are legally responsible for unintentional bodily injury to someone else or accidental damage to another person's property (worldwide), including legal defence costs."

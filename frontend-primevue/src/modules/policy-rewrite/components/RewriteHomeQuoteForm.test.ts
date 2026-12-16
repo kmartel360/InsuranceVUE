@@ -167,7 +167,7 @@ function catalogue(policyType?: RewriteHomePolicyType): RewriteHomeCoverageCatal
             key: "occupancy_type",
             label: "Occupancy",
             kind: "enum",
-            options: ["owner_occupied", "tenant_occupied", "seasonal"],
+            options: ["owner_occupied", "tenant_occupied", "seasonal", "rental_property"],
           },
           { key: "family_count", label: "Family Count", kind: "integer" },
           { key: "year_built", label: "Year built", kind: "year" },
@@ -1100,4 +1100,146 @@ it("loads saved Home contract values and updates the same quote with its version
     }),
   );
   expect(mocks.create).not.toHaveBeenCalled();
+});
+
+it("restores decimal-string deductibles from saved quotes and switches ALE to Rental Income for rental properties", async () => {
+  const quote = homeQuote();
+  const location = quote.contract_data.locations[0]!;
+  location.policy_type = "homeowner";
+  location.property = {
+    ...location.property,
+    occupancy_type: "owner_occupied",
+    base_deductible: "1500.00" as unknown as number,
+    water_damage_deductible: "2500.00" as unknown as number,
+    all_peril_deductible: null,
+  };
+  location.coverages = [
+    {
+      code: "dwelling",
+      label: "Dwelling",
+      status: "included",
+      limit_amount: "500000.00" as unknown as number,
+      deductible: null,
+      premium: null,
+      source_pages: [],
+    },
+    {
+      code: "detached_structures",
+      label: "Detached Private Structures",
+      status: "included",
+      limit_amount: "50000.00" as unknown as number,
+      deductible: null,
+      premium: null,
+      source_pages: [],
+    },
+    {
+      code: "contents",
+      label: "Contents",
+      status: "included",
+      limit_amount: "300000.00" as unknown as number,
+      deductible: null,
+      premium: null,
+      source_pages: [],
+    },
+    {
+      code: "additional_living",
+      label: "Additional Living Expenses",
+      status: "included",
+      limit_amount: "100000.00" as unknown as number,
+      deductible: null,
+      premium: null,
+      source_pages: [],
+    },
+    {
+      code: "liability",
+      label: "Personal Liability",
+      status: "included",
+      limit_amount: "2000000.00" as unknown as number,
+      deductible: null,
+      premium: null,
+      source_pages: [],
+    },
+    {
+      code: "sewer_backup",
+      label: "Sewer Backup",
+      status: "included",
+      limit_amount: "50000.00" as unknown as number,
+      deductible: "2500.00" as unknown as number,
+      premium: null,
+      source_pages: [],
+    },
+  ];
+
+  await open(quote);
+  await wrapper
+    .findAllComponents(Tab)
+    .find((item) => item.props("value") === "property")!
+    .trigger("click");
+  await flushPromises();
+
+  const baseDeductible = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === "home-policy-field-base_deductible")!;
+  const waterDeductible = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === "home-policy-field-water_damage_deductible")!;
+  const sewerDeductible = wrapper
+    .findAllComponents(Select)
+    .find((item) =>
+      (item.props("options") as Array<{ label: string; value: unknown }> | undefined)?.some(
+        (option) => option.label === "Use base deductible ($1,500)" && option.value === null,
+      ),
+    )!;
+
+  expect(baseDeductible.props("modelValue")).toBe(1500);
+  expect(waterDeductible.props("modelValue")).toBe(2500);
+  expect(sewerDeductible.props("modelValue")).toBe(2500);
+  expect(
+    (sewerDeductible.props("options") as Array<{ label: string; value: unknown }>).some((opt) =>
+      opt.label.includes("(from source)"),
+    ),
+  ).toBe(false);
+
+  expect(wrapper.text()).toContain("Additional Living Expenses");
+  const occupancySelect = wrapper
+    .findAllComponents(Select)
+    .find((item) => item.props("inputId") === "home-property-occupancy_type")!;
+  occupancySelect.vm.$emit("update:modelValue", "rental_property");
+  await flushPromises();
+
+  expect(wrapper.text()).toContain("Rental Income");
+  expect(wrapper.text()).not.toContain("Additional Living Expenses");
+
+  baseDeductible.vm.$emit("update:modelValue", 2000);
+  await flushPromises();
+
+  await click("Save changes");
+  expect(mocks.update).toHaveBeenCalledWith(
+    "100001",
+    9,
+    expect.objectContaining({
+      contract_data: expect.objectContaining({
+        locations: [
+          expect.objectContaining({
+            property: expect.objectContaining({
+              occupancy_type: "rental_property",
+              base_deductible: 2000,
+              water_damage_deductible: 2500,
+            }),
+            coverages: expect.arrayContaining([
+              expect.objectContaining({
+                code: "additional_living",
+                label: "Rental Income",
+                limit_amount: 100000,
+              }),
+              expect.objectContaining({
+                code: "sewer_backup",
+                deductible: 2500,
+              }),
+            ]),
+          }),
+        ],
+      }),
+    }),
+  );
 });

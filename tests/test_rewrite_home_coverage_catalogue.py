@@ -100,3 +100,8 @@ def test_homeowner_catalogue_exposes_all_property_fields_extracted_from_sample_q
         "single_limit",
         "replacement_cost_guaranteed",
     } <= field_keys
+
+    occupancy = next(
+        item for item in catalogue["property_fields"] if item["key"] == "occupancy_type"
+    )
+    assert "rental_property" in occupancy["options"]

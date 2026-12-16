@@ -53,6 +53,7 @@ from app.services.policy.rewrite_documents.home_quote_proposal import (
     WATER_CODES,
     _base_deductible,
     _risk_address_line,
+    friendly_coverage_label,
 )
 from app.utils.core.settings_service import SettingsService, app_now
 
@@ -150,7 +151,7 @@ def _build_location_coverages(location: dict[str, Any]) -> list[dict[str, Any]]:
         only_if_limit: bool = False,
     ) -> None:
         cov = cm.get(code)
-        label = FRIENDLY_COVERAGE_LABELS.get(code, code.replace("_", " ").title())
+        label = friendly_coverage_label(code, prop)
         raw_limit = cov.get("limit_amount") if cov else None
         if raw_limit is None and prop_key:
             raw_limit = prop.get(prop_key)

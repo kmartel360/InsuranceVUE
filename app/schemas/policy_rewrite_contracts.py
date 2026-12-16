@@ -990,7 +990,7 @@ class RewriteHomePropertyInputModel(StrictModel):
     num_stories: NonBoolInt | None = Field(default=None, ge=0, le=100)
     num_full_baths: NonBoolInt | None = Field(default=None, ge=0, le=100)
     num_half_baths: NonBoolInt | None = Field(default=None, ge=0, le=100)
-    occupancy_type: Literal["owner_occupied", "tenant_occupied", "seasonal"] | None = None
+    occupancy_type: Literal["owner_occupied", "tenant_occupied", "seasonal", "rental_property"] | None = None
     structure_type: StrictStr | None = Field(default=None, max_length=100)
     dwelling_occupied_since: StrictIsoDate | None = None
     mortgage_count: NonBoolInt | None = Field(default=None, ge=0, le=20)
@@ -1184,10 +1184,16 @@ def _normalize_and_validate_home_location(location: dict[str, Any]) -> None:
             continue
         row = rows_by_code.get(code)
         if item.get("required"):
+            is_rental_property = property_data.get("occupancy_type") == "rental_property"
+            default_label = (
+                "Rental Income"
+                if code == "additional_living" and is_rental_property
+                else item["label"]
+            )
             if row is None:
                 row = {
                     "code": code,
-                    "label": item["label"],
+                    "label": default_label,
                     "status": "included",
                     "limit_amount": property_data.get(property_key) if property_key else None,
                     "deductible": None,

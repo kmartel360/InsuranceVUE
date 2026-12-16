@@ -36,6 +36,20 @@ function propertyRows(location: RewriteHomeLocation) {
   );
 }
 
+const CURRENCY_PROPERTY_KEYS = new Set([
+  "detached_structures",
+  "additional_living",
+  "loss_assessment",
+  "base_deductible",
+  "water_damage_deductible",
+  "all_peril_deductible",
+  "contents_deductible",
+]);
+
+function isCurrencyPropertyKey(key: string) {
+  return key.endsWith("_limit") || CURRENCY_PROPERTY_KEYS.has(key);
+}
+
 function fieldLabel(key: string) {
   return key
     .split("_")
@@ -44,21 +58,30 @@ function fieldLabel(key: string) {
     .join(" ");
 }
 
+function propertyFieldLabel(location: RewriteHomeLocation, key: string) {
+  if (key === "additional_living" && location.property.occupancy_type === "rental_property") {
+    return "Rental Income";
+  }
+  return fieldLabel(key);
+}
+
+function coverageDisplayLabel(location: RewriteHomeLocation, code: string, label: string) {
+  if (code === "additional_living") {
+    if (location.property.occupancy_type === "rental_property") return "Rental Income";
+    if (label === "Rental Income") return "Additional Living Expenses";
+  }
+  return label;
+}
+
 function propertyValue(key: string, value: string | number | boolean) {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number") {
     if (key === "year_built" || key === "roof_year") return String(value);
     if (key === "finished_basement_percent") return `${value}%`;
-    return key.endsWith("_limit") ||
-      key === "detached_structures" ||
-      key === "additional_living" ||
-      key === "loss_assessment" ||
-      key === "base_deductible" ||
-      key === "water_damage_deductible" ||
-      key === "all_peril_deductible" ||
-      key === "contents_deductible"
-      ? formatCurrency(value)
-      : value.toLocaleString("en-CA");
+    return isCurrencyPropertyKey(key) ? formatCurrency(value) : value.toLocaleString("en-CA");
+  }
+  if (isCurrencyPropertyKey(key) && value.trim() !== "" && Number.isFinite(Number(value))) {
+    return formatCurrency(value);
   }
   if (key === "dwelling_occupied_since") return formatDate(value);
   if (key === "occupancy_type") return fieldLabel(value);
@@ -110,7 +133,7 @@ const selectionSeverity = (status: string) =>
           >
             <div v-for="[key, value] in propertyRows(location)" :key="key" class="min-w-0">
               <dt class="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-                {{ fieldLabel(key) }}
+                {{ propertyFieldLabel(location, key) }}
               </dt>
               <dd class="m-0 mt-0.5 break-words text-sm tabular-nums text-surface-900">
                 {{ propertyValue(key, value) }}
@@ -161,7 +184,9 @@ const selectionSeverity = (status: string) =>
               </template>
               <Column header="Coverage" style="min-width: 180px">
                 <template #body="{ data }">
-                  <span class="font-semibold text-surface-900">{{ data.label }}</span>
+                  <span class="font-semibold text-surface-900">{{
+                    coverageDisplayLabel(location, data.code, data.label)
+                  }}</span>
                   <span v-if="data.source_pages.length" class="ml-1 text-xs tabular-nums text-surface-500">
                     PDF p. {{ data.source_pages.join(", ") }}
                   </span>
