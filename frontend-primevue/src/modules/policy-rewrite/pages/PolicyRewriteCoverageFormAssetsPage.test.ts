@@ -6,13 +6,16 @@ import Tabs from "primevue/tabs";
 import Tab from "primevue/tab";
 import {
   defaultCommercialContract,
+  defaultRewritePolicyInformation,
   type RewriteCommercialContract,
 } from "@/services/policyRewriteApi";
 import Page from "./PolicyRewriteCoverageFormAssetsPage.vue";
 import RewriteCommercialOperations from "../components/RewriteCommercialOperations.vue";
 import RewriteCommercialLocations from "../components/RewriteCommercialLocations.vue";
+import RewritePolicyAddressesFields from "../components/RewritePolicyAddressesFields.vue";
 
 const mocks = vi.hoisted(() => ({
+  account: vi.fn(),
   quote: vi.fn(),
   changes: vi.fn(),
   form: vi.fn(),
@@ -20,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   push: vi.fn(),
 }));
+vi.mock("@/services/accountsApi", () => ({ accountsApi: { get: mocks.account } }));
 vi.mock("@/services/policyRewriteApi", async (original) => ({
   ...(await original<typeof import("@/services/policyRewriteApi")>()),
   policyRewriteApi: {
@@ -52,6 +56,14 @@ beforeEach(() => {
       disconnect() {}
     },
   );
+  mocks.account.mockResolvedValue({
+    customer_code: "100001",
+    address1: "50 Updated Account St",
+    address2: null,
+    city: "Ottawa",
+    province: "ON",
+    postal_code: "K1A 0B1",
+  });
   mocks.quote.mockResolvedValue({
     id: 9,
     version: 7,
@@ -61,7 +73,27 @@ beforeEach(() => {
   });
   mocks.changes.mockResolvedValue({
     version: 7,
-    latest_contract: { contract_data: defaultCommercialContract(), named_insureds: [] },
+    latest_contract: {
+      contract_data: defaultCommercialContract(),
+      named_insureds: [],
+      policy_information: defaultRewritePolicyInformation(),
+      resolved_addresses: {
+        mailing: {
+          address1: "10 Saved Street",
+          address2: null,
+          city: "Toronto",
+          province: "ON",
+          postal_code: "M5V 1A1",
+        },
+        risk: {
+          address1: "10 Saved Street",
+          address2: null,
+          city: "Toronto",
+          province: "ON",
+          postal_code: "M5V 1A1",
+        },
+      },
+    },
   });
   mocks.correct.mockResolvedValue({});
 });
@@ -83,7 +115,6 @@ async function open() {
         RewriteCommercialLocations: true,
         RewriteCommercialNonLocationCoverages: true,
         RewriteCommercialLiability: true,
-        RewritePolicyInformationSnapshot: true,
       },
     },
   });
@@ -193,4 +224,46 @@ it("blocks editing when the quote and current snapshot versions differ", async (
   expect(wrapper!.text()).toContain("The policy changed while loading");
   expect(wrapper!.findComponent(RewriteCommercialOperations).exists()).toBe(false);
   expect(mocks.correct).not.toHaveBeenCalled();
+});
+
+it("updates mailing/risk addresses and supports syncing an updated account address on Commercial assets", async () => {
+  await open();
+  expect(wrapper!.text()).toContain("10 Saved Street");
+  expect(wrapper!.text()).toContain("50 Updated Account St");
+  const useUpdatedButton = wrapper!
+    .findAllComponents(Button)
+    .find((button) => button.props("label") === "Use updated account address")!;
+  useUpdatedButton.vm.$emit("click");
+  await flushPromises();
+
+  const addresses = wrapper!.findComponent(RewritePolicyAddressesFields);
+  addresses.vm.$emit("update:modelValue", {
+    ...defaultRewritePolicyInformation(),
+    risk_same_as_mailing: false,
+    risk_address1: "900 Separate Risk Rd",
+    risk_city: "Hamilton",
+    risk_province: "ON",
+    risk_postal_code: "L8P 1A1",
+  });
+  await flushPromises();
+
+  wrapper!
+    .findAllComponents(Button)
+    .find((button) => button.props("label") === "Save correction")!
+    .vm.$emit("click");
+  await flushPromises();
+
+  expect(mocks.correct).toHaveBeenCalledExactlyOnceWith("100001", 9, {
+    version: 7,
+    contract_data: defaultCommercialContract(),
+    policy_information: {
+      ...defaultRewritePolicyInformation(),
+      risk_same_as_mailing: false,
+      risk_address1: "900 Separate Risk Rd",
+      risk_city: "Hamilton",
+      risk_province: "ON",
+      risk_postal_code: "L8P 1A1",
+    },
+    refresh_account_address: true,
+  });
 });

@@ -904,3 +904,54 @@ def test_policy_changes_succeed_without_recorded_assets(
         issued.json["data"]["change"]["contract_snapshot"]["resolved_addresses"]["mailing"]["address1"]
         == "500 Main St"
     )
+
+
+def test_policy_change_refreshes_account_address_when_requested(app, db, make_user, admin_headers):
+    client, path, _, account, _ = setup_policy(app, db, make_user, admin_headers)
+    account.address1 = "99 Updated Account Ave"
+    account.city = "Kingston"
+    account.postal_code = "K7L 1A1"
+    db.session.commit()
+
+    started = start(client, path, admin_headers)
+    change = started["change"]
+    snapshot = change["contract_snapshot"]
+    contract_data = deepcopy(snapshot["contract_data"])
+    for driver in contract_data.get("drivers", []):
+        driver.pop("member_snapshot", None)
+    updated = client.put(
+        f"{path}/changes/{change['id']}",
+        headers=admin_headers,
+        json={
+            "version": started["version"],
+            "effective_at": change["effective_at"],
+            "named_insured_ids": [row["member_id"] for row in snapshot["named_insureds"]],
+            "contract_data": contract_data,
+            "policy_information": snapshot["policy_information"],
+            "refresh_account_address": True,
+            "premium": None,
+            "notes": None,
+        },
+    )
+    assert updated.status_code == 200, updated.json
+    updated_data = updated.json["data"]
+    assert updated_data["change"]["contract_snapshot"]["resolved_addresses"]["mailing"]["address1"] == "99 Updated Account Ave"
+    assert updated_data["change"]["contract_snapshot"]["resolved_addresses"]["risk"]["address1"] == "99 Updated Account Ave"
+
+    # An address-only refresh counts as a valid contract change for review and issue
+    reviewed = client.post(
+        f"{path}/changes/{change['id']}/review",
+        headers=admin_headers,
+        json={"version": updated_data["version"]},
+    )
+    assert reviewed.status_code == 200, reviewed.json
+    issued = client.post(
+        f"{path}/changes/{change['id']}/issue",
+        headers=admin_headers,
+        json={"version": reviewed.json["data"]["version"], "financials": None},
+    )
+    assert issued.status_code == 200, issued.json
+    final_snapshot = issued.json["data"]["change"]["contract_snapshot"]
+    assert final_snapshot["resolved_addresses"]["mailing"]["address1"] == "99 Updated Account Ave"
+    assert final_snapshot["resolved_addresses"]["mailing"]["city"] == "Kingston"
+    assert final_snapshot["resolved_addresses"]["risk"]["address1"] == "99 Updated Account Ave"

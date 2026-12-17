@@ -22,6 +22,22 @@ from .rewrite_auto_quote_service import (
 
 TORONTO = ZoneInfo("America/Toronto")
 MONEY_FIELDS = ("gross_commission", "brokerage_amount", "branch_amount", "agent_amount")
+ADDRESS_FIELDS = ("address1", "address2", "city", "province", "postal_code")
+
+
+def resolve_policy_addresses(account, information):
+    mailing = {
+        field: getattr(account, field)
+        if information.get("mailing_same_as_account", True)
+        else information.get(f"mailing_{field}")
+        for field in ADDRESS_FIELDS
+    }
+    risk = (
+        dict(mailing)
+        if information.get("risk_same_as_mailing", True)
+        else {field: information.get(f"risk_{field}") for field in ADDRESS_FIELDS}
+    )
+    return {"mailing": mailing, "risk": risk}
 
 
 def local_time(value):
@@ -182,18 +198,13 @@ def update_change(quote, change, data, account, user):
         key: snapshot["policy_information"].get(key, True if key in ("mailing_same_as_account", "risk_same_as_mailing") else None)
         for key in data["policy_information"]
     }
-    if data["policy_information"] != existing_information:
+    if data["policy_information"] != existing_information or data.get("refresh_account_address"):
         information = data["policy_information"]
-        fields = ("address1", "address2", "city", "province", "postal_code")
-        mailing = {
-            field: getattr(account, field) if information["mailing_same_as_account"] else information[f"mailing_{field}"]
-            for field in fields
-        }
-        risk = dict(mailing) if information["risk_same_as_mailing"] else {
-            field: information[f"risk_{field}"] for field in fields
-        }
+        resolved = resolve_policy_addresses(account, information)
         snapshot["policy_information"] = information
-        snapshot["resolved_addresses"] = {"mailing": mailing, "risk": risk}
+        snapshot["resolved_addresses"] = resolved
+        if isinstance(snapshot["contract_data"], dict) and isinstance(snapshot["contract_data"].get("postal_address"), dict):
+            snapshot["contract_data"]["postal_address"] = deepcopy(resolved["mailing"])
     change.contract_snapshot = snapshot
     change.premium = data["premium"]
     change.notes = data["notes"]

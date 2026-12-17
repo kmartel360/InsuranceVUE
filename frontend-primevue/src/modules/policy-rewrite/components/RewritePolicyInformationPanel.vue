@@ -35,7 +35,7 @@
                 <Tag v-if="m.is_primary" value="Primary" severity="info" class="ml-2 text-xs!" />
               </div>
               <Button
-                v-if="!readonly && !selectedMemberIds.includes(m.id)"
+                v-if="!readonly && !lockedInsureds && !selectedMemberIds.includes(m.id)"
                 icon="pi pi-plus"
                 text
                 size="small"
@@ -45,7 +45,7 @@
                 @click="toggleMember(m.id)"
               />
               <Button
-                v-else-if="!readonly"
+                v-else-if="!readonly && !lockedInsureds"
                 icon="pi pi-check"
                 text
                 size="small"
@@ -134,105 +134,16 @@
       </section>
       <section class="policy-address-pane min-w-0">
         <h4 class="m-0 mb-3 text-xs font-semibold uppercase text-surface-500">Addresses</h4>
-        <div class="policy-address-fields">
-          <!-- Mailing Address -->
-          <div class="flex flex-col gap-2 pt-2 border-t border-surface-100">
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="form.mailing_same_as_account"
-                binary
-                :input-id="mailingSameId"
-                :disabled="readonly"
-              />
-              <label :for="mailingSameId" class="text-sm text-surface-700"
-                >Mailing address same as account</label
-              >
-            </div>
-            <div v-if="!form.mailing_same_as_account" class="grid grid-cols-2 gap-4">
-              <div class="flex flex-col gap-1 col-span-2">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-                  >Address Line 1</label
-                >
-                <InputText v-model="form.mailing_address1" class="w-full" :disabled="readonly" />
-              </div>
-              <div class="flex flex-col gap-1 col-span-2">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-                  >Address Line 2</label
-                >
-                <InputText v-model="form.mailing_address2" class="w-full" :disabled="readonly" />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-                  >City</label
-                >
-                <InputText v-model="form.mailing_city" class="w-full" :disabled="readonly" />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-                  >Province</label
-                >
-                <InputText v-model="form.mailing_province" class="w-full" :disabled="readonly" />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-                  >Postal Code</label
-                >
-                <InputText v-model="form.mailing_postal_code" class="w-full" :disabled="readonly" />
-              </div>
-            </div>
-            <div v-else class="text-sm text-surface-500">
-              {{ accountAddressDisplay }}
-            </div>
-          </div>
-
-          <!-- Risk Address -->
-          <div v-if="!hideRiskAddress" class="flex flex-col gap-2 pt-2 border-t border-surface-100">
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="form.risk_same_as_mailing"
-                binary
-                :input-id="riskSameId"
-                :disabled="readonly"
-              />
-              <label :for="riskSameId" class="text-sm text-surface-700"
-                >Risk address same as mailing address</label
-              >
-            </div>
-            <div v-if="!form.risk_same_as_mailing" class="grid grid-cols-2 gap-4">
-              <div class="flex flex-col gap-1 col-span-2">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-                  >Address Line 1</label
-                >
-                <InputText v-model="form.risk_address1" class="w-full" :disabled="readonly" />
-              </div>
-              <div class="flex flex-col gap-1 col-span-2">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-                  >Address Line 2</label
-                >
-                <InputText v-model="form.risk_address2" class="w-full" :disabled="readonly" />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-                  >City</label
-                >
-                <InputText v-model="form.risk_city" class="w-full" :disabled="readonly" />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-                  >Province</label
-                >
-                <InputText v-model="form.risk_province" class="w-full" :disabled="readonly" />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-                  >Postal Code</label
-                >
-                <InputText v-model="form.risk_postal_code" class="w-full" :disabled="readonly" />
-              </div>
-            </div>
-            <div v-else class="text-sm text-surface-500">{{ resolvedMailingDisplay }}</div>
-          </div>
-        </div>
+        <RewritePolicyAddressesFields
+          :model-value="addressInformation"
+          :account="account"
+          :saved-addresses="savedAddresses"
+          :refresh-account-address="refreshAccountAddress"
+          :readonly="readonly"
+          :hide-risk-address="hideRiskAddress"
+          @update:model-value="updateAddressInformation"
+          @update:refresh-account-address="emit('update:refreshAccountAddress', $event)"
+        />
       </section>
     </div>
     <slot />
@@ -248,16 +159,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useId, watch } from "vue";
+import { ref, computed, watch } from "vue";
 import Button from "primevue/button";
 import Select from "primevue/select";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import DatePicker from "primevue/datepicker";
-import Checkbox from "primevue/checkbox";
 import Tag from "primevue/tag";
 import type { Account, AccountMember } from "@/services/accountsApi";
-import type { RewritePolicyInformationDraft } from "@/services/policyRewriteApi";
+import type {
+  RewritePolicyInformation,
+  RewritePolicyInformationDraft,
+} from "@/services/policyRewriteApi";
+import RewritePolicyAddressesFields, {
+  type SavedPolicyAddresses,
+} from "./RewritePolicyAddressesFields.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -269,21 +185,30 @@ const props = withDefaults(
     saveLabel?: string;
     saveLoading?: boolean;
     lockedIdentity?: boolean;
+    lockedInsureds?: boolean;
     renewalIdentity?: boolean;
     hideRiskAddress?: boolean;
     showSave?: boolean;
+    savedAddresses?: SavedPolicyAddresses | null;
+    refreshAccountAddress?: boolean;
   }>(),
-  { readonly: false, hideRiskAddress: false, showSave: true },
+  {
+    readonly: false,
+    lockedInsureds: false,
+    hideRiskAddress: false,
+    showSave: true,
+    savedAddresses: null,
+    refreshAccountAddress: false,
+  },
 );
 
 const emit = defineEmits<{
   "update:modelValue": [value: RewritePolicyInformationDraft];
+  "update:refreshAccountAddress": [value: boolean];
   "save-draft": [];
 }>();
 
 const companyOptions = computed(() => props.companyChoices);
-const mailingSameId = useId();
-const riskSameId = useId();
 const selectedMemberIds = ref<number[]>([]);
 
 // Entity first, then insured only — contacts are never named insureds
@@ -339,30 +264,24 @@ function toIso(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-const accountAddressDisplay = computed(() => {
-  const a = props.account;
-  if (!a) return "—";
-  const parts = [
-    a.address1,
-    a.address2,
-    [a.city, a.province].filter(Boolean).join(", "),
-    a.postal_code,
-  ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "No address on file for this account.";
-});
+const addressInformation = computed<RewritePolicyInformation>(() => ({
+  mailing_same_as_account: form.value.mailing_same_as_account,
+  mailing_address1: form.value.mailing_address1,
+  mailing_address2: form.value.mailing_address2,
+  mailing_city: form.value.mailing_city,
+  mailing_province: form.value.mailing_province,
+  mailing_postal_code: form.value.mailing_postal_code,
+  risk_same_as_mailing: form.value.risk_same_as_mailing,
+  risk_address1: form.value.risk_address1,
+  risk_address2: form.value.risk_address2,
+  risk_city: form.value.risk_city,
+  risk_province: form.value.risk_province,
+  risk_postal_code: form.value.risk_postal_code,
+}));
 
-const resolvedMailingDisplay = computed(() => {
-  if (!form.value.mailing_same_as_account) {
-    const parts = [
-      form.value.mailing_address1,
-      form.value.mailing_address2,
-      [form.value.mailing_city, form.value.mailing_province].filter(Boolean).join(", "),
-      form.value.mailing_postal_code,
-    ].filter(Boolean);
-    return parts.length ? parts.join(" · ") : "—";
-  }
-  return accountAddressDisplay.value;
-});
+function updateAddressInformation(next: RewritePolicyInformation) {
+  form.value = { ...form.value, ...next };
+}
 
 function save() {
   emit("save-draft");

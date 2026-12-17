@@ -68,6 +68,7 @@ async function currentQuote<TContract>(id: number) {
       ...defaultRewritePolicyInformation(),
       ...changes.latest_contract.policy_information,
     },
+    resolved_addresses: changes.latest_contract.resolved_addresses,
   };
 }
 
@@ -134,6 +135,8 @@ async function save<TContract>(payload: PolicyRewriteQuoteInput<TContract>) {
   await policyRewriteApi.correctAssets(props.customerCode, quote.id, {
     version: quote.version,
     contract_data: payload.contract_data,
+    ...(payload.policy_information ? { policy_information: payload.policy_information } : {}),
+    ...(payload.refresh_account_address ? { refresh_account_address: true } : {}),
   });
 }
 

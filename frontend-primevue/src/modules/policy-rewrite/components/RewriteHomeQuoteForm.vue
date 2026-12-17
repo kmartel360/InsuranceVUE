@@ -309,6 +309,7 @@ const catalogue = ref<Awaited<ReturnType<typeof homeReferenceApi.getCoverageCata
 );
 const agreements = ref<PolicyRewriteAgreementOption[]>([]);
 const agreementId = ref<number | null>(props.quote?.commission_agreement_id ?? null);
+const refreshAccountAddress = ref(false);
 const information = ref<RewritePolicyInformation>({
   ...defaultRewritePolicyInformation(),
   ...props.quote?.policy_information,
@@ -1085,16 +1086,19 @@ function payload(): PolicyRewriteQuoteInput<RewriteHomeContract> {
         };
       }),
     },
-    // Home risk location lives on the Property tab, not in policy information.
-    policy_information: {
-      ...information.value,
-      risk_same_as_mailing: true,
-      risk_address1: null,
-      risk_address2: null,
-      risk_city: null,
-      risk_province: null,
-      risk_postal_code: null,
-    },
+    // Home risk location lives on the Property tab, not in policy information (unless correcting assets).
+    policy_information: props.assetCorrection
+      ? { ...information.value }
+      : {
+          ...information.value,
+          risk_same_as_mailing: true,
+          risk_address1: null,
+          risk_address2: null,
+          risk_city: null,
+          risk_province: null,
+          risk_postal_code: null,
+        },
+    ...(refreshAccountAddress.value ? { refresh_account_address: true } : {}),
     policy_number: props.changeDraft
       ? (source?.policy_number ?? null)
       : form.policyNumber.trim() || null,
@@ -1326,12 +1330,15 @@ async function save(action: "draft" | "issue" = "draft") {
           <TabPanel value="policy-information" class="pt-4">
             <PolicyInformationPanel
               v-model="policyInformationDraft"
+              v-model:refresh-account-address="refreshAccountAddress"
               :account="account"
               :members="members"
               :company-choices="companyChoices"
+              :saved-addresses="quote?.resolved_addresses ?? null"
               :locked-identity="!!changeDraft"
+              :locked-insureds="assetCorrection"
               :renewal-identity="!!quote?.renewal_of_id"
-              hide-risk-address
+              :hide-risk-address="!assetCorrection"
               @save-draft="save()"
             >
               <template #agreement>

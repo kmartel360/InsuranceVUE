@@ -1696,6 +1696,7 @@ export interface PolicyRewriteQuoteInput<TContract = RewriteAutoContract> {
   named_insured_ids: number[];
   contract_data: TContract;
   policy_information?: RewritePolicyInformation;
+  refresh_account_address?: boolean;
   policy_number?: string | null;
   premium?: number | string | null;
   statement_month?: string | null;
@@ -1820,6 +1821,7 @@ export interface PolicyRewriteQuote<TContract = RewriteAutoContract> {
     date_of_birth: string | null;
   }>;
   contract_data: TContract;
+  resolved_addresses?: RewriteContractSnapshot["resolved_addresses"];
   commission_basis: {
     company: { id: number; name: string; rate: string; label: string | null };
     line_of_business: { id: number; name: string };
@@ -1963,6 +1965,7 @@ export interface PolicyRewriteChangeInput<TContract = RewriteAutoContract> {
   named_insured_ids: number[];
   contract_data: TContract;
   policy_information: RewritePolicyInformation;
+  refresh_account_address?: boolean;
   premium: number | null;
   notes: string | null;
 }
@@ -2485,7 +2488,12 @@ export const policyRewriteApi = {
   async correctAssets<TContract = Record<string, unknown>>(
     customerCode: string,
     quoteId: number,
-    payload: { version: number; contract_data: TContract },
+    payload: {
+      version: number;
+      contract_data: TContract;
+      policy_information?: RewritePolicyInformation;
+      refresh_account_address?: boolean;
+    },
   ): Promise<{
     quote: PolicyRewriteQuote<TContract>;
     revision_type: "asset_baseline" | "asset_edit" | null;

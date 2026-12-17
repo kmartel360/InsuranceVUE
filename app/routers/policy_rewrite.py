@@ -746,6 +746,8 @@ def correct_quote_assets_route(
         tip = changes.active_tip(quote)
         current_snapshot = changes.issued_snapshot(quote, tip)
         current_contract = current_snapshot["contract_data"]
+        current_policy_info = current_snapshot.get("policy_information") or {}
+        current_resolved = current_snapshot.get("resolved_addresses")
         adapter = rewrite_lines.adapter_for(
             line,
             require_active=False,
@@ -767,8 +769,54 @@ def correct_quote_assets_route(
         else:
             adapter.validate_contract(account, quote.named_insureds, corrected, False)
         corrected = adapter.snapshot_contract(account, corrected)
-        if adapter.key == "commercial" and isinstance(current_contract.get("postal_address"), dict):
-            corrected["postal_address"] = deepcopy(current_contract["postal_address"])
+
+        next_policy_info = None
+        next_resolved = current_resolved
+        addresses_changed = False
+        if payload.policy_information is not None:
+            candidate_info = payload.policy_information.model_dump()
+            existing_info = {
+                key: current_policy_info.get(
+                    key,
+                    True if key in ("mailing_same_as_account", "risk_same_as_mailing") else None,
+                )
+                for key in candidate_info
+            }
+            if (
+                candidate_info != existing_info
+                or payload.refresh_account_address
+                or not current_resolved
+            ):
+                resolved = changes.resolve_policy_addresses(account, candidate_info)
+                if candidate_info != existing_info or resolved != current_resolved:
+                    next_policy_info = candidate_info
+                    next_resolved = resolved
+                    addresses_changed = True
+        elif payload.refresh_account_address:
+            from app.schemas.policy_rewrite import RewritePolicyInformationInput
+
+            candidate_info = {
+                key: current_policy_info.get(
+                    key,
+                    True if key in ("mailing_same_as_account", "risk_same_as_mailing") else None,
+                )
+                for key in RewritePolicyInformationInput.model_fields
+            }
+            resolved = changes.resolve_policy_addresses(account, candidate_info)
+            if resolved != current_resolved:
+                next_policy_info = candidate_info
+                next_resolved = resolved
+                addresses_changed = True
+
+        if adapter.key == "commercial":
+            if (
+                addresses_changed
+                and isinstance(next_resolved, dict)
+                and isinstance(next_resolved.get("mailing"), dict)
+            ):
+                corrected["postal_address"] = deepcopy(next_resolved["mailing"])
+            elif isinstance(current_contract.get("postal_address"), dict):
+                corrected["postal_address"] = deepcopy(current_contract["postal_address"])
         corrected = rewrite_lines.freeze_locked_values(account, line, corrected)
 
         assets_were_unrecorded = quote.assets_unrecorded
@@ -781,7 +829,11 @@ def correct_quote_assets_route(
             next_assets_unrecorded = False
         else:
             next_assets_unrecorded = quote.assets_unrecorded
-        if next_contract == current_contract and next_assets_unrecorded == quote.assets_unrecorded:
+        if (
+            next_contract == current_contract
+            and next_assets_unrecorded == quote.assets_unrecorded
+            and not addresses_changed
+        ):
             session.rollback()
             return {
                 "success": True,
@@ -792,8 +844,13 @@ def correct_quote_assets_route(
             }
 
         current_snapshot["contract_data"] = next_contract
+        if addresses_changed and next_policy_info is not None:
+            current_snapshot["policy_information"] = next_policy_info
+            current_snapshot["resolved_addresses"] = next_resolved
         if tip is None:
             quote.contract_data = next_contract
+            if addresses_changed and next_policy_info is not None:
+                quote.policy_information = next_policy_info
         if quote.assets_unrecorded != next_assets_unrecorded:
             quote.assets_unrecorded = next_assets_unrecorded
         if not sa.inspect(quote).modified:
@@ -834,7 +891,12 @@ def correct_quote_assets_route(
                 "previous_version": payload.version,
                 "revision_type": revision_type,
                 "changed_fields": [
-                    "contract_data",
+                    *(["contract_data"] if next_contract != current_contract else []),
+                    *(
+                        ["policy_information", "resolved_addresses"]
+                        if addresses_changed
+                        else []
+                    ),
                     *(
                         ["assets_unrecorded"]
                         if assets_were_unrecorded != quote.assets_unrecorded

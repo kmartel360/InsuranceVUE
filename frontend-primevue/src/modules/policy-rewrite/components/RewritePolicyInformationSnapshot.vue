@@ -16,8 +16,11 @@ type PolicyInformationSnapshot = Omit<
     | "resolved_addresses"
     | "commission_basis"
   >,
-  "premium"
-> & { premium: number | string | null };
+  "premium" | "resolved_addresses"
+> & {
+  premium: number | string | null;
+  resolved_addresses?: RewriteContractSnapshot["resolved_addresses"] | undefined;
+};
 
 const props = defineProps<{
   snapshot: PolicyInformationSnapshot;
@@ -119,34 +122,36 @@ const addresses = computed(() => Object.entries(props.snapshot.resolved_addresse
             >
               Addresses
             </h4>
-            <div
-              v-if="addresses.length"
-              class="space-y-4 rounded-[2px] border border-surface-200 bg-surface-0 p-3"
-            >
-              <div v-for="[kind, address] in addresses" :key="kind">
-                <h5 class="m-0 mb-1 text-sm font-semibold text-surface-900">
-                  {{ kind === "mailing" ? "Mailing address" : "Risk address" }}
-                </h5>
-                <p class="m-0 whitespace-pre-line break-words text-sm text-surface-700">
-                  {{ Object.values(address ?? {}).filter(Boolean).join("\n") || "Not recorded" }}
-                </p>
+            <slot name="addresses">
+              <div
+                v-if="addresses.length"
+                class="space-y-4 rounded-[2px] border border-surface-200 bg-surface-0 p-3"
+              >
+                <div v-for="[kind, address] in addresses" :key="kind">
+                  <h5 class="m-0 mb-1 text-sm font-semibold text-surface-900">
+                    {{ kind === "mailing" ? "Mailing address" : "Risk address" }}
+                  </h5>
+                  <p class="m-0 whitespace-pre-line break-words text-sm text-surface-700">
+                    {{ Object.values(address ?? {}).filter(Boolean).join("\n") || "Not recorded" }}
+                  </p>
+                </div>
               </div>
-            </div>
-            <Message
-              v-else-if="showMissingAddressWarning"
-              severity="warn"
-              :closable="false"
-              class="mt-4"
-            >
-              Resolved addresses were not captured in this revision. Current Account addresses are not
-              substituted.
-            </Message>
-            <p
-              v-else
-              class="m-0 rounded-[2px] border border-surface-200 bg-surface-0 p-3 text-sm text-surface-500"
-            >
-              Not recorded
-            </p>
+              <Message
+                v-else-if="showMissingAddressWarning"
+                severity="warn"
+                :closable="false"
+                class="mt-4"
+              >
+                Resolved addresses were not captured in this revision. Current Account addresses are
+                not substituted.
+              </Message>
+              <p
+                v-else
+                class="m-0 rounded-[2px] border border-surface-200 bg-surface-0 p-3 text-sm text-surface-500"
+              >
+                Not recorded
+              </p>
+            </slot>
           </section>
         </div>
       </div>

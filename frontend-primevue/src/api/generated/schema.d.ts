@@ -10122,6 +10122,12 @@ export interface components {
             contract_data: {
                 [key: string]: unknown;
             };
+            policy_information?: components["schemas"]["RewritePolicyInformationInput"] | null;
+            /**
+             * Refresh Account Address
+             * @default false
+             */
+            refresh_account_address: boolean;
             /** Version */
             version: number;
         };
@@ -10215,6 +10221,11 @@ export interface components {
             policy_information: components["schemas"]["RewritePolicyInformationInput"];
             /** Premium */
             premium: (number | string) | null;
+            /**
+             * Refresh Account Address
+             * @default false
+             */
+            refresh_account_address: boolean;
             /** Version */
             version: number;
         };

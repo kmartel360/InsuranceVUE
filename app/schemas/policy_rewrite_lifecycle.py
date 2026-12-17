@@ -98,6 +98,7 @@ class PolicyRewriteChangeUpdateRequest(PolicyRewriteChangeStartRequest):
     named_insured_ids: list[PositiveStrictInt] = Field(min_length=1, max_length=50)
     contract_data: dict[str, Any]
     policy_information: RewritePolicyInformationInput
+    refresh_account_address: bool = False
     premium: SignedMoneyDecimal | None
     notes: str | None = Field(default=None, max_length=4000)
 

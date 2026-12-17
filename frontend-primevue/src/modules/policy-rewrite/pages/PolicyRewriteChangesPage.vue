@@ -126,6 +126,47 @@ const formBundle = ref<PolicyRewriteFormBundle | null>(null);
 const formContract = ref<PolicyRewriteFormContract | null>(null);
 const commercialContract = ref<RewriteCommercialContract | null>(null);
 const formPolicyInformation = ref<RewritePolicyInformationDraft | null>(null);
+const refreshAccountAddress = ref(false);
+const commercialEffectivePostalAddress = computed(() => {
+  const info = formPolicyInformation.value;
+  if (info && !info.mailing_same_as_account) {
+    return {
+      address1: info.mailing_address1,
+      address2: info.mailing_address2,
+      city: info.mailing_city,
+      province: info.mailing_province,
+      postal_code: info.mailing_postal_code,
+    };
+  }
+  if (refreshAccountAddress.value && account.value) {
+    return {
+      address1: account.value.address1 ?? null,
+      address2: account.value.address2 ?? null,
+      city: account.value.city ?? null,
+      province: account.value.province ?? null,
+      postal_code: account.value.postal_code ?? null,
+    };
+  }
+  const savedMailing = selected.value?.contract_snapshot.resolved_addresses?.mailing;
+  if (savedMailing) {
+    return {
+      address1: savedMailing.address1 ?? null,
+      address2: savedMailing.address2 ?? null,
+      city: savedMailing.city ?? null,
+      province: savedMailing.province ?? null,
+      postal_code: savedMailing.postal_code ?? null,
+    };
+  }
+  return (
+    commercialContract.value?.postal_address ?? {
+      address1: null,
+      address2: null,
+      city: null,
+      province: null,
+      postal_code: null,
+    }
+  );
+});
 const selectedId = ref<number | null>(null);
 const selected = computed(() => detail.value?.changes.find((row) => row.id === selectedId.value));
 const loading = ref(true);
@@ -245,6 +286,7 @@ const editorQuote = computed<PolicyRewriteQuote<RewriteLineContract> | null>(() 
     named_insureds: snapshot.named_insureds,
     contract_data: snapshot.contract_data,
     policy_information: { ...defaultRewritePolicyInformation(), ...snapshot.policy_information },
+    resolved_addresses: snapshot.resolved_addresses,
     commission_basis: snapshot.commission_basis,
   };
 });
@@ -440,6 +482,7 @@ function edit() {
   draftEffectiveAt.value = selected.value.effective_at;
   changePremium.value = selected.value.premium;
   notes.value = selected.value.notes ?? "";
+  refreshAccountAddress.value = false;
   editorKey.value++;
   const snapshot = selected.value.contract_snapshot;
   const contract = snapshot.contract_data;
@@ -663,7 +706,7 @@ async function withdrawDraft() {
 async function saveDraft(
   payload: Pick<
     PolicyRewriteQuoteInput<RewriteLineContract>,
-    "named_insured_ids" | "contract_data" | "policy_information"
+    "named_insured_ids" | "contract_data" | "policy_information" | "refresh_account_address"
   >,
 ) {
   if (!detail.value || !selected.value) throw new Error("Reload this policy before saving.");
@@ -680,6 +723,7 @@ async function saveDraft(
         named_insured_ids: payload.named_insured_ids,
         contract_data: payload.contract_data,
         policy_information: payload.policy_information ?? defaultRewritePolicyInformation(),
+        ...(payload.refresh_account_address ? { refresh_account_address: true } : {}),
       },
     ),
   );
@@ -687,7 +731,7 @@ async function saveDraft(
 function saveHomeDraft(
   payload: Pick<
     PolicyRewriteQuoteInput<RewriteHomeContract>,
-    "named_insured_ids" | "contract_data" | "policy_information"
+    "named_insured_ids" | "contract_data" | "policy_information" | "refresh_account_address"
   >,
 ) {
   return saveDraft(payload);
@@ -695,7 +739,7 @@ function saveHomeDraft(
 function saveGarageAutoDraft(
   payload: Pick<
     PolicyRewriteQuoteInput<RewriteGarageAutoContract>,
-    "named_insured_ids" | "contract_data" | "policy_information"
+    "named_insured_ids" | "contract_data" | "policy_information" | "refresh_account_address"
   >,
 ) {
   return saveDraft(payload);
@@ -731,7 +775,7 @@ async function issueSavedChange() {
 async function prepareIssue(
   payload: Pick<
     PolicyRewriteQuoteInput<RewriteLineContract>,
-    "named_insured_ids" | "contract_data" | "policy_information"
+    "named_insured_ids" | "contract_data" | "policy_information" | "refresh_account_address"
   >,
 ) {
   await saveDraft(payload);
@@ -759,6 +803,7 @@ async function saveFormDraft(action: "draft" | "issue" = "draft") {
     named_insured_ids: formPolicyInformation.value.named_insured_ids,
     contract_data: contract,
     policy_information: rewritePolicyInformationFromDraft(formPolicyInformation.value),
+    ...(refreshAccountAddress.value ? { refresh_account_address: true } : {}),
   };
   editorBusy.value = true;
   error.value = "";
@@ -1295,8 +1340,10 @@ onActivated(() => {
             <RewritePolicyInformationPanel
               v-if="formPolicyInformation"
               v-model="formPolicyInformation"
+              v-model:refresh-account-address="refreshAccountAddress"
               :account="account"
               :members="members"
+              :saved-addresses="selected.contract_snapshot.resolved_addresses ?? null"
               :company-choices="[
                 {
                   id: selected.contract_snapshot.insurance_company_id,
@@ -1320,7 +1367,7 @@ onActivated(() => {
               <RewriteCommercialCustomerInformation
                 v-model="commercialContract"
                 :named-insured-names="commercialInsuredNames"
-                :postal-address="account ?? undefined"
+                :postal-address="commercialEffectivePostalAddress"
                 :readonly="editorBusy"
               />
               <RewriteCommercialOperations v-model="commercialContract" :readonly="editorBusy" />

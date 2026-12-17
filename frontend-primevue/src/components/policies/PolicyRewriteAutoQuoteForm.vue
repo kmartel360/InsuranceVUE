@@ -141,6 +141,7 @@ const formError = ref("");
 const coverageNotice = ref("");
 const catalogue = ref<AutoCoverageCatalogue | null>(null);
 const information = ref<RewritePolicyInformation>(defaultRewritePolicyInformation());
+const refreshAccountAddress = ref(false);
 const companyId = ref<number | null>(null);
 const perVehicleImport = ref<number | null>(null);
 const sourceVehicleIndex = ref<number | null>(null);
@@ -1787,6 +1788,7 @@ function quotePayload(): PolicyRewriteQuoteInput {
       }),
     },
     policy_information: { ...information.value },
+    ...(refreshAccountAddress.value ? { refresh_account_address: true } : {}),
     policy_number: form.policyNumber.trim() || null,
     premium: form.premium,
     statement_month: form.statementMonth || null,
@@ -2178,10 +2180,13 @@ watch(
           <TabPanel value="policy-information" class="pt-4">
             <PolicyInformationPanel
               v-model="policyInformationDraft"
+              v-model:refresh-account-address="refreshAccountAddress"
               :account="account ?? null"
               :members="localMembers"
               :company-choices="companyChoices"
+              :saved-addresses="quote?.resolved_addresses ?? null"
               :locked-identity="!!changeDraft"
+              :locked-insureds="assetCorrection"
               :renewal-identity="!!quote?.renewal_of_id"
               @save-draft="save"
             >

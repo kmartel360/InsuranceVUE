@@ -130,6 +130,7 @@ const lineOptions = ref<Array<{ id: number; name: string }>>([]);
 const lineOfBusinessId = ref<number | null>(props.quote?.line_of_business_id ?? null);
 const agreementId = ref<number | null>(props.quote?.commission_agreement_id ?? null);
 const companyId = ref<number | null>(props.quote?.insurance_company_id ?? null);
+const refreshAccountAddress = ref(false);
 const information = ref<RewritePolicyInformation>({
   ...defaultRewritePolicyInformation(),
   ...props.quote?.policy_information,
@@ -644,15 +645,18 @@ function buildPayload(): PolicyRewriteQuoteInput<RewriteGarageAutoContract> {
     expiry_date: dateToIso(form.expiryDate),
     named_insured_ids: [...form.namedInsuredIds],
     contract_data: buildContractPayload(),
-    policy_information: {
-      ...information.value,
-      risk_same_as_mailing: true,
-      risk_address1: null,
-      risk_address2: null,
-      risk_city: null,
-      risk_province: null,
-      risk_postal_code: null,
-    },
+    policy_information: props.assetCorrection
+      ? { ...information.value }
+      : {
+          ...information.value,
+          risk_same_as_mailing: true,
+          risk_address1: null,
+          risk_address2: null,
+          risk_city: null,
+          risk_province: null,
+          risk_postal_code: null,
+        },
+    ...(refreshAccountAddress.value ? { refresh_account_address: true } : {}),
     policy_number: props.changeDraft
       ? (source?.policy_number ?? null)
       : cleanText(form.policyNumber),
@@ -844,12 +848,15 @@ onMounted(() => {
           <TabPanel value="policy-information" class="pt-4 space-y-4">
             <PolicyInformationPanel
               v-model="policyInformationDraft"
+              v-model:refresh-account-address="refreshAccountAddress"
               :account="account"
               :members="members"
               :company-choices="companyChoices"
+              :saved-addresses="quote?.resolved_addresses ?? null"
               :locked-identity="!!changeDraft"
+              :locked-insureds="assetCorrection"
               :renewal-identity="!!quote?.renewal_of_id"
-              hide-risk-address
+              :hide-risk-address="!assetCorrection"
               @save-draft="save()"
             >
               <template v-if="lineOptions.length > 1 && !changeDraft" #line>

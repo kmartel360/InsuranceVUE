@@ -1290,3 +1290,88 @@ it("completes unknown insurer premium and month without changing contract eviden
     statement_month: "2027-02",
   });
 });
+it("lets the user refresh an updated account address on a commercial policy change", async () => {
+  const contract = defaultCommercialContract();
+  const commercialSnapshot = {
+    ...snapshot(),
+    contract_data: contract,
+    resolved_addresses: {
+      mailing: {
+        address1: "10 Saved Street",
+        address2: null,
+        city: "Toronto",
+        province: "ON",
+        postal_code: "M5V 1A1",
+      },
+      risk: {
+        address1: "10 Saved Street",
+        address2: null,
+        city: "Toronto",
+        province: "ON",
+        postal_code: "M5V 1A1",
+      },
+    },
+  };
+  const draft = { ...change(), contract_snapshot: commercialSnapshot };
+  mocks.account.mockResolvedValue({
+    customer_code: "123456",
+    active: true,
+    address1: "99 Updated Account Ave",
+    address2: null,
+    city: "Ottawa",
+    province: "ON",
+    postal_code: "K1A 0B1",
+  });
+  mocks.quote.mockResolvedValue({
+    ...quote(),
+    coverage_type: null,
+    contract_type: "commercial",
+    contract_data: contract,
+  });
+  mocks.list.mockResolvedValue({
+    quote_id: 9,
+    version: 5,
+    latest_change_id: null,
+    latest_contract: commercialSnapshot,
+    changes: [draft],
+  });
+  wrapper = mount(Page, {
+    props: { customerCode: "123456", quoteId: "9" },
+    global: {
+      plugins: [PrimeVue],
+      stubs: {
+        PolicyRewriteAutoQuoteForm: true,
+        RewriteHomeQuoteForm: true,
+        PolicyRewriteCoverageFormEditor: true,
+        RewriteCommercialBrokerDeclaration: true,
+        RewriteCommercialCustomerInformation: true,
+        RewriteCommercialOperations: true,
+        RewriteCommercialNonLocationCoverages: true,
+        RewriteCommercialLocations: true,
+        RewriteCommercialLiability: true,
+      },
+    },
+  });
+  await flushPromises();
+  await button("Edit draft").trigger("click");
+  await flushPromises();
+
+  expect(wrapper.text()).toContain("10 Saved Street");
+  expect(wrapper.text()).toContain("99 Updated Account Ave");
+  await button("Use updated account address").trigger("click");
+  await flushPromises();
+
+  mocks.update.mockResolvedValue({ version: 6, change: draft });
+  await button("Save draft").trigger("click");
+  await flushPromises();
+  expect(mocks.update).toHaveBeenCalledExactlyOnceWith("123456", 9, 10, {
+    version: 5,
+    effective_at: "2027-01-01T15:30",
+    premium: 0,
+    notes: "Saved change notes",
+    named_insured_ids: [1],
+    contract_data: contract,
+    policy_information: defaultRewritePolicyInformation(),
+    refresh_account_address: true,
+  });
+});

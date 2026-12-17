@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onActivated, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import Button from "primevue/button";
 import Message from "primevue/message";
@@ -9,12 +9,15 @@ import TabList from "primevue/tablist";
 import Tab from "primevue/tab";
 import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
+import { accountsApi, type Account } from "@/services/accountsApi";
 import {
+  defaultRewritePolicyInformation,
   policyRewriteApi,
   type PolicyRewriteFormBundle,
   type PolicyRewriteFormContract,
   type PolicyRewriteQuote,
   type RewriteContractSnapshot,
+  type RewritePolicyInformation,
 } from "@/services/policyRewriteApi";
 import { isCommercialContract, type RewriteCommercialContract } from "@/services/policyRewriteApi";
 import RewriteCommercialBrokerDeclaration from "../components/RewriteCommercialBrokerDeclaration.vue";
@@ -26,15 +29,23 @@ import RewriteCommercialLocations from "../components/RewriteCommercialLocations
 import { useAuthStore } from "@/stores/auth";
 import PolicyRewriteCoverageFormEditor from "../components/PolicyRewriteCoverageFormEditor.vue";
 import RewritePolicyInformationSnapshot from "../components/RewritePolicyInformationSnapshot.vue";
+import RewritePolicyAddressesFields, {
+  type SavedPolicyAddresses,
+} from "../components/RewritePolicyAddressesFields.vue";
 
 const props = defineProps<{ customerCode: string; quoteId: string; commercial?: boolean }>();
 const router = useRouter();
 const auth = useAuthStore();
+const account = ref<Account | null>(null);
 const quote = ref<PolicyRewriteQuote<Record<string, unknown>> | null>(null);
 const bundle = ref<PolicyRewriteFormBundle | null>(null);
 const contract = ref<PolicyRewriteFormContract | null>(null);
 const commercialContract = ref<RewriteCommercialContract | null>(null);
 const commercialSnapshot = ref<RewriteContractSnapshot<RewriteCommercialContract> | null>(null);
+const policyInformation = ref<RewritePolicyInformation>(defaultRewritePolicyInformation());
+const initialPolicyInformation = ref<RewritePolicyInformation>(defaultRewritePolicyInformation());
+const savedAddresses = ref<SavedPolicyAddresses | null>(null);
+const refreshAccountAddress = ref(false);
 const activeTab = ref("policy-information");
 const selectedLocation = ref<string | null>(null);
 const namedInsuredNames = ref<string[]>([]);
@@ -45,17 +56,61 @@ const conflict = ref(false);
 let completed = false;
 let loadSeq = 0;
 
+const effectiveMailingAddress = computed(() => {
+  if (!policyInformation.value.mailing_same_as_account) {
+    return {
+      address1: policyInformation.value.mailing_address1,
+      address2: policyInformation.value.mailing_address2,
+      city: policyInformation.value.mailing_city,
+      province: policyInformation.value.mailing_province,
+      postal_code: policyInformation.value.mailing_postal_code,
+    };
+  }
+  if (refreshAccountAddress.value && account.value) {
+    return {
+      address1: account.value.address1 ?? null,
+      address2: account.value.address2 ?? null,
+      city: account.value.city ?? null,
+      province: account.value.province ?? null,
+      postal_code: account.value.postal_code ?? null,
+    };
+  }
+  if (savedAddresses.value?.mailing) {
+    return {
+      address1: savedAddresses.value.mailing.address1 ?? null,
+      address2: savedAddresses.value.mailing.address2 ?? null,
+      city: savedAddresses.value.mailing.city ?? null,
+      province: savedAddresses.value.mailing.province ?? null,
+      postal_code: savedAddresses.value.mailing.postal_code ?? null,
+    };
+  }
+  return (
+    commercialContract.value?.postal_address ?? {
+      address1: null,
+      address2: null,
+      city: null,
+      province: null,
+      postal_code: null,
+    }
+  );
+});
+
 async function load() {
   const seq = ++loadSeq;
   completed = false;
   loading.value = true;
   error.value = "";
   conflict.value = false;
+  account.value = null;
   quote.value = null;
   bundle.value = null;
   contract.value = null;
   commercialContract.value = null;
   commercialSnapshot.value = null;
+  policyInformation.value = defaultRewritePolicyInformation();
+  initialPolicyInformation.value = defaultRewritePolicyInformation();
+  savedAddresses.value = null;
+  refreshAccountAddress.value = false;
   activeTab.value = "policy-information";
   selectedLocation.value = null;
   namedInsuredNames.value = [];
@@ -64,11 +119,12 @@ async function load() {
       throw new Error("Administrator access is required to correct policy assets.");
     const id = Number(props.quoteId);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("This policy link is invalid.");
-    const loadedQuote = await policyRewriteApi.getQuote<Record<string, unknown>>(
-      props.customerCode,
-      id,
-    );
+    const [loadedAccount, loadedQuote] = await Promise.all([
+      accountsApi.get(props.customerCode).catch(() => null),
+      policyRewriteApi.getQuote<Record<string, unknown>>(props.customerCode, id),
+    ]);
     if (seq !== loadSeq) return;
+    account.value = loadedAccount;
     if (
       loadedQuote.contract_type !== (props.commercial ? "commercial" : "form") ||
       loadedQuote.status !== "issued"
@@ -91,11 +147,21 @@ async function load() {
         throw new Error("The current commercial contract is unavailable.");
       commercialContract.value = current.latest_contract.contract_data;
       commercialSnapshot.value = current.latest_contract;
+      const loadedInfo: RewritePolicyInformation = {
+        ...defaultRewritePolicyInformation(),
+        ...current.latest_contract.policy_information,
+      };
+      policyInformation.value = { ...loadedInfo };
+      initialPolicyInformation.value = { ...loadedInfo };
+      savedAddresses.value = current.latest_contract.resolved_addresses ?? null;
       namedInsuredNames.value = current.latest_contract.named_insureds.map(
         (row) => row.company_name || [row.first_name, row.last_name].filter(Boolean).join(" "),
       );
     } else {
-      const formBundle = await policyRewriteApi.getQuoteCoverageForm(id);
+      const [formBundle, current] = await Promise.all([
+        policyRewriteApi.getQuoteCoverageForm(id),
+        policyRewriteApi.listChanges<PolicyRewriteFormContract>(props.customerCode, id).catch(() => null),
+      ]);
       if (seq !== loadSeq) return;
       if (!formBundle.contract_data || formBundle.quote_version == null) {
         throw new Error("The current issued contract snapshot is unavailable.");
@@ -105,6 +171,13 @@ async function load() {
       }
       bundle.value = formBundle;
       contract.value = formBundle.contract_data;
+      const loadedInfo: RewritePolicyInformation = {
+        ...defaultRewritePolicyInformation(),
+        ...(current?.latest_contract.policy_information ?? loadedQuote.policy_information),
+      };
+      policyInformation.value = { ...loadedInfo };
+      initialPolicyInformation.value = { ...loadedInfo };
+      savedAddresses.value = current?.latest_contract.resolved_addresses ?? null;
     }
   } catch (cause) {
     if (seq !== loadSeq) return;
@@ -123,10 +196,16 @@ async function save() {
   saving.value = true;
   error.value = "";
   conflict.value = false;
+  const addressesEdited =
+    JSON.stringify(policyInformation.value) !== JSON.stringify(initialPolicyInformation.value);
   try {
     await policyRewriteApi.correctAssets(props.customerCode, quote.value.id, {
       version: quote.value.version,
       contract_data: data,
+      ...(addressesEdited || refreshAccountAddress.value
+        ? { policy_information: { ...policyInformation.value } }
+        : {}),
+      ...(refreshAccountAddress.value ? { refresh_account_address: true } : {}),
     });
     completed = true;
     await router.replace({
@@ -226,7 +305,17 @@ onActivated(() => {
               v-if="commercialSnapshot"
               :snapshot="commercialSnapshot"
               show-missing-address-warning
-            />
+            >
+              <template #addresses>
+                <RewritePolicyAddressesFields
+                  v-model="policyInformation"
+                  v-model:refresh-account-address="refreshAccountAddress"
+                  :account="account"
+                  :saved-addresses="savedAddresses"
+                  :readonly="saving || conflict"
+                />
+              </template>
+            </RewritePolicyInformationSnapshot>
             <RewriteCommercialBrokerDeclaration
               v-model="commercialContract.broker_declaration"
               :broker="quote.broker_information"
@@ -238,6 +327,7 @@ onActivated(() => {
             <RewriteCommercialCustomerInformation
               v-model="commercialContract"
               :named-insured-names="namedInsuredNames"
+              :postal-address="effectiveMailingAddress"
               :readonly="saving || conflict"
             />
           </TabPanel>
@@ -277,13 +367,28 @@ onActivated(() => {
           </TabPanel>
         </TabPanels>
       </Tabs>
-      <PolicyRewriteCoverageFormEditor
-        v-else-if="bundle && contract"
-        v-model="contract"
-        :form="bundle.form"
-        :source-context="bundle.source_context"
-        :readonly="saving || conflict"
-      />
+      <template v-else-if="bundle && contract">
+        <section class="im-panel overflow-hidden">
+          <div class="im-panel-header">
+            <h3 class="m-0 text-sm font-semibold text-surface-900">Addresses</h3>
+          </div>
+          <div class="bg-surface-50 p-4">
+            <RewritePolicyAddressesFields
+              v-model="policyInformation"
+              v-model:refresh-account-address="refreshAccountAddress"
+              :account="account"
+              :saved-addresses="savedAddresses"
+              :readonly="saving || conflict"
+            />
+          </div>
+        </section>
+        <PolicyRewriteCoverageFormEditor
+          v-model="contract"
+          :form="bundle.form"
+          :source-context="bundle.source_context"
+          :readonly="saving || conflict"
+        />
+      </template>
 
       <div class="im-panel flex flex-wrap justify-end gap-2 px-4 py-3">
         <Button

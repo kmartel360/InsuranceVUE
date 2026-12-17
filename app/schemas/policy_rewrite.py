@@ -208,6 +208,8 @@ class PolicyRewriteProspectQuoteInput(StrictModel):
 class PolicyRewriteAssetCorrectionRequest(StrictModel):
     version: PositiveStrictInt
     contract_data: dict[str, Any]
+    policy_information: RewritePolicyInformationInput | None = None
+    refresh_account_address: bool = False
 
 
 class PolicyRewriteConvertContractTypeRequest(StrictModel):

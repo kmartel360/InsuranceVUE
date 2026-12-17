@@ -940,3 +940,138 @@ def test_contractors_application_document_template_packages_are_valid():
         assert pkg["purpose"] == "insurer_form"
         assert pkg["selection_type"] == expected_selection
         _validate_package(pdf_path, pkg)
+
+
+def test_commercial_asset_correction_and_policy_change_update_mailing_risk_and_postal_addresses(
+    compat_asgi_client, db, make_user, admin_headers,
+):
+    account, _, _, payload = _setup(db, make_user)
+    client = compat_asgi_client
+    account.address1 = "10 Original Street"
+    account.city = "Toronto"
+    account.province = "ON"
+    account.postal_code = "M5V 1A1"
+    db.session.commit()
+
+    base = f"/api/accounts/{account.customer_code}/policy-rewrite/quotes"
+    created = client.post(base, json=payload, headers=admin_headers)
+    assert created.status_code == 201, created.json
+    quote = created.json["data"]
+    path = f"{base}/{quote['id']}"
+    reviewed = client.post(path + "/review", json={"version": quote["version"]}, headers=admin_headers)
+    assert reviewed.status_code == 200, reviewed.json
+    issued = client.post(
+        path + "/issue",
+        json={"version": quote["version"], "financials": None},
+        headers=admin_headers,
+    )
+    assert issued.status_code == 200, issued.json
+    version = issued.json["data"]["version"]
+
+    # 1. Edit Assets: update custom mailing + separate risk address
+    current = client.get(path + "/changes", headers=admin_headers).json["data"]
+    contract_data = current["latest_contract"]["contract_data"]
+    custom_info = {
+        "mailing_same_as_account": False,
+        "mailing_address1": "200 Custom Mailing Rd",
+        "mailing_address2": "Suite 400",
+        "mailing_city": "Ottawa",
+        "mailing_province": "ON",
+        "mailing_postal_code": "K1A 0B1",
+        "risk_same_as_mailing": False,
+        "risk_address1": "300 Custom Risk Blvd",
+        "risk_address2": None,
+        "risk_city": "Mississauga",
+        "risk_province": "ON",
+        "risk_postal_code": "L5B 1M2",
+    }
+    saved = client.put(
+        path + "/assets",
+        json={
+            "version": version,
+            "contract_data": contract_data,
+            "policy_information": custom_info,
+        },
+        headers=admin_headers,
+    )
+    assert saved.status_code == 200, saved.json
+    assert saved.json["data"]["revision_type"] == "asset_baseline"
+    version = saved.json["data"]["quote"]["version"]
+
+    current = client.get(path + "/changes", headers=admin_headers).json["data"]
+    latest = current["latest_contract"]
+    assert latest["resolved_addresses"]["mailing"]["address1"] == "200 Custom Mailing Rd"
+    assert latest["resolved_addresses"]["risk"]["address1"] == "300 Custom Risk Blvd"
+    assert latest["contract_data"]["postal_address"]["address1"] == "200 Custom Mailing Rd"
+
+    # 2. Edit Assets: switch back to account address after updating account
+    account.address1 = "500 Updated Insured Way"
+    account.city = "London"
+    account.postal_code = "N6A 1A1"
+    db.session.commit()
+
+    synced_info = {
+        "mailing_same_as_account": True,
+        "mailing_address1": None,
+        "mailing_address2": None,
+        "mailing_city": None,
+        "mailing_province": None,
+        "mailing_postal_code": None,
+        "risk_same_as_mailing": True,
+        "risk_address1": None,
+        "risk_address2": None,
+        "risk_city": None,
+        "risk_province": None,
+        "risk_postal_code": None,
+    }
+    synced = client.put(
+        path + "/assets",
+        json={
+            "version": version,
+            "contract_data": latest["contract_data"],
+            "policy_information": synced_info,
+            "refresh_account_address": True,
+        },
+        headers=admin_headers,
+    )
+    assert synced.status_code == 200, synced.json
+    assert synced.json["data"]["revision_type"] == "asset_edit"
+    version = synced.json["data"]["quote"]["version"]
+
+    current = client.get(path + "/changes", headers=admin_headers).json["data"]
+    latest = current["latest_contract"]
+    assert latest["resolved_addresses"]["mailing"]["address1"] == "500 Updated Insured Way"
+    assert latest["resolved_addresses"]["risk"]["address1"] == "500 Updated Insured Way"
+    assert latest["contract_data"]["postal_address"]["address1"] == "500 Updated Insured Way"
+
+    # 3. Policy Change: update account again and refresh via policy change
+    account.address1 = "777 Endorsed Account Rd"
+    db.session.commit()
+
+    started = client.post(
+        path + "/changes",
+        json={"version": version, "effective_at": "2027-01-01T00:01"},
+        headers=admin_headers,
+    )
+    assert started.status_code == 201, started.json
+    change = started.json["data"]["change"]
+    change_path = f"{path}/changes/{change['id']}"
+    edited = client.put(
+        change_path,
+        json={
+            "version": started.json["data"]["version"],
+            "effective_at": change["effective_at"],
+            "named_insured_ids": payload["named_insured_ids"],
+            "contract_data": change["contract_snapshot"]["contract_data"],
+            "policy_information": change["contract_snapshot"]["policy_information"],
+            "refresh_account_address": True,
+            "premium": None,
+            "notes": None,
+        },
+        headers=admin_headers,
+    )
+    assert edited.status_code == 200, edited.json
+    edited_snapshot = edited.json["data"]["change"]["contract_snapshot"]
+    assert edited_snapshot["resolved_addresses"]["mailing"]["address1"] == "777 Endorsed Account Rd"
+    assert edited_snapshot["resolved_addresses"]["risk"]["address1"] == "777 Endorsed Account Rd"
+    assert edited_snapshot["contract_data"]["postal_address"]["address1"] == "777 Endorsed Account Rd"
