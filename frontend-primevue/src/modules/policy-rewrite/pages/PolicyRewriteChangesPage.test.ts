@@ -651,8 +651,30 @@ it("edits coded commercial declarations and customer answers through the shared 
   });
   await flushPromises();
   expect(mocks.formBundle).not.toHaveBeenCalled();
+  // Viewing a commercial change draft keeps the tabbed layout
+  expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual([
+    "Policy Information",
+    "Customer Information",
+    "Operations",
+    "Location Information",
+    "Location Coverage",
+    "Non-Location Coverages",
+    "Liability",
+    "Changes",
+  ]);
   await button("Edit draft").trigger("click");
   await flushPromises();
+  // Editing a commercial change draft also keeps the tabbed layout
+  expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual([
+    "Policy Information",
+    "Customer Information",
+    "Operations",
+    "Location Information",
+    "Location Coverage",
+    "Non-Location Coverages",
+    "Liability",
+    "Changes",
+  ]);
   wrapper.findComponent(RewriteCommercialBrokerDeclaration).vm.$emit("update:modelValue", {
     applicant_since: "2019-08",
     new_business_to_office: false,

@@ -14,7 +14,10 @@ import Checkbox from "primevue/checkbox";
 import Dialog from "primevue/dialog";
 import Select from "primevue/select";
 import Tag from "primevue/tag";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
 import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import { accountsApi, type Account, type AccountMember } from "@/services/accountsApi";
 import { membersApi } from "@/services/membersApi";
@@ -178,6 +181,10 @@ const notice = ref("");
 const letterAttention = ref<string[]>([]);
 const editing = ref(false);
 const detailTab = ref("policy-information");
+const commercialEditTab = ref("policy-information");
+const commercialLatestTab = ref("policy-information");
+const commercialSelectedLocation = ref<string | null>(null);
+const commercialLatestLocation = ref<string | null>(null);
 const startEffectiveAt = ref("");
 const draftEffectiveAt = ref("");
 const changePremium = ref<number | null>(null);
@@ -483,6 +490,8 @@ function edit() {
   changePremium.value = selected.value.premium;
   notes.value = selected.value.notes ?? "";
   refreshAccountAddress.value = false;
+  commercialEditTab.value = "policy-information";
+  commercialSelectedLocation.value = null;
   editorKey.value++;
   const snapshot = selected.value.contract_snapshot;
   const contract = snapshot.contract_data;
@@ -1082,26 +1091,68 @@ onActivated(() => {
       >
       <template v-if="!selected">
         <template v-if="commercialLatest">
-          <RewritePolicyInformationSnapshot :snapshot="detail.latest_contract" />
-          <RewriteCommercialBrokerDeclaration
-            :model-value="commercialLatest.broker_declaration"
-            :broker="detail.latest_contract.document_details?.broker_information ?? quote?.broker_information"
-            readonly
-          />
-          <RewriteCommercialCustomerInformation
-            :model-value="commercialLatest"
-            :named-insured-names="
-              detail.latest_contract.named_insureds.map(
-                (row) =>
-                  row.company_name || [row.first_name, row.last_name].filter(Boolean).join(' '),
-              )
-            "
-            readonly
-          />
-          <RewriteCommercialOperations :model-value="commercialLatest" readonly />
-          <RewriteCommercialNonLocationCoverages :model-value="commercialLatest" readonly />
-          <RewriteCommercialLocations :model-value="commercialLatest" readonly />
-          <RewriteCommercialLiability :model-value="commercialLatest" readonly />
+          <Tabs v-model:value="commercialLatestTab">
+            <TabList class="overflow-x-auto">
+              <Tab value="policy-information">Policy Information</Tab>
+              <Tab value="customer-information">Customer Information</Tab>
+              <Tab value="operations">Operations</Tab>
+              <Tab value="location-information">Location Information</Tab>
+              <Tab value="location-coverage">Location Coverage</Tab>
+              <Tab value="non-location-coverages">Non-Location Coverages</Tab>
+              <Tab value="liability">Liability</Tab>
+            </TabList>
+            <TabPanels>
+              <TabPanel value="policy-information" class="pt-4">
+                <RewritePolicyInformationSnapshot :snapshot="detail.latest_contract" />
+                <RewriteCommercialBrokerDeclaration
+                  :model-value="commercialLatest.broker_declaration"
+                  :broker="
+                    detail.latest_contract.document_details?.broker_information ??
+                    quote?.broker_information
+                  "
+                  readonly
+                  class="mt-4"
+                />
+              </TabPanel>
+              <TabPanel value="customer-information" class="pt-4">
+                <RewriteCommercialCustomerInformation
+                  :model-value="commercialLatest"
+                  :named-insured-names="
+                    detail.latest_contract.named_insureds.map(
+                      (row) =>
+                        row.company_name || [row.first_name, row.last_name].filter(Boolean).join(' '),
+                    )
+                  "
+                  readonly
+                />
+              </TabPanel>
+              <TabPanel value="operations" class="pt-4">
+                <RewriteCommercialOperations :model-value="commercialLatest" readonly />
+              </TabPanel>
+              <TabPanel value="location-information" class="pt-4">
+                <RewriteCommercialLocations
+                  :model-value="commercialLatest"
+                  v-model:selection="commercialLatestLocation"
+                  mode="information"
+                  readonly
+                />
+              </TabPanel>
+              <TabPanel value="location-coverage" class="pt-4">
+                <RewriteCommercialLocations
+                  :model-value="commercialLatest"
+                  v-model:selection="commercialLatestLocation"
+                  mode="coverage"
+                  readonly
+                />
+              </TabPanel>
+              <TabPanel value="non-location-coverages" class="pt-4">
+                <RewriteCommercialNonLocationCoverages :model-value="commercialLatest" readonly />
+              </TabPanel>
+              <TabPanel value="liability" class="pt-4">
+                <RewriteCommercialLiability :model-value="commercialLatest" readonly />
+              </TabPanel>
+            </TabPanels>
+          </Tabs>
         </template>
         <template v-else-if="isForm && formLatestContract && formBundle">
           <RewritePolicyInformationSnapshot :snapshot="detail.latest_contract" />
@@ -1337,54 +1388,124 @@ onActivated(() => {
             "
             class="space-y-4"
           >
-            <RewritePolicyInformationPanel
-              v-if="formPolicyInformation"
-              v-model="formPolicyInformation"
-              v-model:refresh-account-address="refreshAccountAddress"
-              :account="account"
-              :members="members"
-              :saved-addresses="selected.contract_snapshot.resolved_addresses ?? null"
-              :company-choices="[
-                {
-                  id: selected.contract_snapshot.insurance_company_id,
-                  name: selected.contract_snapshot.commission_basis.company.name,
-                },
-              ]"
-              locked-identity
-              hide-risk-address
-              :show-save="false"
-              :readonly="editorBusy"
-            />
-            <template v-if="commercialContract && isCommercial">
-              <RewriteCommercialBrokerDeclaration
-                v-model="commercialContract.broker_declaration"
-                :broker="
-                  selected.contract_snapshot.document_details?.broker_information ??
-                  quote?.broker_information
-                "
+            <Tabs v-if="commercialContract && isCommercial" v-model:value="commercialEditTab">
+              <TabList class="overflow-x-auto">
+                <Tab value="policy-information">Policy Information</Tab>
+                <Tab value="customer-information">Customer Information</Tab>
+                <Tab value="operations">Operations</Tab>
+                <Tab value="location-information">Location Information</Tab>
+                <Tab value="location-coverage">Location Coverage</Tab>
+                <Tab value="non-location-coverages">Non-Location Coverages</Tab>
+                <Tab value="liability">Liability</Tab>
+                <Tab value="changes">Changes</Tab>
+              </TabList>
+              <TabPanels>
+                <TabPanel value="policy-information" class="pt-4">
+                  <RewritePolicyInformationPanel
+                    v-if="formPolicyInformation"
+                    v-model="formPolicyInformation"
+                    v-model:refresh-account-address="refreshAccountAddress"
+                    :account="account"
+                    :members="members"
+                    :saved-addresses="selected.contract_snapshot.resolved_addresses ?? null"
+                    :company-choices="[
+                      {
+                        id: selected.contract_snapshot.insurance_company_id,
+                        name: selected.contract_snapshot.commission_basis.company.name,
+                      },
+                    ]"
+                    locked-identity
+                    hide-risk-address
+                    :show-save="false"
+                    :readonly="editorBusy"
+                  >
+                    <RewriteCommercialBrokerDeclaration
+                      v-model="commercialContract.broker_declaration"
+                      :broker="
+                        selected.contract_snapshot.document_details?.broker_information ??
+                        quote?.broker_information
+                      "
+                      :readonly="editorBusy"
+                    />
+                  </RewritePolicyInformationPanel>
+                </TabPanel>
+                <TabPanel value="customer-information" class="pt-4">
+                  <RewriteCommercialCustomerInformation
+                    v-model="commercialContract"
+                    :named-insured-names="commercialInsuredNames"
+                    :postal-address="commercialEffectivePostalAddress"
+                    :readonly="editorBusy"
+                  />
+                </TabPanel>
+                <TabPanel value="operations" class="pt-4">
+                  <RewriteCommercialOperations
+                    v-model="commercialContract"
+                    :readonly="editorBusy"
+                  />
+                </TabPanel>
+                <TabPanel value="location-information" class="pt-4">
+                  <RewriteCommercialLocations
+                    v-model="commercialContract"
+                    v-model:selection="commercialSelectedLocation"
+                    mode="information"
+                    :readonly="editorBusy"
+                  />
+                </TabPanel>
+                <TabPanel value="location-coverage" class="pt-4">
+                  <RewriteCommercialLocations
+                    v-model="commercialContract"
+                    v-model:selection="commercialSelectedLocation"
+                    mode="coverage"
+                    :readonly="editorBusy"
+                  />
+                </TabPanel>
+                <TabPanel value="non-location-coverages" class="pt-4">
+                  <RewriteCommercialNonLocationCoverages
+                    v-model="commercialContract"
+                    :readonly="editorBusy"
+                  />
+                </TabPanel>
+                <TabPanel value="liability" class="pt-4">
+                  <RewriteCommercialLiability
+                    v-model="commercialContract"
+                    :readonly="editorBusy"
+                  />
+                </TabPanel>
+                <TabPanel value="changes" class="pt-4">
+                  <RewriteChangeComparison
+                    :differences="differences"
+                    :before="baseSnapshot"
+                    :after="selected.contract_snapshot"
+                  />
+                </TabPanel>
+              </TabPanels>
+            </Tabs>
+            <template v-else-if="formBundle && formContract">
+              <RewritePolicyInformationPanel
+                v-if="formPolicyInformation"
+                v-model="formPolicyInformation"
+                v-model:refresh-account-address="refreshAccountAddress"
+                :account="account"
+                :members="members"
+                :saved-addresses="selected.contract_snapshot.resolved_addresses ?? null"
+                :company-choices="[
+                  {
+                    id: selected.contract_snapshot.insurance_company_id,
+                    name: selected.contract_snapshot.commission_basis.company.name,
+                  },
+                ]"
+                locked-identity
+                hide-risk-address
+                :show-save="false"
                 :readonly="editorBusy"
               />
-              <RewriteCommercialCustomerInformation
-                v-model="commercialContract"
-                :named-insured-names="commercialInsuredNames"
-                :postal-address="commercialEffectivePostalAddress"
+              <PolicyRewriteCoverageFormEditor
+                v-model="formContract"
+                :form="formBundle.form"
+                :source-context="formBundle.source_context"
                 :readonly="editorBusy"
               />
-              <RewriteCommercialOperations v-model="commercialContract" :readonly="editorBusy" />
-              <RewriteCommercialNonLocationCoverages
-                v-model="commercialContract"
-                :readonly="editorBusy"
-              />
-              <RewriteCommercialLocations v-model="commercialContract" :readonly="editorBusy" />
-              <RewriteCommercialLiability v-model="commercialContract" :readonly="editorBusy" />
             </template>
-            <PolicyRewriteCoverageFormEditor
-              v-else-if="formBundle && formContract"
-              v-model="formContract"
-              :form="formBundle.form"
-              :source-context="formBundle.source_context"
-              :readonly="editorBusy"
-            />
             <div class="flex flex-wrap justify-end gap-2 border-t border-surface-200 pt-4">
               <Button
                 label="Cancel"
@@ -1430,47 +1551,100 @@ onActivated(() => {
           </p>
           <template v-if="isForm || isCommercial">
             <template v-if="commercialSelected || (formSelectedContract && formBundle)">
-              <RewritePolicyInformationSnapshot :snapshot="selected.contract_snapshot" />
-              <template v-if="commercialSelected">
-                <RewriteCommercialBrokerDeclaration
-                  :model-value="commercialSelected.broker_declaration"
-                  :broker="
-                    selected.contract_snapshot.document_details?.broker_information ??
-                    quote?.broker_information
-                  "
+              <Tabs v-if="commercialSelected" v-model:value="detailTab">
+                <TabList class="overflow-x-auto">
+                  <Tab value="policy-information">Policy Information</Tab>
+                  <Tab value="customer-information">Customer Information</Tab>
+                  <Tab value="operations">Operations</Tab>
+                  <Tab value="location-information">Location Information</Tab>
+                  <Tab value="location-coverage">Location Coverage</Tab>
+                  <Tab value="non-location-coverages">Non-Location Coverages</Tab>
+                  <Tab value="liability">Liability</Tab>
+                  <Tab value="changes">Changes</Tab>
+                </TabList>
+                <TabPanels>
+                  <TabPanel value="policy-information" class="pt-4">
+                    <RewritePolicyInformationSnapshot :snapshot="selected.contract_snapshot" />
+                    <RewriteCommercialBrokerDeclaration
+                      :model-value="commercialSelected.broker_declaration"
+                      :broker="
+                        selected.contract_snapshot.document_details?.broker_information ??
+                        quote?.broker_information
+                      "
+                      readonly
+                      class="mt-4"
+                    />
+                  </TabPanel>
+                  <TabPanel value="customer-information" class="pt-4">
+                    <RewriteCommercialCustomerInformation
+                      :model-value="commercialSelected"
+                      :named-insured-names="
+                        selected.contract_snapshot.named_insureds.map(
+                          (row) =>
+                            row.company_name ||
+                            [row.first_name, row.last_name].filter(Boolean).join(' '),
+                        )
+                      "
+                      readonly
+                    />
+                  </TabPanel>
+                  <TabPanel value="operations" class="pt-4">
+                    <RewriteCommercialOperations :model-value="commercialSelected" readonly />
+                  </TabPanel>
+                  <TabPanel value="location-information" class="pt-4">
+                    <RewriteCommercialLocations
+                      :model-value="commercialSelected"
+                      v-model:selection="commercialSelectedLocation"
+                      mode="information"
+                      readonly
+                    />
+                  </TabPanel>
+                  <TabPanel value="location-coverage" class="pt-4">
+                    <RewriteCommercialLocations
+                      :model-value="commercialSelected"
+                      v-model:selection="commercialSelectedLocation"
+                      mode="coverage"
+                      readonly
+                    />
+                  </TabPanel>
+                  <TabPanel value="non-location-coverages" class="pt-4">
+                    <RewriteCommercialNonLocationCoverages
+                      :model-value="commercialSelected"
+                      readonly
+                    />
+                  </TabPanel>
+                  <TabPanel value="liability" class="pt-4">
+                    <RewriteCommercialLiability :model-value="commercialSelected" readonly />
+                  </TabPanel>
+                  <TabPanel value="changes" class="pt-4">
+                    <section class="space-y-3" aria-label="Policy change comparison">
+                      <h4 class="m-0 text-sm font-semibold text-surface-900">Change comparison</h4>
+                      <RewriteChangeComparison
+                        :differences="differences"
+                        :before="baseSnapshot"
+                        :after="selected.contract_snapshot"
+                      />
+                    </section>
+                  </TabPanel>
+                </TabPanels>
+              </Tabs>
+              <template v-else-if="formBundle && formSelectedContract">
+                <RewritePolicyInformationSnapshot :snapshot="selected.contract_snapshot" />
+                <PolicyRewriteCoverageFormEditor
+                  :form="formBundle.form"
+                  :model-value="formSelectedContract"
+                  :source-context="formBundle.source_context"
                   readonly
                 />
-                <RewriteCommercialCustomerInformation
-                  :model-value="commercialSelected"
-                  :named-insured-names="
-                    selected.contract_snapshot.named_insureds.map(
-                      (row) =>
-                        row.company_name ||
-                        [row.first_name, row.last_name].filter(Boolean).join(' '),
-                    )
-                  "
-                  readonly
-                />
-                <RewriteCommercialOperations :model-value="commercialSelected" readonly />
-                <RewriteCommercialNonLocationCoverages :model-value="commercialSelected" readonly />
-                <RewriteCommercialLocations :model-value="commercialSelected" readonly />
-                <RewriteCommercialLiability :model-value="commercialSelected" readonly />
+                <section class="space-y-3" aria-label="Policy change comparison">
+                  <h4 class="m-0 text-sm font-semibold text-surface-900">Change comparison</h4>
+                  <RewriteChangeComparison
+                    :differences="differences"
+                    :before="baseSnapshot"
+                    :after="selected.contract_snapshot"
+                  />
+                </section>
               </template>
-              <PolicyRewriteCoverageFormEditor
-                v-else-if="formBundle && formSelectedContract"
-                :form="formBundle.form"
-                :model-value="formSelectedContract"
-                :source-context="formBundle.source_context"
-                readonly
-              />
-              <section class="space-y-3" aria-label="Policy change comparison">
-                <h4 class="m-0 text-sm font-semibold text-surface-900">Change comparison</h4>
-                <RewriteChangeComparison
-                  :differences="differences"
-                  :before="baseSnapshot"
-                  :after="selected.contract_snapshot"
-                />
-              </section>
               <section
                 v-if="selected.transactions.length"
                 class="space-y-3"
