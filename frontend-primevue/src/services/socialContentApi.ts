@@ -125,8 +125,9 @@ function unwrap<T>(response: { data: { data: T } }): T {
 }
 
 export function socialAssetUrl(asset: SocialContentAsset): string {
-  const base = api.defaults.baseURL || window.location.origin;
-  return new URL(asset.content_url, `${base.replace(/\/$/, "")}/`).toString();
+  const rawBase = api.defaults.baseURL || window.location.origin;
+  const base = new URL(rawBase.endsWith("/") ? rawBase : `${rawBase}/`, window.location.origin);
+  return new URL(asset.content_url, base).toString();
 }
 
 export const socialContentApi = {
