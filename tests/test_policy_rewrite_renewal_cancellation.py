@@ -25,12 +25,12 @@ def renewal_policy(issued_policy, renewal_agreements, admin_headers, clock):
     return client, renewal_path, renewal, path, original, account
 
 
-def cancel_renewal(client, path, headers, financials=None):
+def cancel_renewal(client, path, headers, financials=None, reason=None):
     impact = data(client.post(path + "/renewal-cancellation/preview", headers=headers,
                              json={"version": version(client, path, headers)}))
     return data(client.post(path + "/renewal-cancellation", headers=headers, json={
         "version": impact["version"], "affected_change_ids": impact["affected_change_ids"],
-        "financials": financials,
+        "financials": financials, "reason": reason,
     }), 201)
 
 

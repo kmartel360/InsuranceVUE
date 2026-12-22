@@ -138,22 +138,24 @@ class PolicyRewriteCancellationPreviewRequest(PolicyRewriteChangeStartRequest):
     pass
 
 
+OptionalCancellationReason = Annotated[
+    Annotated[str, Field(max_length=4000)] | None,
+    BeforeValidator(_strip_optional_string),
+]
+
+
 class PolicyRewriteCancellationCreateRequest(PolicyRewriteCancellationPreviewRequest):
     affected_change_ids: list[PositiveStrictInt] = Field(max_length=500)
     premium: SignedMoneyDecimal | None
     financials: PolicyRewriteFinancialInput | None
     bound_at: OptionalLocalMinuteDatetime = None
-    reason: Annotated[
-        str | None, BeforeValidator(_strip_optional_string), Field(default=None, max_length=4000)
-    ] = None
+    reason: OptionalCancellationReason = None
 
 
 class PolicyRewriteRenewalCancellationRequest(PolicyRewriteChangeReverseRequest):
     affected_change_ids: list[PositiveStrictInt] = Field(max_length=500)
     bound_at: OptionalLocalMinuteDatetime = None
-    reason: Annotated[
-        str | None, BeforeValidator(_strip_optional_string), Field(default=None, max_length=4000)
-    ] = None
+    reason: OptionalCancellationReason = None
 
 
 class PolicyRewriteRestorationRequest(PolicyRewriteChangeReverseRequest):

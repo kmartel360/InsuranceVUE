@@ -123,3 +123,34 @@ def test_lenient_model_ignores_extra_and_rejects_non_finite_decimal():
     with pytest.raises(DomainValidationError) as exc_info:
         validate_payload(_LenientSample, {"name": "Auto", "rate": float("inf")})
     assert "rate" in exc_info.value.details
+
+
+def test_cancellation_request_schemas_accept_null_and_blank_reason():
+    from app.schemas.policy_rewrite_lifecycle import (
+        PolicyRewriteCancellationCreateRequest,
+        PolicyRewriteRenewalCancellationRequest,
+    )
+
+    renewal_base = {"version": 1, "affected_change_ids": [], "financials": None}
+    ordinary_base = {
+        "version": 1,
+        "effective_at": "2026-06-01T00:01",
+        "affected_change_ids": [],
+        "premium": None,
+        "financials": None,
+    }
+
+    for schema_cls, base in (
+        (PolicyRewriteRenewalCancellationRequest, renewal_base),
+        (PolicyRewriteCancellationCreateRequest, ordinary_base),
+    ):
+        assert validate_payload(schema_cls, {**base}).reason is None
+        assert validate_payload(schema_cls, {**base, "reason": None}).reason is None
+        assert validate_payload(schema_cls, {**base, "reason": ""}).reason is None
+        assert validate_payload(schema_cls, {**base, "reason": "   "}).reason is None
+        assert validate_payload(schema_cls, {**base, "reason": "  client request  "}).reason == "client request"
+        assert validate_payload(schema_cls, {**base, "reason": " " + ("x" * 4000) + " "}).reason == "x" * 4000
+
+        with pytest.raises(DomainValidationError) as exc_info:
+            validate_payload(schema_cls, {**base, "reason": "x" * 4001})
+        assert "reason" in exc_info.value.details

@@ -16902,13 +16902,13 @@
           "reason": {
             "anyOf": [
               {
+                "maxLength": 4000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "maxLength": 4000,
             "title": "Reason"
           },
           "version": {
@@ -17662,13 +17662,13 @@
           "reason": {
             "anyOf": [
               {
+                "maxLength": 4000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "maxLength": 4000,
             "title": "Reason"
           },
           "version": {
